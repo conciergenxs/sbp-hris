@@ -1,5 +1,15 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronsUpDown, Paperclip, UploadCloud, X } from "lucide-react";
+import { Check, ChevronsUpDown, Loader2, Paperclip, UploadCloud, X } from "lucide-react";
+import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Button } from "@/components/ui/button";
@@ -220,63 +230,72 @@ export function FileDrop({
   );
 }
 
-/** Renders announcement text: "- " lines become bullets, **text** becomes bold. */
-export function RichText({ text, className }: { text: string; className?: string }) {
-  const blocks: ReactNode[] = [];
-  const lines = text.split("\n");
-  let bullets: string[] = [];
-  const inline = (s: string, key: string) =>
-    s.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-      part.startsWith("**") && part.endsWith("**") ? (
-        <strong key={`${key}-${i}`} className="font-semibold text-foreground">
-          {part.slice(2, -2)}
-        </strong>
-      ) : (
-        <span key={`${key}-${i}`}>{part}</span>
-      ),
-    );
-  const flush = (k: number) => {
-    if (!bullets.length) return;
-    blocks.push(
-      <ul key={`ul-${k}`} className="my-1 list-disc space-y-0.5 pl-5">
-        {bullets.map((b, i) => (
-          <li key={i}>{inline(b, `b${k}-${i}`)}</li>
-        ))}
-      </ul>,
-    );
-    bullets = [];
-  };
-  lines.forEach((line, i) => {
-    if (/^\s*[-•]\s+/.test(line)) {
-      bullets.push(line.replace(/^\s*[-•]\s+/, ""));
-      return;
-    }
-    flush(i);
-    if (line.trim()) blocks.push(<p key={`p-${i}`}>{inline(line, `p${i}`)}</p>);
-  });
-  flush(lines.length);
-  return <div className={cn("space-y-2 text-sm leading-relaxed text-foreground/85", className)}>{blocks}</div>;
+export function errorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
 }
 
-/** Read-rate bar: "312 of 398 read". */
-export function ReadBar({ read, total, className }: { read: number; total: number; className?: string }) {
-  const p = total ? Math.round((read / total) * 100) : 0;
-  const tone = p >= 75 ? "bg-success" : p >= 45 ? "bg-amber" : "bg-primary";
+/** Confirmation for destructive or security-sensitive actions. */
+export function ConfirmDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  confirmLabel,
+  destructive = true,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description: ReactNode;
+  confirmLabel: string;
+  destructive?: boolean;
+  onConfirm: () => Promise<unknown> | void;
+}) {
+  const [busy, setBusy] = useState(false);
   return (
-    <div className={cn("min-w-0", className)}>
-      <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className="text-muted-foreground tabular">
-          <span className="font-semibold text-foreground">{read}</span> of {total} read
-        </span>
-        <span className="font-semibold tabular text-foreground">{p}%</span>
-      </div>
-      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
-        <div className={cn("h-full rounded-full transition-all", tone)} style={{ width: `${p}%` }} />
-      </div>
-    </div>
+    <AlertDialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription asChild>
+            <div className="text-sm text-muted-foreground">{description}</div>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+          <Button
+            variant={destructive ? "destructive" : "default"}
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const ok = await onConfirm();
+                if (ok !== false) onOpenChange(false);
+              } catch {
+                /* the caller toasts */
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {busy ? <Loader2 className="animate-spin" /> : null}
+            {confirmLabel}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
-export function errorMessage(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+/** Runs a mutation with success and error toasts. Returns true on success. */
+export async function attempt(fn: () => Promise<unknown>, success: string): Promise<boolean> {
+  try {
+    await fn();
+    toast.success(success);
+    return true;
+  } catch (e) {
+    toast.error(errorMessage(e));
+    return false;
+  }
 }

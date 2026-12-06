@@ -161,3 +161,8 @@ export function offsetCoord(lat: number, lng: number, meters: number, bearingDeg
   const dLng = (meters * Math.sin(b)) / (111_320 * Math.cos((lat * Math.PI) / 180));
   return { lat: lat + dLat, lng: lng + dLng };
 }
+
+/** Keeps seeded timestamps in the past. */
+export function clampPast(iso: string, minutesBack = 45): string {
+  return new Date(iso).getTime() > Date.now() ? new Date(Date.now() - minutesBack * 60_000).toISOString() : iso;
+}

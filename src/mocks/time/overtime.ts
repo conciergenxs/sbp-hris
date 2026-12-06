@@ -132,7 +132,7 @@ export function calcOvertime(e: Employee, date: string, minutes: number, dayType
   const total = tiers.reduce((s, t) => s + t.amount, 0);
   return {
     wageBase,
-    wageNote: e.basicSalary >= umk ? "Basic salary (fixed allowances included)" : "Raised to the site UMK",
+    wageNote: e.basicSalary >= umk ? "Basic salary plus fixed allowances" : "Raised to the site UMK",
     hourlyRate,
     dayType,
     workWeek,

@@ -1,10 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PageHeader } from "@/components/app/page";
+import { LiveAttendancePage } from "@/components/time/live";
 
 export const Route = createFileRoute("/_app/time/live-attendance")({
-  component: Page,
+  component: LiveAttendancePage,
 });
-
-function Page() {
-  return <PageHeader title="Live attendance" />;
-}

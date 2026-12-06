@@ -362,6 +362,11 @@ function seed(): LeaveRequest[] {
       }
     }
     if (!employedOn(e, start) || overlaps(e.id, start, end)) return;
+    if (policyId === "lp-annual") {
+      if (addMonths(e.joinDate, 12) > start) return;
+      const used = (byEmp.get(e.id) ?? []).filter((r) => r.policyId === "lp-annual" && r.status !== "rejected" && r.status !== "cancelled").reduce((s, r) => s + r.days, 0);
+      if (used + len > 7) return;
+    }
     const half = policyId === "lp-annual" && len === 1 && rng.chance(0.12);
     const days = countLeaveDays(e, policy, start, end, half);
     if (days <= 0) return;
@@ -559,8 +564,12 @@ export function annualBalance(employeeId: string): AnnualBalance {
   const windowStart = day(-62);
   let prior = 0;
   if (entitlement > 0 && eligibleFrom < windowStart) {
-    prior = Math.min(entitlement - 1, rng.int(1, 7));
-    if (empNumMod(e.id, 53) === 0) prior = entitlement + 1; // a handful run slightly negative
+    const inWindow = leaveRequests
+      .filter((r) => r.employeeId === e.id && r.policyId === "lp-annual" && r.status === "approved" && r.startDate >= yStart)
+      .reduce((s, r) => s + r.days, 0);
+    const bonus = balanceAdjustments.filter((a) => a.employeeId === e.id).reduce((s, a) => s + a.days, 0);
+    prior = bonus >= 3 ? 0 : Math.max(0, Math.min(entitlement - inWindow - rng.int(0, 4), rng.int(2, 8)));
+    if (empNumMod(e.id, 61) === 0) prior = Math.max(0, entitlement - inWindow + 1); // a few run slightly negative
     let left = prior;
     let chunk = 0;
     while (left > 0 && chunk < 4) {

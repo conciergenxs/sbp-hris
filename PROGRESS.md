@@ -26,12 +26,12 @@ This file is the hand-off point for a new session. Read it first, then read `CON
 
 ## Wave 1: modules, built in parallel
 
-- [ ] Employees (directory, profile, add wizard, org chart, transfers, onboarding, offboarding, MPP)
-- [ ] Time (attendance, live attendance, schedules, overtime, time off, calendar)
+- [x] Employees (directory, profile, add wizard, org chart, transfers, onboarding, offboarding, MPP)
+- [x] Time (attendance, live attendance, schedules, overtime, time off, calendar)
 - [ ] Payroll and Finance (runs, components, THR, Tax & BPJS, reports, reimbursement, cash advance, loans)
 - [ ] Recruitment (adapted from the nxsync hiring module, plus Talenta references and JobStreet)
 - [ ] Performance (goals and KPI, 360 review cycles, calibration, 9-box, reports)
-- [ ] Settings (Company module dropped: out of scope)
+- [x] Settings (Company module dropped: out of scope)
 
 ## Wave 2: cross-module
 

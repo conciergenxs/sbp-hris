@@ -165,7 +165,7 @@ function EntitySwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className="flex max-w-[18rem] cursor-pointer items-center gap-2 rounded-lg border bg-card px-3 py-1.5 text-sm hover:border-primary/30">
+        <button className="flex min-w-0 max-w-[8.5rem] cursor-pointer items-center gap-2 rounded-lg border bg-card px-2.5 py-1.5 text-sm hover:border-primary/30 sm:max-w-[18rem] sm:px-3">
           <Building2 className="h-4 w-4 shrink-0 text-plum" />
           <span className="truncate font-medium">{current ? current.legalName : "SBP Group, all companies"}</span>
           <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -315,7 +315,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="lg:pl-[248px]">
         <header className="sticky top-0 z-20 bg-card/95 backdrop-blur">
           <div className="brand-hairline" />
-          <div className="flex h-[60px] items-center gap-3 border-b px-4 lg:px-6">
+          <div className="flex h-[60px] items-center gap-2 border-b px-3 sm:gap-3 sm:px-4 lg:px-6">
             <button className="rounded-md p-1.5 hover:bg-accent lg:hidden" onClick={() => setNavOpen(true)} aria-label="Open menu">
               <Menu className="h-5 w-5" />
             </button>
@@ -328,7 +328,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="flex-1 text-left">Search employees or pages</span>
               <kbd className="rounded border bg-card px-1.5 text-[10px] font-medium">⌘K</kbd>
             </button>
-            <div className="ml-auto flex items-center gap-1.5">
+            <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1.5">
               <button className="rounded-md p-2 hover:bg-accent md:hidden" onClick={() => setPaletteOpen(true)} aria-label="Search">
                 <Search className="h-5 w-5" />
               </button>

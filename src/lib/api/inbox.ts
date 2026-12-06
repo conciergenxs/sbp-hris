@@ -1,4 +1,5 @@
 import { mockRequest, must } from "@/mocks/runtime";
+import "@/mocks/inbox-sources";
 import { inboxSources, type InboxItem } from "@/mocks/inbox";
 
 export type { InboxItem, InboxStatus, InboxCategory, InboxStep } from "@/mocks/inbox";

@@ -40,6 +40,7 @@ export const NAV: NavGroup[] = [
       { label: "Transfers", to: "/employees/transfers" },
       { label: "Onboarding", to: "/employees/onboarding" },
       { label: "Offboarding", to: "/employees/offboarding" },
+      { label: "Reprimands", to: "/employees/reprimands" },
       { label: "Manpower planning", to: "/employees/manpower-planning" },
     ],
   },

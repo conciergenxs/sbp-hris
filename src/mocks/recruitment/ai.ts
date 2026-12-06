@@ -8,6 +8,9 @@ import { branchById, entityById, positionById } from "@/mocks/data/company";
 import { employeeById, people } from "@/mocks/data/employees";
 import { idr, fmtDate } from "@/lib/format";
 import { FAMILIES, benefitsFor, type FamilyProfile } from "./library";
+
+/** Lowercases the first letter for mid-sentence use, unless the word is an acronym ("SMK", "5S"). */
+const lf = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 import type {
   AiMatch,
   Candidate,
@@ -70,7 +73,7 @@ export function scoreCandidate(job: Job, c: Candidate): AiMatch {
   if (c.yearsExperience >= job.minExperience + 2) expScore = 92;
   else if (c.yearsExperience >= job.minExperience) expScore = job.minExperience === 0 && c.yearsExperience === 0 ? 70 : 80;
   else expScore = c.yearsExperience >= job.minExperience - 1 ? 55 : 30;
-  if (relevantRole) expScore += 8;
+  if (relevantRole) expScore += 5;
   else if (c.yearsExperience > 0) expScore -= 12;
   expScore = clamp(expScore);
   const latest = c.history[0];
@@ -137,8 +140,8 @@ export function scoreCandidate(job: Job, c: Candidate): AiMatch {
 
   const verdict =
     score >= 85 ? "is a strong match" : score >= 70 ? "is a good match" : score >= 50 ? "partly matches" : "is a weak match";
-  const lead = strengths[0] ? `${strengths[0].charAt(0).toLowerCase()}${strengths[0].slice(1)}` : "limited relevant experience";
-  const gapLine = gaps[0] ? ` Main gap: ${gaps[0].charAt(0).toLowerCase()}${gaps[0].slice(1)}.` : " No major gaps found.";
+  const lead = strengths[0] ? lf(strengths[0]) : "limited relevant experience";
+  const gapLine = gaps[0] ? ` Main gap: ${lf(gaps[0])}.` : " No major gaps found.";
   const summary = `${first} ${verdict} for ${job.title}: ${lead}.${gapLine}`;
 
   return {
@@ -252,7 +255,7 @@ export function writeJobContent(input: JobContentInput): JobContent {
     input.minExperience > 0
       ? `At least ${input.minExperience} year${input.minExperience > 1 ? "s" : ""} of relevant experience`
       : "Fresh graduates are welcome; relevant experience is a plus",
-    ...input.skills.slice(0, 4).map((s) => `Experience with ${s.charAt(0).toLowerCase()}${s.slice(1)}`),
+    ...input.skills.slice(0, 4).map((s) => `Experience with ${/^[A-Z][a-z0-9 ,/&-]*$/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s}`),
     `Willing to work ${input.workplace === "Hybrid" ? "hybrid from " : "on-site at "}${site?.name ?? "the site"}${site ? `, ${site.city}` : ""}`,
   ];
   if (input.notes?.trim()) requirements.push(input.notes.trim());
@@ -325,7 +328,7 @@ export function interviewSummary(iv: Interview, c: Candidate): string {
   const recs = cards.map((s) => s.recommendation);
   const positive = recs.filter((r) => r === "Strong hire" || r === "Hire").length;
   const first = c.name.split(" ")[0];
-  return `${first} averaged ${mean.toFixed(1)}/5 across ${cards.length} scorecard${cards.length > 1 ? "s" : ""}. Strongest on ${best.toLowerCase()}; weakest on ${worst.toLowerCase()}. ${positive}/${cards.length} interviewer${cards.length > 1 ? "s" : ""} recommend moving forward${positive === cards.length ? ", so the panel is aligned" : ", so the panel is split; review notes before deciding"}.`;
+  return `${first} averaged ${mean.toFixed(1)}/5 across ${cards.length} scorecard${cards.length > 1 ? "s" : ""}. Strongest on ${lf(best)}; weakest on ${lf(worst)}. ${positive}/${cards.length} interviewer${cards.length > 1 ? "s" : ""} recommend moving forward${positive === cards.length ? ", so the panel is aligned" : ", so the panel is split; review notes before deciding"}.`;
 }
 
 // ── Assessment ────────────────────────────────────────────────────────────
@@ -363,7 +366,7 @@ export function assessmentOutcome(job: Job, c: Candidate): { score: number; brea
     base >= 80
       ? `Recommend moving ${first} to the HR interview. Scores sit in the top quartile for this assessment.`
       : base >= 65
-        ? `${first} passed. Probe ${breakdown.slice().sort((x, y) => x.score - y.score)[0]!.label.toLowerCase()} in the interview.`
+        ? `${first} passed. Probe ${lf(breakdown.slice().sort((x, y) => x.score - y.score)[0]!.label)} in the interview.`
         : `${first} scored below the pass mark of 65. Consider rejecting or keeping in the talent pool.`;
   return { score: base, breakdown, videoAnswers, recommendation };
 }

@@ -17,7 +17,6 @@ export type AuditModule =
   | "Finance"
   | "Recruitment"
   | "Performance"
-  | "Company"
   | "Settings"
   | "Security";
 
@@ -29,7 +28,6 @@ export const AUDIT_MODULES: AuditModule[] = [
   "Finance",
   "Recruitment",
   "Performance",
-  "Company",
   "Settings",
   "Security",
 ];
@@ -516,20 +514,6 @@ function seed(): AuditEntry[] {
       },
     ],
     [
-      -2,
-      8,
-      {
-        actorId: agus.id,
-        module: "Company",
-        action: "Announcement published",
-        target: "K3 reminder: safety gear is mandatory on the Cikupa production floor",
-        summary: "Published to Factory Cikupa, 1 attachment",
-        changes: [],
-        severity: "Info",
-        result: "Success",
-      },
-    ],
-    [
       -1,
       9,
       {
@@ -545,6 +529,12 @@ function seed(): AuditEntry[] {
     ],
   ];
   for (const [d, h, entry] of fixed) out.push(stamp(entry, d, h, rng.int(0, 59)));
+  // The current session's own sign-ins, so the newest entries are always recent.
+  for (const [a, mins] of [[accounts[0], 58], [accounts[1], 290]] as const) {
+    if (!a) continue;
+    const e = stamp({ actorId: a.employeeId, module: "Authentication", action: "Signed in", target: employeeById(a.employeeId)?.email ?? "", summary: "Signed in with Google Workspace", changes: [], severity: "Info", result: "Success" }, 0, 0, 0);
+    out.push({ ...e, at: new Date(Date.now() - mins * 60_000).toISOString() });
+  }
 
   out.sort((a, b) => b.at.localeCompare(a.at));
   const now = Date.now();

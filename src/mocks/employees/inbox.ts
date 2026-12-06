@@ -1,4 +1,4 @@
-import { applyStep, registerInboxSource, type InboxItem } from "@/mocks/inbox";
+import { applyStep, registerInboxSource, type InboxItem, type InboxSource } from "@/mocks/inbox";
 import { employeeById } from "@/mocks/data/employees";
 import { fmtDate, fmtMonth } from "@/lib/format";
 import {

@@ -21,6 +21,7 @@ import { Route as AppEmployeesNewRouteImport } from './routes/_app.employees.new
 import { Route as AppEmployeesOffboardingRouteImport } from './routes/_app.employees.offboarding'
 import { Route as AppEmployeesOnboardingRouteImport } from './routes/_app.employees.onboarding'
 import { Route as AppEmployeesOrgChartRouteImport } from './routes/_app.employees.org-chart'
+import { Route as AppEmployeesReprimandsRouteImport } from './routes/_app.employees.reprimands'
 import { Route as AppEmployeesTransfersRouteImport } from './routes/_app.employees.transfers'
 import { Route as AppFinanceCashAdvanceRouteImport } from './routes/_app.finance.cash-advance'
 import { Route as AppFinanceLoansRouteImport } from './routes/_app.finance.loans'
@@ -39,6 +40,15 @@ import { Route as AppRecruitmentCandidatesRouteImport } from './routes/_app.recr
 import { Route as AppRecruitmentInterviewsRouteImport } from './routes/_app.recruitment.interviews'
 import { Route as AppRecruitmentReportsRouteImport } from './routes/_app.recruitment.reports'
 import { Route as AppRecruitmentTalentPoolRouteImport } from './routes/_app.recruitment.talent-pool'
+import { Route as AppSettingsIndexRouteImport } from './routes/_app.settings.index'
+import { Route as AppSettingsApprovalsRouteImport } from './routes/_app.settings.approvals'
+import { Route as AppSettingsAuditLogRouteImport } from './routes/_app.settings.audit-log'
+import { Route as AppSettingsIntegrationsRouteImport } from './routes/_app.settings.integrations'
+import { Route as AppSettingsLocationsRouteImport } from './routes/_app.settings.locations'
+import { Route as AppSettingsNotificationsRouteImport } from './routes/_app.settings.notifications'
+import { Route as AppSettingsOrganizationRouteImport } from './routes/_app.settings.organization'
+import { Route as AppSettingsSecurityRouteImport } from './routes/_app.settings.security'
+import { Route as AppSettingsUsersRouteImport } from './routes/_app.settings.users'
 import { Route as AppTimeAttendanceRouteImport } from './routes/_app.time.attendance'
 import { Route as AppTimeCalendarRouteImport } from './routes/_app.time.calendar'
 import { Route as AppTimeLiveAttendanceRouteImport } from './routes/_app.time.live-attendance'
@@ -108,6 +118,11 @@ const AppEmployeesOnboardingRoute = AppEmployeesOnboardingRouteImport.update({
 const AppEmployeesOrgChartRoute = AppEmployeesOrgChartRouteImport.update({
   id: '/employees/org-chart',
   path: '/employees/org-chart',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEmployeesReprimandsRoute = AppEmployeesReprimandsRouteImport.update({
+  id: '/employees/reprimands',
+  path: '/employees/reprimands',
   getParentRoute: () => AppRoute,
 } as any)
 const AppEmployeesTransfersRoute = AppEmployeesTransfersRouteImport.update({
@@ -203,6 +218,52 @@ const AppRecruitmentTalentPoolRoute =
     path: '/recruitment/talent-pool',
     getParentRoute: () => AppRoute,
   } as any)
+const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsApprovalsRoute = AppSettingsApprovalsRouteImport.update({
+  id: '/approvals',
+  path: '/approvals',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsAuditLogRoute = AppSettingsAuditLogRouteImport.update({
+  id: '/audit-log',
+  path: '/audit-log',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsIntegrationsRoute = AppSettingsIntegrationsRouteImport.update({
+  id: '/integrations',
+  path: '/integrations',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsLocationsRoute = AppSettingsLocationsRouteImport.update({
+  id: '/locations',
+  path: '/locations',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsNotificationsRoute =
+  AppSettingsNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => AppSettingsRoute,
+  } as any)
+const AppSettingsOrganizationRoute = AppSettingsOrganizationRouteImport.update({
+  id: '/organization',
+  path: '/organization',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsSecurityRoute = AppSettingsSecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsUsersRoute = AppSettingsUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 const AppTimeAttendanceRoute = AppTimeAttendanceRouteImport.update({
   id: '/time/attendance',
   path: '/time/attendance',
@@ -260,13 +321,14 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/sign-in': typeof SignInRoute
   '/inbox': typeof AppInboxRoute
-  '/settings': typeof AppSettingsRoute
+  '/settings': typeof AppSettingsRouteWithChildren
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/employees/manpower-planning': typeof AppEmployeesManpowerPlanningRoute
   '/employees/new': typeof AppEmployeesNewRoute
   '/employees/offboarding': typeof AppEmployeesOffboardingRoute
   '/employees/onboarding': typeof AppEmployeesOnboardingRoute
   '/employees/org-chart': typeof AppEmployeesOrgChartRoute
+  '/employees/reprimands': typeof AppEmployeesReprimandsRoute
   '/employees/transfers': typeof AppEmployeesTransfersRoute
   '/finance/cash-advance': typeof AppFinanceCashAdvanceRoute
   '/finance/loans': typeof AppFinanceLoansRoute
@@ -282,6 +344,14 @@ export interface FileRoutesByFullPath {
   '/recruitment/interviews': typeof AppRecruitmentInterviewsRoute
   '/recruitment/reports': typeof AppRecruitmentReportsRoute
   '/recruitment/talent-pool': typeof AppRecruitmentTalentPoolRoute
+  '/settings/approvals': typeof AppSettingsApprovalsRoute
+  '/settings/audit-log': typeof AppSettingsAuditLogRoute
+  '/settings/integrations': typeof AppSettingsIntegrationsRoute
+  '/settings/locations': typeof AppSettingsLocationsRoute
+  '/settings/notifications': typeof AppSettingsNotificationsRoute
+  '/settings/organization': typeof AppSettingsOrganizationRoute
+  '/settings/security': typeof AppSettingsSecurityRoute
+  '/settings/users': typeof AppSettingsUsersRoute
   '/time/attendance': typeof AppTimeAttendanceRoute
   '/time/calendar': typeof AppTimeCalendarRoute
   '/time/live-attendance': typeof AppTimeLiveAttendanceRoute
@@ -292,6 +362,7 @@ export interface FileRoutesByFullPath {
   '/payroll/': typeof AppPayrollIndexRoute
   '/performance/': typeof AppPerformanceIndexRoute
   '/recruitment/': typeof AppRecruitmentIndexRoute
+  '/settings/': typeof AppSettingsIndexRoute
   '/payroll/run/$runId': typeof AppPayrollRunRunIdRoute
   '/performance/reviews/$cycleId': typeof AppPerformanceReviewsCycleIdRoute
   '/recruitment/jobs/$jobId': typeof AppRecruitmentJobsJobIdRoute
@@ -300,7 +371,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/inbox': typeof AppInboxRoute
-  '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/employees/manpower-planning': typeof AppEmployeesManpowerPlanningRoute
@@ -308,6 +378,7 @@ export interface FileRoutesByTo {
   '/employees/offboarding': typeof AppEmployeesOffboardingRoute
   '/employees/onboarding': typeof AppEmployeesOnboardingRoute
   '/employees/org-chart': typeof AppEmployeesOrgChartRoute
+  '/employees/reprimands': typeof AppEmployeesReprimandsRoute
   '/employees/transfers': typeof AppEmployeesTransfersRoute
   '/finance/cash-advance': typeof AppFinanceCashAdvanceRoute
   '/finance/loans': typeof AppFinanceLoansRoute
@@ -323,6 +394,14 @@ export interface FileRoutesByTo {
   '/recruitment/interviews': typeof AppRecruitmentInterviewsRoute
   '/recruitment/reports': typeof AppRecruitmentReportsRoute
   '/recruitment/talent-pool': typeof AppRecruitmentTalentPoolRoute
+  '/settings/approvals': typeof AppSettingsApprovalsRoute
+  '/settings/audit-log': typeof AppSettingsAuditLogRoute
+  '/settings/integrations': typeof AppSettingsIntegrationsRoute
+  '/settings/locations': typeof AppSettingsLocationsRoute
+  '/settings/notifications': typeof AppSettingsNotificationsRoute
+  '/settings/organization': typeof AppSettingsOrganizationRoute
+  '/settings/security': typeof AppSettingsSecurityRoute
+  '/settings/users': typeof AppSettingsUsersRoute
   '/time/attendance': typeof AppTimeAttendanceRoute
   '/time/calendar': typeof AppTimeCalendarRoute
   '/time/live-attendance': typeof AppTimeLiveAttendanceRoute
@@ -333,6 +412,7 @@ export interface FileRoutesByTo {
   '/payroll': typeof AppPayrollIndexRoute
   '/performance': typeof AppPerformanceIndexRoute
   '/recruitment': typeof AppRecruitmentIndexRoute
+  '/settings': typeof AppSettingsIndexRoute
   '/payroll/run/$runId': typeof AppPayrollRunRunIdRoute
   '/performance/reviews/$cycleId': typeof AppPerformanceReviewsCycleIdRoute
   '/recruitment/jobs/$jobId': typeof AppRecruitmentJobsJobIdRoute
@@ -343,7 +423,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/_app/inbox': typeof AppInboxRoute
-  '/_app/settings': typeof AppSettingsRoute
+  '/_app/settings': typeof AppSettingsRouteWithChildren
   '/_app/': typeof AppIndexRoute
   '/_app/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/_app/employees/manpower-planning': typeof AppEmployeesManpowerPlanningRoute
@@ -351,6 +431,7 @@ export interface FileRoutesById {
   '/_app/employees/offboarding': typeof AppEmployeesOffboardingRoute
   '/_app/employees/onboarding': typeof AppEmployeesOnboardingRoute
   '/_app/employees/org-chart': typeof AppEmployeesOrgChartRoute
+  '/_app/employees/reprimands': typeof AppEmployeesReprimandsRoute
   '/_app/employees/transfers': typeof AppEmployeesTransfersRoute
   '/_app/finance/cash-advance': typeof AppFinanceCashAdvanceRoute
   '/_app/finance/loans': typeof AppFinanceLoansRoute
@@ -366,6 +447,14 @@ export interface FileRoutesById {
   '/_app/recruitment/interviews': typeof AppRecruitmentInterviewsRoute
   '/_app/recruitment/reports': typeof AppRecruitmentReportsRoute
   '/_app/recruitment/talent-pool': typeof AppRecruitmentTalentPoolRoute
+  '/_app/settings/approvals': typeof AppSettingsApprovalsRoute
+  '/_app/settings/audit-log': typeof AppSettingsAuditLogRoute
+  '/_app/settings/integrations': typeof AppSettingsIntegrationsRoute
+  '/_app/settings/locations': typeof AppSettingsLocationsRoute
+  '/_app/settings/notifications': typeof AppSettingsNotificationsRoute
+  '/_app/settings/organization': typeof AppSettingsOrganizationRoute
+  '/_app/settings/security': typeof AppSettingsSecurityRoute
+  '/_app/settings/users': typeof AppSettingsUsersRoute
   '/_app/time/attendance': typeof AppTimeAttendanceRoute
   '/_app/time/calendar': typeof AppTimeCalendarRoute
   '/_app/time/live-attendance': typeof AppTimeLiveAttendanceRoute
@@ -376,6 +465,7 @@ export interface FileRoutesById {
   '/_app/payroll/': typeof AppPayrollIndexRoute
   '/_app/performance/': typeof AppPerformanceIndexRoute
   '/_app/recruitment/': typeof AppRecruitmentIndexRoute
+  '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/payroll/run/$runId': typeof AppPayrollRunRunIdRoute
   '/_app/performance/reviews/$cycleId': typeof AppPerformanceReviewsCycleIdRoute
   '/_app/recruitment/jobs/$jobId': typeof AppRecruitmentJobsJobIdRoute
@@ -394,6 +484,7 @@ export interface FileRouteTypes {
     | '/employees/offboarding'
     | '/employees/onboarding'
     | '/employees/org-chart'
+    | '/employees/reprimands'
     | '/employees/transfers'
     | '/finance/cash-advance'
     | '/finance/loans'
@@ -409,6 +500,14 @@ export interface FileRouteTypes {
     | '/recruitment/interviews'
     | '/recruitment/reports'
     | '/recruitment/talent-pool'
+    | '/settings/approvals'
+    | '/settings/audit-log'
+    | '/settings/integrations'
+    | '/settings/locations'
+    | '/settings/notifications'
+    | '/settings/organization'
+    | '/settings/security'
+    | '/settings/users'
     | '/time/attendance'
     | '/time/calendar'
     | '/time/live-attendance'
@@ -419,6 +518,7 @@ export interface FileRouteTypes {
     | '/payroll/'
     | '/performance/'
     | '/recruitment/'
+    | '/settings/'
     | '/payroll/run/$runId'
     | '/performance/reviews/$cycleId'
     | '/recruitment/jobs/$jobId'
@@ -427,7 +527,6 @@ export interface FileRouteTypes {
   to:
     | '/sign-in'
     | '/inbox'
-    | '/settings'
     | '/'
     | '/employees/$employeeId'
     | '/employees/manpower-planning'
@@ -435,6 +534,7 @@ export interface FileRouteTypes {
     | '/employees/offboarding'
     | '/employees/onboarding'
     | '/employees/org-chart'
+    | '/employees/reprimands'
     | '/employees/transfers'
     | '/finance/cash-advance'
     | '/finance/loans'
@@ -450,6 +550,14 @@ export interface FileRouteTypes {
     | '/recruitment/interviews'
     | '/recruitment/reports'
     | '/recruitment/talent-pool'
+    | '/settings/approvals'
+    | '/settings/audit-log'
+    | '/settings/integrations'
+    | '/settings/locations'
+    | '/settings/notifications'
+    | '/settings/organization'
+    | '/settings/security'
+    | '/settings/users'
     | '/time/attendance'
     | '/time/calendar'
     | '/time/live-attendance'
@@ -460,6 +568,7 @@ export interface FileRouteTypes {
     | '/payroll'
     | '/performance'
     | '/recruitment'
+    | '/settings'
     | '/payroll/run/$runId'
     | '/performance/reviews/$cycleId'
     | '/recruitment/jobs/$jobId'
@@ -477,6 +586,7 @@ export interface FileRouteTypes {
     | '/_app/employees/offboarding'
     | '/_app/employees/onboarding'
     | '/_app/employees/org-chart'
+    | '/_app/employees/reprimands'
     | '/_app/employees/transfers'
     | '/_app/finance/cash-advance'
     | '/_app/finance/loans'
@@ -492,6 +602,14 @@ export interface FileRouteTypes {
     | '/_app/recruitment/interviews'
     | '/_app/recruitment/reports'
     | '/_app/recruitment/talent-pool'
+    | '/_app/settings/approvals'
+    | '/_app/settings/audit-log'
+    | '/_app/settings/integrations'
+    | '/_app/settings/locations'
+    | '/_app/settings/notifications'
+    | '/_app/settings/organization'
+    | '/_app/settings/security'
+    | '/_app/settings/users'
     | '/_app/time/attendance'
     | '/_app/time/calendar'
     | '/_app/time/live-attendance'
@@ -502,6 +620,7 @@ export interface FileRouteTypes {
     | '/_app/payroll/'
     | '/_app/performance/'
     | '/_app/recruitment/'
+    | '/_app/settings/'
     | '/_app/payroll/run/$runId'
     | '/_app/performance/reviews/$cycleId'
     | '/_app/recruitment/jobs/$jobId'
@@ -597,6 +716,13 @@ declare module '@tanstack/react-router' {
       path: '/employees/org-chart'
       fullPath: '/employees/org-chart'
       preLoaderRoute: typeof AppEmployeesOrgChartRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/employees/reprimands': {
+      id: '/_app/employees/reprimands'
+      path: '/employees/reprimands'
+      fullPath: '/employees/reprimands'
+      preLoaderRoute: typeof AppEmployeesReprimandsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/employees/transfers': {
@@ -725,6 +851,69 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRecruitmentTalentPoolRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/': {
+      id: '/_app/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AppSettingsIndexRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/approvals': {
+      id: '/_app/settings/approvals'
+      path: '/approvals'
+      fullPath: '/settings/approvals'
+      preLoaderRoute: typeof AppSettingsApprovalsRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/audit-log': {
+      id: '/_app/settings/audit-log'
+      path: '/audit-log'
+      fullPath: '/settings/audit-log'
+      preLoaderRoute: typeof AppSettingsAuditLogRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/integrations': {
+      id: '/_app/settings/integrations'
+      path: '/integrations'
+      fullPath: '/settings/integrations'
+      preLoaderRoute: typeof AppSettingsIntegrationsRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/locations': {
+      id: '/_app/settings/locations'
+      path: '/locations'
+      fullPath: '/settings/locations'
+      preLoaderRoute: typeof AppSettingsLocationsRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/notifications': {
+      id: '/_app/settings/notifications'
+      path: '/notifications'
+      fullPath: '/settings/notifications'
+      preLoaderRoute: typeof AppSettingsNotificationsRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/organization': {
+      id: '/_app/settings/organization'
+      path: '/organization'
+      fullPath: '/settings/organization'
+      preLoaderRoute: typeof AppSettingsOrganizationRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/security': {
+      id: '/_app/settings/security'
+      path: '/security'
+      fullPath: '/settings/security'
+      preLoaderRoute: typeof AppSettingsSecurityRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/users': {
+      id: '/_app/settings/users'
+      path: '/users'
+      fullPath: '/settings/users'
+      preLoaderRoute: typeof AppSettingsUsersRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/_app/time/attendance': {
       id: '/_app/time/attendance'
       path: '/time/attendance'
@@ -798,9 +987,37 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppSettingsRouteChildren {
+  AppSettingsApprovalsRoute: typeof AppSettingsApprovalsRoute
+  AppSettingsAuditLogRoute: typeof AppSettingsAuditLogRoute
+  AppSettingsIntegrationsRoute: typeof AppSettingsIntegrationsRoute
+  AppSettingsLocationsRoute: typeof AppSettingsLocationsRoute
+  AppSettingsNotificationsRoute: typeof AppSettingsNotificationsRoute
+  AppSettingsOrganizationRoute: typeof AppSettingsOrganizationRoute
+  AppSettingsSecurityRoute: typeof AppSettingsSecurityRoute
+  AppSettingsUsersRoute: typeof AppSettingsUsersRoute
+  AppSettingsIndexRoute: typeof AppSettingsIndexRoute
+}
+
+const AppSettingsRouteChildren: AppSettingsRouteChildren = {
+  AppSettingsApprovalsRoute: AppSettingsApprovalsRoute,
+  AppSettingsAuditLogRoute: AppSettingsAuditLogRoute,
+  AppSettingsIntegrationsRoute: AppSettingsIntegrationsRoute,
+  AppSettingsLocationsRoute: AppSettingsLocationsRoute,
+  AppSettingsNotificationsRoute: AppSettingsNotificationsRoute,
+  AppSettingsOrganizationRoute: AppSettingsOrganizationRoute,
+  AppSettingsSecurityRoute: AppSettingsSecurityRoute,
+  AppSettingsUsersRoute: AppSettingsUsersRoute,
+  AppSettingsIndexRoute: AppSettingsIndexRoute,
+}
+
+const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(
+  AppSettingsRouteChildren,
+)
+
 interface AppRouteChildren {
   AppInboxRoute: typeof AppInboxRoute
-  AppSettingsRoute: typeof AppSettingsRoute
+  AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
   AppEmployeesEmployeeIdRoute: typeof AppEmployeesEmployeeIdRoute
   AppEmployeesManpowerPlanningRoute: typeof AppEmployeesManpowerPlanningRoute
@@ -808,6 +1025,7 @@ interface AppRouteChildren {
   AppEmployeesOffboardingRoute: typeof AppEmployeesOffboardingRoute
   AppEmployeesOnboardingRoute: typeof AppEmployeesOnboardingRoute
   AppEmployeesOrgChartRoute: typeof AppEmployeesOrgChartRoute
+  AppEmployeesReprimandsRoute: typeof AppEmployeesReprimandsRoute
   AppEmployeesTransfersRoute: typeof AppEmployeesTransfersRoute
   AppFinanceCashAdvanceRoute: typeof AppFinanceCashAdvanceRoute
   AppFinanceLoansRoute: typeof AppFinanceLoansRoute
@@ -841,7 +1059,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppInboxRoute: AppInboxRoute,
-  AppSettingsRoute: AppSettingsRoute,
+  AppSettingsRoute: AppSettingsRouteWithChildren,
   AppIndexRoute: AppIndexRoute,
   AppEmployeesEmployeeIdRoute: AppEmployeesEmployeeIdRoute,
   AppEmployeesManpowerPlanningRoute: AppEmployeesManpowerPlanningRoute,
@@ -849,6 +1067,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppEmployeesOffboardingRoute: AppEmployeesOffboardingRoute,
   AppEmployeesOnboardingRoute: AppEmployeesOnboardingRoute,
   AppEmployeesOrgChartRoute: AppEmployeesOrgChartRoute,
+  AppEmployeesReprimandsRoute: AppEmployeesReprimandsRoute,
   AppEmployeesTransfersRoute: AppEmployeesTransfersRoute,
   AppFinanceCashAdvanceRoute: AppFinanceCashAdvanceRoute,
   AppFinanceLoansRoute: AppFinanceLoansRoute,

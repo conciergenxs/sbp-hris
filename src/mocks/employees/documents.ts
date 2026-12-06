@@ -64,6 +64,20 @@ function describe(kind: string, id: string): MockFile | null {
       ],
     };
   }
+  if (kind === "employment-certificate") {
+    const e = employeeById(id);
+    if (!e) return null;
+    return {
+      kind: "pdf",
+      title: "Employment certificate (Surat Keterangan Kerja)",
+      subtitle: `SKK/${e.employeeId}/${day(0).slice(0, 7).replace("-", "/")}`,
+      sections: [
+        { heading: "Certification", lines: [`${entityName(e.entityId)} certifies that the person below is an active employee:`, ...header(e)] },
+        { heading: "Employment", lines: [`Employed since ${fmtDate(e.joinDate)} as a ${e.status.toLowerCase()} employee (${fmtTenure(e.joinDate)}).`, "This certificate is issued at the employee's request for administrative purposes."] },
+        signature(),
+      ],
+    };
+  }
   if (kind === "appointment-letter") {
     const e = employeeById(id);
     if (!e) return null;

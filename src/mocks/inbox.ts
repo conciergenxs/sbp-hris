@@ -2,7 +2,8 @@
  * The Inbox (approval center) aggregates requests owned by each module.
  * A module exposes its requests by calling `registerInboxSource` from a
  * file named `src/mocks/<module>/inbox.ts`; every such file is loaded
- * automatically below, so modules never edit a shared list.
+ * automatically by `src/mocks/inbox-sources.ts` (kept separate from this
+ * registry so the modules' imports of it aren't circular).
  */
 
 export type InboxStatus = "pending" | "approved" | "rejected" | "cancelled";
@@ -66,15 +67,7 @@ export function registerInboxSource(source: InboxSource) {
 }
 
 export function inboxSources(): InboxSource[] {
-  ensureLoaded();
   return [...sources.values()];
-}
-
-let loaded = false;
-function ensureLoaded() {
-  if (loaded) return;
-  loaded = true;
-  import.meta.glob("./*/inbox.ts", { eager: true });
 }
 
 /**
