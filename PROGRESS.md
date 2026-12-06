@@ -39,8 +39,14 @@ This file is the hand-off point for a new session. Read it first, then read `CON
 - [x] Inbox page
 - [x] Insights dropped (out of scope)
 - [x] Cross-module tabs on the employee profile: attendance, time off, payslips, performance
-- [ ] Consistency between Time and Payroll. Payroll still derives overtime and absence itself in `src/mocks/payroll/inputs.ts` (`payrollInputsFor`). Time's `payrollInputsSync` only covers recent months, and its absent days run 5–7× payroll's figures. Align the absence rate and history, then wire payroll to Time.
-- [ ] Polish pass, full smoke test, README, production build
+- [x] Time and Payroll now use one source of truth for overtime, absence and leave (`src/mocks/time/overtime-source.ts`, `src/mocks/time/payroll-feed.ts`).
+- [x] Smoke test (44 routes, 4 roles), README, production build. Typecheck is clean; lint has 0 errors.
+
+## Next ideas
+
+- Employee mobile app (the second platform).
+- LMS (phase 4), once scope is agreed.
+- Final copy and data review with real SBP names.
 
 ## Open questions for SBP
 
