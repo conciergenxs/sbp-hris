@@ -76,7 +76,7 @@ function Page() {
         <Metric label="Offer acceptance" value={`${r.offers.rate}%`} icon={FileSignature} tone={r.offers.rate >= 80 ? "success" : "warning"} foot={`${r.offers.accepted} signed, ${r.offers.declined} declined`} className="col-span-2 lg:col-span-1" />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <Panel title="Hiring funnel" description="Candidates who reached each stage, with conversion from the stage before">
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">

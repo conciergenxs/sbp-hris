@@ -28,9 +28,9 @@ This file is the hand-off point for a new session. Read it first, then read `CON
 
 - [x] Employees (directory, profile, add wizard, org chart, transfers, onboarding, offboarding, MPP)
 - [x] Time (attendance, live attendance, schedules, overtime, time off, calendar)
-- [ ] Payroll and Finance (runs, components, THR, Tax & BPJS, reports, reimbursement, cash advance, loans)
-- [ ] Recruitment (adapted from the nxsync hiring module, plus Talenta references and JobStreet)
-- [ ] Performance (goals and KPI, 360 review cycles, calibration, 9-box, reports)
+- [x] Payroll and Finance (runs, components, THR, Tax & BPJS, reports, reimbursement, cash advance, loans)
+- [x] Recruitment (adapted from the nxsync hiring module, plus Talenta references and JobStreet)
+- [x] Performance (goals and KPI, 360 review cycles, calibration, 9-box, reports)
 - [x] Settings (Company module dropped: out of scope)
 
 ## Wave 2: cross-module
@@ -39,6 +39,7 @@ This file is the hand-off point for a new session. Read it first, then read `CON
 - [x] Inbox page
 - [x] Insights dropped (out of scope)
 - [ ] Cross-module tabs on the employee profile: attendance, time off, payslips, performance
+- [ ] Consistency between Time and Payroll. Payroll still derives overtime and absence itself in `src/mocks/payroll/inputs.ts` (`payrollInputsFor`). Time's `payrollInputsSync` only covers recent months, and its absent days run 5–7× payroll's figures. Align the absence rate and history, then wire payroll to Time.
 - [ ] Polish pass, full smoke test, README, production build
 
 ## Open questions for SBP

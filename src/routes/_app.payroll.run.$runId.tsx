@@ -123,28 +123,28 @@ function Page() {
     {
       key: "employee",
       header: "Employee",
-      cell: (p) => <EmployeeCell employeeId={p.employeeId} sub={`${p.employeeCode}, ${departmentById(p.departmentId)?.name ?? ""}`} link={false} />,
+      cell: (p) => (
+        <div>
+          <EmployeeCell employeeId={p.employeeId} sub={`${p.employeeCode}, ${departmentById(p.departmentId)?.name ?? ""}`} link={false} />
+          {p.proration || p.adjustments.length || p.tax.pph21 < 0 ? (
+            <div className="mt-1 flex flex-wrap gap-1 pl-11">
+              {p.proration ? <span className="whitespace-nowrap rounded bg-info-soft px-1.5 py-0.5 text-[11px] font-medium text-info">{p.joiner ? "Joiner" : p.leaver ? "Leaver" : "Prorated"}</span> : null}
+              {p.adjustments.length ? <span className="whitespace-nowrap rounded bg-amber-soft px-1.5 py-0.5 text-[11px] font-medium text-warning">Adjusted</span> : null}
+              {p.tax.pph21 < 0 ? <span className="whitespace-nowrap rounded bg-success-soft px-1.5 py-0.5 text-[11px] font-medium text-success">Tax refund</span> : null}
+            </div>
+          ) : null}
+        </div>
+      ),
       sort: (p) => p.name,
       csv: (p) => `${p.employeeCode} ${p.name}`,
       className: "min-w-[14rem]",
-    },
-    {
-      key: "flags",
-      header: "",
-      cell: (p) => (
-        <div className="flex flex-wrap gap-1">
-          {p.proration ? <span className="rounded bg-info-soft px-1.5 py-0.5 text-[11px] font-medium text-info">{p.joiner ? "Joiner" : p.leaver ? "Leaver" : "Prorated"}</span> : null}
-          {p.adjustments.length ? <span className="rounded bg-amber-soft px-1.5 py-0.5 text-[11px] font-medium text-warning">Adjusted</span> : null}
-          {p.tax.pph21 < 0 ? <span className="rounded bg-success-soft px-1.5 py-0.5 text-[11px] font-medium text-success">Tax refund</span> : null}
-        </div>
-      ),
-      hideOnMobile: true,
     },
     { key: "basic", header: "Basic", align: "right", className: "whitespace-nowrap", cell: (p) => idr(sumCode(p, ["BASIC"])), sort: (p) => sumCode(p, ["BASIC"]), hideOnMobile: true },
     {
       key: "allow",
       header: "Allowances",
       align: "right",
+      className: "whitespace-nowrap",
       cell: (p) => idr(p.totals.earnings - sumCode(p, ["BASIC", "OT", "PPH21_REFUND"])),
       sort: (p) => p.totals.earnings - sumCode(p, ["BASIC", "OT", "PPH21_REFUND"]),
       hideOnMobile: true,

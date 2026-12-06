@@ -22,7 +22,7 @@ import {
   type ThrLine,
   type ThrRunSummary,
 } from "@/lib/api/payroll";
-import { ApprovalChain, Field, MoneyInput, PayrollStatus, downloadText, entityName, withToast } from "@/components/payroll/common";
+import { ApprovalChain, Field, MoneyInput, PayrollStatus, downloadText, entityCode, entityName, withToast } from "@/components/payroll/common";
 import { ConfirmDialog, DecisionDialog } from "@/components/payroll/decision-dialog";
 import { employeeById } from "@/mocks/data/employees";
 import { positionById } from "@/mocks/data/company";
@@ -51,12 +51,14 @@ function Page() {
       cell: (r) => (
         <div className="whitespace-nowrap">
           <p className="font-medium text-foreground">{r.name}</p>
-          <p className="text-xs text-muted-foreground">Holiday {fmtDate(r.holiday)}</p>
+          <p className="text-xs text-muted-foreground">
+            <span className="md:hidden">{entityCode(r.entityId)}, </span>Holiday {fmtDate(r.holiday)}
+          </p>
         </div>
       ),
       sort: (r) => r.holiday,
     },
-    { key: "co", header: "Company", cell: (r) => <span className="whitespace-nowrap">{entityName(r.entityId)}</span>, sort: (r) => r.entityId },
+    { key: "co", header: "Company", cell: (r) => <span className="whitespace-nowrap">{entityName(r.entityId)}</span>, sort: (r) => r.entityId, csv: (r) => entityName(r.entityId), hideOnMobile: true },
     { key: "pay", header: "Payment date", cell: (r) => <span className="whitespace-nowrap">{fmtDate(r.paymentDate)}</span>, sort: (r) => r.paymentDate, hideOnMobile: true },
     { key: "hc", header: "Employees", align: "right", cell: (r) => (r.status === "Draft" ? "-" : num(r.totals.headcount)), sort: (r) => r.totals.headcount },
     { key: "total", header: "Total THR", align: "right", className: "whitespace-nowrap", cell: (r) => (r.status === "Draft" ? <span className="text-muted-foreground">Not calculated</span> : idr(r.totals.total)), sort: (r) => r.totals.total },

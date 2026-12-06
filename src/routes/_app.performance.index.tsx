@@ -169,6 +169,27 @@ function OverviewPage() {
                       Send reminders <ArrowRight className="h-3 w-3" />
                     </Link>
                   </div>
+                  <dl className="grid grid-cols-2 gap-3 pt-2">
+                    {[
+                      { l: "Employees in review", v: num(o.activeCycle.participants) },
+                      {
+                        l: "Reviews still open",
+                        v: num(o.activeCycle.reviewsTotal - o.activeCycle.reviewsSubmitted),
+                      },
+                      { l: "Reviews close", v: fmtDate(o.activeCycle.reviewEnd) },
+                      {
+                        l: "Next milestone",
+                        v: o.activeCycle.nextMilestone ? o.activeCycle.nextMilestone.label : "None",
+                      },
+                    ].map((x) => (
+                      <div key={x.l} className="rounded-lg bg-muted/60 px-3 py-2.5">
+                        <dt className="text-xs text-muted-foreground">{x.l}</dt>
+                        <dd className="mt-0.5 truncate text-sm font-semibold" title={x.v}>
+                          {x.v}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
                 </div>
               ) : (
                 <EmptyState icon={ClipboardCheck} title="No review cycle is open" />
@@ -342,28 +363,30 @@ function OverviewPage() {
             >
               {o.needsPip.length ? (
                 <ul className="max-h-[22rem] divide-y overflow-y-auto">
-                  {o.needsPip.map((p) => (
-                    <li key={p.employeeId} className="flex items-center gap-3 py-2">
-                      <div className="min-w-0 flex-1">
-                        <EmployeeCell employeeId={p.employeeId} size={28} />
-                        <div className="mt-1 flex items-center gap-2 pl-[38px]">
-                          <ScoreValue score={p.score} className="text-xs" />
-                          <BandBadge band={p.band} short />
+                  {[...o.needsPip]
+                    .sort((a, b) => Number(a.hasPip) - Number(b.hasPip) || a.score - b.score)
+                    .map((p) => (
+                      <li key={p.employeeId} className="flex items-center gap-3 py-2">
+                        <div className="min-w-0 flex-1">
+                          <EmployeeCell employeeId={p.employeeId} size={28} />
+                          <div className="mt-1 flex items-center gap-2 pl-[38px]">
+                            <ScoreValue score={p.score} className="text-xs" />
+                            <BandBadge band={p.band} short />
+                          </div>
                         </div>
-                      </div>
-                      {p.hasPip ? (
-                        <Button size="sm" variant="ghost" asChild>
-                          <Link to="/performance/talent" search={{ tab: "idp" }}>
-                            View plan
-                          </Link>
-                        </Button>
-                      ) : (
-                        <Button size="sm" variant="outline" onClick={() => setPip(p.employeeId)}>
-                          Start PIP
-                        </Button>
-                      )}
-                    </li>
-                  ))}
+                        {p.hasPip ? (
+                          <Button size="sm" variant="ghost" asChild>
+                            <Link to="/performance/talent" search={{ tab: "idp" }}>
+                              View plan
+                            </Link>
+                          </Button>
+                        ) : (
+                          <Button size="sm" variant="outline" onClick={() => setPip(p.employeeId)}>
+                            Start PIP
+                          </Button>
+                        )}
+                      </li>
+                    ))}
                 </ul>
               ) : (
                 <EmptyState title="No one below expectations" />

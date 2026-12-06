@@ -113,7 +113,7 @@ export function PipelineBoard({ job, candidates, onOpen }: { job: Job; candidate
   const doMove = async (ids: string[], stage: Stage) => {
     try {
       const n = await move.run(ids, stage, session.employee.id);
-      toast.success(n > 1 ? `${n} candidates moved to ${STAGE_LABEL[stage]}` : `Moved to ${STAGE_LABEL[stage]}`);
+      toast.success(n > 1 ? `${n} candidates moved to ${STAGE_LABEL[stage]}` : `${candidates.find((c) => c.id === ids[0])?.name ?? "Candidate"} moved to ${STAGE_LABEL[stage]}`);
       setSelected(new Set());
       setBulkTarget("");
     } catch (e) {

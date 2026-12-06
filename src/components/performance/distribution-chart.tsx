@@ -24,7 +24,7 @@ interface Dist {
 function BandTick({ x, y, payload }: { x?: number; y?: number; payload?: { value: string } }) {
   const words = (payload?.value ?? "").split(" ");
   return (
-    <text x={x} y={(y ?? 0) + 4} textAnchor="middle" fill={CHART.axis} fontSize={11}>
+    <text x={x} y={(y ?? 0) + 4} textAnchor="middle" fill={CHART.axis} fontSize={10}>
       {words.map((w, i) => (
         <tspan key={i} x={x} dy={i === 0 ? 8 : 13}>
           {w}
@@ -109,7 +109,7 @@ export function DistributionTable({
           <th className="py-2 font-medium">Rating</th>
           <th className="py-2 text-right font-medium">People</th>
           <th className="py-2 text-right font-medium">Share</th>
-          <th className="py-2 text-right font-medium">Target</th>
+          <th className="hidden py-2 text-right font-medium sm:table-cell">Target</th>
           <th className="py-2 text-right font-medium">Gap</th>
         </tr>
       </thead>
@@ -127,13 +127,15 @@ export function DistributionTable({
                     {b.label}
                   </span>
                 </td>
-                <td className="py-1.5 text-right tabular">{d.calibrated}</td>
-                <td className="py-1.5 text-right font-medium tabular">
+                <td className="py-1.5 pl-2 text-right tabular">{d.calibrated}</td>
+                <td className="whitespace-nowrap py-1.5 pl-2 text-right font-medium tabular">
                   {d.calibratedPct.toFixed(1)}%
                 </td>
-                <td className="py-1.5 text-right tabular text-muted-foreground">{d.targetPct}%</td>
+                <td className="hidden py-1.5 text-right tabular text-muted-foreground sm:table-cell">
+                  {d.targetPct}%
+                </td>
                 <td
-                  className={`py-1.5 text-right tabular ${Math.abs(gap) > 5 ? "font-medium text-warning" : "text-muted-foreground"}`}
+                  className={`whitespace-nowrap py-1.5 pl-2 text-right tabular ${Math.abs(gap) > 5 ? "font-medium text-warning" : "text-muted-foreground"}`}
                 >
                   {gap > 0 ? "+" : ""}
                   {gap.toFixed(1)} pts

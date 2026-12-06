@@ -84,7 +84,7 @@ function Monthly() {
       cell: (r) => (
         <div className="whitespace-nowrap">
           <p className="font-medium text-foreground">{entityCode(r.entityId)}</p>
-          <p className="hidden text-xs text-muted-foreground xl:block">{entityName(r.entityId)}</p>
+          <p className="hidden text-xs text-muted-foreground 2xl:block">{entityName(r.entityId)}</p>
         </div>
       ),
       sort: (r) => entityCode(r.entityId),
@@ -131,8 +131,8 @@ function Monthly() {
             </Button>
           ) : null}
           {r.state === "Due" || r.state === "Overdue" ? (
-            <Button variant="outline" size="sm" onClick={() => setPaying(r)}>
-              Record payment
+            <Button variant="outline" size="sm" onClick={() => setPaying(r)} title="Record payment">
+              Record
             </Button>
           ) : null}
         </div>

@@ -440,10 +440,10 @@ function Heatmap({ report }: { report: ReportData }) {
       flush
     >
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[56rem] table-fixed text-sm">
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
-              <th className="px-4 py-2.5 font-medium">
+              <th className="w-56 px-4 py-2.5 font-medium">
                 <button
                   type="button"
                   className={cn("hover:text-foreground", sortBy === "n" && "text-foreground")}
@@ -615,7 +615,7 @@ function Distribution({ report }: { report: ReportData }) {
                 <YAxis
                   type="category"
                   dataKey="name"
-                  width={120}
+                  width={170}
                   {...axisProps}
                   tick={{ fill: CHART.axis, fontSize: 11 }}
                 />
@@ -696,7 +696,7 @@ function GoalResults({ goals, loading }: { goals: GoalRow[] | undefined; loading
         <Link
           to="/performance/goals"
           search={{ goal: g.id }}
-          className="block max-w-[20rem] truncate font-medium hover:text-primary"
+          className="block max-w-[15rem] truncate font-medium hover:text-primary"
           onClick={(e) => e.stopPropagation()}
         >
           {g.name}
@@ -711,6 +711,7 @@ function GoalResults({ goals, loading }: { goals: GoalRow[] | undefined; loading
       cell: (g) => (
         <span className="whitespace-nowrap text-sm">
           {departmentById(g.departmentId ?? "")?.name}
+          <span className="ml-1 text-xs text-muted-foreground">{entityById(g.entityId)?.code}</span>
         </span>
       ),
       sort: (g) => departmentById(g.departmentId ?? "")?.name,
@@ -720,12 +721,10 @@ function GoalResults({ goals, loading }: { goals: GoalRow[] | undefined; loading
     {
       key: "company",
       header: "Company",
-      cell: (g) => (
-        <span className="text-xs text-muted-foreground">{entityById(g.entityId)?.code}</span>
-      ),
-      sort: (g) => entityById(g.entityId)?.code,
+      cell: () => null,
       csv: (g) => entityById(g.entityId)?.legalName,
-      hideOnMobile: true,
+      className: "hidden",
+      headClassName: "hidden",
     },
     {
       key: "weight",
@@ -806,7 +805,7 @@ function GoalResults({ goals, loading }: { goals: GoalRow[] | undefined; loading
                 <YAxis
                   type="category"
                   dataKey="name"
-                  width={by === "company" ? 130 : 160}
+                  width={170}
                   {...axisProps}
                   tick={{ fill: CHART.axis, fontSize: 11 }}
                 />

@@ -315,7 +315,7 @@ function NineBoxView({
               </span>
             </div>
             <div className="min-w-0 flex-1">
-              <div className="grid grid-cols-[auto_1fr_1fr_1fr] gap-2">
+              <div className="grid grid-cols-[auto_repeat(3,minmax(0,1fr))] gap-1.5 sm:gap-2">
                 {rows.map((r, i) => (
                   <RowCells
                     key={i}
@@ -419,12 +419,12 @@ function NineBoxView({
               return (
                 <li
                   key={i}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2.5 text-sm"
+                  className="flex flex-col gap-1.5 px-5 py-2.5 text-sm lg:flex-row lg:items-center lg:gap-4"
                 >
-                  <div className="w-56 min-w-0">
+                  <div className="min-w-0 lg:w-56 lg:shrink-0">
                     <EmployeeCell employeeId={m.employeeId} size={28} />
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1.5">
                     <span className="text-muted-foreground">
                       {boxById(m.fromBoxId)?.name ?? "Calculated"}
                     </span>
@@ -435,7 +435,7 @@ function NineBoxView({
                       {boxById(m.toBoxId)?.name}
                     </span>
                   </div>
-                  <p className="min-w-0 flex-1 text-muted-foreground">{m.reason}</p>
+                  <p className="min-w-0 text-muted-foreground lg:flex-1">{m.reason}</p>
                   <span className="text-xs text-muted-foreground">
                     {by?.fullName}, {fmtRelative(m.at)}
                   </span>
@@ -469,7 +469,7 @@ function RowCells({
 }) {
   return (
     <>
-      <div className="flex w-16 items-center justify-end pr-1 text-right text-xs text-muted-foreground">
+      <div className="flex w-12 items-center sm:w-16 justify-end pr-1 text-right text-xs text-muted-foreground">
         {label}
       </div>
       {boxes.map((b) => {
@@ -481,13 +481,18 @@ function RowCells({
             type="button"
             onClick={() => onSelect(b.id)}
             className={cn(
-              "flex min-h-[7.5rem] flex-col rounded-lg border p-3 text-left transition-all hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "flex min-h-[6.5rem] min-w-0 flex-col rounded-lg border p-2 text-left sm:min-h-[7.5rem] sm:p-3 transition-all hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               BOX_STYLE[b.tone],
               active && "ring-2 ring-primary ring-offset-1",
             )}
           >
-            <div className="flex items-start justify-between gap-2">
-              <span className={cn("text-sm font-semibold leading-tight", BOX_TEXT[b.tone])}>
+            <div className="flex flex-col-reverse items-start gap-1 sm:flex-row sm:justify-between sm:gap-2">
+              <span
+                className={cn(
+                  "min-w-0 break-words text-xs font-semibold leading-tight sm:text-sm",
+                  BOX_TEXT[b.tone],
+                )}
+              >
                 {b.name}
               </span>
               <span className="text-lg font-bold leading-none tabular text-foreground">
@@ -497,7 +502,7 @@ function RowCells({
             <span className="mt-0.5 text-xs text-muted-foreground tabular">
               {total ? ((ppl.length / total) * 100).toFixed(1) : "0.0"}%
             </span>
-            <div className="mt-auto flex items-center pt-2">
+            <div className="mt-auto hidden items-center pt-2 sm:flex">
               {ppl.slice(0, 4).map((p) => {
                 const e = employeeById(p.employeeId)!;
                 return (

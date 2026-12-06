@@ -158,7 +158,7 @@ function Page() {
                   <LineChart data={trend} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
                     <CartesianGrid vertical={false} stroke={CHART.grid} />
                     <XAxis dataKey="label" {...axisProps} interval="preserveStartEnd" minTickGap={8} />
-                    <YAxis {...axisProps} width={56} domain={["auto", "auto"]} tickFormatter={(v: number) => idrShort(v).replace("Rp", "").trim()} />
+                    <YAxis {...axisProps} width={56} domain={["auto", "auto"]} tickFormatter={(v: number) => `${(v / 1e6).toFixed(2)}M`} />
                     <Tooltip contentStyle={TOOLTIP} formatter={(v) => [idr(Number(v)), "Cost per employee"]} />
                     <Line dataKey="perHead" stroke={CHART.magenta} strokeWidth={2} dot={{ r: 3, fill: CHART.magenta }} activeDot={{ r: 5 }} />
                   </LineChart>

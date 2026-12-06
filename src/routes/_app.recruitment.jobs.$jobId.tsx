@@ -105,7 +105,7 @@ function Page() {
         description={
           <span>
             {companyCode(job.entityId)} {siteLabel(job.branchId)}, {departmentById(job.departmentId)?.name}. Hiring manager {employeeById(job.hiringManagerId)?.fullName}.
-            {job.openedAt ? ` Open ${job.daysOpen} days.` : ""}
+            {job.openedAt ? (job.daysOpen ? ` Open ${job.daysOpen} day${job.daysOpen === 1 ? "" : "s"}.` : " Opened today.") : ""}
           </span>
         }
         actions={
@@ -115,7 +115,7 @@ function Page() {
                 {sync.pending ? <Loader2 className="animate-spin" /> : <RefreshCw />} Sync applicants from JobStreet
               </Button>
             ) : null}
-            {canManage && job.status !== "closed" ? (
+            {canManage && (job.status === "open" || job.status === "on-hold") ? (
               <Button onClick={() => setAddOpen(true)}>
                 <UserPlus /> Add candidate
               </Button>
@@ -289,7 +289,7 @@ function Page() {
                     : "Add a candidate manually or share the career page link."
               }
               action={
-                canManage && job.status !== "closed" ? (
+                canManage && (job.status === "open" || job.status === "on-hold") ? (
                   <Button variant="outline" onClick={() => setAddOpen(true)}>
                     <UserPlus /> Add candidate
                   </Button>

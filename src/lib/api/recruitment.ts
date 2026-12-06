@@ -1103,9 +1103,17 @@ export function hiringTeamOptions(entityId: string) {
   return mockRequest(() => {
     return allEmployees
       .filter((e) => e.active && (e.entityId === entityId || e.departmentId === "dep-hc") && ["lv-2", "lv-3", "lv-4", "lv-5", "lv-6"].includes(e.levelId))
-      .map((e) => ({ id: e.id, name: e.fullName, positionId: e.positionId }))
+      .map((e) => ({ id: e.id, name: e.fullName, positionId: e.positionId, departmentId: e.departmentId, levelId: e.levelId, branchId: e.branchId }))
       .sort((a, b) => a.name.localeCompare(b.name));
   });
+}
+
+/** The usual hiring manager for a position: a manager in the same department, preferring the same site. */
+export function suggestHiringManager(team: { id: string; departmentId: string; levelId: string; branchId: string }[], departmentId: string, branchId: string) {
+  const pref = ["lv-3", "lv-4", "lv-2", "lv-5", "lv-6"];
+  const inDept = team.filter((t) => t.departmentId === departmentId);
+  const rank = (t: (typeof team)[number]) => pref.indexOf(t.levelId) * 2 + (t.branchId === branchId ? 0 : 1);
+  return inDept.sort((a, b) => rank(a) - rank(b))[0]?.id ?? "";
 }
 
 export const RECRUITMENT_PEOPLE = { recruiterId: KEY.recruiter.id, hcManagerId: KEY.hc.id };

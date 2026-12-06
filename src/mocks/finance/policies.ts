@@ -112,19 +112,19 @@ export function policyLimit(p: ReimbursementPolicy, levelId: string): number | n
   return p.limits[levelId] ?? null;
 }
 
-export const CASH_ADVANCE_CATEGORIES = ["Business trip", "Trade show", "Sample purchase", "Customer visit", "Operational"] as const;
+export const CASH_ADVANCE_CATEGORIES = ["Business trip", "Trade show", "Material sourcing", "Customer visit", "Operational"] as const;
 export type CashAdvanceCategory = (typeof CASH_ADVANCE_CATEGORIES)[number];
 
 /** Days after the date of use by which the settlement is due. */
 export const SETTLEMENT_DUE_DAYS: Record<CashAdvanceCategory, number> = {
   "Business trip": 7,
   "Trade show": 14,
-  "Sample purchase": 5,
+  "Material sourcing": 5,
   "Customer visit": 7,
   Operational: 5,
 };
 
-export const EXPENSE_LINE_TYPES = ["Transport", "Accommodation", "Meals", "Samples and materials", "Booth and exhibition", "Entertainment", "Other"] as const;
+export const EXPENSE_LINE_TYPES = ["Transport", "Accommodation", "Meals", "Materials and supplies", "Booth and exhibition", "Entertainment", "Other"] as const;
 
 export interface LoanPolicy {
   id: string;

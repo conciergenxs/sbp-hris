@@ -162,11 +162,13 @@ function Detail({ d }: { d: CandidateDetail }) {
         if (!hrIv) return { label: "Schedule HR interview", icon: <CalendarPlus />, onClick: () => setDialog("schedule-hr") };
         if (hrIv.status === "completed") return { label: "Schedule user interview", icon: <CalendarPlus />, onClick: () => setDialog("schedule-user") };
         if (hrIv.status === "awaiting-booking") return { label: "Waiting for a slot", icon: <Loader2 className="animate-spin" />, disabled: true };
+        if (hrIv.startsAt && new Date(hrIv.startsAt).getTime() > Date.now()) return { label: `Interview ${fmtSlot(hrIv.startsAt)}`, icon: <CalendarClock />, onClick: () => setTab("interviews") };
         return { label: "Submit scorecard", icon: <ClipboardCheck />, onClick: () => setTab("interviews") };
       case "interview-user":
         if (!userIv) return { label: "Schedule user interview", icon: <CalendarPlus />, onClick: () => setDialog("schedule-user") };
         if (userIv.status === "completed") return { label: "Create offer", icon: <FileText />, onClick: () => setDialog("offer") };
         if (userIv.status === "awaiting-booking") return { label: "Waiting for a slot", icon: <Loader2 className="animate-spin" />, disabled: true };
+        if (userIv.startsAt && new Date(userIv.startsAt).getTime() > Date.now()) return { label: `Interview ${fmtSlot(userIv.startsAt)}`, icon: <CalendarClock />, onClick: () => setTab("interviews") };
         return { label: "Submit scorecard", icon: <ClipboardCheck />, onClick: () => setTab("interviews") };
       case "offer": {
         const o = c.offer;

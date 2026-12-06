@@ -309,7 +309,13 @@ function CyclePage() {
           foot={`${num(s.submitted)} of ${num(s.reviewsTotal)}, ${num(s.drafts)} in draft`}
         />
         <Metric
-          label={c.status === "Published" ? "Acknowledged" : "Review window"}
+          label={
+            c.status === "Published"
+              ? "Acknowledged"
+              : c.rolling
+                ? "Review window"
+                : "Reviews close"
+          }
           value={
             c.status === "Published"
               ? `${num(d.rows.filter((r) => r.acknowledgement?.status === "Acknowledged").length)} of ${num(d.rows.length)}`
@@ -322,7 +328,9 @@ function CyclePage() {
               ? `Published ${fmtDate(c.publishedAt)}`
               : c.rolling
                 ? "Due 7 days before probation ends"
-                : `Opened ${fmtDate(c.reviewStart)}`
+                : c.status === "Scheduled" || c.status === "Draft"
+                  ? `Opens ${fmtDate(c.reviewStart)}`
+                  : `Opened ${fmtDate(c.reviewStart)}`
           }
         />
         <Metric

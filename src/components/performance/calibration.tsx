@@ -1,21 +1,8 @@
 import { useMemo, useState } from "react";
 import { Lock, Scale } from "lucide-react";
-import {
-  Bar,
-  CartesianGrid,
-  Cell,
-  ComposedChart,
-  Legend,
-  Line,
-  ResponsiveContainer,
-  Tooltip as RTooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { toast } from "sonner";
 import { useMutation } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
-import { CHART, axisProps } from "@/lib/chart-colors";
 import { cn } from "@/lib/utils";
 import { departmentById, entityById } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
@@ -49,6 +36,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { BandBadge, ScoreValue } from "@/components/performance/common";
+import { DistributionChart } from "@/components/performance/distribution-chart";
 
 export function CalibrationPanel({
   detail,
@@ -65,13 +53,6 @@ export function CalibrationPanel({
   const m = useMutation(calibrate);
 
   const scored = detail.rows.filter((r) => r.band !== null);
-  const chartData = [...detail.distribution].reverse().map((d) => ({
-    name: bandByKey(d.band).short,
-    band: d.band,
-    "Before calibration": d.actualPct,
-    "After calibration": d.calibratedPct,
-    Target: d.targetPct,
-  }));
   const adjusted = scored.filter((r) => r.calibration).length;
 
   const deviation = useMemo(
@@ -225,41 +206,7 @@ export function CalibrationPanel({
           title="Rating distribution vs target"
           description={`${scored.length} employees with a final score. Bars show share of people per band; the line is the target bell curve.`}
         >
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
-                <CartesianGrid stroke={CHART.grid} vertical={false} />
-                <XAxis
-                  dataKey="name"
-                  {...axisProps}
-                  interval={0}
-                  tick={{ fill: CHART.axis, fontSize: 11 }}
-                />
-                <YAxis {...axisProps} unit="%" />
-                <RTooltip formatter={(v) => `${Number(v).toFixed(1)}%`} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar
-                  dataKey="Before calibration"
-                  fill={CHART.slate}
-                  fillOpacity={0.35}
-                  radius={[3, 3, 0, 0]}
-                />
-                <Bar dataKey="After calibration" radius={[3, 3, 0, 0]}>
-                  {chartData.map((d) => (
-                    <Cell key={d.band} fill={bandByKey(d.band as BandKey).color} />
-                  ))}
-                </Bar>
-                <Line
-                  type="monotone"
-                  dataKey="Target"
-                  stroke={CHART.magenta}
-                  strokeWidth={2}
-                  strokeDasharray="5 4"
-                  dot={{ r: 3 }}
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
+          <DistributionChart distribution={detail.distribution} showCalculated height={288} />
         </Panel>
         <Panel title="Against target" description="Headcount per band after calibration.">
           <ul className="space-y-3">

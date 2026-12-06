@@ -24,7 +24,7 @@ export function JobAdTab({ job }: { job: JobRow }) {
   const js = job.jobstreet;
   const fromJs = js ? js.daily.reduce((a, b) => a + b, 0) : 0;
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+    <div className="grid gap-4 lg:grid-cols-[1fr_340px] [&>*]:min-w-0">
       <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <Segmented
@@ -251,7 +251,7 @@ export function JobSettingsTab({ job, readOnly }: { job: JobRow; readOnly?: bool
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
       <Panel title="Opening">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -338,7 +338,7 @@ export function JobSettingsTab({ job, readOnly }: { job: JobRow; readOnly?: bool
         </div>
       </Panel>
       <Panel title="Job description" className="lg:col-span-2" actions={job.aiDraft ? <AiLabel>AI draft, review before publishing</AiLabel> : null}>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
           <div className="lg:col-span-2">
             <Label className="mb-1.5 block">Summary</Label>
             <Textarea rows={3} value={f.summary} disabled={readOnly} onChange={(e) => set("summary", e.target.value)} />

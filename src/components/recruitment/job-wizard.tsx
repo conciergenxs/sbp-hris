@@ -17,6 +17,7 @@ import { branches, departmentById, jobPositions, levelById } from "@/mocks/data/
 import {
   createJob,
   defaultsForPosition,
+  suggestHiringManager,
   generateJobContent,
   getJobStreetAccount,
   hiringTeamOptions,
@@ -164,6 +165,7 @@ export function CreateJobDialog({ open, onOpenChange }: { open: boolean; onOpenC
       ...x,
       positionId: id,
       title: p.name,
+      hiringManagerId: x.hiringManagerId || suggestHiringManager(team ?? [], p.departmentId, x.branchId),
       education: d.education,
       minExperience: d.minExperience,
       skills: d.skills,
