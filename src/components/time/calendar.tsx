@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarPlus, ChevronLeft, ChevronRight, Loader2, MapPin, Plus, Trash2, Users } from "lucide-react";
+import {
+  CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  MapPin,
+  Plus,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Panel, LoadingBlock } from "@/components/app/page";
 import { PersonAvatar } from "@/components/app/person";
@@ -8,9 +17,31 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { DateField, FilterSelect, useErrorToast } from "@/components/time/shared";
 import { PolicyLabel } from "@/components/time/time-off/views";
 import { RequestTimeOffDialog } from "@/components/time/time-off/dialogs";
@@ -18,7 +49,13 @@ import { cn } from "@/lib/utils";
 import { fmtDate, fmtDayMonth, plural } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
-import { createEvent, deleteEvent, listCalendar, type CalendarEvent, type CalendarOff } from "@/lib/api/time";
+import {
+  createEvent,
+  deleteEvent,
+  listCalendar,
+  type CalendarEvent,
+  type CalendarOff,
+} from "@/lib/api/time";
 import { branches, branchById } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
 import { addDays, day, monthEnd, monthKey, parseYmd, ymd } from "@/mocks/dates";
@@ -29,7 +66,11 @@ type Layer = Kind | "off";
 const KIND: Record<Kind, { label: string; pill: string; dot: string }> = {
   national: { label: "Public holiday", pill: "bg-danger-soft text-danger", dot: "bg-danger" },
   collective: { label: "Collective leave", pill: "bg-amber-soft text-amber", dot: "bg-amber" },
-  "company-holiday": { label: "Company holiday", pill: "bg-magenta-soft text-magenta", dot: "bg-magenta" },
+  "company-holiday": {
+    label: "Company holiday",
+    pill: "bg-magenta-soft text-magenta",
+    dot: "bg-magenta",
+  },
   event: { label: "Company event", pill: "bg-info-soft text-info", dot: "bg-info" },
 };
 
@@ -69,7 +110,17 @@ function sitesLabel(ids: string[] | null) {
   return ids.map((id) => branchById(id)?.name ?? id).join(", ");
 }
 
-export function CalendarPage({ requestOpen, onRequestOpenChange, eventOpen, onEventOpenChange }: { requestOpen: boolean; onRequestOpenChange: (o: boolean) => void; eventOpen: boolean; onEventOpenChange: (o: boolean) => void }) {
+export function CalendarPage({
+  requestOpen,
+  onRequestOpenChange,
+  eventOpen,
+  onEventOpenChange,
+}: {
+  requestOpen: boolean;
+  onRequestOpenChange: (o: boolean) => void;
+  eventOpen: boolean;
+  onEventOpenChange: (o: boolean) => void;
+}) {
   const scope = useScope();
   const [month, setMonth] = useState(monthKey(0));
   const [selected, setSelected] = useState(day(0));
@@ -79,7 +130,10 @@ export function CalendarPage({ requestOpen, onRequestOpenChange, eventOpen, onEv
   const del = useMutation(deleteEvent);
   const onError = useErrorToast();
 
-  const sites = useMemo(() => branches.filter((b) => scope.entityIds.includes(b.entityId)), [scope]);
+  const sites = useMemo(
+    () => branches.filter((b) => scope.entityIds.includes(b.entityId)),
+    [scope],
+  );
   useEffect(() => {
     if (site !== "all" && !sites.some((s) => s.id === site)) setSite("all");
   }, [sites, site]);
@@ -110,13 +164,16 @@ export function CalendarPage({ requestOpen, onRequestOpenChange, eventOpen, onEv
 
   const off = useMemo(() => {
     if (!layers.has("off")) return [];
-    return scope.byEmployee(data?.off ?? []).filter((o) => site === "all" || employeeById(o.employeeId)?.branchId === site);
+    return scope
+      .byEmployee(data?.off ?? [])
+      .filter((o) => site === "all" || employeeById(o.employeeId)?.branchId === site);
   }, [data, layers, scope, site]);
 
   const byDay = useMemo(() => {
     const m = new Map<string, { events: CalendarEvent[]; off: CalendarOff[] }>();
     for (const d of days) m.set(d, { events: [], off: [] });
-    for (const e of events) for (const d of days) if (d >= e.date && d <= e.endDate) m.get(d)!.events.push(e);
+    for (const e of events)
+      for (const d of days) if (d >= e.date && d <= e.endDate) m.get(d)!.events.push(e);
     for (const o of off) for (const d of o.dates) m.get(d)?.off.push(o);
     return m;
   }, [days, events, off]);
@@ -127,15 +184,22 @@ export function CalendarPage({ requestOpen, onRequestOpenChange, eventOpen, onEv
     let companyEvents = 0;
     for (const e of events) {
       if (e.kind === "event" && (inMonth(e.date) || inMonth(e.endDate))) companyEvents++;
-      if (e.kind !== "event") for (const d of days) if (inMonth(d) && d >= e.date && d <= e.endDate) holidays.add(d);
+      if (e.kind !== "event")
+        for (const d of days) if (inMonth(d) && d >= e.date && d <= e.endDate) holidays.add(d);
     }
     const personDays = off.reduce((n, o) => n + o.dates.filter(inMonth).length, 0);
     return { holidays: holidays.size, companyEvents, personDays };
   }, [events, off, days, month]);
 
   const today = day(0);
-  const sel = byDay.get(selected) ?? { events: (data?.events ?? []).filter((e) => selected >= e.date && selected <= e.endDate), off: [] };
-  const monthList = useMemo(() => events.filter((e) => e.endDate >= `${month}-01` && e.date <= monthEnd(month)), [events, month]);
+  const sel = byDay.get(selected) ?? {
+    events: (data?.events ?? []).filter((e) => selected >= e.date && selected <= e.endDate),
+    off: [],
+  };
+  const monthList = useMemo(
+    () => events.filter((e) => e.endDate >= `${month}-01` && e.date <= monthEnd(month)),
+    [events, month],
+  );
 
   const go = (n: number) => {
     const next = shiftMonth(month, n);
@@ -185,7 +249,13 @@ export function CalendarPage({ requestOpen, onRequestOpenChange, eventOpen, onEv
           Today
         </Button>
         <div className="ml-auto w-full sm:w-56">
-          <FilterSelect value={site} onChange={setSite} allLabel="All sites" options={sites.map((s) => ({ value: s.id, label: s.name }))} className="w-full" />
+          <FilterSelect
+            value={site}
+            onChange={setSite}
+            allLabel="All sites"
+            options={sites.map((s) => ({ value: s.id, label: s.name }))}
+            className="w-full"
+          />
         </div>
       </div>
 
@@ -200,7 +270,9 @@ export function CalendarPage({ requestOpen, onRequestOpenChange, eventOpen, onEv
               onClick={() => toggleLayer(l.value)}
               className={cn(
                 "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                on ? "bg-card text-foreground shadow-sm" : "border-dashed bg-transparent text-muted-foreground hover:text-foreground",
+                on
+                  ? "bg-card text-foreground shadow-sm"
+                  : "border-dashed bg-transparent text-muted-foreground hover:text-foreground",
               )}
             >
               <span className={cn("h-2 w-2 rounded-full", on ? l.dot : "bg-muted-foreground/40")} />
@@ -209,7 +281,9 @@ export function CalendarPage({ requestOpen, onRequestOpenChange, eventOpen, onEv
           );
         })}
         <span className="ml-auto hidden text-xs text-muted-foreground md:inline">
-          {plural(monthStats.holidays, "day")} off for holidays, {plural(monthStats.companyEvents, "company event")}, {plural(monthStats.personDays, "person-day")} of time off
+          {plural(monthStats.holidays, "day")} off for holidays,{" "}
+          {plural(monthStats.companyEvents, "company event")},{" "}
+          {plural(monthStats.personDays, "person-day")} of time off
         </span>
       </div>
 
@@ -217,7 +291,13 @@ export function CalendarPage({ requestOpen, onRequestOpenChange, eventOpen, onEv
         <Panel flush className="overflow-hidden">
           <div className="grid grid-cols-7 border-b bg-muted/40 text-xs font-medium text-muted-foreground">
             {WEEKDAYS.map((w, i) => (
-              <div key={w} className={cn("px-1 py-2 text-center sm:px-2 sm:text-left", i >= 5 && "text-muted-foreground/70")}>
+              <div
+                key={w}
+                className={cn(
+                  "px-1 py-2 text-center sm:px-2 sm:text-left",
+                  i >= 5 && "text-muted-foreground/70",
+                )}
+              >
                 {w}
               </div>
             ))}
@@ -263,15 +343,28 @@ export function CalendarPage({ requestOpen, onRequestOpenChange, eventOpen, onEv
                     </span>
                     <div className="hidden min-w-0 flex-col gap-0.5 sm:flex">
                       {visibleEvents.map((e) => (
-                        <span key={e.id} className={cn("truncate rounded px-1.5 py-0.5 text-[11px] font-medium leading-tight", KIND[e.kind].pill, !inMonth && "opacity-60")} title={e.name}>
+                        <span
+                          key={e.id}
+                          className={cn(
+                            "truncate rounded px-1.5 py-0.5 text-[11px] font-medium leading-tight",
+                            KIND[e.kind].pill,
+                            !inMonth && "opacity-60",
+                          )}
+                          title={e.name}
+                        >
                           {e.name}
                         </span>
                       ))}
-                      {more > 0 ? <span className="px-1 text-[11px] text-muted-foreground">{more} more</span> : null}
+                      {more > 0 ? (
+                        <span className="px-1 text-[11px] text-muted-foreground">{more} more</span>
+                      ) : null}
                     </div>
                     <div className="flex flex-wrap gap-0.5 sm:hidden">
                       {cell.events.slice(0, 3).map((e) => (
-                        <span key={e.id} className={cn("h-1.5 w-1.5 rounded-full", KIND[e.kind].dot)} />
+                        <span
+                          key={e.id}
+                          className={cn("h-1.5 w-1.5 rounded-full", KIND[e.kind].dot)}
+                        />
                       ))}
                     </div>
                     {cell.off.length > 0 ? (
@@ -296,7 +389,13 @@ export function CalendarPage({ requestOpen, onRequestOpenChange, eventOpen, onEv
         <div className="space-y-4">
           <Panel
             title={`${LONG_DAYS[parseYmd(selected).getDay()]}, ${fmtDate(selected)}`}
-            description={sel.events.some((e) => e.kind !== "event") ? "Holiday" : selected === today ? "Today" : undefined}
+            description={
+              sel.events.some((e) => e.kind !== "event")
+                ? "Holiday"
+                : selected === today
+                  ? "Today"
+                  : undefined
+            }
             actions={
               <Button size="sm" variant="outline" onClick={() => onRequestOpenChange(true)}>
                 <Plus /> Time off
@@ -304,12 +403,16 @@ export function CalendarPage({ requestOpen, onRequestOpenChange, eventOpen, onEv
             }
             bodyClassName="space-y-4"
           >
-            {sel.events.length === 0 && sel.off.length === 0 ? <p className="text-sm text-muted-foreground">Nothing on the calendar for this day.</p> : null}
+            {sel.events.length === 0 && sel.off.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nothing on the calendar for this day.</p>
+            ) : null}
             {sel.events.length > 0 ? (
               <ul className="space-y-2">
                 {sel.events.map((e) => (
                   <li key={e.id} className="flex items-start gap-3 rounded-lg border p-3">
-                    <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", KIND[e.kind].dot)} />
+                    <span
+                      className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", KIND[e.kind].dot)}
+                    />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium">{e.name}</p>
                       <p className="text-xs text-muted-foreground">
@@ -323,7 +426,13 @@ export function CalendarPage({ requestOpen, onRequestOpenChange, eventOpen, onEv
                       {e.note ? <p className="mt-1 text-xs">{e.note}</p> : null}
                     </div>
                     {e.kind !== "national" ? (
-                      <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-muted-foreground" aria-label={`Delete ${e.name}`} onClick={() => setToDelete(e)}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 shrink-0 text-muted-foreground"
+                        aria-label={`Delete ${e.name}`}
+                        onClick={() => setToDelete(e)}
+                      >
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     ) : null}
@@ -334,7 +443,8 @@ export function CalendarPage({ requestOpen, onRequestOpenChange, eventOpen, onEv
             {sel.off.length > 0 ? (
               <div>
                 <p className="mb-2 text-sm font-semibold">
-                  Off this day <span className="font-normal text-muted-foreground">({sel.off.length})</span>
+                  Off this day{" "}
+                  <span className="font-normal text-muted-foreground">({sel.off.length})</span>
                 </p>
                 <ul className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
                   {sel.off.map((o) => {
@@ -345,11 +455,15 @@ export function CalendarPage({ requestOpen, onRequestOpenChange, eventOpen, onEv
                         <PersonAvatar name={e.fullName} hue={e.avatarHue} size={28} />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm">{e.fullName}</p>
-                          <p className="truncate text-xs text-muted-foreground">{branchById(e.branchId)?.name}</p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {branchById(e.branchId)?.name}
+                          </p>
                         </div>
                         <div className="shrink-0 text-right text-xs">
                           <PolicyLabel policyId={o.policyId} />
-                          <p className="text-muted-foreground">{rangeLabel(o.startDate, o.endDate)}</p>
+                          <p className="text-muted-foreground">
+                            {rangeLabel(o.startDate, o.endDate)}
+                          </p>
                         </div>
                       </li>
                     );
@@ -369,16 +483,34 @@ export function CalendarPage({ requestOpen, onRequestOpenChange, eventOpen, onEv
             bodyClassName="p-0"
           >
             {monthList.length === 0 ? (
-              <p className="px-5 py-4 text-sm text-muted-foreground">No holidays or events this month.</p>
+              <p className="px-5 py-4 text-sm text-muted-foreground">
+                No holidays or events this month.
+              </p>
             ) : (
               <ul className="divide-y">
                 {monthList.map((e) => (
                   <li key={e.id}>
-                    <button type="button" onClick={() => setSelected(e.date < `${month}-01` ? `${month}-01` : e.date)} className="flex w-full cursor-pointer items-center gap-3 px-5 py-2.5 text-left hover:bg-accent/50">
-                      <span className="w-12 shrink-0 text-xs font-medium tabular-nums text-muted-foreground">{fmtDayMonth(e.date)}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelected(e.date < `${month}-01` ? `${month}-01` : e.date)}
+                      className="flex w-full cursor-pointer items-center gap-3 px-5 py-2.5 text-left hover:bg-accent/50"
+                    >
+                      <span className="w-12 shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
+                        {fmtDayMonth(e.date)}
+                      </span>
                       <span className={cn("h-2 w-2 shrink-0 rounded-full", KIND[e.kind].dot)} />
                       <span className="min-w-0 flex-1 truncate text-sm">{e.name}</span>
-                      {e.date !== e.endDate ? <span className="shrink-0 text-xs text-muted-foreground">{plural(Math.round((parseYmd(e.endDate).getTime() - parseYmd(e.date).getTime()) / 86400000) + 1, "day")}</span> : null}
+                      {e.date !== e.endDate ? (
+                        <span className="shrink-0 text-xs text-muted-foreground">
+                          {plural(
+                            Math.round(
+                              (parseYmd(e.endDate).getTime() - parseYmd(e.date).getTime()) /
+                                86400000,
+                            ) + 1,
+                            "day",
+                          )}
+                        </span>
+                      ) : null}
                     </button>
                   </li>
                 ))}
@@ -388,11 +520,21 @@ export function CalendarPage({ requestOpen, onRequestOpenChange, eventOpen, onEv
         </div>
       </div>
 
-      <RequestTimeOffDialog open={requestOpen} onOpenChange={onRequestOpenChange} defaultDate={selected >= today ? selected : undefined} />
-      <EventDialog open={eventOpen} onOpenChange={onEventOpenChange} defaultDate={selected} sites={sites} onCreated={(ev) => {
-        setMonth(ev.date.slice(0, 7));
-        setSelected(ev.date);
-      }} />
+      <RequestTimeOffDialog
+        open={requestOpen}
+        onOpenChange={onRequestOpenChange}
+        defaultDate={selected >= today ? selected : undefined}
+      />
+      <EventDialog
+        open={eventOpen}
+        onOpenChange={onEventOpenChange}
+        defaultDate={selected}
+        sites={sites}
+        onCreated={(ev) => {
+          setMonth(ev.date.slice(0, 7));
+          setSelected(ev.date);
+        }}
+      />
       <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -460,9 +602,20 @@ function EventDialog({
   }, [open, defaultDate]);
 
   const submit = async () => {
-    if (!allSites && picked.size === 0) return setError("Pick at least one site, or choose all sites.");
+    if (!allSites && picked.size === 0)
+      return setError("Pick at least one site, or choose all sites.");
     try {
-      const ev = await m.run({ name, kind, date: start, endDate: end < start ? start : end, branchIds: allSites ? null : [...picked], note }, session.employee.id);
+      const ev = await m.run(
+        {
+          name,
+          kind,
+          date: start,
+          endDate: end < start ? start : end,
+          branchIds: allSites ? null : [...picked],
+          note,
+        },
+        session.employee.id,
+      );
       toast.success(`${ev.name} added to the calendar`);
       onCreated(ev);
       onOpenChange(false);
@@ -476,12 +629,21 @@ function EventDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Add to the calendar</DialogTitle>
-          <DialogDescription>Company holidays are days off on the roster and aren't counted as absence. Events show on the calendar only.</DialogDescription>
+          <DialogDescription>
+            Company holidays are days off on the roster and aren't counted as absence. Events show
+            on the calendar only.
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="ev-name">Name</Label>
-            <Input id="ev-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="For example: quarterly town hall" />
+            <Input
+              id="ev-name"
+              value={name}
+              maxLength={60}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="For example: quarterly town hall"
+            />
           </div>
           <div className="space-y-1.5">
             <Label>Type</Label>
@@ -514,7 +676,8 @@ function EventDialog({
           <div className="space-y-2">
             <Label>Sites</Label>
             <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={allSites} onCheckedChange={(v) => setAllSites(v === true)} /> All sites
+              <Checkbox checked={allSites} onCheckedChange={(v) => setAllSites(v === true)} /> All
+              sites
             </label>
             {!allSites ? (
               <div className="grid max-h-40 gap-1.5 overflow-y-auto rounded-md border p-2.5 sm:grid-cols-2">
@@ -539,7 +702,13 @@ function EventDialog({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="ev-note">Note</Label>
-            <Textarea id="ev-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional, shown on the day" />
+            <Textarea
+              id="ev-note"
+              rows={2}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Optional, shown on the day"
+            />
           </div>
           {error ? <p className="text-sm text-danger">{error}</p> : null}
         </div>

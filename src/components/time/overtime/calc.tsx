@@ -22,7 +22,11 @@ export function CalcBreakdown({ calc, className }: { calc: OvertimeCalc; classNa
         <dt className="text-muted-foreground">Day type</dt>
         <dd className="text-right">
           {calc.dayType}
-          {calc.dayType !== "Workday" ? <span className="block text-xs text-muted-foreground">{calc.workWeek}-day work week{calc.shortestDay ? ", shortest day" : ""}</span> : null}
+          {calc.dayType !== "Workday" ? (
+            <span className="block text-xs text-muted-foreground">
+              {calc.workWeek}-day work week{calc.shortestDay ? ", shortest day" : ""}
+            </span>
+          ) : null}
         </dd>
       </dl>
       <table className="w-full border-t text-sm">
@@ -57,9 +61,22 @@ export function CalcBreakdown({ calc, className }: { calc: OvertimeCalc; classNa
   );
 }
 
-export function LimitBars({ dayTotal, weekTotal, applies }: { dayTotal: number; weekTotal: number; applies: boolean }) {
+export function LimitBars({
+  dayTotal,
+  weekTotal,
+  applies,
+}: {
+  dayTotal: number;
+  weekTotal: number;
+  applies: boolean;
+}) {
   if (!applies) {
-    return <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">Rest-day and public-holiday overtime doesn't count toward the 4-hour daily and 18-hour weekly limits.</p>;
+    return (
+      <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+        Rest-day and public-holiday overtime doesn't count toward the 4-hour daily and 18-hour
+        weekly limits.
+      </p>
+    );
   }
   const Bar = ({ label, used, max }: { label: string; used: number; max: number }) => (
     <div>
@@ -69,7 +86,10 @@ export function LimitBars({ dayTotal, weekTotal, applies }: { dayTotal: number; 
           {fmtDuration(used)} of {fmtDuration(max)}
         </span>
       </div>
-      <Progress value={Math.min(100, (used / max) * 100)} className={cn("h-1.5", used > max && "[&>div]:bg-danger")} />
+      <Progress
+        value={Math.min(100, (used / max) * 100)}
+        className={cn("h-1.5", used > max && "[&>div]:bg-danger")}
+      />
     </div>
   );
   return (

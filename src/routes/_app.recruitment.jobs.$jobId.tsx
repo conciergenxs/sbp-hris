@@ -1,10 +1,29 @@
 import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Copy, Download, Eye, Loader2, MoreHorizontal, Pause, Play, RefreshCw, Sparkles, UserPlus, Users, XCircle } from "lucide-react";
+import {
+  Copy,
+  Download,
+  Eye,
+  Loader2,
+  MoreHorizontal,
+  Pause,
+  Play,
+  RefreshCw,
+  Sparkles,
+  UserPlus,
+  Users,
+  XCircle,
+} from "lucide-react";
 import { EmptyState, LoadingBlock, Metric, PageHeader, Segmented } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,20 +39,47 @@ import { useSession } from "@/lib/session";
 import { fmtDate, num } from "@/lib/format";
 import { departmentById } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
-import { duplicateJob, renewJobStreetAd, getJob, jobAdPath, listCandidates, publishDraft, setJobStatus, syncJobStreet, type AdType } from "@/lib/api/recruitment";
-import { ChannelChips, JobStatusBadge, JobStreetMark, JobStreetStatus, companyCode, daysLeft, siteLabel, useRecruitmentLive } from "@/components/recruitment/shared";
+import {
+  duplicateJob,
+  renewJobStreetAd,
+  getJob,
+  jobAdPath,
+  listCandidates,
+  publishDraft,
+  setJobStatus,
+  syncJobStreet,
+  type AdType,
+} from "@/lib/api/recruitment";
+import {
+  ChannelChips,
+  JobStatusBadge,
+  JobStreetMark,
+  JobStreetStatus,
+  companyCode,
+  daysLeft,
+  siteLabel,
+  useRecruitmentLive,
+} from "@/components/recruitment/shared";
 import { PipelineBoard } from "@/components/recruitment/pipeline-board";
 import { CandidateSheet } from "@/components/recruitment/candidate-sheet";
 import { AddCandidateDialog } from "@/components/recruitment/candidate-dialogs";
 import { JobActivityTab, JobAdTab, JobSettingsTab } from "@/components/recruitment/job-tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type Tab = "pipeline" | "ad" | "settings" | "activity";
 
 export const Route = createFileRoute("/_app/recruitment/jobs/$jobId")({
   validateSearch: (s: Record<string, unknown>): { candidate?: string; tab?: Tab } => ({
     candidate: typeof s.candidate === "string" ? s.candidate : undefined,
-    tab: ["pipeline", "ad", "settings", "activity"].includes(String(s.tab)) ? (s.tab as Tab) : undefined,
+    tab: ["pipeline", "ad", "settings", "activity"].includes(String(s.tab))
+      ? (s.tab as Tab)
+      : undefined,
   }),
   component: Page,
 });
@@ -58,7 +104,8 @@ function Page() {
   const publish = useMutation(publishDraft);
   const renew = useMutation(renewJobStreetAd);
 
-  const setSearch = (patch: { candidate?: string; tab?: Tab }) => navigate({ search: (s) => ({ ...s, ...patch }), replace: true });
+  const setSearch = (patch: { candidate?: string; tab?: Tab }) =>
+    navigate({ search: (s) => ({ ...s, ...patch }), replace: true });
 
   if (error) {
     return (
@@ -85,9 +132,16 @@ function Page() {
   const runSync = async () => {
     try {
       const r = await sync.run(job.id);
-      toast.success(r.imported ? `${r.imported} new applicant${r.imported === 1 ? "" : "s"} imported from JobStreet` : "No new applicants on JobStreet", {
-        description: r.imported ? `AI screening started. ${r.duplicates ? `${r.duplicates} duplicate application skipped.` : ""}` : undefined,
-      });
+      toast.success(
+        r.imported
+          ? `${r.imported} new applicant${r.imported === 1 ? "" : "s"} imported from JobStreet`
+          : "No new applicants on JobStreet",
+        {
+          description: r.imported
+            ? `AI screening started. ${r.duplicates ? `${r.duplicates} duplicate application skipped.` : ""}`
+            : undefined,
+        },
+      );
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -104,15 +158,22 @@ function Page() {
         }
         description={
           <span>
-            {companyCode(job.entityId)} {siteLabel(job.branchId)}, {departmentById(job.departmentId)?.name}. Hiring manager {employeeById(job.hiringManagerId)?.fullName}.
-            {job.openedAt ? (job.daysOpen ? ` Open ${job.daysOpen} day${job.daysOpen === 1 ? "" : "s"}.` : " Opened today.") : ""}
+            {companyCode(job.entityId)} {siteLabel(job.branchId)},{" "}
+            {departmentById(job.departmentId)?.name}. Hiring manager{" "}
+            {employeeById(job.hiringManagerId)?.fullName}.
+            {job.openedAt
+              ? job.daysOpen
+                ? ` Open ${job.daysOpen} day${job.daysOpen === 1 ? "" : "s"}.`
+                : " Opened today."
+              : ""}
           </span>
         }
         actions={
           <>
             {live ? (
               <Button variant="outline" onClick={runSync} disabled={sync.pending}>
-                {sync.pending ? <Loader2 className="animate-spin" /> : <RefreshCw />} Sync applicants from JobStreet
+                {sync.pending ? <Loader2 className="animate-spin" /> : <RefreshCw />} Sync
+                applicants from JobStreet
               </Button>
             ) : null}
             {canManage && (job.status === "open" || job.status === "on-hold") ? (
@@ -141,7 +202,11 @@ function Page() {
                       onClick={async () => {
                         const j = await dup.run(job.id, session.employee.id);
                         toast.success("Job duplicated as a draft");
-                        navigate({ to: "/recruitment/jobs/$jobId", params: { jobId: j.id }, search: {} });
+                        navigate({
+                          to: "/recruitment/jobs/$jobId",
+                          params: { jobId: j.id },
+                          search: {},
+                        });
                       }}
                     >
                       <Copy /> Duplicate
@@ -151,7 +216,11 @@ function Page() {
                       <DropdownMenuItem
                         onClick={async () => {
                           await status.run(job.id, "on-hold");
-                          toast.success("Job put on hold", { description: js ? "The JobStreet ad was taken down. Applicants stay in the pipeline." : undefined });
+                          toast.success("Job put on hold", {
+                            description: js
+                              ? "The JobStreet ad was taken down. Applicants stay in the pipeline."
+                              : undefined,
+                          });
                         }}
                       >
                         <Pause /> Put on hold
@@ -161,14 +230,21 @@ function Page() {
                       <DropdownMenuItem
                         onClick={async () => {
                           await status.run(job.id, "open");
-                          toast.success("Job reopened", { description: job.channels.includes("jobstreet") ? "Resubmitted to JobStreet for review." : undefined });
+                          toast.success("Job reopened", {
+                            description: job.channels.includes("jobstreet")
+                              ? "Resubmitted to JobStreet for review."
+                              : undefined,
+                          });
                         }}
                       >
                         <Play /> Reopen
                       </DropdownMenuItem>
                     ) : null}
                     {job.status !== "closed" && job.status !== "draft" ? (
-                      <DropdownMenuItem className="text-danger focus:text-danger" onClick={() => setCloseOpen(true)}>
+                      <DropdownMenuItem
+                        className="text-danger focus:text-danger"
+                        onClick={() => setCloseOpen(true)}
+                      >
                         <XCircle /> Close job
                       </DropdownMenuItem>
                     ) : null}
@@ -187,8 +263,20 @@ function Page() {
             <div className="text-sm">
               <p className="font-semibold text-plum">This job is a draft</p>
               <p className="text-muted-foreground">
-                {job.aiDraft ? "The AI wrote the description from the position profile. Review it in Settings, then publish." : "Publish it to start receiving applicants."} It goes live on{" "}
-                {job.channels.map((c) => (c === "jobstreet" ? "JobStreet" : c === "career-page" ? "the career page" : "employee referral")).join(", ")}.
+                {job.aiDraft
+                  ? "The AI wrote the description from the position profile. Review it in Settings, then publish."
+                  : "Publish it to start receiving applicants."}{" "}
+                It goes live on{" "}
+                {job.channels
+                  .map((c) =>
+                    c === "jobstreet"
+                      ? "JobStreet"
+                      : c === "career-page"
+                        ? "the career page"
+                        : "employee referral",
+                  )
+                  .join(", ")}
+                .
               </p>
             </div>
           </div>
@@ -207,7 +295,11 @@ function Page() {
       {job.status === "open" && live && left !== null && left <= 5 ? (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm">
           <span>
-            The JobStreet ad expires in {left} day{left === 1 ? "" : "s"} ({fmtDate(js!.expiresAt!)}). {job.hired < job.headcount ? `${job.headcount - job.hired} positions are still open.` : ""}
+            The JobStreet ad expires in {left} day{left === 1 ? "" : "s"} ({fmtDate(js!.expiresAt!)}
+            ).{" "}
+            {job.hired < job.headcount
+              ? `${job.headcount - job.hired} positions are still open.`
+              : ""}
           </span>
           {canManage ? (
             <Button
@@ -216,7 +308,9 @@ function Page() {
               onClick={async () => {
                 try {
                   await renew.run(job.id);
-                  toast.success("JobStreet ad renewed for 30 days", { description: "One ad credit used." });
+                  toast.success("JobStreet ad renewed for 30 days", {
+                    description: "One ad credit used.",
+                  });
                 } catch (e) {
                   toast.error((e as Error).message);
                 }
@@ -230,10 +324,33 @@ function Page() {
       ) : null}
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Metric label="Applicants" value={num(job.applicants)} foot={job.newThisWeek ? <span className="text-success">+{job.newThisWeek} this week</span> : "None this week"} />
-        <Metric label="In pipeline" value={num(job.inPipeline)} foot={job.unreviewed ? `${job.unreviewed} not reviewed` : "All reviewed"} />
-        <Metric label="Interviewing" value={num(interviewing)} foot={`${job.stageCounts.offer} at offer stage`} />
-        <Metric label="Hired" value={`${job.hired} of ${job.headcount}`} tone={job.hired >= job.headcount ? "success" : "default"} foot={job.closingDate ? `Closes ${fmtDate(job.closingDate)}` : "No closing date"} />
+        <Metric
+          label="Applicants"
+          value={num(job.applicants)}
+          foot={
+            job.newThisWeek ? (
+              <span className="text-success">+{job.newThisWeek} this week</span>
+            ) : (
+              "None this week"
+            )
+          }
+        />
+        <Metric
+          label="In pipeline"
+          value={num(job.inPipeline)}
+          foot={job.unreviewed ? `${job.unreviewed} not reviewed` : "All reviewed"}
+        />
+        <Metric
+          label="Interviewing"
+          value={num(interviewing)}
+          foot={`${job.stageCounts.offer} at offer stage`}
+        />
+        <Metric
+          label="Hired"
+          value={`${job.hired} of ${job.headcount}`}
+          tone={job.hired >= job.headcount ? "success" : "default"}
+          foot={job.closingDate ? `Closes ${fmtDate(job.closingDate)}` : "No closing date"}
+        />
         <div className="col-span-2 rounded-xl border bg-card px-4 py-3.5 lg:col-span-1">
           <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
             <span>JobStreet</span>
@@ -242,7 +359,9 @@ function Page() {
           {js ? (
             <>
               <div className="mt-1.5 flex items-baseline gap-2">
-                <span className="text-2xl font-bold tracking-[-0.02em] tabular">{num(js.views)}</span>
+                <span className="text-2xl font-bold tracking-[-0.02em] tabular">
+                  {num(js.views)}
+                </span>
                 <span className="text-xs text-muted-foreground">views</span>
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -276,7 +395,11 @@ function Page() {
       {tab === "pipeline" ? (
         cands ? (
           cands.length ? (
-            <PipelineBoard job={job} candidates={cands} onOpen={(id) => setSearch({ candidate: id })} />
+            <PipelineBoard
+              job={job}
+              candidates={cands}
+              onOpen={(id) => setSearch({ candidate: id })}
+            />
           ) : (
             <EmptyState
               icon={Users}
@@ -302,10 +425,15 @@ function Page() {
         )
       ) : null}
       {tab === "ad" ? <JobAdTab job={job} /> : null}
-      {tab === "settings" ? <JobSettingsTab job={job} readOnly={!canManage || job.status === "closed"} /> : null}
+      {tab === "settings" ? (
+        <JobSettingsTab job={job} readOnly={!canManage || job.status === "closed"} />
+      ) : null}
       {tab === "activity" ? <JobActivityTab jobId={job.id} /> : null}
 
-      <CandidateSheet candidateId={search.candidate ?? null} onClose={() => setSearch({ candidate: undefined })} />
+      <CandidateSheet
+        candidateId={search.candidate ?? null}
+        onClose={() => setSearch({ candidate: undefined })}
+      />
       <AddCandidateDialog open={addOpen} onOpenChange={setAddOpen} job={job} />
 
       <AlertDialog open={publishOpen} onOpenChange={setPublishOpen}>
@@ -339,7 +467,11 @@ function Page() {
               onClick={async () => {
                 try {
                   await publish.run(job.id, adType);
-                  toast.success(`${job.title} published`, { description: job.channels.includes("jobstreet") ? "Submitted to JobStreet for review." : undefined });
+                  toast.success(`${job.title} published`, {
+                    description: job.channels.includes("jobstreet")
+                      ? "Submitted to JobStreet for review."
+                      : undefined,
+                  });
                 } catch (e) {
                   toast.error((e as Error).message);
                 }
@@ -359,7 +491,9 @@ function Page() {
               {job.inPipeline
                 ? `${job.inPipeline} candidate${job.inPipeline === 1 ? " is" : "s are"} still in the pipeline. They keep their stage and you can still move them.`
                 : "No candidates are left in the pipeline."}{" "}
-              {js?.status === "live" ? "The JobStreet ad is taken down and the career page listing is removed." : ""}
+              {js?.status === "live"
+                ? "The JobStreet ad is taken down and the career page listing is removed."
+                : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -367,7 +501,11 @@ function Page() {
             <AlertDialogAction
               className="bg-danger text-white hover:bg-danger/90"
               onClick={async () => {
-                await status.run(job.id, "closed", job.hired >= job.headcount ? "Filled" : "Closed by recruiter");
+                await status.run(
+                  job.id,
+                  "closed",
+                  job.hired >= job.headcount ? "Filled" : "Closed by recruiter",
+                );
                 toast.success("Job closed");
               }}
             >

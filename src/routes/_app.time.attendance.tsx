@@ -70,7 +70,13 @@ function Page() {
       />
       {tab === "daily" ? <DailyAttendance /> : null}
       {tab === "recap" ? <MonthlyRecapView /> : null}
-      {tab === "corrections" ? <CorrectionsView focusId={search.id} newOpen={newCorrection} onNewOpenChange={setNewCorrection} /> : null}
+      {tab === "corrections" ? (
+        <CorrectionsView
+          focusId={search.id}
+          newOpen={newCorrection}
+          onNewOpenChange={setNewCorrection}
+        />
+      ) : null}
       <ImportDialog open={importOpen} onOpenChange={setImportOpen} />
       <LockDialog open={lockOpen} onOpenChange={setLockOpen} />
     </div>

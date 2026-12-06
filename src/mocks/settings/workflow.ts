@@ -24,13 +24,22 @@ export const REQUEST_TYPES = [
 ] as const;
 export type RequestType = (typeof REQUEST_TYPES)[number];
 
-export type ApproverKind = "direct-manager" | "next-level-manager" | "department-head" | "hr" | "finance" | "specific";
+export type ApproverKind =
+  "direct-manager" | "next-level-manager" | "department-head" | "hr" | "finance" | "specific";
 
 export const APPROVER_KINDS: { key: ApproverKind; label: string; description: string }[] = [
   { key: "direct-manager", label: "Direct manager", description: "The requester's line manager" },
   { key: "next-level-manager", label: "Next-level manager", description: "The manager's manager" },
-  { key: "department-head", label: "Department head", description: "Head of the requester's department" },
-  { key: "hr", label: "HR of the site", description: "HR supervisor of the requester's site, or Human Capital at head office" },
+  {
+    key: "department-head",
+    label: "Department head",
+    description: "Head of the requester's department",
+  },
+  {
+    key: "hr",
+    label: "HR of the site",
+    description: "HR supervisor of the requester's site, or Human Capital at head office",
+  },
   { key: "finance", label: "Finance", description: "Finance and Accounting Manager" },
   { key: "specific", label: "Specific person", description: "A named approver" },
 ];
@@ -107,38 +116,86 @@ export const approvalRules: ApprovalRule[] = [
     condition: { kind: "hours-above", value: 3 },
     updatedAt: at(-4, 10),
   }),
-  R("apr-att", "Attendance correction", "Attendance correction", [step("direct-manager"), step("hr")], {
-    escalateAfterDays: 1,
-  }),
+  R(
+    "apr-att",
+    "Attendance correction",
+    "Attendance correction",
+    [step("direct-manager"), step("hr")],
+    {
+      escalateAfterDays: 1,
+    },
+  ),
   R("apr-shift", "Change shift", "Change shift, factory sites", [step("direct-manager")], {
     entityIds: ["ent-bka", "ent-bdn", "ent-btg"],
     autoApprove: { enabled: true, kind: "no-response", value: 2 },
   }),
-  R("apr-reimb", "Reimbursement", "Reimbursement up to Rp 2.000.000", [step("direct-manager"), step("specific", dewi.id)], {
-    autoApprove: { enabled: true, kind: "amount-up-to", value: 250_000 },
-  }),
-  R("apr-reimb-high", "Reimbursement", "Reimbursement above Rp 2.000.000", [step("direct-manager"), step("department-head"), step("finance")], {
-    condition: { kind: "amount-above", value: 2_000_000 },
-  }),
-  R("apr-ca", "Cash advance", "Cash advance", [step("direct-manager"), step("finance")], { escalateAfterDays: 1 }),
-  R("apr-loan", "Loan", "Employee loan", [step("direct-manager"), step("hr"), step("specific", finMgr.id)], {
-    allowDelegation: false,
-    escalateAfterDays: 3,
-  }),
-  R("apr-data", "Employee data change", "Personal data change", [step("hr")], { escalateAfterDays: 2 }),
-  R("apr-transfer", "Transfer", "Transfer, promotion and demotion", [step("direct-manager"), step("next-level-manager"), step("specific", rina.id)], {
-    allowDelegation: false,
-    escalateAfterDays: 3,
-  }),
-  R("apr-resign", "Resignation", "Resignation", [step("direct-manager"), step("hr")], { escalateAfterDays: 2 }),
-  R("apr-payroll", "Payroll", "Payroll run sign-off", [step("specific", dewi.id), step("specific", finMgr.id), step("specific", ceo.id)], {
-    allowDelegation: false,
+  R(
+    "apr-reimb",
+    "Reimbursement",
+    "Reimbursement up to Rp 2.000.000",
+    [step("direct-manager"), step("specific", dewi.id)],
+    {
+      autoApprove: { enabled: true, kind: "amount-up-to", value: 250_000 },
+    },
+  ),
+  R(
+    "apr-reimb-high",
+    "Reimbursement",
+    "Reimbursement above Rp 2.000.000",
+    [step("direct-manager"), step("department-head"), step("finance")],
+    {
+      condition: { kind: "amount-above", value: 2_000_000 },
+    },
+  ),
+  R("apr-ca", "Cash advance", "Cash advance", [step("direct-manager"), step("finance")], {
     escalateAfterDays: 1,
-    skipDuplicateApprover: false,
   }),
-  R("apr-mpp", "Manpower planning", "Headcount request", [step("department-head"), step("specific", rina.id), step("specific", ceo.id)], {
-    escalateAfterDays: 5,
+  R(
+    "apr-loan",
+    "Loan",
+    "Employee loan",
+    [step("direct-manager"), step("hr"), step("specific", finMgr.id)],
+    {
+      allowDelegation: false,
+      escalateAfterDays: 3,
+    },
+  ),
+  R("apr-data", "Employee data change", "Personal data change", [step("hr")], {
+    escalateAfterDays: 2,
   }),
+  R(
+    "apr-transfer",
+    "Transfer",
+    "Transfer, promotion and demotion",
+    [step("direct-manager"), step("next-level-manager"), step("specific", rina.id)],
+    {
+      allowDelegation: false,
+      escalateAfterDays: 3,
+    },
+  ),
+  R("apr-resign", "Resignation", "Resignation", [step("direct-manager"), step("hr")], {
+    escalateAfterDays: 2,
+  }),
+  R(
+    "apr-payroll",
+    "Payroll",
+    "Payroll run sign-off",
+    [step("specific", dewi.id), step("specific", finMgr.id), step("specific", ceo.id)],
+    {
+      allowDelegation: false,
+      escalateAfterDays: 1,
+      skipDuplicateApprover: false,
+    },
+  ),
+  R(
+    "apr-mpp",
+    "Manpower planning",
+    "Headcount request",
+    [step("department-head"), step("specific", rina.id), step("specific", ceo.id)],
+    {
+      escalateAfterDays: 5,
+    },
+  ),
 ];
 
 // ── Integrations ───────────────────────────────────────────────────────────
@@ -149,7 +206,14 @@ export interface Integration {
   id: string;
   name: string;
   vendor: string;
-  category: "Recruitment" | "Attendance" | "Payroll and banking" | "Tax" | "Accounting" | "Identity" | "Messaging";
+  category:
+    | "Recruitment"
+    | "Attendance"
+    | "Payroll and banking"
+    | "Tax"
+    | "Accounting"
+    | "Identity"
+    | "Messaging";
   description: string;
   status: IntegrationStatus;
   connectedAt: string | null;
@@ -171,7 +235,8 @@ export const integrations: Integration[] = [
     name: "JobStreet by SEEK",
     vendor: "SEEK",
     category: "Recruitment",
-    description: "Publish job openings to JobStreet and pull applicants into the candidate pipeline.",
+    description:
+      "Publish job openings to JobStreet and pull applicants into the candidate pipeline.",
     status: "Connected",
     connectedAt: at(-210, 10),
     connectedById: nabila.id,
@@ -205,7 +270,8 @@ export const integrations: Integration[] = [
     name: "BCA bulk payroll",
     vendor: "Bank Central Asia",
     category: "Payroll and banking",
-    description: "Generate KlikBCA Bisnis bulk transfer files and confirm payment status after payroll is locked.",
+    description:
+      "Generate KlikBCA Bisnis bulk transfer files and confirm payment status after payroll is locked.",
     status: "Connected",
     connectedAt: at(-500, 10),
     connectedById: dewi.id,
@@ -222,7 +288,8 @@ export const integrations: Integration[] = [
     name: "ERP journal export",
     vendor: "Accurate Online",
     category: "Accounting",
-    description: "Post payroll, BPJS and PPh 21 journals to the general ledger by cost center after each payroll lock.",
+    description:
+      "Post payroll, BPJS and PPh 21 journals to the general ledger by cost center after each payroll lock.",
     status: "Connected",
     connectedAt: at(-330, 14),
     connectedById: dewi.id,
@@ -239,7 +306,8 @@ export const integrations: Integration[] = [
     name: "e-Bupot PPh 21 (DJP)",
     vendor: "Direktorat Jenderal Pajak",
     category: "Tax",
-    description: "Prepare monthly PPh 21 withholding slips and the annual 1721-A1 for upload to Coretax.",
+    description:
+      "Prepare monthly PPh 21 withholding slips and the annual 1721-A1 for upload to Coretax.",
     status: "Connected",
     connectedAt: at(-300, 10),
     connectedById: dewi.id,
@@ -273,7 +341,8 @@ export const integrations: Integration[] = [
     name: "WhatsApp notifications",
     vendor: "WhatsApp Business Platform",
     category: "Messaging",
-    description: "Send approval reminders, payslip notices and shift changes to employees without company email.",
+    description:
+      "Send approval reminders, payslip notices and shift changes to employees without company email.",
     status: "Connected",
     connectedAt: at(-150, 15),
     connectedById: kevin.id,
@@ -336,9 +405,13 @@ export const devices: AttendanceDevice[] = DEVICE_PLAN.flatMap(([branchId, names
       serial: `DS${rng.digits(9)}`,
       ip: `10.${10 + DEVICE_PLAN.findIndex(([b]) => b === branchId)}.1.${21 + i}`,
       status: offline ? "Offline" : "Online",
-      lastSyncAt: offline ? new Date(Date.now() - 3 * 3_600_000 - 12 * 60_000).toISOString() : minsAgo(rng.int(0, 5)),
+      lastSyncAt: offline
+        ? new Date(Date.now() - 3 * 3_600_000 - 12 * 60_000).toISOString()
+        : minsAgo(rng.int(0, 5)),
       enrolled: headcount,
-      punchesToday: offline ? rng.int(10, 30) : Math.round((headcount / names.length) * (1.6 + rng.next() * 0.3)),
+      punchesToday: offline
+        ? rng.int(10, 30)
+        : Math.round((headcount / names.length) * (1.6 + rng.next() * 0.3)),
       firmware: offline ? "V3.2.30" : "V3.4.12",
     } satisfies AttendanceDevice;
   });
@@ -346,8 +419,16 @@ export const devices: AttendanceDevice[] = DEVICE_PLAN.flatMap(([branchId, names
 
 // ── Notifications ──────────────────────────────────────────────────────────
 
-export type Recipient = "Employee" | "Direct manager" | "Approver" | "HR" | "Payroll" | "Super Admin";
-export const RECIPIENTS: Recipient[] = ["Employee", "Direct manager", "Approver", "HR", "Payroll", "Super Admin"];
+export type Recipient =
+  "Employee" | "Direct manager" | "Approver" | "HR" | "Payroll" | "Super Admin";
+export const RECIPIENTS: Recipient[] = [
+  "Employee",
+  "Direct manager",
+  "Approver",
+  "HR",
+  "Payroll",
+  "Super Admin",
+];
 
 export interface NotificationRule {
   id: string;
@@ -372,23 +453,181 @@ const N = (
   app: boolean,
   whatsapp: boolean,
   mandatory = false,
-): NotificationRule => ({ id, group, event, description, recipients, email, app, whatsapp, mandatory });
+): NotificationRule => ({
+  id,
+  group,
+  event,
+  description,
+  recipients,
+  email,
+  app,
+  whatsapp,
+  mandatory,
+});
 
 export const notificationRules: NotificationRule[] = [
-  N("ntf-req-new", "Requests and approvals", "Request needs approval", "Time off, overtime, attendance, reimbursement and other requests", ["Approver"], true, true, true),
-  N("ntf-req-reminder", "Requests and approvals", "Approval reminder", "Sent daily while a request waits longer than its escalation time", ["Approver"], false, true, true),
-  N("ntf-req-final", "Requests and approvals", "Request approved or rejected", "Final decision on a request", ["Employee"], true, true, false),
-  N("ntf-req-escalated", "Requests and approvals", "Request escalated", "A request passed its escalation time", ["Approver", "HR"], true, true, false),
-  N("ntf-contract", "Employment", "Contract ending", "Follows the reminder days of each employment status", ["Direct manager", "HR"], true, true, false),
-  N("ntf-probation", "Employment", "Probation ending", "Follows the reminder days of each employment status", ["Direct manager", "HR"], true, true, false),
-  N("ntf-birthday", "Employment", "Work anniversary and birthday", "Morning digest", ["Direct manager"], false, true, false),
-  N("ntf-new-joiner", "Employment", "New joiner starts", "Three days before the join date", ["Direct manager", "HR"], true, true, false),
-  N("ntf-shift", "Employment", "Shift changed by admin", "Roster changes for the coming week", ["Employee"], false, true, true),
-  N("ntf-payslip", "Payroll", "Payslip published", "When payroll is locked and payslips are released", ["Employee"], true, true, true),
-  N("ntf-payroll-review", "Payroll", "Payroll ready for review", "Draft payroll waiting for sign-off", ["Payroll", "Super Admin"], true, true, false),
-  N("ntf-payroll-locked", "Payroll", "Payroll locked", "Includes the bank file and journal export status", ["Payroll", "Super Admin"], true, true, false),
-  N("ntf-new-device", "Security", "Sign-in from a new device", "Sent to the account owner", ["Employee"], true, true, false, true),
-  N("ntf-lockout", "Security", "Account locked", "After repeated failed sign-ins", ["Employee", "Super Admin"], true, true, false, true),
-  N("ntf-role", "Security", "Role or permission changed", "Any change to a user's access", ["Super Admin"], true, true, false, true),
-  N("ntf-export", "Security", "Sensitive data exported", "Exports that include salary, NIK or bank fields", ["Super Admin"], true, false, false, true),
+  N(
+    "ntf-req-new",
+    "Requests and approvals",
+    "Request needs approval",
+    "Time off, overtime, attendance, reimbursement and other requests",
+    ["Approver"],
+    true,
+    true,
+    true,
+  ),
+  N(
+    "ntf-req-reminder",
+    "Requests and approvals",
+    "Approval reminder",
+    "Sent daily while a request waits longer than its escalation time",
+    ["Approver"],
+    false,
+    true,
+    true,
+  ),
+  N(
+    "ntf-req-final",
+    "Requests and approvals",
+    "Request approved or rejected",
+    "Final decision on a request",
+    ["Employee"],
+    true,
+    true,
+    false,
+  ),
+  N(
+    "ntf-req-escalated",
+    "Requests and approvals",
+    "Request escalated",
+    "A request passed its escalation time",
+    ["Approver", "HR"],
+    true,
+    true,
+    false,
+  ),
+  N(
+    "ntf-contract",
+    "Employment",
+    "Contract ending",
+    "Follows the reminder days of each employment status",
+    ["Direct manager", "HR"],
+    true,
+    true,
+    false,
+  ),
+  N(
+    "ntf-probation",
+    "Employment",
+    "Probation ending",
+    "Follows the reminder days of each employment status",
+    ["Direct manager", "HR"],
+    true,
+    true,
+    false,
+  ),
+  N(
+    "ntf-birthday",
+    "Employment",
+    "Work anniversary and birthday",
+    "Morning digest",
+    ["Direct manager"],
+    false,
+    true,
+    false,
+  ),
+  N(
+    "ntf-new-joiner",
+    "Employment",
+    "New joiner starts",
+    "Three days before the join date",
+    ["Direct manager", "HR"],
+    true,
+    true,
+    false,
+  ),
+  N(
+    "ntf-shift",
+    "Employment",
+    "Shift changed by admin",
+    "Roster changes for the coming week",
+    ["Employee"],
+    false,
+    true,
+    true,
+  ),
+  N(
+    "ntf-payslip",
+    "Payroll",
+    "Payslip published",
+    "When payroll is locked and payslips are released",
+    ["Employee"],
+    true,
+    true,
+    true,
+  ),
+  N(
+    "ntf-payroll-review",
+    "Payroll",
+    "Payroll ready for review",
+    "Draft payroll waiting for sign-off",
+    ["Payroll", "Super Admin"],
+    true,
+    true,
+    false,
+  ),
+  N(
+    "ntf-payroll-locked",
+    "Payroll",
+    "Payroll locked",
+    "Includes the bank file and journal export status",
+    ["Payroll", "Super Admin"],
+    true,
+    true,
+    false,
+  ),
+  N(
+    "ntf-new-device",
+    "Security",
+    "Sign-in from a new device",
+    "Sent to the account owner",
+    ["Employee"],
+    true,
+    true,
+    false,
+    true,
+  ),
+  N(
+    "ntf-lockout",
+    "Security",
+    "Account locked",
+    "After repeated failed sign-ins",
+    ["Employee", "Super Admin"],
+    true,
+    true,
+    false,
+    true,
+  ),
+  N(
+    "ntf-role",
+    "Security",
+    "Role or permission changed",
+    "Any change to a user's access",
+    ["Super Admin"],
+    true,
+    true,
+    false,
+    true,
+  ),
+  N(
+    "ntf-export",
+    "Security",
+    "Sensitive data exported",
+    "Exports that include salary, NIK or bank fields",
+    ["Super Admin"],
+    true,
+    false,
+    false,
+    true,
+  ),
 ];

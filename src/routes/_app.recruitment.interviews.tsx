@@ -1,21 +1,61 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, ClipboardCheck, Hourglass, List, MapPin, MoreHorizontal, Star, Video, XCircle } from "lucide-react";
+import {
+  CalendarClock,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardCheck,
+  Hourglass,
+  List,
+  MapPin,
+  MoreHorizontal,
+  Star,
+  Video,
+  XCircle,
+} from "lucide-react";
 import { EmptyState, LoadingBlock, Metric, PageHeader, Segmented } from "@/components/app/page";
 import { PersonAvatar } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { fmtTime, num } from "@/lib/format";
 import { employeeById } from "@/mocks/data/employees";
-import { cancelInterview, listInterviews, listJobs, STAGE_LABEL, type InterviewRow, type JobRow } from "@/lib/api/recruitment";
-import { ErrorText, companyCode, scopeKey, siteLabel, useRecruitScope, useRecruitmentLive } from "@/components/recruitment/shared";
+import {
+  cancelInterview,
+  listInterviews,
+  listJobs,
+  STAGE_LABEL,
+  type InterviewRow,
+  type JobRow,
+} from "@/lib/api/recruitment";
+import {
+  ErrorText,
+  companyCode,
+  scopeKey,
+  siteLabel,
+  useRecruitScope,
+  useRecruitmentLive,
+} from "@/components/recruitment/shared";
 import { CandidateSheet } from "@/components/recruitment/candidate-sheet";
 import { ScorecardDialog } from "@/components/recruitment/candidate-dialogs";
 
@@ -23,19 +63,27 @@ type View = "list" | "week";
 type Filter = "upcoming" | "awaiting" | "due" | "completed" | "cancelled";
 
 export const Route = createFileRoute("/_app/recruitment/interviews")({
-  validateSearch: (s: Record<string, unknown>): { candidate?: string } => (typeof s.candidate === "string" ? { candidate: s.candidate } : {}),
+  validateSearch: (s: Record<string, unknown>): { candidate?: string } =>
+    typeof s.candidate === "string" ? { candidate: s.candidate } : {},
   component: Page,
 });
 
-const STATUS: Record<InterviewRow["status"], { label: string; tone: "warning" | "info" | "success" | "neutral" }> = {
+const STATUS: Record<
+  InterviewRow["status"],
+  { label: string; tone: "warning" | "info" | "success" | "neutral" }
+> = {
   "awaiting-booking": { label: "Waiting for slot", tone: "warning" },
   scheduled: { label: "Scheduled", tone: "info" },
   completed: { label: "Completed", tone: "success" },
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
-const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const isDue = (i: InterviewRow) => i.status === "scheduled" && !!i.startsAt && new Date(i.startsAt).getTime() + i.durationMin * 60_000 < Date.now();
+const ymd = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const isDue = (i: InterviewRow) =>
+  i.status === "scheduled" &&
+  !!i.startsAt &&
+  new Date(i.startsAt).getTime() + i.durationMin * 60_000 < Date.now();
 
 function mondayOf(d: Date) {
   const x = new Date(d);
@@ -68,7 +116,10 @@ function Page() {
   const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()));
 
   const jobMap = useMemo(() => new Map((jobs ?? []).map((j) => [j.id, j])), [jobs]);
-  const all = useMemo(() => (rows ?? []).filter((i) => !mine || i.interviewerIds.includes(session.employee.id)), [rows, mine, session.employee.id]);
+  const all = useMemo(
+    () => (rows ?? []).filter((i) => !mine || i.interviewerIds.includes(session.employee.id)),
+    [rows, mine, session.employee.id],
+  );
   const now = Date.now();
   const today = ymd(new Date());
   const weekEnd = now + 7 * 86_400_000;
@@ -92,7 +143,8 @@ function Page() {
   const groups = useMemo(() => {
     const m = new Map<string, InterviewRow[]>();
     for (const i of list) {
-      const key = filter === "awaiting" ? "awaiting" : i.startsAt ? ymd(new Date(i.startsAt)) : "unscheduled";
+      const key =
+        filter === "awaiting" ? "awaiting" : i.startsAt ? ymd(new Date(i.startsAt)) : "unscheduled";
       m.set(key, [...(m.get(key) ?? []), i]);
     }
     return [...m.entries()];
@@ -112,17 +164,63 @@ function Page() {
             value={view}
             onChange={setView}
             options={[
-              { value: "list", label: <span className="inline-flex items-center gap-1.5"><List className="h-4 w-4" /> List</span> },
-              { value: "week", label: <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4" /> Week</span> },
+              {
+                value: "list",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <List className="h-4 w-4" /> List
+                  </span>
+                ),
+              },
+              {
+                value: "week",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <CalendarDays className="h-4 w-4" /> Week
+                  </span>
+                ),
+              },
             ]}
           />
         }
       />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Metric label="Today" value={num(all.filter((i) => i.status === "scheduled" && i.startsAt && ymd(new Date(i.startsAt)) === today).length)} icon={CalendarClock} tone="brand" />
-        <Metric label="Next 7 days" value={num(all.filter((i) => i.status === "scheduled" && i.startsAt && new Date(i.startsAt).getTime() >= now && new Date(i.startsAt).getTime() <= weekEnd).length)} icon={CalendarDays} />
-        <Metric label="Waiting for the candidate" value={num(counts.awaiting)} icon={Hourglass} foot="Invitation sent, slot not picked yet" />
-        <Metric label="Scorecards due" value={num(counts.due)} icon={ClipboardCheck} tone={counts.due ? "warning" : "default"} foot="Interview done, no scorecard yet" />
+        <Metric
+          label="Today"
+          value={num(
+            all.filter(
+              (i) => i.status === "scheduled" && i.startsAt && ymd(new Date(i.startsAt)) === today,
+            ).length,
+          )}
+          icon={CalendarClock}
+          tone="brand"
+        />
+        <Metric
+          label="Next 7 days"
+          value={num(
+            all.filter(
+              (i) =>
+                i.status === "scheduled" &&
+                i.startsAt &&
+                new Date(i.startsAt).getTime() >= now &&
+                new Date(i.startsAt).getTime() <= weekEnd,
+            ).length,
+          )}
+          icon={CalendarDays}
+        />
+        <Metric
+          label="Waiting for the candidate"
+          value={num(counts.awaiting)}
+          icon={Hourglass}
+          foot="Invitation sent, slot not picked yet"
+        />
+        <Metric
+          label="Scorecards due"
+          value={num(counts.due)}
+          icon={ClipboardCheck}
+          tone={counts.due ? "warning" : "default"}
+          foot="Interview done, no scorecard yet"
+        />
       </div>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -140,18 +238,39 @@ function Page() {
           />
         ) : (
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Previous week" onClick={() => setWeekStart((d) => new Date(d.getTime() - 7 * 86_400_000))}>
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-9 w-9"
+              aria-label="Previous week"
+              onClick={() => setWeekStart((d) => new Date(d.getTime() - 7 * 86_400_000))}
+            >
               <ChevronLeft />
             </Button>
-            <Button variant="outline" size="sm" className="h-9" onClick={() => setWeekStart(mondayOf(new Date()))}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9"
+              onClick={() => setWeekStart(mondayOf(new Date()))}
+            >
               This week
             </Button>
-            <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Next week" onClick={() => setWeekStart((d) => new Date(d.getTime() + 7 * 86_400_000))}>
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-9 w-9"
+              aria-label="Next week"
+              onClick={() => setWeekStart((d) => new Date(d.getTime() + 7 * 86_400_000))}
+            >
               <ChevronRight />
             </Button>
             <span className="ml-1 text-sm font-medium">
               {weekStart.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} to{" "}
-              {new Date(weekStart.getTime() + 5 * 86_400_000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+              {new Date(weekStart.getTime() + 5 * 86_400_000).toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              })}
             </span>
           </div>
         )}
@@ -168,13 +287,21 @@ function Page() {
       {loading && !rows ? (
         <LoadingBlock label="Loading interviews" />
       ) : view === "week" ? (
-        <WeekCalendar start={weekStart} rows={all.filter((i) => i.startsAt && i.status !== "cancelled")} onOpen={(i) => openCandidate(i.candidateId)} />
+        <WeekCalendar
+          start={weekStart}
+          rows={all.filter((i) => i.startsAt && i.status !== "cancelled")}
+          onOpen={(i) => openCandidate(i.candidateId)}
+        />
       ) : groups.length ? (
         <div className="space-y-5">
           {groups.map(([key, items]) => (
             <section key={key}>
               <h2 className="mb-2 text-sm font-semibold text-muted-foreground">
-                {key === "awaiting" ? "Invitation sent, waiting for the candidate to book" : key === "unscheduled" ? "No time set" : dayHeading(key)}
+                {key === "awaiting"
+                  ? "Invitation sent, waiting for the candidate to book"
+                  : key === "unscheduled"
+                    ? "No time set"
+                    : dayHeading(key)}
               </h2>
               <ul className="divide-y overflow-hidden rounded-xl border bg-card">
                 {items.map((i) => (
@@ -204,27 +331,63 @@ function Page() {
                     ? "No upcoming interviews"
                     : `No ${filter} interviews`
             }
-            description={filter === "upcoming" ? "Schedule an interview from a candidate in the pipeline. They pick a slot that suits them." : undefined}
+            description={
+              filter === "upcoming"
+                ? "Schedule an interview from a candidate in the pipeline. They pick a slot that suits them."
+                : undefined
+            }
           />
         </div>
       )}
 
-      <CandidateSheet candidateId={search.candidate ?? null} onClose={() => navigate({ search: {}, replace: true })} />
+      <CandidateSheet
+        candidateId={search.candidate ?? null}
+        onClose={() => navigate({ search: {}, replace: true })}
+      />
       {scoring && scoringJob ? (
-        <ScorecardDialog open onOpenChange={(v) => !v && setScoring(null)} interview={scoring} job={scoringJob} candidateName={scoring.candidateName} />
+        <ScorecardDialog
+          open
+          onOpenChange={(v) => !v && setScoring(null)}
+          interview={scoring}
+          job={scoringJob}
+          candidateName={scoring.candidateName}
+        />
       ) : null}
       <CancelDialog iv={cancelling} onOpenChange={(v) => !v && setCancelling(null)} />
     </div>
   );
 }
 
-function InterviewRowItem({ iv, job, onOpen, onScore, onCancel }: { iv: InterviewRow; job?: JobRow; onOpen: () => void; onScore: () => void; onCancel: () => void }) {
+function InterviewRowItem({
+  iv,
+  job,
+  onOpen,
+  onScore,
+  onCancel,
+}: {
+  iv: InterviewRow;
+  job?: JobRow;
+  onOpen: () => void;
+  onScore: () => void;
+  onCancel: () => void;
+}) {
   const s = STATUS[iv.status];
   const due = isDue(iv);
-  const live = iv.startsAt && iv.status === "scheduled" && Math.abs(new Date(iv.startsAt).getTime() - Date.now()) < 30 * 60_000;
-  const avg = iv.scorecards.length ? iv.scorecards.reduce((a, c) => a + c.ratings.reduce((x, r) => x + r.score, 0) / Math.max(1, c.ratings.length), 0) / iv.scorecards.length : null;
+  const live =
+    iv.startsAt &&
+    iv.status === "scheduled" &&
+    Math.abs(new Date(iv.startsAt).getTime() - Date.now()) < 30 * 60_000;
+  const avg = iv.scorecards.length
+    ? iv.scorecards.reduce(
+        (a, c) => a + c.ratings.reduce((x, r) => x + r.score, 0) / Math.max(1, c.ratings.length),
+        0,
+      ) / iv.scorecards.length
+    : null;
   return (
-    <li className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-muted/40" onClick={onOpen}>
+    <li
+      className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-muted/40"
+      onClick={onOpen}
+    >
       <div className="w-20 shrink-0">
         {iv.startsAt && iv.status !== "awaiting-booking" ? (
           <>
@@ -240,16 +403,23 @@ function InterviewRowItem({ iv, job, onOpen, onScore, onCancel }: { iv: Intervie
         <div className="min-w-0 leading-tight">
           <p className="truncate font-medium">{iv.candidateName}</p>
           <p className="truncate text-xs text-muted-foreground">
-            {STAGE_LABEL[iv.stage]}, {iv.jobTitle} ({companyCode(iv.entityId)} {siteLabel(iv.branchId)})
+            {STAGE_LABEL[iv.stage]}, {iv.jobTitle} ({companyCode(iv.entityId)}{" "}
+            {siteLabel(iv.branchId)})
           </p>
         </div>
       </div>
       <div className="hidden min-w-[10rem] text-xs text-muted-foreground md:block">
         <p className="flex items-center gap-1">
-          {iv.mode === "online" ? <Video className="h-3.5 w-3.5" /> : <MapPin className="h-3.5 w-3.5" />}
+          {iv.mode === "online" ? (
+            <Video className="h-3.5 w-3.5" />
+          ) : (
+            <MapPin className="h-3.5 w-3.5" />
+          )}
           <span className="truncate">{iv.mode === "online" ? "Google Meet" : iv.location}</span>
         </p>
-        <p className="mt-0.5 truncate">{iv.interviewerIds.map((id) => employeeById(id)?.fullName.split(" ")[0]).join(", ")}</p>
+        <p className="mt-0.5 truncate">
+          {iv.interviewerIds.map((id) => employeeById(id)?.fullName.split(" ")[0]).join(", ")}
+        </p>
       </div>
       <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
         {avg !== null ? (
@@ -304,7 +474,13 @@ function InterviewRowItem({ iv, job, onOpen, onScore, onCancel }: { iv: Intervie
   );
 }
 
-function CancelDialog({ iv, onOpenChange }: { iv: InterviewRow | null; onOpenChange: (v: boolean) => void }) {
+function CancelDialog({
+  iv,
+  onOpenChange,
+}: {
+  iv: InterviewRow | null;
+  onOpenChange: (v: boolean) => void;
+}) {
   const session = useSession();
   const cancel = useMutation(cancelInterview);
   const [reason, setReason] = useState("");
@@ -323,9 +499,16 @@ function CancelDialog({ iv, onOpenChange }: { iv: InterviewRow | null; onOpenCha
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Cancel interview with {iv?.candidateName}?</DialogTitle>
-          <DialogDescription>The candidate and the interviewers get an email, and the calendar invitation is removed.</DialogDescription>
+          <DialogDescription>
+            The candidate and the interviewers get an email, and the calendar invitation is removed.
+          </DialogDescription>
         </DialogHeader>
-        <Textarea rows={3} placeholder="Reason, for example: the hiring manager is travelling. We'll send new times." value={reason} onChange={(e) => setReason(e.target.value)} />
+        <Textarea
+          rows={3}
+          placeholder="Reason, for example: the hiring manager is travelling. We'll send new times."
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
         <ErrorText>{err}</ErrorText>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -339,7 +522,9 @@ function CancelDialog({ iv, onOpenChange }: { iv: InterviewRow | null; onOpenCha
               setErr(null);
               try {
                 await cancel.run(iv.id, reason, session.employee.id);
-                toast.success("Interview cancelled", { description: `${iv.candidateName} has been notified.` });
+                toast.success("Interview cancelled", {
+                  description: `${iv.candidateName} has been notified.`,
+                });
                 setReason("");
                 onOpenChange(false);
               } catch (e) {
@@ -385,7 +570,15 @@ function columnLayout(items: InterviewRow[]) {
 const HOURS = Array.from({ length: 10 }, (_, i) => 8 + i); // 08:00 to 17:00
 const HOUR_PX = 56;
 
-function WeekCalendar({ start, rows, onOpen }: { start: Date; rows: InterviewRow[]; onOpen: (i: InterviewRow) => void }) {
+function WeekCalendar({
+  start,
+  rows,
+  onOpen,
+}: {
+  start: Date;
+  rows: InterviewRow[];
+  onOpen: (i: InterviewRow) => void;
+}) {
   const days = Array.from({ length: 6 }, (_, i) => new Date(start.getTime() + i * 86_400_000));
   const today = ymd(new Date());
   const byDay = new Map<string, InterviewRow[]>();
@@ -405,32 +598,55 @@ function WeekCalendar({ start, rows, onOpen }: { start: Date; rows: InterviewRow
           {days.map((d) => {
             const k = ymd(d);
             return (
-              <div key={k} className={cn("border-l px-2 py-2 text-center", k === today && "bg-secondary/50")}>
-                <p className="text-xs text-muted-foreground">{d.toLocaleDateString("en-GB", { weekday: "short" })}</p>
-                <p className={cn("text-lg font-semibold tabular", k === today && "text-primary")}>{d.getDate()}</p>
+              <div
+                key={k}
+                className={cn("border-l px-2 py-2 text-center", k === today && "bg-secondary/50")}
+              >
+                <p className="text-xs text-muted-foreground">
+                  {d.toLocaleDateString("en-GB", { weekday: "short" })}
+                </p>
+                <p className={cn("text-lg font-semibold tabular", k === today && "text-primary")}>
+                  {d.getDate()}
+                </p>
               </div>
             );
           })}
         </div>
-        <div className="relative grid grid-cols-[56px_repeat(6,1fr)]" style={{ height: HOURS.length * HOUR_PX }}>
+        <div
+          className="relative grid grid-cols-[56px_repeat(6,1fr)]"
+          style={{ height: HOURS.length * HOUR_PX }}
+        >
           <div className="relative">
             {HOURS.map((h, i) => (
-              <span key={h} className="absolute right-2 -translate-y-1/2 text-[11px] text-muted-foreground tabular" style={{ top: i * HOUR_PX }}>
+              <span
+                key={h}
+                className="absolute right-2 -translate-y-1/2 text-[11px] text-muted-foreground tabular"
+                style={{ top: i * HOUR_PX }}
+              >
                 {i === 0 ? "" : `${String(h).padStart(2, "0")}:00`}
               </span>
             ))}
           </div>
           {days.map((d) => {
             const k = ymd(d);
-            const items = (byDay.get(k) ?? []).sort((a, b) => a.startsAt!.localeCompare(b.startsAt!));
+            const items = (byDay.get(k) ?? []).sort((a, b) =>
+              a.startsAt!.localeCompare(b.startsAt!),
+            );
             const layout = columnLayout(items);
             return (
               <div key={k} className={cn("relative border-l", k === today && "bg-secondary/30")}>
                 {HOURS.map((h, i) => (
-                  <div key={h} className="absolute inset-x-0 border-t border-dashed border-border/70" style={{ top: i * HOUR_PX }} />
+                  <div
+                    key={h}
+                    className="absolute inset-x-0 border-t border-dashed border-border/70"
+                    style={{ top: i * HOUR_PX }}
+                  />
                 ))}
                 {k === today && nowTop > 0 && nowTop < HOURS.length * HOUR_PX ? (
-                  <div className="absolute inset-x-0 z-10 border-t-2 border-primary" style={{ top: nowTop }}>
+                  <div
+                    className="absolute inset-x-0 z-10 border-t-2 border-primary"
+                    style={{ top: nowTop }}
+                  >
                     <span className="absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-primary" />
                   </div>
                 ) : null}
@@ -453,13 +669,23 @@ function WeekCalendar({ start, rows, onOpen }: { start: Date; rows: InterviewRow
                       key={iv.id}
                       type="button"
                       onClick={() => onOpen(iv)}
-                      className={cn("absolute overflow-hidden rounded-md border px-1.5 py-1 text-left text-[11px] leading-tight transition-shadow hover:shadow-md", tone)}
-                      style={{ top: Math.max(0, top) + 1, height: h, left: `calc(${col * width}% + 2px)`, width: `calc(${width}% - 4px)`, zIndex: idx + 1 }}
+                      className={cn(
+                        "absolute overflow-hidden rounded-md border px-1.5 py-1 text-left text-[11px] leading-tight transition-shadow hover:shadow-md",
+                        tone,
+                      )}
+                      style={{
+                        top: Math.max(0, top) + 1,
+                        height: h,
+                        left: `calc(${col * width}% + 2px)`,
+                        width: `calc(${width}% - 4px)`,
+                        zIndex: idx + 1,
+                      }}
                       title={`${iv.candidateName}, ${STAGE_LABEL[iv.stage]}`}
                     >
                       <p className="truncate font-semibold">{iv.candidateName}</p>
                       <p className="truncate text-muted-foreground">
-                        {fmtTime(iv.startsAt)} {iv.stage === "interview-hr" ? "HR" : "User"}, {iv.jobTitle}
+                        {fmtTime(iv.startsAt)} {iv.stage === "interview-hr" ? "HR" : "User"},{" "}
+                        {iv.jobTitle}
                       </p>
                     </button>
                   );
@@ -469,7 +695,11 @@ function WeekCalendar({ start, rows, onOpen }: { start: Date; rows: InterviewRow
           })}
         </div>
       </div>
-      {total === 0 ? <p className="border-t px-4 py-3 text-center text-sm text-muted-foreground">No interviews booked this week.</p> : null}
+      {total === 0 ? (
+        <p className="border-t px-4 py-3 text-center text-sm text-muted-foreground">
+          No interviews booked this week.
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -7,8 +7,21 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { DateField, EmployeePicker, useVisibleEmployees } from "@/components/time/shared";
 import { cn } from "@/lib/utils";
 import { num } from "@/lib/format";
@@ -19,7 +32,17 @@ import { leavePolicies } from "@/mocks/time/leave";
 import { employeeById, employees } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
 
-export function RequestTimeOffDialog({ open, onOpenChange, defaultEmployeeId, defaultDate }: { open: boolean; onOpenChange: (o: boolean) => void; defaultEmployeeId?: string; defaultDate?: string }) {
+export function RequestTimeOffDialog({
+  open,
+  onOpenChange,
+  defaultEmployeeId,
+  defaultDate,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  defaultEmployeeId?: string;
+  defaultDate?: string;
+}) {
   const session = useSession();
   const options = useVisibleEmployees();
   const [employeeId, setEmployeeId] = useState("");
@@ -52,8 +75,30 @@ export function RequestTimeOffDialog({ open, onOpenChange, defaultEmployeeId, de
   const policies = leavePolicies.filter((p) => !e || !p.gender || p.gender === e.gender);
   const policy = leavePolicies.find((p) => p.id === policyId)!;
   const single = start === end;
-  const preview = employeeId ? previewLeave(employeeId, policyId, start, end < start ? start : end, single && half !== "full") : null;
-  const delegates = useMemo(() => (e ? employees.filter((x) => x.active && x.id !== e.id && x.departmentId === e.departmentId && x.branchId === e.branchId).slice(0, 30) : []), [e]);
+  const preview = employeeId
+    ? previewLeave(
+        employeeId,
+        policyId,
+        start,
+        end < start ? start : end,
+        single && half !== "full",
+      )
+    : null;
+  const delegates = useMemo(
+    () =>
+      e
+        ? employees
+            .filter(
+              (x) =>
+                x.active &&
+                x.id !== e.id &&
+                x.departmentId === e.departmentId &&
+                x.branchId === e.branchId,
+            )
+            .slice(0, 30)
+        : [],
+    [e],
+  );
 
   const submit = async () => {
     if (!employeeId) return setError("Pick an employee.");
@@ -84,7 +129,9 @@ export function RequestTimeOffDialog({ open, onOpenChange, defaultEmployeeId, de
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Request time off</DialogTitle>
-          <DialogDescription>On the employee's behalf. It goes to their manager, then HR, unless you approve it now.</DialogDescription>
+          <DialogDescription>
+            On the employee's behalf. It goes to their manager, then HR, unless you approve it now.
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
@@ -128,7 +175,11 @@ export function RequestTimeOffDialog({ open, onOpenChange, defaultEmployeeId, de
             </div>
           </div>
           {policy.halfDay && single ? (
-            <RadioGroup value={half} onValueChange={(v) => setHalf(v as typeof half)} className="flex flex-wrap gap-4">
+            <RadioGroup
+              value={half}
+              onValueChange={(v) => setHalf(v as typeof half)}
+              className="flex flex-wrap gap-4"
+            >
               {(
                 [
                   ["full", "Full day"],
@@ -143,26 +194,67 @@ export function RequestTimeOffDialog({ open, onOpenChange, defaultEmployeeId, de
             </RadioGroup>
           ) : null}
           {preview ? (
-            <div className={cn("rounded-lg border px-3 py-2.5 text-sm", preview.enough && !preview.overlap && !preview.overMax ? "border-success/20 bg-success-soft/60" : "border-danger/20 bg-danger-soft/60")}>
+            <div
+              className={cn(
+                "rounded-lg border px-3 py-2.5 text-sm",
+                preview.enough && !preview.overlap && !preview.overMax
+                  ? "border-success/20 bg-success-soft/60"
+                  : "border-danger/20 bg-danger-soft/60",
+              )}
+            >
               <div className="flex items-start gap-2">
-                {preview.enough && !preview.overlap && !preview.overMax ? <CircleCheck className="mt-0.5 h-4 w-4 text-success" /> : <CircleAlert className="mt-0.5 h-4 w-4 text-danger" />}
+                {preview.enough && !preview.overlap && !preview.overMax ? (
+                  <CircleCheck className="mt-0.5 h-4 w-4 text-success" />
+                ) : (
+                  <CircleAlert className="mt-0.5 h-4 w-4 text-danger" />
+                )}
                 <div className="space-y-0.5">
                   <p className="font-medium">
                     {num(preview.days, 1)} {preview.days === 1 ? "day" : "days"} requested
                     {preview.available !== null ? `, ${num(preview.available, 1)} available` : ""}
                   </p>
-                  {preview.afterRequest !== null ? <p className="text-xs text-muted-foreground">Balance after this request: {num(preview.afterRequest, 1)} days</p> : <p className="text-xs text-muted-foreground">This policy has no fixed balance.</p>}
-                  {!preview.enough ? <p className="text-xs font-medium text-danger">Not enough balance{policy.tracksBalance ? " (down to −2 days is allowed)" : ""}.</p> : null}
-                  {preview.overMax ? <p className="text-xs font-medium text-danger">At most {policy.maxPerRequest} days per request.</p> : null}
-                  {preview.overlap ? <p className="text-xs font-medium text-danger">Overlaps another request on these dates.</p> : null}
-                  {preview.days === 0 ? <p className="text-xs font-medium text-danger">These dates are days off for this employee.</p> : null}
+                  {preview.afterRequest !== null ? (
+                    <p className="text-xs text-muted-foreground">
+                      Balance after this request: {num(preview.afterRequest, 1)} days
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      This policy has no fixed balance.
+                    </p>
+                  )}
+                  {!preview.enough ? (
+                    <p className="text-xs font-medium text-danger">
+                      Not enough balance
+                      {policy.tracksBalance ? " (down to −2 days is allowed)" : ""}.
+                    </p>
+                  ) : null}
+                  {preview.overMax ? (
+                    <p className="text-xs font-medium text-danger">
+                      At most {policy.maxPerRequest} days per request.
+                    </p>
+                  ) : null}
+                  {preview.overlap ? (
+                    <p className="text-xs font-medium text-danger">
+                      Overlaps another request on these dates.
+                    </p>
+                  ) : null}
+                  {preview.days === 0 ? (
+                    <p className="text-xs font-medium text-danger">
+                      These dates are days off for this employee.
+                    </p>
+                  ) : null}
                 </div>
               </div>
             </div>
           ) : null}
           <div className="space-y-1.5">
             <Label htmlFor="to-reason">Reason</Label>
-            <Textarea id="to-reason" rows={2} value={reason} onChange={(ev) => setReason(ev.target.value)} />
+            <Textarea
+              id="to-reason"
+              rows={2}
+              value={reason}
+              onChange={(ev) => setReason(ev.target.value)}
+            />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
@@ -183,20 +275,42 @@ export function RequestTimeOffDialog({ open, onOpenChange, defaultEmployeeId, de
             </div>
             <div className="space-y-1.5">
               <Label>
-                Attachment {policy.attachment === "required" ? <span className="text-danger">*</span> : <span className="font-normal text-muted-foreground">(optional)</span>}
+                Attachment{" "}
+                {policy.attachment === "required" ? (
+                  <span className="text-danger">*</span>
+                ) : (
+                  <span className="font-normal text-muted-foreground">(optional)</span>
+                )}
               </Label>
-              <input ref={fileRef} type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png" onChange={(ev) => setAttachment(ev.target.files?.[0]?.name ?? null)} />
-              <Button type="button" variant="outline" className="w-full justify-start font-normal" onClick={() => fileRef.current?.click()}>
+              <input
+                ref={fileRef}
+                type="file"
+                className="hidden"
+                accept=".pdf,.jpg,.jpeg,.png"
+                onChange={(ev) => setAttachment(ev.target.files?.[0]?.name ?? null)}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full justify-start font-normal"
+                onClick={() => fileRef.current?.click()}
+              >
                 <Paperclip className="text-muted-foreground" />
                 <span className="truncate">{attachment ?? "Upload document"}</span>
               </Button>
             </div>
           </div>
           <label className="flex cursor-pointer items-start gap-2 text-sm">
-            <Checkbox checked={approveNow} onCheckedChange={(v) => setApproveNow(!!v)} className="mt-0.5" />
+            <Checkbox
+              checked={approveNow}
+              onCheckedChange={(v) => setApproveNow(!!v)}
+              className="mt-0.5"
+            />
             <span>
               Approve now
-              <span className="block text-xs text-muted-foreground">Skips the approval line. The balance is deducted immediately.</span>
+              <span className="block text-xs text-muted-foreground">
+                Skips the approval line. The balance is deducted immediately.
+              </span>
             </span>
           </label>
           {error ? <p className="text-sm text-danger">{error}</p> : null}
@@ -215,7 +329,15 @@ export function RequestTimeOffDialog({ open, onOpenChange, defaultEmployeeId, de
   );
 }
 
-export function AdjustBalanceDialog({ open, onOpenChange, defaultEmployeeId }: { open: boolean; onOpenChange: (o: boolean) => void; defaultEmployeeId?: string }) {
+export function AdjustBalanceDialog({
+  open,
+  onOpenChange,
+  defaultEmployeeId,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  defaultEmployeeId?: string;
+}) {
   const session = useSession();
   const options = useVisibleEmployees();
   const [employeeId, setEmployeeId] = useState("");
@@ -240,7 +362,10 @@ export function AdjustBalanceDialog({ open, onOpenChange, defaultEmployeeId }: {
   const submit = async () => {
     if (!employeeId) return setError("Pick an employee.");
     try {
-      await m.run({ employeeIds: [employeeId], days: value, reason, effectiveDate: effective }, session.employee.id);
+      await m.run(
+        { employeeIds: [employeeId], days: value, reason, effectiveDate: effective },
+        session.employee.id,
+      );
       toast.success("Balance adjusted");
       onOpenChange(false);
     } catch (err) {
@@ -252,13 +377,20 @@ export function AdjustBalanceDialog({ open, onOpenChange, defaultEmployeeId }: {
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Adjust annual leave balance</DialogTitle>
-          <DialogDescription>Adds or deducts days outside a request, for example replacement days or a correction. It's recorded in the balance history.</DialogDescription>
+          <DialogDescription>
+            Adds or deducts days outside a request, for example replacement days or a correction.
+            It's recorded in the balance history.
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label>Employee</Label>
             <EmployeePicker value={employeeId} onChange={setEmployeeId} options={options} />
-            {preview && preview.available !== null ? <p className="text-xs text-muted-foreground">Current balance: {num(preview.available, 1)} days</p> : null}
+            {preview && preview.available !== null ? (
+              <p className="text-xs text-muted-foreground">
+                Current balance: {num(preview.available, 1)} days
+              </p>
+            ) : null}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
@@ -275,7 +407,15 @@ export function AdjustBalanceDialog({ open, onOpenChange, defaultEmployeeId }: {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="adj-days">Days</Label>
-              <Input id="adj-days" type="number" min={0.5} max={30} step={0.5} value={days} onChange={(ev) => setDays(ev.target.value)} />
+              <Input
+                id="adj-days"
+                type="number"
+                min={0.5}
+                max={30}
+                step={0.5}
+                value={days}
+                onChange={(ev) => setDays(ev.target.value)}
+              />
             </div>
           </div>
           <div className="space-y-1.5">
@@ -284,11 +424,18 @@ export function AdjustBalanceDialog({ open, onOpenChange, defaultEmployeeId }: {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="adj-reason">Reason</Label>
-            <Textarea id="adj-reason" rows={2} value={reason} onChange={(ev) => setReason(ev.target.value)} placeholder="For example: replacement day for weekend stock opname" />
+            <Textarea
+              id="adj-reason"
+              rows={2}
+              value={reason}
+              onChange={(ev) => setReason(ev.target.value)}
+              placeholder="For example: replacement day for weekend stock opname"
+            />
           </div>
           {preview && preview.available !== null && Number(days) > 0 ? (
             <p className="rounded-md bg-muted px-3 py-2 text-xs">
-              New balance: <span className="font-semibold">{num(preview.available + value, 1)} days</span>
+              New balance:{" "}
+              <span className="font-semibold">{num(preview.available + value, 1)} days</span>
             </p>
           ) : null}
           {error ? <p className="text-sm text-danger">{error}</p> : null}

@@ -2,7 +2,13 @@ import { useMemo, useState } from "react";
 import { Panel } from "@/components/app/page";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { EmployeePicker, useVisibleEmployees } from "@/components/time/shared";
 import { CalcBreakdown } from "@/components/time/overtime/calc";
 import { idr } from "@/lib/format";
@@ -38,14 +44,22 @@ const RULES: { title: string; rows: [string, string][] }[] = [
 
 export function PolicyView() {
   const options = useVisibleEmployees();
-  const [employeeId, setEmployeeId] = useState(options.find((e) => e.scheduleId === "sch-factory-3shift")?.id ?? options[0]?.id ?? "");
+  const [employeeId, setEmployeeId] = useState(
+    options.find((e) => e.scheduleId === "sch-factory-3shift")?.id ?? options[0]?.id ?? "",
+  );
   const [dayType, setDayType] = useState<DayType>("Workday");
   const [hours, setHours] = useState(3);
-  const calc = useMemo(() => (employeeId ? calcOvertimeFor(employeeId, dayType, hours) : null), [employeeId, dayType, hours]);
+  const calc = useMemo(
+    () => (employeeId ? calcOvertimeFor(employeeId, dayType, hours) : null),
+    [employeeId, dayType, hours],
+  );
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="space-y-4">
-        <Panel title="Default overtime policy" description="Applied to every employee. Based on PP 35/2021 articles 26 to 33.">
+        <Panel
+          title="Default overtime policy"
+          description="Applied to every employee. Based on PP 35/2021 articles 26 to 33."
+        >
           <div className="space-y-4">
             {RULES.map((r) => (
               <div key={r.title}>
@@ -69,7 +83,10 @@ export function PolicyView() {
           </div>
         </Panel>
       </div>
-      <Panel title="Overtime calculator" description="Check what an overtime order costs before approving it.">
+      <Panel
+        title="Overtime calculator"
+        description="Check what an overtime order costs before approving it."
+      >
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label>Employee</Label>
@@ -93,14 +110,28 @@ export function PolicyView() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="calc-h">Hours</Label>
-              <Input id="calc-h" type="number" min={0.5} max={dayType === "Workday" ? 4 : 12} step={0.5} value={hours} onChange={(e) => setHours(Math.max(0, Math.min(12, Number(e.target.value))))} />
+              <Input
+                id="calc-h"
+                type="number"
+                min={0.5}
+                max={dayType === "Workday" ? 4 : 12}
+                step={0.5}
+                value={hours}
+                onChange={(e) => setHours(Math.max(0, Math.min(12, Number(e.target.value))))}
+              />
             </div>
           </div>
           {calc ? (
             <>
               <CalcBreakdown calc={calc} />
-              {dayType === "Workday" && hours > 4 ? <p className="text-xs font-medium text-danger">Workday overtime is limited to 4 hours a day.</p> : null}
-              <p className="text-xs text-muted-foreground">Monthly equivalent if repeated on 4 days a week: {idr(calc.total * 4 * 4.33)}.</p>
+              {dayType === "Workday" && hours > 4 ? (
+                <p className="text-xs font-medium text-danger">
+                  Workday overtime is limited to 4 hours a day.
+                </p>
+              ) : null}
+              <p className="text-xs text-muted-foreground">
+                Monthly equivalent if repeated on 4 days a week: {idr(calc.total * 4 * 4.33)}.
+              </p>
             </>
           ) : null}
         </div>

@@ -11,7 +11,14 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { PersonAvatar } from "@/components/app/person";
@@ -36,7 +43,10 @@ export function EmployeePicker({
   id?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const options = useMemo(() => employees.filter((e) => e.active && (!filter || filter(e))), [filter]);
+  const options = useMemo(
+    () => employees.filter((e) => e.active && (!filter || filter(e))),
+    [filter],
+  );
   const selected = options.find((e) => e.id === value) ?? employees.find((e) => e.id === value);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -63,7 +73,10 @@ export function EmployeePicker({
           <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[18rem] p-0" align="start">
+      <PopoverContent
+        className="w-[var(--radix-popover-trigger-width)] min-w-[18rem] p-0"
+        align="start"
+      >
         <Command>
           <CommandInput placeholder="Search by name or employee ID" />
           <CommandList className="max-h-72">
@@ -83,7 +96,8 @@ export function EmployeePicker({
                   <div className="min-w-0 flex-1 leading-tight">
                     <div className="truncate text-sm">{e.fullName}</div>
                     <div className="truncate text-xs text-muted-foreground">
-                      {e.employeeId}, {positionById(e.positionId)?.name}, {branchById(e.branchId)?.name}
+                      {e.employeeId}, {positionById(e.positionId)?.name},{" "}
+                      {branchById(e.branchId)?.name}
                     </div>
                   </div>
                   {value === e.id ? <Check className="h-4 w-4 text-primary" /> : null}
@@ -119,10 +133,16 @@ export function Field({
     <div className={cn("grid gap-1.5", className)}>
       <Label htmlFor={htmlFor} className="text-[0.8rem] font-medium">
         {label}
-        {optional ? <span className="ml-1 font-normal text-muted-foreground">(optional)</span> : null}
+        {optional ? (
+          <span className="ml-1 font-normal text-muted-foreground">(optional)</span>
+        ) : null}
       </Label>
       {children}
-      {error ? <p className="text-xs text-danger">{error}</p> : hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      {error ? (
+        <p className="text-xs text-danger">{error}</p>
+      ) : hint ? (
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      ) : null}
     </div>
   );
 }
@@ -187,12 +207,16 @@ export function FileDrop({
         }}
         className={cn(
           "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed px-4 py-5 text-center text-sm transition-colors",
-          drag ? "border-primary bg-magenta-soft/50" : "border-border hover:border-primary/40 hover:bg-muted/40",
+          drag
+            ? "border-primary bg-magenta-soft/50"
+            : "border-border hover:border-primary/40 hover:bg-muted/40",
         )}
       >
         <UploadCloud className="h-5 w-5 text-plum" />
         <span className="font-medium text-foreground">Drop files here or browse</span>
-        <span className="text-xs text-muted-foreground">{hint ?? `PDF, DOCX, XLSX, JPG or PNG, up to ${maxMb} MB each`}</span>
+        <span className="text-xs text-muted-foreground">
+          {hint ?? `PDF, DOCX, XLSX, JPG or PNG, up to ${maxMb} MB each`}
+        </span>
       </button>
       <input
         ref={ref}
@@ -208,7 +232,10 @@ export function FileDrop({
       {files.length ? (
         <ul className="grid gap-1.5">
           {files.map((f, i) => (
-            <li key={`${f.name}-${i}`} className="flex items-center gap-2 rounded-md border bg-muted/30 px-2.5 py-1.5 text-sm">
+            <li
+              key={`${f.name}-${i}`}
+              className="flex items-center gap-2 rounded-md border bg-muted/30 px-2.5 py-1.5 text-sm"
+            >
               <Paperclip className="h-3.5 w-3.5 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate">{f.name}</span>
               <span className="text-xs text-muted-foreground">{f.size}</span>

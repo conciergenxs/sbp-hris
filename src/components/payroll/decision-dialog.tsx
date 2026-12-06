@@ -1,6 +1,22 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -40,15 +56,29 @@ export function DecisionDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{reject ? "Reject" : "Approve"} {subject}</DialogTitle>
-          <DialogDescription>{reject ? "The requester is notified with your reason and can correct and resubmit." : "Your approval moves the request to the next approver, or completes it if you're the last one."}</DialogDescription>
+          <DialogTitle>
+            {reject ? "Reject" : "Approve"} {subject}
+          </DialogTitle>
+          <DialogDescription>
+            {reject
+              ? "The requester is notified with your reason and can correct and resubmit."
+              : "Your approval moves the request to the next approver, or completes it if you're the last one."}
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
           <label htmlFor="decision-note" className="text-sm font-medium">
             {reject ? "Reason" : "Note (optional)"}
           </label>
-          <Textarea id="decision-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder={reject ? "What needs to change?" : "Add a note for the record"} />
-          {tried && reject && !note.trim() ? <p className="text-xs text-danger">Add a reason for rejecting.</p> : null}
+          <Textarea
+            id="decision-note"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            rows={3}
+            placeholder={reject ? "What needs to change?" : "Add a note for the record"}
+          />
+          {tried && reject && !note.trim() ? (
+            <p className="text-xs text-danger">Add a reason for rejecting.</p>
+          ) : null}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -95,7 +125,11 @@ export function ConfirmDialog({
           <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
           <AlertDialogAction
             disabled={busy}
-            className={destructive ? "bg-destructive text-destructive-foreground hover:bg-destructive/90" : undefined}
+            className={
+              destructive
+                ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                : undefined
+            }
             onClick={async (e) => {
               e.preventDefault();
               setBusy(true);

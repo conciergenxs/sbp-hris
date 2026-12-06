@@ -1,12 +1,33 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, CreditCard, ExternalLink, Link2, Loader2, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  CheckCircle2,
+  CreditCard,
+  ExternalLink,
+  Link2,
+  Loader2,
+  RefreshCw,
+  ShieldCheck,
+  Unplug,
+} from "lucide-react";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,7 +60,13 @@ const AD_TYPES: { type: AdType; blurb: string }[] = [
   { type: "Premium", blurb: "Top of search results for 7 days" },
 ];
 
-export function JobStreetSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+export function JobStreetSheet({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+}) {
   const session = useSession();
   const { data: acc, loading } = useApi(() => getJobStreetAccount(), [open]);
   const settings = useMutation(updateJobStreetSettings);
@@ -55,9 +82,16 @@ export function JobStreetSheet({ open, onOpenChange }: { open: boolean; onOpenCh
   const runSync = async () => {
     try {
       const r = await sync.run();
-      toast.success(r.imported ? `${r.imported} new applicant${r.imported === 1 ? "" : "s"} imported from JobStreet` : "JobStreet is up to date", {
-        description: r.imported ? "AI screening is running on the new applicants." : "No new applications since the last sync.",
-      });
+      toast.success(
+        r.imported
+          ? `${r.imported} new applicant${r.imported === 1 ? "" : "s"} imported from JobStreet`
+          : "JobStreet is up to date",
+        {
+          description: r.imported
+            ? "AI screening is running on the new applicants."
+            : "No new applications since the last sync.",
+        },
+      );
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -68,10 +102,14 @@ export function JobStreetSheet({ open, onOpenChange }: { open: boolean; onOpenCh
       <SheetContent className="w-full overflow-y-auto p-0 sm:max-w-lg">
         <SheetHeader className="border-b px-6 py-5">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0d3880] text-lg font-black text-white">J</span>
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0d3880] text-lg font-black text-white">
+              J
+            </span>
             <div>
               <SheetTitle>JobStreet by SEEK</SheetTitle>
-              <SheetDescription>Post jobs and import applicants through SEEK Job Posting and Optimised Apply.</SheetDescription>
+              <SheetDescription>
+                Post jobs and import applicants through SEEK Job Posting and Optimised Apply.
+              </SheetDescription>
             </div>
           </div>
         </SheetHeader>
@@ -82,14 +120,22 @@ export function JobStreetSheet({ open, onOpenChange }: { open: boolean; onOpenCh
             <div className="rounded-xl border bg-card p-4">
               <p className="text-sm font-semibold">Connect your SEEK Hirer account</p>
               <ol className="mt-3 space-y-2 text-sm text-muted-foreground">
-                <li>1. In SEEK Partner Link, choose SBP People as your provider and tick SEEK Job Posting and Optimised Apply.</li>
+                <li>
+                  1. In SEEK Partner Link, choose SBP People as your provider and tick SEEK Job
+                  Posting and Optimised Apply.
+                </li>
                 <li>2. SEEK emails your Hirer ID.</li>
                 <li>3. Enter it below to enable posting and applicant import.</li>
               </ol>
             </div>
             <div>
               <Label htmlFor="hirer">SEEK Hirer ID</Label>
-              <Input id="hirer" value={hirerId} onChange={(e) => setHirerId(e.target.value)} className="mt-1.5" />
+              <Input
+                id="hirer"
+                value={hirerId}
+                onChange={(e) => setHirerId(e.target.value)}
+                className="mt-1.5"
+              />
             </div>
             <Button
               disabled={connect.pending}
@@ -135,7 +181,8 @@ export function JobStreetSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                 </div>
               </div>
               <p className="mt-3 text-xs text-muted-foreground">
-                Connected by {employeeById(acc.connectedById)?.fullName} on {fmtDateTime(acc.connectedAt)}
+                Connected by {employeeById(acc.connectedById)?.fullName} on{" "}
+                {fmtDateTime(acc.connectedAt)}
               </p>
             </div>
 
@@ -143,7 +190,10 @@ export function JobStreetSheet({ open, onOpenChange }: { open: boolean; onOpenCh
               <h3 className="mb-2 text-sm font-semibold">Ad credits</h3>
               <div className="grid gap-2">
                 {AD_TYPES.map((a) => (
-                  <div key={a.type} className="flex items-center justify-between rounded-lg border bg-card px-3 py-2.5">
+                  <div
+                    key={a.type}
+                    className="flex items-center justify-between rounded-lg border bg-card px-3 py-2.5"
+                  >
                     <div>
                       <p className="text-sm font-medium">{a.type}</p>
                       <p className="text-xs text-muted-foreground">
@@ -175,7 +225,13 @@ export function JobStreetSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                 </div>
                 <div>
                   <Label className="text-xs">Quantity</Label>
-                  <Input type="number" min={1} value={buyQty} onChange={(e) => setBuyQty(e.target.value)} className="mt-1 h-9 w-20" />
+                  <Input
+                    type="number"
+                    min={1}
+                    value={buyQty}
+                    onChange={(e) => setBuyQty(e.target.value)}
+                    className="mt-1 h-9 w-20"
+                  />
                 </div>
                 <Button
                   variant="outline"
@@ -184,7 +240,9 @@ export function JobStreetSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                   onClick={async () => {
                     try {
                       await buy.run(buyType, Number(buyQty));
-                      toast.success(`${buyQty} ${buyType} credits added`, { description: `Invoiced to ${acc.advertiserName}` });
+                      toast.success(`${buyQty} ${buyType} credits added`, {
+                        description: `Invoiced to ${acc.advertiserName}`,
+                      });
                     } catch (e) {
                       toast.error((e as Error).message);
                     }
@@ -200,7 +258,9 @@ export function JobStreetSheet({ open, onOpenChange }: { open: boolean; onOpenCh
               <label className="flex items-start justify-between gap-4 rounded-lg border bg-card px-3 py-3">
                 <span>
                   <span className="block text-sm font-medium">Import applicants automatically</span>
-                  <span className="block text-xs text-muted-foreground">New applications from live ads are pulled in every 15 minutes.</span>
+                  <span className="block text-xs text-muted-foreground">
+                    New applications from live ads are pulled in every 15 minutes.
+                  </span>
                 </span>
                 <Switch
                   checked={acc.autoImport}
@@ -213,13 +273,17 @@ export function JobStreetSheet({ open, onOpenChange }: { open: boolean; onOpenCh
               <label className="flex items-start justify-between gap-4 rounded-lg border bg-card px-3 py-3">
                 <span>
                   <span className="block text-sm font-medium">Run AI screening on import</span>
-                  <span className="block text-xs text-muted-foreground">Scores every applicant against the job and applies each job's screening rules.</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Scores every applicant against the job and applies each job's screening rules.
+                  </span>
                 </span>
                 <Switch
                   checked={acc.autoScreen}
                   onCheckedChange={async (v) => {
                     await settings.run({ autoScreen: v });
-                    toast.success(v ? "AI screening on import turned on" : "AI screening on import turned off");
+                    toast.success(
+                      v ? "AI screening on import turned on" : "AI screening on import turned off",
+                    );
                   }}
                 />
               </label>
@@ -229,14 +293,19 @@ export function JobStreetSheet({ open, onOpenChange }: { open: boolean; onOpenCh
               <h3 className="mb-2 text-sm font-semibold">Sync log</h3>
               <ul className="divide-y rounded-lg border bg-card">
                 {acc.syncLog.map((s) => (
-                  <li key={s.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                  <li
+                    key={s.id}
+                    className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+                  >
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{s.jobTitle}</span>
                       <span className="text-xs text-muted-foreground">{fmtRelative(s.at)}</span>
                     </span>
                     <span className="shrink-0 text-right text-xs text-muted-foreground tabular">
                       {s.imported} imported
-                      {s.duplicates ? `, ${s.duplicates} duplicate${s.duplicates > 1 ? "s" : ""} skipped` : ""}
+                      {s.duplicates
+                        ? `, ${s.duplicates} duplicate${s.duplicates > 1 ? "s" : ""} skipped`
+                        : ""}
                     </span>
                   </li>
                 ))}
@@ -245,7 +314,8 @@ export function JobStreetSheet({ open, onOpenChange }: { open: boolean; onOpenCh
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
               <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <ShieldCheck className="h-3.5 w-3.5" /> Applicant data is stored in SBP People under UU PDP consent.
+                <ShieldCheck className="h-3.5 w-3.5" /> Applicant data is stored in SBP People under
+                UU PDP consent.
               </span>
               <div className="flex gap-2">
                 <Button variant="ghost" size="sm" asChild>
@@ -253,7 +323,12 @@ export function JobStreetSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                     <JobStreetMark /> Employer site <ExternalLink />
                   </a>
                 </Button>
-                <Button variant="ghost" size="sm" className="text-danger hover:text-danger" onClick={() => setConfirmDisconnect(true)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-danger hover:text-danger"
+                  onClick={() => setConfirmDisconnect(true)}
+                >
                   <Unplug /> Disconnect
                 </Button>
               </div>
@@ -265,7 +340,10 @@ export function JobStreetSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Disconnect JobStreet?</AlertDialogTitle>
-            <AlertDialogDescription>Live ads stay on JobStreet until they expire, but new applicants won't be imported and you can't post new ads.</AlertDialogDescription>
+            <AlertDialogDescription>
+              Live ads stay on JobStreet until they expire, but new applicants won't be imported and
+              you can't post new ads.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

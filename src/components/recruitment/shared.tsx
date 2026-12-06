@@ -79,16 +79,37 @@ export function scoreTone(score: number): { text: string; bg: string; ring: stri
 }
 
 /** Compact AI match score pill. */
-export function ScoreBadge({ score, pending, className }: { score: number; pending?: boolean; className?: string }) {
+export function ScoreBadge({
+  score,
+  pending,
+  className,
+}: {
+  score: number;
+  pending?: boolean;
+  className?: string;
+}) {
   if (pending)
     return (
-      <span className={cn("inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground", className)}>
+      <span
+        className={cn(
+          "inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground",
+          className,
+        )}
+      >
         <Loader2 className="h-3 w-3 animate-spin" /> Screening
       </span>
     );
   const t = scoreTone(score);
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular", t.bg, t.text, className)} title="AI match score">
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular",
+        t.bg,
+        t.text,
+        className,
+      )}
+      title="AI match score"
+    >
       <Sparkles className="h-3 w-3" />
       {score}
     </span>
@@ -103,10 +124,35 @@ export function ScoreRing({ score, size = 64 }: { score: number; size?: number }
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} className="stroke-muted" strokeWidth={6} fill="none" />
-        <circle cx={size / 2} cy={size / 2} r={r} className={t.ring} strokeWidth={6} fill="none" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - score / 100)} style={{ transition: "stroke-dashoffset 600ms ease-out" }} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          className="stroke-muted"
+          strokeWidth={6}
+          fill="none"
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          className={t.ring}
+          strokeWidth={6}
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - score / 100)}
+          style={{ transition: "stroke-dashoffset 600ms ease-out" }}
+        />
       </svg>
-      <div className={cn("absolute inset-0 flex items-center justify-center text-lg font-bold tabular", t.text)}>{score}</div>
+      <div
+        className={cn(
+          "absolute inset-0 flex items-center justify-center text-lg font-bold tabular",
+          t.text,
+        )}
+      >
+        {score}
+      </div>
     </div>
   );
 }
@@ -121,7 +167,13 @@ export const SOURCE_LABEL: Record<CandidateSource, string> = {
 
 export function JobStreetMark({ className }: { className?: string }) {
   return (
-    <span className={cn("inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] bg-[#0d3880] text-[9px] font-black leading-none text-white", className)} aria-hidden>
+    <span
+      className={cn(
+        "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] bg-[#0d3880] text-[9px] font-black leading-none text-white",
+        className,
+      )}
+      aria-hidden
+    >
       J
     </span>
   );
@@ -137,7 +189,10 @@ const SOURCE_ICON: Record<CandidateSource, ReactNode> = {
 
 export function SourceBadge({ source, compact }: { source: CandidateSource; compact?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground" title={`Source: ${SOURCE_LABEL[source]}`}>
+    <span
+      className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground"
+      title={`Source: ${SOURCE_LABEL[source]}`}
+    >
       {SOURCE_ICON[source]}
       {compact ? null : SOURCE_LABEL[source]}
     </span>
@@ -160,8 +215,18 @@ export function StageBadge({ stage }: { stage: Stage }) {
   return <StatusBadge tone={STAGE_TONE[stage]}>{STAGE_LABEL[stage]}</StatusBadge>;
 }
 
-export const JOB_STATUS_LABEL: Record<JobStatus, string> = { draft: "Draft", open: "Open", "on-hold": "On hold", closed: "Closed" };
-const JOB_STATUS_TONE: Record<JobStatus, Tone> = { draft: "neutral", open: "success", "on-hold": "warning", closed: "neutral" };
+export const JOB_STATUS_LABEL: Record<JobStatus, string> = {
+  draft: "Draft",
+  open: "Open",
+  "on-hold": "On hold",
+  closed: "Closed",
+};
+const JOB_STATUS_TONE: Record<JobStatus, Tone> = {
+  draft: "neutral",
+  open: "success",
+  "on-hold": "warning",
+  closed: "neutral",
+};
 
 export function JobStatusBadge({ status }: { status: JobStatus }) {
   return <StatusBadge tone={JOB_STATUS_TONE[status]}>{JOB_STATUS_LABEL[status]}</StatusBadge>;
@@ -172,12 +237,21 @@ export function jobStreetLabel(p: JobStreetPosting): { label: string; tone: Tone
   if (p.status === "pending-review") return { label: "Pending review", tone: "warning" };
   if (p.status === "removed") return { label: "Removed", tone: "neutral" };
   if (p.status === "expired") return { label: "Expired", tone: "neutral" };
-  const left = p.expiresAt ? Math.ceil((new Date(p.expiresAt).getTime() - Date.now()) / 86_400_000) : 30;
-  if (left <= 5) return { label: `Expires in ${left} day${left === 1 ? "" : "s"}`, tone: "warning" };
+  const left = p.expiresAt
+    ? Math.ceil((new Date(p.expiresAt).getTime() - Date.now()) / 86_400_000)
+    : 30;
+  if (left <= 5)
+    return { label: `Expires in ${left} day${left === 1 ? "" : "s"}`, tone: "warning" };
   return { label: "Live", tone: "success" };
 }
 
-export function JobStreetStatus({ posting, withMark = true }: { posting: JobStreetPosting | null; withMark?: boolean }) {
+export function JobStreetStatus({
+  posting,
+  withMark = true,
+}: {
+  posting: JobStreetPosting | null;
+  withMark?: boolean;
+}) {
   if (!posting) return <span className="text-xs text-muted-foreground">Not posted</span>;
   const { label, tone } = jobStreetLabel(posting);
   return (
@@ -195,14 +269,27 @@ export function JobStreetStatus({ posting, withMark = true }: { posting: JobStre
   );
 }
 
-export const CHANNEL_LABEL: Record<Channel, string> = { jobstreet: "JobStreet", "career-page": "Career page", referral: "Referral" };
+export const CHANNEL_LABEL: Record<Channel, string> = {
+  jobstreet: "JobStreet",
+  "career-page": "Career page",
+  referral: "Referral",
+};
 
 export function ChannelChips({ channels }: { channels: Channel[] }) {
   return (
     <div className="flex flex-wrap items-center gap-1">
       {channels.map((c) => (
-        <span key={c} className="inline-flex items-center gap-1 rounded-md border bg-card px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-          {c === "jobstreet" ? <JobStreetMark className="h-3 w-3 text-[7px]" /> : c === "career-page" ? <Globe className="h-3 w-3" /> : <Users className="h-3 w-3" />}
+        <span
+          key={c}
+          className="inline-flex items-center gap-1 rounded-md border bg-card px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground"
+        >
+          {c === "jobstreet" ? (
+            <JobStreetMark className="h-3 w-3 text-[7px]" />
+          ) : c === "career-page" ? (
+            <Globe className="h-3 w-3" />
+          ) : (
+            <Users className="h-3 w-3" />
+          )}
           {CHANNEL_LABEL[c]}
         </span>
       ))}
@@ -211,9 +298,20 @@ export function ChannelChips({ channels }: { channels: Channel[] }) {
 }
 
 /** Small "AI" marker for AI-produced content. */
-export function AiLabel({ children = "AI", className }: { children?: ReactNode; className?: string }) {
+export function AiLabel({
+  children = "AI",
+  className,
+}: {
+  children?: ReactNode;
+  className?: string;
+}) {
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-plum", className)}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-plum",
+        className,
+      )}
+    >
       <Sparkles className="h-3 w-3" />
       {children}
     </span>
@@ -235,7 +333,11 @@ export function AiThinking({ steps, className }: { steps: string[]; className?: 
       </div>
       <div className="space-y-2">
         {[92, 78, 85, 60].map((w, k) => (
-          <div key={k} className="h-2.5 animate-pulse rounded-full bg-plum/10" style={{ width: `${w}%`, animationDelay: `${k * 120}ms` }} />
+          <div
+            key={k}
+            className="h-2.5 animate-pulse rounded-full bg-plum/10"
+            style={{ width: `${w}%`, animationDelay: `${k * 120}ms` }}
+          />
         ))}
       </div>
     </div>
@@ -253,7 +355,13 @@ export function companyCode(entityId: string) {
 }
 
 export function fmtSlot(iso: string) {
-  return new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 export function daysLeft(iso: string | null) {
@@ -263,7 +371,12 @@ export function daysLeft(iso: string | null) {
 
 export function JobIcon({ className }: { className?: string }) {
   return (
-    <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-plum", className)}>
+    <span
+      className={cn(
+        "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-plum",
+        className,
+      )}
+    >
       <Briefcase className="h-4 w-4" />
     </span>
   );

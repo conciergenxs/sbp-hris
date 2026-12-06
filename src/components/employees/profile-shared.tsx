@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
 import { Loader2, Pencil } from "lucide-react";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/app/page";
 import type { Session } from "@/lib/session";
@@ -17,7 +24,19 @@ export interface ProfileTabContext {
 }
 
 /** Panel with an Edit button in the header. */
-export function SectionCard({ title, description, onEdit, children, actions }: { title: string; description?: string; onEdit?: () => void; children: ReactNode; actions?: ReactNode }) {
+export function SectionCard({
+  title,
+  description,
+  onEdit,
+  children,
+  actions,
+}: {
+  title: string;
+  description?: string;
+  onEdit?: () => void;
+  children: ReactNode;
+  actions?: ReactNode;
+}) {
   return (
     <Panel
       title={title}

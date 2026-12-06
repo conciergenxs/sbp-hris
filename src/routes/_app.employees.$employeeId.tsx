@@ -16,7 +16,9 @@ import { useScope, useSession } from "@/lib/session";
 import { employeeById } from "@/mocks/data/employees";
 
 export const Route = createFileRoute("/_app/employees/$employeeId")({
-  validateSearch: (s: Record<string, unknown>): { tab?: string } => ({ tab: typeof s.tab === "string" ? s.tab : undefined }),
+  validateSearch: (s: Record<string, unknown>): { tab?: string } => ({
+    tab: typeof s.tab === "string" ? s.tab : undefined,
+  }),
   component: Page,
 });
 
@@ -33,7 +35,10 @@ function Page() {
   const canEdit = session.role.key === "super-admin" || session.role.key === "hr-admin";
   const canSeePayroll = session.can("payroll") || session.role.key === "super-admin" || isSelf;
   const ctx: ProfileTabContext | null = useMemo(
-    () => (data ? { profile: data, session, canEdit, canSeePayroll, canEditPayroll: session.can("payroll") } : null),
+    () =>
+      data
+        ? { profile: data, session, canEdit, canSeePayroll, canEditPayroll: session.can("payroll") }
+        : null,
     [data, session, canEdit, canSeePayroll],
   );
   const tabs = ctx ? employeeProfileTabs.filter((t) => !t.visible || t.visible(ctx)) : [];
@@ -45,11 +50,18 @@ function Page() {
   if (error || !raw || outOfScope) {
     return (
       <div>
-        <PageHeader title="Employee profile" breadcrumb={[{ label: "Employees", to: "/employees" }, { label: "Profile" }]} />
+        <PageHeader
+          title="Employee profile"
+          breadcrumb={[{ label: "Employees", to: "/employees" }, { label: "Profile" }]}
+        />
         <EmptyState
           icon={UserX}
           title={outOfScope ? "This employee isn't in your scope" : "Employee not found"}
-          description={outOfScope ? "Switch company in the top bar, or ask a Super Admin for access." : "The profile may have been removed or the link is incorrect."}
+          description={
+            outOfScope
+              ? "Switch company in the top bar, or ask a Super Admin for access."
+              : "The profile may have been removed or the link is incorrect."
+          }
           action={
             <Button variant="outline" asChild>
               <Link to="/employees">Back to directory</Link>
@@ -73,7 +85,17 @@ function Page() {
       </nav>
       <ProfileHeader profile={data} canEdit={canEdit} onAction={setAction} />
 
-      <Tabs value={active.key} onValueChange={(v) => navigate({ to: "/employees/$employeeId", params: { employeeId }, search: { tab: v }, replace: true })}>
+      <Tabs
+        value={active.key}
+        onValueChange={(v) =>
+          navigate({
+            to: "/employees/$employeeId",
+            params: { employeeId },
+            search: { tab: v },
+            replace: true,
+          })
+        }
+      >
         <div className="-mx-1 mb-4 overflow-x-auto px-1">
           <TabsList className="h-10">
             {tabs.map((t) => (
@@ -86,10 +108,26 @@ function Page() {
       </Tabs>
       <div key={active.key}>{active.render(ctx)}</div>
 
-      <PersonalSheet open={action === "edit"} onOpenChange={(v) => !v && setAction(null)} employee={data.employee} />
-      <TransferDialog open={action === "transfer"} onOpenChange={(v) => !v && setAction(null)} employeeId={employeeId} />
-      <ResignDialog open={action === "resign"} onOpenChange={(v) => !v && setAction(null)} employeeId={employeeId} />
-      <ReprimandDialog open={action === "reprimand"} onOpenChange={(v) => !v && setAction(null)} employeeId={employeeId} />
+      <PersonalSheet
+        open={action === "edit"}
+        onOpenChange={(v) => !v && setAction(null)}
+        employee={data.employee}
+      />
+      <TransferDialog
+        open={action === "transfer"}
+        onOpenChange={(v) => !v && setAction(null)}
+        employeeId={employeeId}
+      />
+      <ResignDialog
+        open={action === "resign"}
+        onOpenChange={(v) => !v && setAction(null)}
+        employeeId={employeeId}
+      />
+      <ReprimandDialog
+        open={action === "reprimand"}
+        onOpenChange={(v) => !v && setAction(null)}
+        employeeId={employeeId}
+      />
     </div>
   );
 }

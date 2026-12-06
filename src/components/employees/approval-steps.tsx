@@ -7,7 +7,15 @@ import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** Vertical approval timeline for a request. */
-export function ApprovalSteps({ steps, submittedAt, submittedById }: { steps: InboxStep[]; submittedAt?: string; submittedById?: string }) {
+export function ApprovalSteps({
+  steps,
+  submittedAt,
+  submittedById,
+}: {
+  steps: InboxStep[];
+  submittedAt?: string;
+  submittedById?: string;
+}) {
   const submitter = employeeById(submittedById);
   return (
     <ol className="grid gap-3">
@@ -25,24 +33,57 @@ export function ApprovalSteps({ steps, submittedAt, submittedById }: { steps: In
       {steps.map((s, i) => {
         const a = employeeById(s.approverId);
         const icon =
-          s.status === "approved" ? <Check className="h-3.5 w-3.5" /> : s.status === "rejected" ? <X className="h-3.5 w-3.5" /> : s.status === "cancelled" ? <Ban className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />;
+          s.status === "approved" ? (
+            <Check className="h-3.5 w-3.5" />
+          ) : s.status === "rejected" ? (
+            <X className="h-3.5 w-3.5" />
+          ) : s.status === "cancelled" ? (
+            <Ban className="h-3.5 w-3.5" />
+          ) : (
+            <Clock className="h-3.5 w-3.5" />
+          );
         const tone =
-          s.status === "approved" ? "bg-success-soft text-success" : s.status === "rejected" ? "bg-danger-soft text-danger" : s.status === "cancelled" ? "bg-muted text-muted-foreground" : "bg-warning-soft text-warning";
-        const label = s.status === "approved" ? "Approved" : s.status === "rejected" ? "Rejected" : s.status === "cancelled" ? "Cancelled" : s.status === "pending" ? "Pending" : "Waiting";
+          s.status === "approved"
+            ? "bg-success-soft text-success"
+            : s.status === "rejected"
+              ? "bg-danger-soft text-danger"
+              : s.status === "cancelled"
+                ? "bg-muted text-muted-foreground"
+                : "bg-warning-soft text-warning";
+        const label =
+          s.status === "approved"
+            ? "Approved"
+            : s.status === "rejected"
+              ? "Rejected"
+              : s.status === "cancelled"
+                ? "Cancelled"
+                : s.status === "pending"
+                  ? "Pending"
+                  : "Waiting";
         return (
           <li key={i} className="flex gap-3">
-            <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full", tone)}>{icon}</span>
+            <span
+              className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full", tone)}
+            >
+              {icon}
+            </span>
             <div className="min-w-0 flex-1 text-sm">
               <div className="flex flex-wrap items-center gap-x-2">
                 {a ? <PersonAvatar name={a.fullName} hue={a.avatarHue} size={18} /> : null}
                 <span className="font-medium">{a?.fullName ?? "Approver"}</span>
-                <span className="text-xs text-muted-foreground">{a ? positionName(a.positionId) : ""}</span>
+                <span className="text-xs text-muted-foreground">
+                  {a ? positionName(a.positionId) : ""}
+                </span>
               </div>
               <p className="text-xs text-muted-foreground">
                 {label}
                 {s.actedAt ? `, ${fmtDateTime(s.actedAt)}` : ""}
               </p>
-              {s.note ? <p className="mt-1 rounded-md bg-muted/60 px-2.5 py-1.5 text-xs text-foreground">{s.note}</p> : null}
+              {s.note ? (
+                <p className="mt-1 rounded-md bg-muted/60 px-2.5 py-1.5 text-xs text-foreground">
+                  {s.note}
+                </p>
+              ) : null}
             </div>
           </li>
         );

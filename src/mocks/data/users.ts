@@ -25,7 +25,17 @@ export const ROLES: Role[] = [
     key: "super-admin",
     name: "Super Admin",
     description: "Full access to every module and every company in the group.",
-    modules: ["home", "inbox", "employees", "time", "payroll", "finance", "recruitment", "performance", "settings"],
+    modules: [
+      "home",
+      "inbox",
+      "employees",
+      "time",
+      "payroll",
+      "finance",
+      "recruitment",
+      "performance",
+      "settings",
+    ],
   },
   {
     key: "payroll-admin",
@@ -56,7 +66,12 @@ export interface UserAccount {
   lastLoginAt: string;
 }
 
-function account(e: Employee, role: RoleKey, entityScope: string[] | "all", lastLoginHoursAgo: number): UserAccount {
+function account(
+  e: Employee,
+  role: RoleKey,
+  entityScope: string[] | "all",
+  lastLoginHoursAgo: number,
+): UserAccount {
   return {
     id: `usr-${e.id}`,
     employeeId: e.id,

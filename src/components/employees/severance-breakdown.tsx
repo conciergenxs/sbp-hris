@@ -1,7 +1,13 @@
 import { idr } from "@/lib/format";
 import type { SeveranceResult } from "@/lib/api/employees-severance";
 
-export function SeveranceBreakdown({ result, title = "Severance and compensation estimate" }: { result: SeveranceResult; title?: string }) {
+export function SeveranceBreakdown({
+  result,
+  title = "Severance and compensation estimate",
+}: {
+  result: SeveranceResult;
+  title?: string;
+}) {
   return (
     <div className="rounded-lg border">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
@@ -12,7 +18,9 @@ export function SeveranceBreakdown({ result, title = "Severance and compensation
       </div>
       <div className="divide-y text-sm">
         {result.lines.length === 0 ? (
-          <p className="px-4 py-3 text-muted-foreground">No severance or compensation is due for this reason under PP 35/2021.</p>
+          <p className="px-4 py-3 text-muted-foreground">
+            No severance or compensation is due for this reason under PP 35/2021.
+          </p>
         ) : (
           result.lines.map((l) => (
             <div key={l.key} className="flex items-start justify-between gap-4 px-4 py-2">

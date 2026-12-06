@@ -42,7 +42,10 @@ export function GeofenceMap({
   const [hover, setHover] = useState<string | null>(null);
   const { scale, placed, span } = useMemo(() => {
     const pts = dots.map((d) => ({ ...d, ...toXY(branch, d.lat, d.lng) }));
-    const far = Math.max(branch.radius * 1.5, ...pts.map((p) => Math.min(Math.hypot(p.x, p.y), branch.radius * 2.4) * 1.12));
+    const far = Math.max(
+      branch.radius * 1.5,
+      ...pts.map((p) => Math.min(Math.hypot(p.x, p.y), branch.radius * 2.4) * 1.12),
+    );
     const sc = (size / 2 - 14) / far;
     const clampTo = far * 0.96;
     return {
@@ -68,7 +71,12 @@ export function GeofenceMap({
 
   return (
     <div className={cn("relative", className)} style={{ width: size, maxWidth: "100%" }}>
-      <svg viewBox={`0 0 ${size} ${size}`} className="h-auto w-full rounded-lg border bg-[#fbf8fa]" role="img" aria-label={`Geofence map for ${branch.name}`}>
+      <svg
+        viewBox={`0 0 ${size} ${size}`}
+        className="h-auto w-full rounded-lg border bg-[#fbf8fa]"
+        role="img"
+        aria-label={`Geofence map for ${branch.name}`}
+      >
         {lines.map((m) => (
           <g key={m} stroke="#efe6ec" strokeWidth={1}>
             <line x1={c + m * scale} y1={0} x2={c + m * scale} y2={size} />
@@ -76,10 +84,40 @@ export function GeofenceMap({
           </g>
         ))}
         {/* access road */}
-        <path d={`M 0 ${c + r * 0.9} Q ${c} ${c + r * 0.6} ${size} ${c + r * 1.3}`} stroke="#e8dde4" strokeWidth={Math.max(6, r * 0.12)} fill="none" strokeLinecap="round" />
-        <circle cx={c} cy={c} r={r} fill="rgba(196,0,122,0.07)" stroke="#C4007A" strokeWidth={1.5} strokeDasharray="5 4" />
-        <rect x={c - building / 2} y={c - building / 2.6} width={building} height={building / 1.3} rx={3} fill="#652761" opacity={0.85} />
-        <rect x={c - building / 2 + 3} y={c - building / 2.6 + 3} width={building - 6} height={3} rx={1} fill="#fff" opacity={0.35} />
+        <path
+          d={`M 0 ${c + r * 0.9} Q ${c} ${c + r * 0.6} ${size} ${c + r * 1.3}`}
+          stroke="#e8dde4"
+          strokeWidth={Math.max(6, r * 0.12)}
+          fill="none"
+          strokeLinecap="round"
+        />
+        <circle
+          cx={c}
+          cy={c}
+          r={r}
+          fill="rgba(196,0,122,0.07)"
+          stroke="#C4007A"
+          strokeWidth={1.5}
+          strokeDasharray="5 4"
+        />
+        <rect
+          x={c - building / 2}
+          y={c - building / 2.6}
+          width={building}
+          height={building / 1.3}
+          rx={3}
+          fill="#652761"
+          opacity={0.85}
+        />
+        <rect
+          x={c - building / 2 + 3}
+          y={c - building / 2.6 + 3}
+          width={building - 6}
+          height={3}
+          rx={1}
+          fill="#fff"
+          opacity={0.35}
+        />
         {placed.map((p) => {
           const isSel = p.id === selectedId || p.id === hover;
           return (
@@ -99,26 +137,51 @@ export function GeofenceMap({
                 strokeWidth={1.5}
                 opacity={p.active === false ? 0.7 : 0.95}
               />
-              {p.clipped ? <circle cx={p.px} cy={p.py} r={9} fill="none" stroke="#C4320A" strokeWidth={1} strokeDasharray="2 2" /> : null}
+              {p.clipped ? (
+                <circle
+                  cx={p.px}
+                  cy={p.py}
+                  r={9}
+                  fill="none"
+                  stroke="#C4320A"
+                  strokeWidth={1}
+                  strokeDasharray="2 2"
+                />
+              ) : null}
             </g>
           );
         })}
         {!compact ? (
           <g fontSize={10} fill="#8C7D88">
-            <line x1={10} y1={size - 12} x2={10 + gridStep * scale} y2={size - 12} stroke="#8C7D88" strokeWidth={1.5} />
-            <text x={10} y={size - 16}>{gridStep} m</text>
-            <text x={size - 10} y={16} textAnchor="end">N ↑</text>
+            <line
+              x1={10}
+              y1={size - 12}
+              x2={10 + gridStep * scale}
+              y2={size - 12}
+              stroke="#8C7D88"
+              strokeWidth={1.5}
+            />
+            <text x={10} y={size - 16}>
+              {gridStep} m
+            </text>
+            <text x={size - 10} y={16} textAnchor="end">
+              N ↑
+            </text>
           </g>
         ) : null}
       </svg>
       {hovered && !compact ? (
         <div
           className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-md border bg-popover px-2 py-1 text-xs shadow-md"
-          style={{ left: `${(hovered.px / size) * 100}%`, top: `calc(${(hovered.py / size) * 100}% - 10px)` }}
+          style={{
+            left: `${(hovered.px / size) * 100}%`,
+            top: `calc(${(hovered.py / size) * 100}% - 10px)`,
+          }}
         >
           <p className="font-medium whitespace-nowrap">{hovered.label}</p>
           <p className={cn("whitespace-nowrap", hovered.inside ? "text-success" : "text-danger")}>
-            {Math.round(Math.hypot(hovered.x, hovered.y))} m from site, {hovered.inside ? "inside" : "outside"} geofence
+            {Math.round(Math.hypot(hovered.x, hovered.y))} m from site,{" "}
+            {hovered.inside ? "inside" : "outside"} geofence
           </p>
         </div>
       ) : null}

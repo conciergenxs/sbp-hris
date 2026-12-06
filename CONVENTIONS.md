@@ -42,6 +42,7 @@ Each module owns only these paths, where `<m>` is the module name:
 - `src/mocks/<m>/**`, including `src/mocks/<m>/inbox.ts` for approvals
 
 **Shared files are read-only for module agents:**
+
 - `src/components/app/*`, `src/components/ui/*`, `src/lib/{session,use-api,format,nav,chart-colors,utils}.ts*`
 - `src/mocks/{runtime,dates,rng,files,pdf,inbox}.ts`, `src/mocks/data/*`
 - `src/routes/__root.tsx`, `src/routes/_app.tsx`, `src/styles.css`

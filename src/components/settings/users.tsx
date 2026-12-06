@@ -54,9 +54,28 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { SettingsHeader } from "@/components/settings/nav";
 import { ConfirmDialog, EmployeePicker, Field, attempt } from "@/components/settings/shared";
 import { cn } from "@/lib/utils";
@@ -110,14 +129,22 @@ function UsersView() {
   const { data, loading } = useApi(listAdminUsers, []);
   const { data: roles } = useApi(listRoles, []);
   const [editing, setEditing] = useState<AdminUser | null>(null);
-  const [confirm, setConfirm] = useState<{ kind: "deactivate" | "reactivate" | "reset2fa"; user: AdminUser } | null>(null);
+  const [confirm, setConfirm] = useState<{
+    kind: "deactivate" | "reactivate" | "reset2fa";
+    user: AdminUser;
+  } | null>(null);
   const status = useMutation(setUserStatus);
   const reset2fa = useMutation(resetTwoFactor);
   const resend = useMutation(resendInvite);
   const pwReset = useMutation(sendPasswordReset);
 
   const rows = useMemo(
-    () => (data ?? []).filter((u) => u.entityScope === "all" || u.entityScope.some((id) => session.entityIdsInView.includes(id))),
+    () =>
+      (data ?? []).filter(
+        (u) =>
+          u.entityScope === "all" ||
+          u.entityScope.some((id) => session.entityIdsInView.includes(id)),
+      ),
     [data, session.entityIdsInView],
   );
   const roleName = (k: string) => roles?.find((r) => r.key === k)?.name ?? k;
@@ -131,7 +158,11 @@ function UsersView() {
       cell: (u) => (
         <div className="flex items-center gap-2">
           <EmployeeCell employeeId={u.employeeId} sub={employeeById(u.employeeId)?.email} />
-          {u.employeeId === session.employee.id ? <StatusBadge tone="brand" dot={false}>You</StatusBadge> : null}
+          {u.employeeId === session.employee.id ? (
+            <StatusBadge tone="brand" dot={false}>
+              You
+            </StatusBadge>
+          ) : null}
         </div>
       ),
       sort: (u) => employeeById(u.employeeId)?.fullName ?? "",
@@ -142,13 +173,21 @@ function UsersView() {
       header: "Role",
       cell: (u) => (
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium">
-          {u.roleKey === "super-admin" ? <ShieldCheck className="h-3.5 w-3.5 text-primary" /> : null}
+          {u.roleKey === "super-admin" ? (
+            <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+          ) : null}
           {roleName(u.roleKey)}
         </span>
       ),
       sort: (u) => roleName(u.roleKey),
     },
-    { key: "scope", header: "Companies", cell: (u) => <span className="whitespace-nowrap text-sm">{scopeText(u.entityScope)}</span>, sort: (u) => scopeText(u.entityScope), hideOnMobile: true },
+    {
+      key: "scope",
+      header: "Companies",
+      cell: (u) => <span className="whitespace-nowrap text-sm">{scopeText(u.entityScope)}</span>,
+      sort: (u) => scopeText(u.entityScope),
+      hideOnMobile: true,
+    },
     {
       key: "2fa",
       header: "Two-factor",
@@ -159,7 +198,11 @@ function UsersView() {
           </span>
         ) : (
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm">
-            {u.twoFactor === "SMS" ? <Smartphone className="h-3.5 w-3.5 text-muted-foreground" /> : <KeyRound className="h-3.5 w-3.5 text-success" />}
+            {u.twoFactor === "SMS" ? (
+              <Smartphone className="h-3.5 w-3.5 text-muted-foreground" />
+            ) : (
+              <KeyRound className="h-3.5 w-3.5 text-success" />
+            )}
             {u.twoFactor === "Authenticator app" ? "Authenticator" : u.twoFactor}
           </span>
         ),
@@ -169,7 +212,13 @@ function UsersView() {
     {
       key: "status",
       header: "Status",
-      cell: (u) => <StatusBadge tone={u.status === "Active" ? "success" : u.status === "Invited" ? "info" : "neutral"}>{u.status}</StatusBadge>,
+      cell: (u) => (
+        <StatusBadge
+          tone={u.status === "Active" ? "success" : u.status === "Invited" ? "info" : "neutral"}
+        >
+          {u.status}
+        </StatusBadge>
+      ),
       sort: (u) => u.status,
     },
     {
@@ -179,7 +228,9 @@ function UsersView() {
         u.lastLoginAt ? (
           <span className="whitespace-nowrap text-sm">{fmtRelative(u.lastLoginAt)}</span>
         ) : (
-          <span className="whitespace-nowrap text-xs text-muted-foreground">Invited {fmtDate(u.invitedAt)}</span>
+          <span className="whitespace-nowrap text-xs text-muted-foreground">
+            Invited {fmtDate(u.invitedAt)}
+          </span>
         ),
       sort: (u) => u.lastLoginAt ?? "",
       hideOnMobile: true,
@@ -193,23 +244,50 @@ function UsersView() {
         return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="User actions" onClick={(e) => e.stopPropagation()}>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                aria-label="User actions"
+                onClick={(e) => e.stopPropagation()}
+              >
                 <MoreHorizontal />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem disabled={u.status === "Deactivated"} onSelect={() => setEditing(u)}>
+              <DropdownMenuItem
+                disabled={u.status === "Deactivated"}
+                onSelect={() => setEditing(u)}
+              >
                 <UserCog /> Change role and companies
               </DropdownMenuItem>
               {u.status === "Invited" ? (
-                <DropdownMenuItem onSelect={() => void attempt(() => resend.run(u.id), `Invitation resent to ${employeeById(u.employeeId)?.email}`)}>
+                <DropdownMenuItem
+                  onSelect={() =>
+                    void attempt(
+                      () => resend.run(u.id),
+                      `Invitation resent to ${employeeById(u.employeeId)?.email}`,
+                    )
+                  }
+                >
                   <Send /> Resend invitation
                 </DropdownMenuItem>
               ) : null}
-              <DropdownMenuItem disabled={u.status === "Deactivated"} onSelect={() => void attempt(() => pwReset.run(u.id), `Password reset link sent to ${employeeById(u.employeeId)?.email}`)}>
+              <DropdownMenuItem
+                disabled={u.status === "Deactivated"}
+                onSelect={() =>
+                  void attempt(
+                    () => pwReset.run(u.id),
+                    `Password reset link sent to ${employeeById(u.employeeId)?.email}`,
+                  )
+                }
+              >
                 <KeyRound /> Send password reset
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={u.twoFactor === "Not set up"} onSelect={() => setConfirm({ kind: "reset2fa", user: u })}>
+              <DropdownMenuItem
+                disabled={u.twoFactor === "Not set up"}
+                onSelect={() => setConfirm({ kind: "reset2fa", user: u })}
+              >
                 <RotateCcw /> Reset two-factor
               </DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -218,7 +296,11 @@ function UsersView() {
                   <UserCheck /> Reactivate
                 </DropdownMenuItem>
               ) : (
-                <DropdownMenuItem disabled={me} className="text-danger focus:text-danger" onSelect={() => setConfirm({ kind: "deactivate", user: u })}>
+                <DropdownMenuItem
+                  disabled={me}
+                  className="text-danger focus:text-danger"
+                  onSelect={() => setConfirm({ kind: "deactivate", user: u })}
+                >
                   <UserX /> Deactivate
                 </DropdownMenuItem>
               )}
@@ -235,7 +317,12 @@ function UsersView() {
     <>
       <div className="mb-4 grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Metric label="Active users" value={num(active.length)} icon={Users} />
-        <Metric label="Pending invitations" value={num(rows.filter((u) => u.status === "Invited").length)} icon={MailPlus} foot="Links expire after 72 hours" />
+        <Metric
+          label="Pending invitations"
+          value={num(rows.filter((u) => u.status === "Invited").length)}
+          icon={MailPlus}
+          foot="Links expire after 72 hours"
+        />
         <Metric
           label="Two-factor coverage"
           value={`${active.length ? Math.round((with2fa / active.length) * 100) : 0}%`}
@@ -243,7 +330,12 @@ function UsersView() {
           tone={with2fa === active.length ? "success" : "warning"}
           foot={`${with2fa} of ${active.length} active users`}
         />
-        <Metric label="Super Admins" value={num(active.filter((u) => u.roleKey === "super-admin").length)} icon={Lock} foot="Keep this number small" />
+        <Metric
+          label="Super Admins"
+          value={num(active.filter((u) => u.roleKey === "super-admin").length)}
+          icon={Lock}
+          foot="Keep this number small"
+        />
       </div>
       <Panel flush>
         <DataTable
@@ -251,12 +343,32 @@ function UsersView() {
           loading={loading}
           columns={columns}
           rowKey={(u) => u.id}
-          searchText={(u) => `${employeeById(u.employeeId)?.fullName} ${employeeById(u.employeeId)?.email} ${employeeById(u.employeeId)?.employeeId}`}
+          searchText={(u) =>
+            `${employeeById(u.employeeId)?.fullName} ${employeeById(u.employeeId)?.email} ${employeeById(u.employeeId)?.employeeId}`
+          }
           searchPlaceholder="Search name or email"
           filters={[
-            { key: "role", label: "Roles", options: (roles ?? []).map((r) => ({ value: r.key, label: r.name })), match: (u, v) => u.roleKey === v },
-            { key: "status", label: "Statuses", options: ["Active", "Invited", "Deactivated"].map((v) => ({ value: v, label: v })), match: (u, v) => u.status === v },
-            { key: "2fa", label: "Two-factor", options: ["Authenticator app", "SMS", "Not set up"].map((v) => ({ value: v, label: v })), match: (u, v) => u.twoFactor === v },
+            {
+              key: "role",
+              label: "Roles",
+              options: (roles ?? []).map((r) => ({ value: r.key, label: r.name })),
+              match: (u, v) => u.roleKey === v,
+            },
+            {
+              key: "status",
+              label: "Statuses",
+              options: ["Active", "Invited", "Deactivated"].map((v) => ({ value: v, label: v })),
+              match: (u, v) => u.status === v,
+            },
+            {
+              key: "2fa",
+              label: "Two-factor",
+              options: ["Authenticator app", "SMS", "Not set up"].map((v) => ({
+                value: v,
+                label: v,
+              })),
+              match: (u, v) => u.twoFactor === v,
+            },
           ]}
           exportName="admin-users"
           initialSort={{ key: "user", dir: "asc" }}
@@ -266,7 +378,13 @@ function UsersView() {
       <ConfirmDialog
         open={!!confirm}
         onOpenChange={(o) => !o && setConfirm(null)}
-        title={confirm?.kind === "deactivate" ? `Deactivate ${name}?` : confirm?.kind === "reactivate" ? `Reactivate ${name}?` : `Reset two-factor for ${name}?`}
+        title={
+          confirm?.kind === "deactivate"
+            ? `Deactivate ${name}?`
+            : confirm?.kind === "reactivate"
+              ? `Reactivate ${name}?`
+              : `Reset two-factor for ${name}?`
+        }
         description={
           confirm?.kind === "deactivate"
             ? "They are signed out everywhere and can no longer sign in to the admin console. Their history stays in the audit log."
@@ -275,18 +393,37 @@ function UsersView() {
               : "Their authenticator is removed. They must enrol a new one at the next sign-in. Do this only after verifying their identity."
         }
         destructive={confirm?.kind !== "reactivate"}
-        confirmLabel={confirm?.kind === "deactivate" ? "Deactivate" : confirm?.kind === "reactivate" ? "Reactivate" : "Reset two-factor"}
+        confirmLabel={
+          confirm?.kind === "deactivate"
+            ? "Deactivate"
+            : confirm?.kind === "reactivate"
+              ? "Reactivate"
+              : "Reset two-factor"
+        }
         onConfirm={() =>
           confirm!.kind === "reset2fa"
             ? attempt(() => reset2fa.run(confirm!.user.id), "Two-factor reset")
-            : attempt(() => status.run(confirm!.user.id, confirm!.kind === "deactivate" ? "Deactivated" : "Active"), confirm!.kind === "deactivate" ? "User deactivated" : "User reactivated")
+            : attempt(
+                () =>
+                  status.run(
+                    confirm!.user.id,
+                    confirm!.kind === "deactivate" ? "Deactivated" : "Active",
+                  ),
+                confirm!.kind === "deactivate" ? "User deactivated" : "User reactivated",
+              )
         }
       />
     </>
   );
 }
 
-function ScopePicker({ value, onChange }: { value: string[] | "all"; onChange: (v: string[] | "all") => void }) {
+function ScopePicker({
+  value,
+  onChange,
+}: {
+  value: string[] | "all";
+  onChange: (v: string[] | "all") => void;
+}) {
   return (
     <div className="grid gap-2">
       <label className="flex cursor-pointer items-center gap-2 text-sm">
@@ -299,7 +436,9 @@ function ScopePicker({ value, onChange }: { value: string[] | "all"; onChange: (
             <label key={e.id} className="flex cursor-pointer items-center gap-2 text-sm">
               <Checkbox
                 checked={value.includes(e.id)}
-                onCheckedChange={(v) => onChange(v ? [...value, e.id] : value.filter((x) => x !== e.id))}
+                onCheckedChange={(v) =>
+                  onChange(v ? [...value, e.id] : value.filter((x) => x !== e.id))
+                }
               />
               {e.legalName}
             </label>
@@ -310,7 +449,15 @@ function ScopePicker({ value, onChange }: { value: string[] | "all"; onChange: (
   );
 }
 
-function RoleSelect({ value, onChange, roles }: { value: string; onChange: (v: string) => void; roles: AccessRole[] }) {
+function RoleSelect({
+  value,
+  onChange,
+  roles,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  roles: AccessRole[];
+}) {
   const role = roles.find((r) => r.key === value);
   return (
     <div className="grid gap-1.5">
@@ -331,7 +478,15 @@ function RoleSelect({ value, onChange, roles }: { value: string; onChange: (v: s
   );
 }
 
-function AccessDialog({ user, roles, onClose }: { user: AdminUser | null; roles: AccessRole[]; onClose: () => void }) {
+function AccessDialog({
+  user,
+  roles,
+  onClose,
+}: {
+  user: AdminUser | null;
+  roles: AccessRole[];
+  onClose: () => void;
+}) {
   const [roleKey, setRoleKey] = useState("");
   const [scope, setScope] = useState<string[] | "all">("all");
   const [seen, setSeen] = useState<string | null>(null);
@@ -354,17 +509,25 @@ function AccessDialog({ user, roles, onClose }: { user: AdminUser | null; roles:
           <Field label="Role">
             <RoleSelect value={roleKey} onChange={setRoleKey} roles={roles} />
           </Field>
-          <Field label="Companies" error={scope !== "all" && !scope.length ? "Choose at least one company." : null}>
+          <Field
+            label="Companies"
+            error={scope !== "all" && !scope.length ? "Choose at least one company." : null}
+          >
             <ScopePicker value={scope} onChange={setScope} />
           </Field>
-          <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">The change takes effect at their next sign-in and is recorded in the audit log.</p>
+          <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
+            The change takes effect at their next sign-in and is recorded in the audit log.
+          </p>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
           <Button
             disabled={save.pending || (scope !== "all" && !scope.length)}
             onClick={async () => {
-              if (await attempt(() => save.run(user!.id, roleKey, scope), "Access updated")) onClose();
+              if (await attempt(() => save.run(user!.id, roleKey, scope), "Access updated"))
+                onClose();
             }}
           >
             {save.pending ? <Loader2 className="animate-spin" /> : null} Save access
@@ -375,7 +538,13 @@ function AccessDialog({ user, roles, onClose }: { user: AdminUser | null; roles:
   );
 }
 
-function InviteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+function InviteDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
   const { data: roles } = useApi(listRoles, []);
   const { data: users } = useApi(listAdminUsers, []);
   const [employeeId, setEmployeeId] = useState<string | null>(null);
@@ -384,7 +553,10 @@ function InviteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
   const [message, setMessage] = useState("");
   const [touched, setTouched] = useState(false);
   const invite = useMutation(inviteUser);
-  const taken = useMemo(() => new Set((users ?? []).filter((u) => u.status !== "Deactivated").map((u) => u.employeeId)), [users]);
+  const taken = useMemo(
+    () => new Set((users ?? []).filter((u) => u.status !== "Deactivated").map((u) => u.employeeId)),
+    [users],
+  );
   const filter = useMemo(() => (e: { id: string }) => !taken.has(e.id), [taken]);
   const reset = () => {
     setEmployeeId(null);
@@ -409,10 +581,21 @@ function InviteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Invite user</DialogTitle>
-          <DialogDescription>They receive an email to set a password and enrol two-factor authentication before their first sign-in.</DialogDescription>
+          <DialogDescription>
+            They receive an email to set a password and enrol two-factor authentication before their
+            first sign-in.
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
-          <Field label="Employee" error={touched ? errors.employee : null} hint={emp ? `Invitation goes to ${emp.email}` : "Only active employees without an admin account are listed."}>
+          <Field
+            label="Employee"
+            error={touched ? errors.employee : null}
+            hint={
+              emp
+                ? `Invitation goes to ${emp.email}`
+                : "Only active employees without an admin account are listed."
+            }
+          >
             <EmployeePicker
               value={employeeId}
               onChange={(id) => {
@@ -431,17 +614,30 @@ function InviteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
             <ScopePicker value={scope} onChange={setScope} />
           </Field>
           <Field label="Personal message" optional>
-            <Textarea rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Welcome to SBP People. You'll manage attendance for the Kalideres workshop." />
+            <Textarea
+              rows={2}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Welcome to SBP People. You'll manage attendance for the Kalideres workshop."
+            />
           </Field>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
           <Button
             disabled={invite.pending}
             onClick={async () => {
               setTouched(true);
               if (errors.employee || errors.scope) return;
-              if (await attempt(() => invite.run({ employeeId: employeeId!, roleKey, entityScope: scope, message }), `Invitation sent to ${emp?.email}`)) {
+              if (
+                await attempt(
+                  () =>
+                    invite.run({ employeeId: employeeId!, roleKey, entityScope: scope, message }),
+                  `Invitation sent to ${emp?.email}`,
+                )
+              ) {
                 onOpenChange(false);
                 reset();
               }
@@ -474,7 +670,9 @@ function RolesView() {
   const toggle = async (moduleKey: string, action: PermAction, value: boolean) => {
     try {
       await perm.run(role.key, moduleKey, action, value);
-      toast.success(`${PERM_MODULES.find((m) => m.key === moduleKey)?.label}: ${PERM_ACTIONS.find((a) => a.key === action)?.label.toLowerCase()} ${value ? "granted" : "removed"}`);
+      toast.success(
+        `${PERM_MODULES.find((m) => m.key === moduleKey)?.label}: ${PERM_ACTIONS.find((a) => a.key === action)?.label.toLowerCase()} ${value ? "granted" : "removed"}`,
+      );
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
     }
@@ -490,17 +688,27 @@ function RolesView() {
             onClick={() => setSelected(r.key)}
             className={cn(
               "cursor-pointer rounded-xl border bg-card p-3.5 text-left transition-colors",
-              r.key === role.key ? "border-primary/40 ring-1 ring-primary/20" : "hover:border-primary/20",
+              r.key === role.key
+                ? "border-primary/40 ring-1 ring-primary/20"
+                : "hover:border-primary/20",
             )}
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-semibold">{r.name}</span>
-              <span className="text-xs text-muted-foreground tabular">{r.users} {r.users === 1 ? "user" : "users"}</span>
+              <span className="text-xs text-muted-foreground tabular">
+                {r.users} {r.users === 1 ? "user" : "users"}
+              </span>
             </div>
             <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{r.description}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              <StatusBadge tone={r.system ? "plum" : "info"} dot={false}>{r.system ? "Default" : "Custom"}</StatusBadge>
-              {r.locked ? <StatusBadge tone="neutral" dot={false}>Full access</StatusBadge> : null}
+              <StatusBadge tone={r.system ? "plum" : "info"} dot={false}>
+                {r.system ? "Default" : "Custom"}
+              </StatusBadge>
+              {r.locked ? (
+                <StatusBadge tone="neutral" dot={false}>
+                  Full access
+                </StatusBadge>
+              ) : null}
             </div>
           </button>
         ))}
@@ -512,12 +720,22 @@ function RolesView() {
           description={`${role.description} Data scope: ${role.dataScope}.`}
           actions={
             role.locked ? (
-              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Lock className="h-3.5 w-3.5" /> Can't be changed</span>
+              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Lock className="h-3.5 w-3.5" /> Can't be changed
+              </span>
             ) : (
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => setEditing(role)}>Edit details</Button>
+                <Button variant="outline" size="sm" onClick={() => setEditing(role)}>
+                  Edit details
+                </Button>
                 {!role.system ? (
-                  <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Delete role" onClick={() => setDeleting(role)}>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    aria-label="Delete role"
+                    onClick={() => setDeleting(role)}
+                  >
                     <Trash2 />
                   </Button>
                 ) : null}
@@ -532,7 +750,9 @@ function RolesView() {
                 <tr className="border-b bg-muted/30 text-xs text-muted-foreground">
                   <th className="px-5 py-2.5 text-left font-medium">Module</th>
                   {PERM_ACTIONS.map((a) => (
-                    <th key={a.key} className="px-2 py-2.5 text-center font-medium">{a.label}</th>
+                    <th key={a.key} className="px-2 py-2.5 text-center font-medium">
+                      {a.label}
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -565,27 +785,50 @@ function RolesView() {
               </tbody>
             </table>
           </div>
-          <p className="border-t px-5 py-2.5 text-xs text-muted-foreground">Granting any action also grants View. Removing View removes every action on that module.</p>
+          <p className="border-t px-5 py-2.5 text-xs text-muted-foreground">
+            Granting any action also grants View. Removing View removes every action on that module.
+          </p>
         </Panel>
 
-        <Panel title="Sensitive data" description="Which masked fields this role sees in full. Everyone else sees masked values on screens and exports.">
+        <Panel
+          title="Sensitive data"
+          description="Which masked fields this role sees in full. Everyone else sees masked values on screens and exports."
+        >
           <div className="grid gap-3 sm:grid-cols-2">
             {SENSITIVE_FIELDS.map((f) => {
               const on = role.unmasked.includes(f.key);
               const globallyOff = security && !security.policy.masking[f.key];
               return (
-                <div key={f.key} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                <div
+                  key={f.key}
+                  className="flex items-center justify-between gap-3 rounded-lg border p-3"
+                >
                   <div className="min-w-0">
                     <div className="text-sm font-medium">{f.label}</div>
                     <div className="text-xs text-muted-foreground">
-                      {globallyOff ? "Masking is off in Security, so every admin sees it" : on ? "Shown in full" : <>Shown as <span className="font-mono">{f.example}</span></>}
+                      {globallyOff ? (
+                        "Masking is off in Security, so every admin sees it"
+                      ) : on ? (
+                        "Shown in full"
+                      ) : (
+                        <>
+                          Shown as <span className="font-mono">{f.example}</span>
+                        </>
+                      )}
                     </div>
                   </div>
                   <Switch
                     checked={on}
                     disabled={role.locked || mask.pending}
                     aria-label={`${role.name} sees ${f.label}`}
-                    onCheckedChange={(v) => void attempt(() => mask.run(role.key, f.key, v), v ? `${role.name} now sees ${f.label.toLowerCase()} in full` : `${f.label} masked for ${role.name}`)}
+                    onCheckedChange={(v) =>
+                      void attempt(
+                        () => mask.run(role.key, f.key, v),
+                        v
+                          ? `${role.name} now sees ${f.label.toLowerCase()} in full`
+                          : `${f.label} masked for ${role.name}`,
+                      )
+                    }
                   />
                 </div>
               );
@@ -611,9 +854,23 @@ function RolesView() {
   );
 }
 
-const SCOPES = ["All companies", "Assigned companies", "One site", "Direct and indirect reports", "Own department"];
+const SCOPES = [
+  "All companies",
+  "Assigned companies",
+  "One site",
+  "Direct and indirect reports",
+  "Own department",
+];
 
-function RoleDialog({ open, onOpenChange, role }: { open: boolean; onOpenChange: (o: boolean) => void; role?: AccessRole | null }) {
+function RoleDialog({
+  open,
+  onOpenChange,
+  role,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  role?: AccessRole | null;
+}) {
   const { data: roles } = useApi(listRoles, []);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -637,54 +894,92 @@ function RoleDialog({ open, onOpenChange, role }: { open: boolean; onOpenChange:
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{role ? `Edit ${role.name}` : "New role"}</DialogTitle>
-          <DialogDescription>{role ? "Permissions are edited in the matrix." : "Start from an existing role's permissions, then adjust them in the matrix."}</DialogDescription>
+          <DialogDescription>
+            {role
+              ? "Permissions are edited in the matrix."
+              : "Start from an existing role's permissions, then adjust them in the matrix."}
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <Field label="Role name" htmlFor="role-name" error={touched ? err : null}>
-            <Input id="role-name" value={name} disabled={role?.system} onChange={(e) => setName(e.target.value)} placeholder="Payroll Reviewer" />
+            <Input
+              id="role-name"
+              value={name}
+              disabled={role?.system}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Payroll Reviewer"
+            />
           </Field>
           <Field label="Description" htmlFor="role-desc">
-            <Textarea id="role-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+            <Textarea
+              id="role-desc"
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
           </Field>
           {!role ? (
             <Field label="Copy permissions from">
               <Select value={copyFrom} onValueChange={setCopyFrom}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__none">Start with no permissions</SelectItem>
-                  {(roles ?? []).filter((r) => !r.locked).map((r) => (
-                    <SelectItem key={r.key} value={r.key}>{r.name}</SelectItem>
-                  ))}
+                  {(roles ?? [])
+                    .filter((r) => !r.locked)
+                    .map((r) => (
+                      <SelectItem key={r.key} value={r.key}>
+                        {r.name}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </Field>
           ) : null}
-          <Field label="Data scope" hint="Limits which employees' data the role can see, on top of the company scope of each user.">
+          <Field
+            label="Data scope"
+            hint="Limits which employees' data the role can see, on top of the company scope of each user."
+          >
             <Select value={dataScope} onValueChange={setDataScope}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 {SCOPES.map((s) => (
-                  <SelectItem key={s} value={s}>{s}</SelectItem>
+                  <SelectItem key={s} value={s}>
+                    {s}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </Field>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
           <Button
             disabled={save.pending}
             onClick={async () => {
               setTouched(true);
               if (err) return;
               const ok = await attempt(
-                () => save.run({ key: role?.key, name, description, dataScope, copyFrom: copyFrom === "__none" ? undefined : copyFrom }),
+                () =>
+                  save.run({
+                    key: role?.key,
+                    name,
+                    description,
+                    dataScope,
+                    copyFrom: copyFrom === "__none" ? undefined : copyFrom,
+                  }),
                 role ? "Role updated" : "Role created",
               );
               if (ok) onOpenChange(false);
             }}
           >
-            {save.pending ? <Loader2 className="animate-spin" /> : role ? null : <Copy />} {role ? "Save role" : "Create role"}
+            {save.pending ? <Loader2 className="animate-spin" /> : role ? null : <Copy />}{" "}
+            {role ? "Save role" : "Create role"}
           </Button>
         </DialogFooter>
       </DialogContent>

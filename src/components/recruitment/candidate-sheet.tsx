@@ -35,7 +35,14 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -76,7 +83,16 @@ import {
   type Offer,
   type Stage,
 } from "@/lib/api/recruitment";
-import { AiLabel, ScoreRing, SourceBadge, StageBadge, fmtSlot, scoreTone, JobStreetMark, relLower } from "./shared";
+import {
+  AiLabel,
+  ScoreRing,
+  SourceBadge,
+  StageBadge,
+  fmtSlot,
+  scoreTone,
+  JobStreetMark,
+  relLower,
+} from "./shared";
 import {
   HireDialog,
   OfferDialog,
@@ -88,11 +104,33 @@ import {
   WithdrawDialog,
 } from "./candidate-dialogs";
 
-const MOVE_STAGES: Stage[] = ["applied", "screening", "assessment", "interview-hr", "interview-user", "offer"];
+const MOVE_STAGES: Stage[] = [
+  "applied",
+  "screening",
+  "assessment",
+  "interview-hr",
+  "interview-user",
+  "offer",
+];
 
-type DialogKey = "reject" | "schedule-hr" | "schedule-user" | "assessment" | "offer" | "hire" | "pool" | "withdraw" | null;
+type DialogKey =
+  | "reject"
+  | "schedule-hr"
+  | "schedule-user"
+  | "assessment"
+  | "offer"
+  | "hire"
+  | "pool"
+  | "withdraw"
+  | null;
 
-export function CandidateSheet({ candidateId, onClose }: { candidateId: string | null; onClose: () => void }) {
+export function CandidateSheet({
+  candidateId,
+  onClose,
+}: {
+  candidateId: string | null;
+  onClose: () => void;
+}) {
   return (
     <Sheet open={!!candidateId} onOpenChange={(v) => !v && onClose()}>
       <SheetContent className="w-full overflow-y-auto p-0 sm:max-w-3xl">
@@ -111,7 +149,10 @@ function SheetBody({ id }: { id: string }) {
     return (
       <>
         <SheetTitle className="sr-only">Candidate</SheetTitle>
-        <EmptyState title="Candidate not found" description="They may have been removed from this job." />
+        <EmptyState
+          title="Candidate not found"
+          description="They may have been removed from this job."
+        />
       </>
     );
   if (loading && !data)
@@ -136,8 +177,12 @@ function Detail({ d }: { d: CandidateDetail }) {
   const approve = useMutation(requestOfferApproval);
   const send = useMutation(sendOffer);
   const active = !["rejected", "withdrawn", "hired"].includes(c.stage);
-  const hrIv = d.interviews.filter((i) => i.stage === "interview-hr" && i.status !== "cancelled").at(-1);
-  const userIv = d.interviews.filter((i) => i.stage === "interview-user" && i.status !== "cancelled").at(-1);
+  const hrIv = d.interviews
+    .filter((i) => i.stage === "interview-hr" && i.status !== "cancelled")
+    .at(-1);
+  const userIv = d.interviews
+    .filter((i) => i.stage === "interview-user" && i.status !== "cancelled")
+    .at(-1);
 
   const doMove = async (stage: Stage) => {
     try {
@@ -148,32 +193,111 @@ function Detail({ d }: { d: CandidateDetail }) {
     }
   };
 
-  const primary = ((): { label: string; icon: ReactNode; onClick?: () => void; disabled?: boolean; pending?: boolean } | null => {
+  const primary = ((): {
+    label: string;
+    icon: ReactNode;
+    onClick?: () => void;
+    disabled?: boolean;
+    pending?: boolean;
+  } | null => {
     switch (c.stage) {
       case "applied":
-        return { label: "Shortlist", icon: <ArrowRight />, onClick: () => doMove("screening"), pending: move.pending };
+        return {
+          label: "Shortlist",
+          icon: <ArrowRight />,
+          onClick: () => doMove("screening"),
+          pending: move.pending,
+        };
       case "screening":
         return { label: "Send assessment", icon: <Send />, onClick: () => setDialog("assessment") };
       case "assessment":
-        if (c.assessment?.status === "completed") return { label: "Schedule HR interview", icon: <CalendarPlus />, onClick: () => setDialog("schedule-hr") };
-        if (!c.assessment) return { label: "Send assessment", icon: <Send />, onClick: () => setDialog("assessment") };
-        return { label: "Waiting for results", icon: <Loader2 className="animate-spin" />, disabled: true };
+        if (c.assessment?.status === "completed")
+          return {
+            label: "Schedule HR interview",
+            icon: <CalendarPlus />,
+            onClick: () => setDialog("schedule-hr"),
+          };
+        if (!c.assessment)
+          return {
+            label: "Send assessment",
+            icon: <Send />,
+            onClick: () => setDialog("assessment"),
+          };
+        return {
+          label: "Waiting for results",
+          icon: <Loader2 className="animate-spin" />,
+          disabled: true,
+        };
       case "interview-hr":
-        if (!hrIv) return { label: "Schedule HR interview", icon: <CalendarPlus />, onClick: () => setDialog("schedule-hr") };
-        if (hrIv.status === "completed") return { label: "Schedule user interview", icon: <CalendarPlus />, onClick: () => setDialog("schedule-user") };
-        if (hrIv.status === "awaiting-booking") return { label: "Waiting for a slot", icon: <Loader2 className="animate-spin" />, disabled: true };
-        if (hrIv.startsAt && new Date(hrIv.startsAt).getTime() > Date.now()) return { label: `Interview ${fmtSlot(hrIv.startsAt)}`, icon: <CalendarClock />, onClick: () => setTab("interviews") };
-        return { label: "Submit scorecard", icon: <ClipboardCheck />, onClick: () => setTab("interviews") };
+        if (!hrIv)
+          return {
+            label: "Schedule HR interview",
+            icon: <CalendarPlus />,
+            onClick: () => setDialog("schedule-hr"),
+          };
+        if (hrIv.status === "completed")
+          return {
+            label: "Schedule user interview",
+            icon: <CalendarPlus />,
+            onClick: () => setDialog("schedule-user"),
+          };
+        if (hrIv.status === "awaiting-booking")
+          return {
+            label: "Waiting for a slot",
+            icon: <Loader2 className="animate-spin" />,
+            disabled: true,
+          };
+        if (hrIv.startsAt && new Date(hrIv.startsAt).getTime() > Date.now())
+          return {
+            label: `Interview ${fmtSlot(hrIv.startsAt)}`,
+            icon: <CalendarClock />,
+            onClick: () => setTab("interviews"),
+          };
+        return {
+          label: "Submit scorecard",
+          icon: <ClipboardCheck />,
+          onClick: () => setTab("interviews"),
+        };
       case "interview-user":
-        if (!userIv) return { label: "Schedule user interview", icon: <CalendarPlus />, onClick: () => setDialog("schedule-user") };
-        if (userIv.status === "completed") return { label: "Create offer", icon: <FileText />, onClick: () => setDialog("offer") };
-        if (userIv.status === "awaiting-booking") return { label: "Waiting for a slot", icon: <Loader2 className="animate-spin" />, disabled: true };
-        if (userIv.startsAt && new Date(userIv.startsAt).getTime() > Date.now()) return { label: `Interview ${fmtSlot(userIv.startsAt)}`, icon: <CalendarClock />, onClick: () => setTab("interviews") };
-        return { label: "Submit scorecard", icon: <ClipboardCheck />, onClick: () => setTab("interviews") };
+        if (!userIv)
+          return {
+            label: "Schedule user interview",
+            icon: <CalendarPlus />,
+            onClick: () => setDialog("schedule-user"),
+          };
+        if (userIv.status === "completed")
+          return { label: "Create offer", icon: <FileText />, onClick: () => setDialog("offer") };
+        if (userIv.status === "awaiting-booking")
+          return {
+            label: "Waiting for a slot",
+            icon: <Loader2 className="animate-spin" />,
+            disabled: true,
+          };
+        if (userIv.startsAt && new Date(userIv.startsAt).getTime() > Date.now())
+          return {
+            label: `Interview ${fmtSlot(userIv.startsAt)}`,
+            icon: <CalendarClock />,
+            onClick: () => setTab("interviews"),
+          };
+        return {
+          label: "Submit scorecard",
+          icon: <ClipboardCheck />,
+          onClick: () => setTab("interviews"),
+        };
       case "offer": {
         const o = c.offer;
-        if (!o || o.status === "draft" || o.status === "rejected") return { label: o ? "Edit offer" : "Create offer", icon: <FileText />, onClick: () => setDialog("offer") };
-        if (o.status === "pending-approval") return { label: "In approval", icon: <InboxIcon />, onClick: () => navigate({ to: "/inbox" }) };
+        if (!o || o.status === "draft" || o.status === "rejected")
+          return {
+            label: o ? "Edit offer" : "Create offer",
+            icon: <FileText />,
+            onClick: () => setDialog("offer"),
+          };
+        if (o.status === "pending-approval")
+          return {
+            label: "In approval",
+            icon: <InboxIcon />,
+            onClick: () => navigate({ to: "/inbox" }),
+          };
         if (o.status === "approved")
           return {
             label: "Send offer",
@@ -182,20 +306,37 @@ function Detail({ d }: { d: CandidateDetail }) {
             onClick: async () => {
               try {
                 await send.run(c.id, session.employee.id);
-                toast.success("Offer sent for e-signature", { description: `${c.name.split(" ")[0]} gets an email with the signing link.` });
+                toast.success("Offer sent for e-signature", {
+                  description: `${c.name.split(" ")[0]} gets an email with the signing link.`,
+                });
               } catch (e) {
                 toast.error((e as Error).message);
               }
             },
           };
-        if (o.status === "sent" || o.status === "viewed") return { label: "Waiting for signature", icon: <Loader2 className="animate-spin" />, disabled: true };
-        if (o.status === "signed") return { label: "Mark as hired", icon: <UserCheck />, onClick: () => setDialog("hire") };
+        if (o.status === "sent" || o.status === "viewed")
+          return {
+            label: "Waiting for signature",
+            icon: <Loader2 className="animate-spin" />,
+            disabled: true,
+          };
+        if (o.status === "signed")
+          return { label: "Mark as hired", icon: <UserCheck />, onClick: () => setDialog("hire") };
         return null;
       }
       case "hired":
-        return { label: "Open onboarding", icon: <ArrowRight />, onClick: () => navigate({ to: "/employees/onboarding" }) };
+        return {
+          label: "Open onboarding",
+          icon: <ArrowRight />,
+          onClick: () => navigate({ to: "/employees/onboarding" }),
+        };
       default:
-        return { label: "Restore to pipeline", icon: <RotateCcw />, onClick: () => doMove(c.furthestStage === "hired" ? "offer" : c.furthestStage), pending: move.pending };
+        return {
+          label: "Restore to pipeline",
+          icon: <RotateCcw />,
+          onClick: () => doMove(c.furthestStage === "hired" ? "offer" : c.furthestStage),
+          pending: move.pending,
+        };
     }
   })();
 
@@ -208,7 +349,11 @@ function Detail({ d }: { d: CandidateDetail }) {
           <div className="min-w-0 flex-1">
             <SheetTitle className="text-xl">{c.name}</SheetTitle>
             <SheetDescription className="mt-0.5">
-              <Link to="/recruitment/jobs/$jobId" params={{ jobId: job.id }} className="hover:text-primary">
+              <Link
+                to="/recruitment/jobs/$jobId"
+                params={{ jobId: job.id }}
+                className="hover:text-primary"
+              >
                 {job.title}
               </Link>
               , {branchById(job.branchId)?.name}. Applied {fmtRelative(c.appliedAt)}
@@ -217,7 +362,11 @@ function Detail({ d }: { d: CandidateDetail }) {
               <StageBadge stage={c.stage} />
               <SourceBadge source={c.source} />
               {c.tags.map((t) => (
-                <StatusBadge key={t} tone={t === "Restricted" ? "danger" : t === "Top match" ? "success" : "plum"} dot={false}>
+                <StatusBadge
+                  key={t}
+                  tone={t === "Restricted" ? "danger" : t === "Top match" ? "success" : "plum"}
+                  dot={false}
+                >
                   {t}
                 </StatusBadge>
               ))}
@@ -267,7 +416,11 @@ function Detail({ d }: { d: CandidateDetail }) {
             </DropdownMenu>
           ) : null}
           {active ? (
-            <Button variant="outline" className="text-danger hover:text-danger" onClick={() => setDialog("reject")}>
+            <Button
+              variant="outline"
+              className="text-danger hover:text-danger"
+              onClick={() => setDialog("reject")}
+            >
               <XCircle /> Reject
             </Button>
           ) : null}
@@ -298,14 +451,20 @@ function Detail({ d }: { d: CandidateDetail }) {
         </div>
         {c.stage === "rejected" && c.rejection ? (
           <p className="mt-3 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
-            {c.rejection.byAi ? "Auto-rejected by AI screening" : "Rejected"} {relLower(c.rejection.at)}: {c.rejection.reason}.{" "}
+            {c.rejection.byAi ? "Auto-rejected by AI screening" : "Rejected"}{" "}
+            {relLower(c.rejection.at)}: {c.rejection.reason}.{" "}
             {c.rejection.emailSent ? "Rejection email sent." : "No email sent."}
           </p>
         ) : null}
-        {c.stage === "withdrawn" ? <p className="mt-3 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">Withdrawn: {c.withdrawnReason}</p> : null}
+        {c.stage === "withdrawn" ? (
+          <p className="mt-3 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+            Withdrawn: {c.withdrawnReason}
+          </p>
+        ) : null}
         {c.stage === "hired" && c.hired ? (
           <p className="mt-3 rounded-md bg-success-soft px-3 py-2 text-sm text-success">
-            Hired. Joins on {fmtDate(c.hired.joinDate)}. {c.hired.newJoinerForm ? "New Joiner form sent." : ""}
+            Hired. Joins on {fmtDate(c.hired.joinDate)}.{" "}
+            {c.hired.newJoinerForm ? "New Joiner form sent." : ""}
           </p>
         ) : null}
       </header>
@@ -315,7 +474,12 @@ function Detail({ d }: { d: CandidateDetail }) {
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="cv">CV</TabsTrigger>
           <TabsTrigger value="assessment">Assessment</TabsTrigger>
-          <TabsTrigger value="interviews">Interviews{d.interviews.filter((i) => i.status !== "cancelled").length ? ` (${d.interviews.filter((i) => i.status !== "cancelled").length})` : ""}</TabsTrigger>
+          <TabsTrigger value="interviews">
+            Interviews
+            {d.interviews.filter((i) => i.status !== "cancelled").length
+              ? ` (${d.interviews.filter((i) => i.status !== "cancelled").length})`
+              : ""}
+          </TabsTrigger>
           <TabsTrigger value="offer">Offer</TabsTrigger>
           <TabsTrigger value="activity">Activity</TabsTrigger>
         </TabsList>
@@ -330,13 +494,32 @@ function Detail({ d }: { d: CandidateDetail }) {
                 { label: "Domicile", value: `${c.area}, ${c.city}` },
                 { label: "Commute to site", value: `About ${c.commuteMin} minutes` },
                 { label: "Age", value: `${ageNum} (${fmtDate(c.birthDate)})` },
-                { label: "Education", value: `${c.education.level} ${c.education.major}, ${c.education.institution}` },
-                { label: "Experience", value: c.yearsExperience ? `${c.yearsExperience} year${c.yearsExperience > 1 ? "s" : ""}` : "Fresh graduate" },
+                {
+                  label: "Education",
+                  value: `${c.education.level} ${c.education.major}, ${c.education.institution}`,
+                },
+                {
+                  label: "Experience",
+                  value: c.yearsExperience
+                    ? `${c.yearsExperience} year${c.yearsExperience > 1 ? "s" : ""}`
+                    : "Fresh graduate",
+                },
                 { label: "Current salary", value: c.currentSalary ? idr(c.currentSalary) : "-" },
                 { label: "Expected salary", value: idr(c.expectedSalary) },
                 { label: "Availability", value: c.availability },
-                ...(c.referredById ? [{ label: "Referred by", value: employeeById(c.referredById)?.fullName ?? "-" }] : []),
-                ...(d.otherApplications.length ? [{ label: "Other applications", value: d.otherApplications.map((o) => `${o.jobTitle} (${STAGE_LABEL[o.stage]})`).join(", ") }] : []),
+                ...(c.referredById
+                  ? [{ label: "Referred by", value: employeeById(c.referredById)?.fullName ?? "-" }]
+                  : []),
+                ...(d.otherApplications.length
+                  ? [
+                      {
+                        label: "Other applications",
+                        value: d.otherApplications
+                          .map((o) => `${o.jobTitle} (${STAGE_LABEL[o.stage]})`)
+                          .join(", "),
+                      },
+                    ]
+                  : []),
               ]}
             />
           </Section>
@@ -344,11 +527,18 @@ function Detail({ d }: { d: CandidateDetail }) {
             <Section title="Screening answers">
               <ul className="divide-y rounded-lg border">
                 {c.screeningAnswers.map((a) => (
-                  <li key={a.question} className="flex items-start justify-between gap-4 px-3 py-2 text-sm">
+                  <li
+                    key={a.question}
+                    className="flex items-start justify-between gap-4 px-3 py-2 text-sm"
+                  >
                     <span className="text-muted-foreground">{a.question}</span>
-                    <span className={cn("shrink-0 text-right font-medium", a.flagged && "text-danger")}>
+                    <span
+                      className={cn("shrink-0 text-right font-medium", a.flagged && "text-danger")}
+                    >
                       {a.question.includes("GMV") ? idr(Number(a.answer)) : a.answer}
-                      {a.flagged ? <span className="block text-[11px] font-normal">Knockout answer</span> : null}
+                      {a.flagged ? (
+                        <span className="block text-[11px] font-normal">Knockout answer</span>
+                      ) : null}
                     </span>
                   </li>
                 ))}
@@ -363,11 +553,21 @@ function Detail({ d }: { d: CandidateDetail }) {
         </TabsContent>
 
         <TabsContent value="assessment" className="pt-3">
-          <AssessmentTab c={c} job={job} onSend={() => setDialog("assessment")} onSchedule={() => setDialog("schedule-hr")} />
+          <AssessmentTab
+            c={c}
+            job={job}
+            onSend={() => setDialog("assessment")}
+            onSchedule={() => setDialog("schedule-hr")}
+          />
         </TabsContent>
 
         <TabsContent value="interviews" className="pt-3">
-          <InterviewsTab c={c} job={job} interviews={d.interviews} onSchedule={(s) => setDialog(s === "interview-hr" ? "schedule-hr" : "schedule-user")} />
+          <InterviewsTab
+            c={c}
+            job={job}
+            interviews={d.interviews}
+            onSchedule={(s) => setDialog(s === "interview-hr" ? "schedule-hr" : "schedule-user")}
+          />
         </TabsContent>
 
         <TabsContent value="offer" className="pt-3">
@@ -401,12 +601,28 @@ function Detail({ d }: { d: CandidateDetail }) {
           <ol className="relative space-y-4 border-l pl-5">
             {[...c.timeline].reverse().map((t) => (
               <li key={t.id} className="relative">
-                <span className={cn("absolute -left-[27px] top-0.5 flex h-4 w-4 items-center justify-center rounded-full border bg-card", t.actor === "ai" && "border-plum/30 bg-secondary")}>
-                  {t.actor === "ai" ? <Sparkles className="h-2.5 w-2.5 text-plum" /> : <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/60" />}
+                <span
+                  className={cn(
+                    "absolute -left-[27px] top-0.5 flex h-4 w-4 items-center justify-center rounded-full border bg-card",
+                    t.actor === "ai" && "border-plum/30 bg-secondary",
+                  )}
+                >
+                  {t.actor === "ai" ? (
+                    <Sparkles className="h-2.5 w-2.5 text-plum" />
+                  ) : (
+                    <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/60" />
+                  )}
                 </span>
                 <p className="text-sm">{t.text}</p>
                 <p className="text-xs text-muted-foreground">
-                  {t.actor === "ai" ? "AI Assistant" : t.actor === "candidate" ? c.name : t.actor === "system" ? "SBP People" : (employeeById(t.actor)?.fullName ?? "SBP People")}, {fmtDateTime(t.at)}
+                  {t.actor === "ai"
+                    ? "AI Assistant"
+                    : t.actor === "candidate"
+                      ? c.name
+                      : t.actor === "system"
+                        ? "SBP People"
+                        : (employeeById(t.actor)?.fullName ?? "SBP People")}
+                  , {fmtDateTime(t.at)}
                 </p>
               </li>
             ))}
@@ -414,18 +630,60 @@ function Detail({ d }: { d: CandidateDetail }) {
         </TabsContent>
       </Tabs>
 
-      <RejectDialog open={dialog === "reject"} onOpenChange={(v) => !v && setDialog(null)} candidates={[c]} job={job} />
-      <ScheduleInterviewDialog open={dialog === "schedule-hr" || dialog === "schedule-user"} onOpenChange={(v) => !v && setDialog(null)} candidate={c} job={job} defaultStage={dialog === "schedule-user" ? "interview-user" : "interview-hr"} />
-      <SendAssessmentDialog open={dialog === "assessment"} onOpenChange={(v) => !v && setDialog(null)} candidate={c} job={job} />
-      <OfferDialog open={dialog === "offer"} onOpenChange={(v) => !v && setDialog(null)} candidate={c} job={job} />
-      <HireDialog open={dialog === "hire"} onOpenChange={(v) => !v && setDialog(null)} candidate={c} job={job} />
-      <TalentPoolDialog open={dialog === "pool"} onOpenChange={(v) => !v && setDialog(null)} candidate={c} />
-      <WithdrawDialog open={dialog === "withdraw"} onOpenChange={(v) => !v && setDialog(null)} candidate={c} />
+      <RejectDialog
+        open={dialog === "reject"}
+        onOpenChange={(v) => !v && setDialog(null)}
+        candidates={[c]}
+        job={job}
+      />
+      <ScheduleInterviewDialog
+        open={dialog === "schedule-hr" || dialog === "schedule-user"}
+        onOpenChange={(v) => !v && setDialog(null)}
+        candidate={c}
+        job={job}
+        defaultStage={dialog === "schedule-user" ? "interview-user" : "interview-hr"}
+      />
+      <SendAssessmentDialog
+        open={dialog === "assessment"}
+        onOpenChange={(v) => !v && setDialog(null)}
+        candidate={c}
+        job={job}
+      />
+      <OfferDialog
+        open={dialog === "offer"}
+        onOpenChange={(v) => !v && setDialog(null)}
+        candidate={c}
+        job={job}
+      />
+      <HireDialog
+        open={dialog === "hire"}
+        onOpenChange={(v) => !v && setDialog(null)}
+        candidate={c}
+        job={job}
+      />
+      <TalentPoolDialog
+        open={dialog === "pool"}
+        onOpenChange={(v) => !v && setDialog(null)}
+        candidate={c}
+      />
+      <WithdrawDialog
+        open={dialog === "withdraw"}
+        onOpenChange={(v) => !v && setDialog(null)}
+        candidate={c}
+      />
     </div>
   );
 }
 
-function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+function Section({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section>
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -443,11 +701,16 @@ function AiMatchCard({ c, job }: { c: Candidate; job: Job }) {
     return (
       <div className="rounded-xl border border-plum/15 bg-secondary/40 p-4">
         <p className="flex items-center gap-2 text-sm font-medium text-plum">
-          <Sparkles className="h-4 w-4 animate-pulse" /> Comparing the CV with {job.title} requirements
+          <Sparkles className="h-4 w-4 animate-pulse" /> Comparing the CV with {job.title}{" "}
+          requirements
         </p>
         <div className="mt-3 space-y-2">
           {[90, 70, 82].map((w, i) => (
-            <div key={i} className="h-2.5 animate-pulse rounded-full bg-plum/10" style={{ width: `${w}%` }} />
+            <div
+              key={i}
+              className="h-2.5 animate-pulse rounded-full bg-plum/10"
+              style={{ width: `${w}%` }}
+            />
           ))}
         </div>
       </div>
@@ -464,7 +727,10 @@ function AiMatchCard({ c, job }: { c: Candidate; job: Job }) {
             <p className="flex items-center gap-2 text-sm font-semibold">
               AI match score <AiLabel />
             </p>
-            <p className="text-xs text-muted-foreground">Analysed {m.analyzedAt ? relLower(m.analyzedAt) : ""} against {job.requirements.length} requirements</p>
+            <p className="text-xs text-muted-foreground">
+              Analysed {m.analyzedAt ? relLower(m.analyzedAt) : ""} against{" "}
+              {job.requirements.length} requirements
+            </p>
           </div>
         </div>
         <Button
@@ -492,7 +758,19 @@ function AiMatchCard({ c, job }: { c: Candidate; job: Job }) {
                   <span className={cn("font-semibold tabular", t.text)}>{f.score}</span>
                 </div>
                 <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
-                  <div className={cn("h-full rounded-full", f.score >= 80 ? "bg-success" : f.score >= 65 ? "bg-info" : f.score >= 50 ? "bg-warning" : "bg-danger")} style={{ width: `${f.score}%` }} />
+                  <div
+                    className={cn(
+                      "h-full rounded-full",
+                      f.score >= 80
+                        ? "bg-success"
+                        : f.score >= 65
+                          ? "bg-info"
+                          : f.score >= 50
+                            ? "bg-warning"
+                            : "bg-danger",
+                    )}
+                    style={{ width: `${f.score}%` }}
+                  />
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">{f.note}</p>
               </div>
@@ -529,7 +807,9 @@ function AiMatchCard({ c, job }: { c: Candidate; job: Job }) {
                   {s}
                 </li>
               ))}
-              {!m.strengths.length ? <li className="text-muted-foreground">No clear strengths for this role.</li> : null}
+              {!m.strengths.length ? (
+                <li className="text-muted-foreground">No clear strengths for this role.</li>
+              ) : null}
             </ul>
           </div>
           <div>
@@ -557,7 +837,12 @@ function Notes({ c }: { c: Candidate }) {
   return (
     <Section title="Hiring team notes">
       <div className="flex gap-2">
-        <Textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Share feedback with the hiring team" />
+        <Textarea
+          rows={2}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Share feedback with the hiring team"
+        />
         <Button
           className="self-end"
           disabled={!text.trim() || m.pending}
@@ -578,7 +863,8 @@ function Notes({ c }: { c: Candidate }) {
               <PersonAvatar name={e?.fullName ?? "?"} hue={e?.avatarHue} size={28} />
               <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">
-                  <span className="font-medium text-foreground">{e?.fullName}</span>, {fmtRelative(n.at)}
+                  <span className="font-medium text-foreground">{e?.fullName}</span>,{" "}
+                  {fmtRelative(n.at)}
                 </p>
                 <p className="text-sm">{n.text}</p>
               </div>
@@ -600,7 +886,9 @@ function CvTab({ c }: { c: Candidate }) {
           <div className="text-sm">
             <p className="font-medium">Applied via SEEK Optimised Apply</p>
             <p className="text-xs text-muted-foreground">
-              JobStreet profile: {c.history[0]?.role ?? "No recent role"}, {c.yearsExperience} yrs experience, {c.education.level}. Right to work: Indonesian citizen. Available {c.availability.toLowerCase()}.
+              JobStreet profile: {c.history[0]?.role ?? "No recent role"}, {c.yearsExperience} yrs
+              experience, {c.education.level}. Right to work: Indonesian citizen. Available{" "}
+              {c.availability.toLowerCase()}.
             </p>
           </div>
         </div>
@@ -631,7 +919,9 @@ function CvTab({ c }: { c: Candidate }) {
             ))}
           </ol>
         ) : (
-          <p className="text-sm text-muted-foreground">No formal work experience. Fresh graduate.</p>
+          <p className="text-sm text-muted-foreground">
+            No formal work experience. Fresh graduate.
+          </p>
         )}
       </Section>
       <Section title="Education">
@@ -651,14 +941,24 @@ function CvTab({ c }: { c: Candidate }) {
               {s}
             </span>
           ))}
-          {!c.skills.length ? <span className="text-sm text-muted-foreground">No skills listed.</span> : null}
+          {!c.skills.length ? (
+            <span className="text-sm text-muted-foreground">No skills listed.</span>
+          ) : null}
         </div>
       </Section>
     </>
   );
 }
 
-function VideoAnswerCard({ candidateId, index, q }: { candidateId: string; index: number; q: NonNullable<Candidate["assessment"]>["videoAnswers"][number] }) {
+function VideoAnswerCard({
+  candidateId,
+  index,
+  q,
+}: {
+  candidateId: string;
+  index: number;
+  q: NonNullable<Candidate["assessment"]>["videoAnswers"][number];
+}) {
   const [src, setSrc] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const t = scoreTone(q.score);
@@ -677,7 +977,11 @@ function VideoAnswerCard({ candidateId, index, q }: { candidateId: string; index
               setLoading(false);
             }}
           >
-            {loading ? <Loader2 className="h-8 w-8 animate-spin" /> : <PlayCircle className="h-10 w-10" />}
+            {loading ? (
+              <Loader2 className="h-8 w-8 animate-spin" />
+            ) : (
+              <PlayCircle className="h-10 w-10" />
+            )}
             <span className="text-xs">
               {Math.floor(q.durationSec / 60)}:{String(q.durationSec % 60).padStart(2, "0")}
             </span>
@@ -689,7 +993,11 @@ function VideoAnswerCard({ candidateId, index, q }: { candidateId: string; index
           <p className="text-sm font-medium">
             {index + 1}. {q.question}
           </p>
-          <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold", t.bg, t.text)}>{q.score}</span>
+          <span
+            className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold", t.bg, t.text)}
+          >
+            {q.score}
+          </span>
         </div>
         <p className="text-xs italic text-muted-foreground">"{q.transcript}"</p>
         <p className="flex items-start gap-1.5 text-xs text-plum">
@@ -701,7 +1009,17 @@ function VideoAnswerCard({ candidateId, index, q }: { candidateId: string; index
   );
 }
 
-function AssessmentTab({ c, job, onSend, onSchedule }: { c: Candidate; job: Job; onSend: () => void; onSchedule: () => void }) {
+function AssessmentTab({
+  c,
+  job,
+  onSend,
+  onSchedule,
+}: {
+  c: Candidate;
+  job: Job;
+  onSend: () => void;
+  onSchedule: () => void;
+}) {
   const a = c.assessment;
   if (!a)
     return (
@@ -724,7 +1042,13 @@ function AssessmentTab({ c, job, onSend, onSchedule }: { c: Candidate; job: Job;
         <div className="flex items-center gap-3">
           <Loader2 className="h-5 w-5 animate-spin text-info" />
           <div>
-            <p className="text-sm font-semibold">{a.status === "invited" ? "Invitation sent, not started yet" : a.status === "in-progress" ? `${c.name.split(" ")[0]} is taking the assessment` : "Assessment expired"}</p>
+            <p className="text-sm font-semibold">
+              {a.status === "invited"
+                ? "Invitation sent, not started yet"
+                : a.status === "in-progress"
+                  ? `${c.name.split(" ")[0]} is taking the assessment`
+                  : "Assessment expired"}
+            </p>
             <p className="text-xs text-muted-foreground">
               {a.name}. Sent {fmtDateTime(a.sentAt)}, due {fmtDateTime(a.dueAt)}
               {a.location ? `. ${a.location}` : ""}
@@ -777,14 +1101,27 @@ function AssessmentTab({ c, job, onSend, onSchedule }: { c: Candidate; job: Job;
   );
 }
 
-const IV_STATUS: Record<Interview["status"], { label: string; tone: "warning" | "info" | "success" | "neutral" }> = {
+const IV_STATUS: Record<
+  Interview["status"],
+  { label: string; tone: "warning" | "info" | "success" | "neutral" }
+> = {
   "awaiting-booking": { label: "Waiting for slot", tone: "warning" },
   scheduled: { label: "Scheduled", tone: "info" },
   completed: { label: "Completed", tone: "success" },
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
-export function InterviewCard({ iv, c, job, onReschedule }: { iv: Interview; c: Pick<Candidate, "name">; job: Job; onReschedule?: () => void }) {
+export function InterviewCard({
+  iv,
+  c,
+  job,
+  onReschedule,
+}: {
+  iv: Interview;
+  c: Pick<Candidate, "name">;
+  job: Job;
+  onReschedule?: () => void;
+}) {
   const session = useSession();
   const [score, setScore] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -806,11 +1143,17 @@ export function InterviewCard({ iv, c, job, onReschedule }: { iv: Interview; c: 
               </span>
             ) : null}
             <span className="inline-flex items-center gap-1">
-              {iv.mode === "online" ? <Video className="h-3.5 w-3.5" /> : <MapPin className="h-3.5 w-3.5" />}
+              {iv.mode === "online" ? (
+                <Video className="h-3.5 w-3.5" />
+              ) : (
+                <MapPin className="h-3.5 w-3.5" />
+              )}
               {iv.location}
             </span>
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">With {iv.interviewerIds.map((id) => employeeById(id)?.fullName).join(", ")}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            With {iv.interviewerIds.map((id) => employeeById(id)?.fullName).join(", ")}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {iv.meetLink && iv.status === "scheduled" ? (
@@ -825,7 +1168,8 @@ export function InterviewCard({ iv, c, job, onReschedule }: { iv: Interview; c: 
               <ClipboardCheck /> Scorecard
             </Button>
           ) : null}
-          {iv.status === "completed" && iv.interviewerIds.some((id) => !iv.scorecards.some((x) => x.interviewerId === id)) ? (
+          {iv.status === "completed" &&
+          iv.interviewerIds.some((id) => !iv.scorecards.some((x) => x.interviewerId === id)) ? (
             <Button size="sm" variant="outline" onClick={() => setScore(true)}>
               <ClipboardCheck /> Add scorecard
             </Button>
@@ -836,7 +1180,12 @@ export function InterviewCard({ iv, c, job, onReschedule }: { iv: Interview; c: 
             </Button>
           ) : null}
           {iv.status === "scheduled" || iv.status === "awaiting-booking" ? (
-            <Button size="sm" variant="ghost" className="text-danger hover:text-danger" onClick={() => setCancelOpen(true)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-danger hover:text-danger"
+              onClick={() => setCancelOpen(true)}
+            >
               <Ban /> Cancel
             </Button>
           ) : null}
@@ -845,7 +1194,8 @@ export function InterviewCard({ iv, c, job, onReschedule }: { iv: Interview; c: 
       {iv.status === "awaiting-booking" ? (
         <div className="border-t px-4 py-3 text-sm">
           <p className="flex items-center gap-2 text-muted-foreground">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Waiting for {c.name.split(" ")[0]} to pick a slot
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Waiting for {c.name.split(" ")[0]} to
+            pick a slot
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {iv.proposedSlots.map((sl) => (
@@ -868,7 +1218,17 @@ export function InterviewCard({ iv, c, job, onReschedule }: { iv: Interview; c: 
             <div key={sc.interviewerId} className="text-sm">
               <p className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{employeeById(sc.interviewerId)?.fullName}</span>
-                <StatusBadge tone={sc.recommendation === "No hire" ? "danger" : sc.recommendation === "Hold" ? "warning" : "success"}>{sc.recommendation}</StatusBadge>
+                <StatusBadge
+                  tone={
+                    sc.recommendation === "No hire"
+                      ? "danger"
+                      : sc.recommendation === "Hold"
+                        ? "warning"
+                        : "success"
+                  }
+                >
+                  {sc.recommendation}
+                </StatusBadge>
               </p>
               <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
                 {sc.ratings.map((r) => (
@@ -882,14 +1242,26 @@ export function InterviewCard({ iv, c, job, onReschedule }: { iv: Interview; c: 
           ))}
         </div>
       ) : null}
-      <ScorecardDialog open={score} onOpenChange={setScore} interview={iv} job={job} candidateName={c.name} />
+      <ScorecardDialog
+        open={score}
+        onOpenChange={setScore}
+        interview={iv}
+        job={job}
+        candidateName={c.name}
+      />
       <AlertDialog open={cancelOpen} onOpenChange={setCancelOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Cancel this interview?</AlertDialogTitle>
-            <AlertDialogDescription>The candidate and interviewers get a cancellation email with your reason.</AlertDialogDescription>
+            <AlertDialogDescription>
+              The candidate and interviewers get a cancellation email with your reason.
+            </AlertDialogDescription>
           </AlertDialogHeader>
-          <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason, e.g. Interviewer unavailable" />
+          <Input
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Reason, e.g. Interviewer unavailable"
+          />
           <AlertDialogFooter>
             <AlertDialogCancel>Keep interview</AlertDialogCancel>
             <AlertDialogAction
@@ -915,7 +1287,17 @@ export function InterviewCard({ iv, c, job, onReschedule }: { iv: Interview; c: 
   );
 }
 
-function InterviewsTab({ c, job, interviews, onSchedule }: { c: Candidate; job: Job; interviews: Interview[]; onSchedule: (s: "interview-hr" | "interview-user") => void }) {
+function InterviewsTab({
+  c,
+  job,
+  interviews,
+  onSchedule,
+}: {
+  c: Candidate;
+  job: Job;
+  interviews: Interview[];
+  onSchedule: (s: "interview-hr" | "interview-user") => void;
+}) {
   const list = interviews.filter((i) => i.status !== "cancelled");
   if (!list.length)
     return (
@@ -935,7 +1317,13 @@ function InterviewsTab({ c, job, interviews, onSchedule }: { c: Candidate; job: 
   return (
     <div className="space-y-3">
       {list.map((iv) => (
-        <InterviewCard key={iv.id} iv={iv} c={c} job={job} onReschedule={() => onSchedule(iv.stage)} />
+        <InterviewCard
+          key={iv.id}
+          iv={iv}
+          c={c}
+          job={job}
+          onReschedule={() => onSchedule(iv.stage)}
+        />
       ))}
     </div>
   );
@@ -990,10 +1378,28 @@ function OfferTab({
     );
   const steps = [
     { label: "Draft", done: o.status !== "draft" && o.status !== "drafting", at: o.createdAt },
-    { label: `Hiring manager: ${employeeById(o.steps[0]?.approverId)?.fullName ?? ""}`, done: o.steps[0]?.status === "approved", at: o.steps[0]?.actedAt, rejected: o.steps[0]?.status === "rejected", note: o.steps[0]?.note },
-    { label: `Human Capital: ${employeeById(o.steps[1]?.approverId)?.fullName ?? ""}`, done: o.steps[1]?.status === "approved", at: o.steps[1]?.actedAt, rejected: o.steps[1]?.status === "rejected", note: o.steps[1]?.note },
+    {
+      label: `Hiring manager: ${employeeById(o.steps[0]?.approverId)?.fullName ?? ""}`,
+      done: o.steps[0]?.status === "approved",
+      at: o.steps[0]?.actedAt,
+      rejected: o.steps[0]?.status === "rejected",
+      note: o.steps[0]?.note,
+    },
+    {
+      label: `Human Capital: ${employeeById(o.steps[1]?.approverId)?.fullName ?? ""}`,
+      done: o.steps[1]?.status === "approved",
+      at: o.steps[1]?.actedAt,
+      rejected: o.steps[1]?.status === "rejected",
+      note: o.steps[1]?.note,
+    },
     { label: "Sent for e-signature", done: !!o.sentAt, at: o.sentAt ?? undefined },
-    { label: o.status === "declined" ? "Declined" : "Signed", done: !!o.signedAt || o.status === "declined", at: o.signedAt ?? undefined, rejected: o.status === "declined", note: o.declinedReason ?? undefined },
+    {
+      label: o.status === "declined" ? "Declined" : "Signed",
+      done: !!o.signedAt || o.status === "declined",
+      at: o.signedAt ?? undefined,
+      rejected: o.status === "declined",
+      note: o.declinedReason ?? undefined,
+    },
   ];
   const gross = o.baseSalary + o.allowances.reduce((a, x) => a + x.amount, 0);
   return (
@@ -1002,7 +1408,8 @@ function OfferTab({
         <div>
           <p className="text-sm font-semibold">{OFFER_LABEL[o.status]}</p>
           <p className="text-xs text-muted-foreground">
-            {idr(o.baseSalary)} basic, {idr(gross)} fixed monthly. Starts {fmtDate(o.startDate)}. Expires {fmtDate(o.expiresAt)}.
+            {idr(o.baseSalary)} basic, {idr(gross)} fixed monthly. Starts {fmtDate(o.startDate)}.
+            Expires {fmtDate(o.expiresAt)}.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -1043,21 +1450,46 @@ function OfferTab({
       <ol className="space-y-3">
         {steps.map((s, i) => (
           <li key={i} className="flex gap-3">
-            <span className={cn("mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border", s.rejected ? "border-danger bg-danger-soft text-danger" : s.done ? "border-success bg-success text-white" : "bg-card text-muted-foreground")}>
-              {s.rejected ? <XCircle className="h-3 w-3" /> : s.done ? <Check className="h-3 w-3" /> : <span className="h-1.5 w-1.5 rounded-full bg-current" />}
+            <span
+              className={cn(
+                "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
+                s.rejected
+                  ? "border-danger bg-danger-soft text-danger"
+                  : s.done
+                    ? "border-success bg-success text-white"
+                    : "bg-card text-muted-foreground",
+              )}
+            >
+              {s.rejected ? (
+                <XCircle className="h-3 w-3" />
+              ) : s.done ? (
+                <Check className="h-3 w-3" />
+              ) : (
+                <span className="h-1.5 w-1.5 rounded-full bg-current" />
+              )}
             </span>
             <div className="text-sm">
-              <p className={cn("font-medium", !s.done && !s.rejected && "text-muted-foreground")}>{s.label}</p>
-              {s.at && (s.done || s.rejected) ? <p className="text-xs text-muted-foreground">{fmtDateTime(s.at)}</p> : null}
-              {s.note && (s.done || s.rejected) ? <p className="text-xs text-muted-foreground">"{s.note}"</p> : null}
+              <p className={cn("font-medium", !s.done && !s.rejected && "text-muted-foreground")}>
+                {s.label}
+              </p>
+              {s.at && (s.done || s.rejected) ? (
+                <p className="text-xs text-muted-foreground">{fmtDateTime(s.at)}</p>
+              ) : null}
+              {s.note && (s.done || s.rejected) ? (
+                <p className="text-xs text-muted-foreground">"{s.note}"</p>
+              ) : null}
             </div>
           </li>
         ))}
       </ol>
       <Section title="Offer letter" action={<AiLabel>AI draft</AiLabel>}>
-        <pre className="max-h-80 overflow-y-auto whitespace-pre-wrap rounded-lg border bg-card p-4 font-sans text-sm leading-relaxed">{o.letter}</pre>
+        <pre className="max-h-80 overflow-y-auto whitespace-pre-wrap rounded-lg border bg-card p-4 font-sans text-sm leading-relaxed">
+          {o.letter}
+        </pre>
       </Section>
-      <p className="text-xs text-muted-foreground">Budget for {job.title}: {idr(job.salaryMin)} – {idr(job.salaryMax)}.</p>
+      <p className="text-xs text-muted-foreground">
+        Budget for {job.title}: {idr(job.salaryMin)} – {idr(job.salaryMax)}.
+      </p>
     </div>
   );
 }

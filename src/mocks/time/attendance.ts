@@ -6,14 +6,26 @@
  * is applied when a record is read, so the view is always current. Today is
  * cut off at the current time: only punches that already happened show.
  */
-import { day, today } from "@/mocks/dates";
+import { day, monthKey, today } from "@/mocks/dates";
 import { branchById, type Branch } from "@/mocks/data/company";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import { holidayOn } from "@/mocks/time/holidays";
 import { leaveOn, policyById } from "@/mocks/time/leave";
 import { overtimeRequests, type OvertimeRequest } from "@/mocks/time/overtime";
 import { shiftFor, shiftSpan, type Shift } from "@/mocks/time/shifts";
-import { bumpVersion, currentVersion, dateRange, distanceM, employedOn, isoAt, offsetCoord, rngFor, toMin } from "@/mocks/time/util";
+import {
+  bumpVersion,
+  currentVersion,
+  dateRange,
+  distanceM,
+  employedOn,
+  historyStart,
+  historyStartMonth,
+  isoAt,
+  offsetCoord,
+  rngFor,
+  toMin,
+} from "@/mocks/time/util";
 
 export type AttStatus =
   | "On time"
@@ -27,7 +39,12 @@ export type AttStatus =
   | "Not clocked in"
   | "Scheduled";
 
-export type Method = "Mobile app" | "Face recognition machine" | "Web" | "Attendance machine import" | "Manual adjustment";
+export type Method =
+  | "Mobile app"
+  | "Face recognition machine"
+  | "Web"
+  | "Attendance machine import"
+  | "Manual adjustment";
 
 export interface Punch {
   at: string;
@@ -65,7 +82,13 @@ export interface AttendanceRecord {
   overtimeMinutes: number;
   timeOff: { requestId: string; policyId: string; code: string; name: string } | null;
   holiday: string | null;
-  source: "Live attendance" | "Attendance machine" | "Manual adjustment" | "Correction request" | "Machine import" | null;
+  source:
+    | "Live attendance"
+    | "Attendance machine"
+    | "Manual adjustment"
+    | "Correction request"
+    | "Machine import"
+    | null;
   edited: boolean;
   locked: boolean;
   note: string | null;
@@ -90,17 +113,46 @@ interface Raw {
   device: string;
 }
 
-const RATES: Record<Branch["kind"], { late: number; absent: number; early: number; noOut: number }> = {
-  office: { late: 0.055, absent: 0.008, early: 0.02, noOut: 0.008 },
-  warehouse: { late: 0.08, absent: 0.02, early: 0.03, noOut: 0.012 },
-  factory: { late: 0.1, absent: 0.026, early: 0.035, noOut: 0.015 },
-  workshop: { late: 0.09, absent: 0.022, early: 0.03, noOut: 0.014 },
+// Daily odds before the per-person factor. With the factor's mean of about
+// 0.85 for absence, the floor loses roughly 1.3–1.6% of scheduled days to
+// unexcused absence and the office about 0.6%.
+const RATES: Record<
+  Branch["kind"],
+  { late: number; absent: number; early: number; noOut: number }
+> = {
+  office: { late: 0.045, absent: 0.007, early: 0.02, noOut: 0.008 },
+  warehouse: { late: 0.065, absent: 0.016, early: 0.03, noOut: 0.012 },
+  factory: { late: 0.08, absent: 0.019, early: 0.035, noOut: 0.015 },
+  workshop: { late: 0.075, absent: 0.017, early: 0.03, noOut: 0.014 },
 };
+
+/** Share of late punches that pass a grace period, from the lateness mix in `rawFor`. */
+function pastGrace(grace: number): number {
+  const over = (lo: number, hi: number) =>
+    Math.min(1, Math.max(0, (hi - Math.max(grace, lo - 1)) / (hi - lo + 1)));
+  return 0.5 * over(1, 10) + 0.32 * over(11, 25) + 0.14 * over(26, 60) + 0.04 * over(61, 120);
+}
+
+/**
+ * Per-day odds of an unexcused absence and of a late arrival past the grace
+ * period for one person: the same model the daily records are drawn from,
+ * for estimating months older than the records.
+ */
+export function attendanceOdds(e: Employee, grace: number): { absent: number; late: number } {
+  const rate = RATES[branchById(e.branchId)!.kind];
+  const f = lateFactor(e);
+  const absent = rate.absent * Math.min(f, 1.6);
+  return { absent, late: rate.late * f * pastGrace(grace) };
+}
 
 const DEVICES: Record<string, string[]> = {
   "br-asemka": ["Lobby face terminal"],
   "br-kapuk": ["Gate A face terminal", "Loading dock face terminal"],
-  "br-cikupa": ["Main gate face terminal", "Plating hall face terminal", "Assembly hall face terminal"],
+  "br-cikupa": [
+    "Main gate face terminal",
+    "Plating hall face terminal",
+    "Assembly hall face terminal",
+  ],
   "br-kalideres": ["Workshop entrance terminal"],
   "br-cikarang": ["Plant gate face terminal", "Sewing hall face terminal"],
 };
@@ -110,7 +162,12 @@ function lateFactor(e: Employee): number {
   let p = propensity.get(e.id);
   if (p === undefined) {
     const r = rngFor("propensity", e.id);
-    p = r.weighted([[0.3, 30], [0.8, 40], [1.4, 20], [3, 10]] as const);
+    p = r.weighted([
+      [0.3, 30],
+      [0.8, 40],
+      [1.4, 20],
+      [3, 10],
+    ] as const);
     propensity.set(e.id, p);
   }
   return p;
@@ -133,18 +190,45 @@ function rawFor(e: Employee, date: string): Raw {
   else if (roll < (acc += rate.early)) outcome = "early";
   else if (roll < (acc += rate.noOut)) outcome = "noOut";
 
-  const lateBy = r.weighted([[r.int(1, 10), 50], [r.int(11, 25), 32], [r.int(26, 60), 14], [r.int(61, 120), 4]] as const);
-  const inDelta = outcome === "late" || outcome === "lateEarly" ? lateBy : r.weighted([[-r.int(15, 40), 45], [-r.int(1, 14), 40], [r.int(0, 4), 15]] as const);
-  const outDelta = outcome === "early" || outcome === "lateEarly" ? -r.int(10, 95) : r.weighted([[r.int(0, 8), 55], [r.int(9, 30), 35], [r.int(31, 55), 10]] as const);
+  const lateBy = r.weighted([
+    [r.int(1, 10), 50],
+    [r.int(11, 25), 32],
+    [r.int(26, 60), 14],
+    [r.int(61, 120), 4],
+  ] as const);
+  const inDelta =
+    outcome === "late" || outcome === "lateEarly"
+      ? lateBy
+      : r.weighted([
+          [-r.int(15, 40), 45],
+          [-r.int(1, 14), 40],
+          [r.int(0, 4), 15],
+        ] as const);
+  const outDelta =
+    outcome === "early" || outcome === "lateEarly"
+      ? -r.int(10, 95)
+      : r.weighted([
+          [r.int(0, 8), 55],
+          [r.int(9, 30), 35],
+          [r.int(31, 55), 10],
+        ] as const);
 
-  const mobileShare = branch.kind === "office" ? 0.68 : branch.kind === "warehouse" ? 0.55 : branch.kind === "workshop" ? 0.15 : 0.25;
+  const mobileShare =
+    branch.kind === "office"
+      ? 0.68
+      : branch.kind === "warehouse"
+        ? 0.55
+        : branch.kind === "workshop"
+          ? 0.15
+          : 0.25;
   const pickMethod = (): Method => {
     const x = r.next();
     if (x < mobileShare) return "Mobile app";
     if (branch.kind === "office" && x < mobileShare + 0.22) return "Web";
     return "Face recognition machine";
   };
-  const dist = () => (r.chance(0.955) ? branch.radius * (0.04 + r.next() * 0.8) : branch.radius + r.int(25, 1400));
+  const dist = () =>
+    r.chance(0.955) ? branch.radius * (0.04 + r.next() * 0.8) : branch.radius + r.int(25, 1400);
   const raw: Raw = {
     outcome,
     inDelta,
@@ -177,10 +261,22 @@ export interface AttendanceOverride {
 export const attendanceOverrides = new Map<string, AttendanceOverride>();
 export const attendanceLogs = new Map<string, AttendanceLog[]>();
 
-/** Months closed for payroll; records there can't be edited. */
-export const lockedMonths = new Set<string>([day(-31).slice(0, 7)].filter((m) => m !== day(0).slice(0, 7)));
+/** Months closed for payroll (every month before this one); records there can't be edited. */
+export const lockedMonths = new Set<string>(
+  (() => {
+    const out: string[] = [];
+    for (let off = -1; monthKey(off) >= historyStartMonth(); off--) out.push(monthKey(off));
+    return out;
+  })(),
+);
 
-export function setAttendanceOverride(employeeId: string, date: string, o: AttendanceOverride, by: string, action: string) {
+export function setAttendanceOverride(
+  employeeId: string,
+  date: string,
+  o: AttendanceOverride,
+  by: string,
+  action: string,
+) {
   const id = `${employeeId}|${date}`;
   attendanceOverrides.set(id, o);
   const log = attendanceLogs.get(id) ?? [];
@@ -197,14 +293,25 @@ function otFor(employeeId: string, date: string): OvertimeRequest | undefined {
     otVersion = currentVersion();
     otIndex = new Map();
     for (const r of overtimeRequests) {
-      if (r.status === "approved" || r.status === "pending") otIndex.set(`${r.employeeId}|${r.date}`, r);
+      if (r.status === "approved" || r.status === "pending")
+        otIndex.set(`${r.employeeId}|${r.date}`, r);
     }
   }
   return otIndex.get(`${employeeId}|${date}`);
 }
 
 // ── Derivation ─────────────────────────────────────────────────────────────
-function punch(e: Employee, date: string, minutes: number, method: Method, dist: number, bearing: number, live: boolean, face: number, device: string): Punch {
+function punch(
+  e: Employee,
+  date: string,
+  minutes: number,
+  method: Method,
+  dist: number,
+  bearing: number,
+  live: boolean,
+  face: number,
+  device: string,
+): Punch {
   const b = branchById(e.branchId)!;
   if (method === "Mobile app") {
     const c = offsetCoord(b.lat, b.lng, dist, bearing);
@@ -222,7 +329,17 @@ function punch(e: Employee, date: string, minutes: number, method: Method, dist:
     };
   }
   if (method === "Web") {
-    return { at: isoAt(date, minutes), method, lat: null, lng: null, distance: null, insideGeofence: true, liveness: null, faceMatch: null, device: "Office network (IP allow-list)" };
+    return {
+      at: isoAt(date, minutes),
+      method,
+      lat: null,
+      lng: null,
+      distance: null,
+      insideGeofence: true,
+      liveness: null,
+      faceMatch: null,
+      device: "Office network (IP allow-list)",
+    };
   }
   return {
     at: isoAt(date, minutes),
@@ -233,7 +350,12 @@ function punch(e: Employee, date: string, minutes: number, method: Method, dist:
     insideGeofence: true,
     liveness: method === "Face recognition machine" ? "Passed" : null,
     faceMatch: method === "Face recognition machine" ? Math.round(face * 10) / 10 : null,
-    device: method === "Face recognition machine" ? device : method === "Attendance machine import" ? "Fingerprint machine (imported)" : null,
+    device:
+      method === "Face recognition machine"
+        ? device
+        : method === "Attendance machine import"
+          ? "Fingerprint machine (imported)"
+          : null,
   };
 }
 
@@ -279,11 +401,32 @@ export function deriveRecord(e: Employee, date: string, nowMs = Date.now()): Att
       const raw = rawFor(e, date);
       const inMin = toMin(ot.startTime) - 6 - (raw.inBearing % 9);
       const outMin = toMin(ot.endTime) + (raw.outBearing % 11);
-      rec.clockIn = punch(e, date, inMin, raw.inMethod, raw.inDist, raw.inBearing, true, raw.faceIn, raw.device);
-      rec.clockOut = punch(e, date, outMin, raw.outMethod, raw.outDist, raw.outBearing, true, raw.faceOut, raw.device);
+      rec.clockIn = punch(
+        e,
+        date,
+        inMin,
+        raw.inMethod,
+        raw.inDist,
+        raw.inBearing,
+        true,
+        raw.faceIn,
+        raw.device,
+      );
+      rec.clockOut = punch(
+        e,
+        date,
+        outMin,
+        raw.outMethod,
+        raw.outDist,
+        raw.outBearing,
+        true,
+        raw.faceOut,
+        raw.device,
+      );
       rec.source = "Live attendance";
       maskFuture(rec, nowMs);
-      if (rec.clockIn && rec.clockOut) rec.workMinutes = Math.max(0, outMin - inMin - ot.breakMinutes);
+      if (rec.clockIn && rec.clockOut)
+        rec.workMinutes = Math.max(0, outMin - inMin - ot.breakMinutes);
     }
     return rec;
   }
@@ -292,7 +435,12 @@ export function deriveRecord(e: Employee, date: string, nowMs = Date.now()): Att
   if (leave && !override) {
     const p = policyById(leave.policyId);
     rec.status = "Time off";
-    rec.timeOff = { requestId: leave.id, policyId: leave.policyId, code: p?.code ?? "", name: p?.name ?? "" };
+    rec.timeOff = {
+      requestId: leave.id,
+      policyId: leave.policyId,
+      code: p?.code ?? "",
+      name: p?.name ?? "",
+    };
     if (!leave.halfDay) return rec;
   }
 
@@ -313,23 +461,48 @@ export function deriveRecord(e: Employee, date: string, nowMs = Date.now()): Att
     rec.source = override.source;
     rec.note = override.note;
   } else {
-    if (raw.outcome === "absent" || (leave && leave.halfDay)) {
+    // Someone who stayed on for overtime came in and clocked out that day.
+    const outcome =
+      ot && (raw.outcome === "absent" || raw.outcome === "noOut") ? "ok" : raw.outcome;
+    if (outcome === "absent" || (leave && leave.halfDay)) {
       if (leave?.halfDay) return rec;
       inMin = null;
       outMin = null;
     } else {
       inMin = span.start + raw.inDelta;
       let outDelta = raw.outDelta;
-      if (ot && ot.dayType === "Workday" && outDelta >= 0) outDelta = ot.minutes + (raw.outBearing % 12);
-      outMin = raw.outcome === "noOut" ? null : span.end + outDelta;
+      if (ot && ot.dayType === "Workday") outDelta = ot.minutes + (raw.outBearing % 12);
+      outMin = outcome === "noOut" ? null : span.end + outDelta;
     }
     inMethod = raw.inMethod;
     outMethod = raw.outMethod;
     rec.source = inMethod === "Face recognition machine" ? "Attendance machine" : "Live attendance";
   }
 
-  if (inMin !== null) rec.clockIn = punch(e, date, inMin, inMethod, raw.inDist, raw.inBearing, override ? true : raw.liveIn, raw.faceIn, raw.device);
-  if (outMin !== null) rec.clockOut = punch(e, date, outMin, outMethod, raw.outDist, raw.outBearing, override ? true : raw.liveOut, raw.faceOut, raw.device);
+  if (inMin !== null)
+    rec.clockIn = punch(
+      e,
+      date,
+      inMin,
+      inMethod,
+      raw.inDist,
+      raw.inBearing,
+      override ? true : raw.liveIn,
+      raw.faceIn,
+      raw.device,
+    );
+  if (outMin !== null)
+    rec.clockOut = punch(
+      e,
+      date,
+      outMin,
+      outMethod,
+      raw.outDist,
+      raw.outBearing,
+      override ? true : raw.liveOut,
+      raw.faceOut,
+      raw.device,
+    );
   maskFuture(rec, nowMs);
 
   const startMs = new Date(isoAt(date, span.start)).getTime();
@@ -360,7 +533,8 @@ export function deriveRecord(e: Employee, date: string, nowMs = Date.now()): Att
   else if (rec.earlyMinutes) rec.status = "Early out";
   else if (!rec.clockOut && !workingNow) rec.status = "No clock out";
   else rec.status = "On time";
-  if (rec.status === "Late" && !rec.clockOut && !workingNow) rec.note = rec.note ?? "No clock-out recorded";
+  if (rec.status === "Late" && !rec.clockOut && !workingNow)
+    rec.note = rec.note ?? "No clock-out recorded";
   if (rec.timeOff) rec.status = "Time off";
   return rec;
 }
@@ -370,8 +544,8 @@ function maskFuture(rec: AttendanceRecord, nowMs: number) {
   if (rec.clockOut && new Date(rec.clockOut.at).getTime() > nowMs) rec.clockOut = null;
 }
 
-/** Earliest date with generated attendance. */
-export const ATTENDANCE_START = () => day(-90);
+/** Earliest date with complete attendance, time off and overtime on record. */
+export const ATTENDANCE_START = () => historyStart();
 
 export function attendanceForDate(date: string, list: Employee[] = employees): AttendanceRecord[] {
   if (date > day(0)) {
@@ -416,6 +590,8 @@ export interface MonthlyRecap {
   leaveDays: number;
   workMinutes: number;
   overtimeMinutes: number;
+  /** Night shifts (P3) worked. */
+  nightShifts: number;
   attendanceRate: number;
 }
 
@@ -435,6 +611,7 @@ export function recapFor(employeeId: string, monthKey: string): MonthlyRecap {
     leaveDays: 0,
     workMinutes: 0,
     overtimeMinutes: 0,
+    nightShifts: 0,
     attendanceRate: 0,
   };
   for (const a of rows) {
@@ -451,6 +628,7 @@ export function recapFor(employeeId: string, monthKey: string): MonthlyRecap {
     }
     if (a.status === "Not clocked in") continue;
     if (a.clockIn) r.presentDays++;
+    if (a.clockIn && a.shiftCode === "P3") r.nightShifts++;
     if (a.status === "On time") r.onTimeDays++;
     if (a.lateMinutes) {
       r.lateCount++;
@@ -476,7 +654,10 @@ export function todaysPunches() {
     for (const d of [y, t]) {
       if (!employedOn(e, d)) continue;
       const rec = deriveRecord(e, d, now);
-      for (const [kind, p] of [["Clock in", rec.clockIn], ["Clock out", rec.clockOut]] as const) {
+      for (const [kind, p] of [
+        ["Clock in", rec.clockIn],
+        ["Clock out", rec.clockOut],
+      ] as const) {
         if (!p) continue;
         const ms = new Date(p.at).getTime();
         if (ms >= startMs && ms <= now) out.push({ record: rec, kind, punch: p });

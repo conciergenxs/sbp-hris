@@ -5,12 +5,12 @@ This file is the hand-off point for a new session. Read it first, then read `CON
 - **Run:** `npm run dev`, which serves on http://localhost:8090. Sign in as `rina.kartika@sbpgroup.id`; any password of 6 or more characters works.
 - **Other accounts:**
 
-  | Email | Role |
-  | --- | --- |
-  | dewi.lestari@sbpgroup.id | Payroll Admin |
-  | agus.setiawan@sbpgroup.id | HR Admin, Cikupa |
-  | hendra.saputra@sbpgroup.id | Manager |
-  | nabila.putri@sbpgroup.id | Recruiter |
+  | Email                      | Role             |
+  | -------------------------- | ---------------- |
+  | dewi.lestari@sbpgroup.id   | Payroll Admin    |
+  | agus.setiawan@sbpgroup.id  | HR Admin, Cikupa |
+  | hendra.saputra@sbpgroup.id | Manager          |
+  | nabila.putri@sbpgroup.id   | Recruiter        |
 
   You can also switch accounts from the profile menu.
 
@@ -35,10 +35,10 @@ This file is the hand-off point for a new session. Read it first, then read `CON
 
 ## Wave 2: cross-module
 
-- [ ] Home dashboard widgets
+- [x] Home dashboard widgets
 - [x] Inbox page
 - [x] Insights dropped (out of scope)
-- [ ] Cross-module tabs on the employee profile: attendance, time off, payslips, performance
+- [x] Cross-module tabs on the employee profile: attendance, time off, payslips, performance
 - [ ] Consistency between Time and Payroll. Payroll still derives overtime and absence itself in `src/mocks/payroll/inputs.ts` (`payrollInputsFor`). Time's `payrollInputsSync` only covers recent months, and its absent days run 5–7× payroll's figures. Align the absence rate and history, then wire payroll to Time.
 - [ ] Polish pass, full smoke test, README, production build
 

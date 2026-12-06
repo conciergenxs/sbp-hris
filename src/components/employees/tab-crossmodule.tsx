@@ -8,7 +8,14 @@ import { FileText } from "lucide-react";
 import type { ProfileTabContext } from "@/components/employees/profile-shared";
 import { Panel, Metric, EmptyState, LoadingBlock, Segmented } from "@/components/app/page";
 import { StatusBadge } from "@/components/app/status-badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useApi } from "@/lib/use-api";
 import { employeeAttendance, employeeTimeOffBalances } from "@/lib/api/time";
 import { employeePayslips } from "@/lib/api/payroll";
@@ -56,10 +63,28 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Metric label="Present days" value={rc ? `${num(rc.presentDays)} of ${num(rc.scheduledDays)}` : "-"} foot={rc ? `${pct(rc.attendanceRate)} attendance` : " "} />
-        <Metric label="Late" value={rc ? num(rc.lateCount) : "-"} foot={rc ? `${fmtDuration(rc.lateMinutes)} in total` : " "} tone={rc && rc.lateCount > 3 ? "warning" : "default"} />
-        <Metric label="Absent" value={rc ? num(rc.absentDays) : "-"} foot={rc ? `${num(rc.leaveDays)} days on leave` : " "} tone={rc && rc.absentDays > 0 ? "danger" : "default"} />
-        <Metric label="Overtime" value={rc ? fmtDuration(rc.overtimeMinutes) : "-"} foot="Approved overtime" />
+        <Metric
+          label="Present days"
+          value={rc ? `${num(rc.presentDays)} of ${num(rc.scheduledDays)}` : "-"}
+          foot={rc ? `${pct(rc.attendanceRate)} attendance` : " "}
+        />
+        <Metric
+          label="Late"
+          value={rc ? num(rc.lateCount) : "-"}
+          foot={rc ? `${fmtDuration(rc.lateMinutes)} in total` : " "}
+          tone={rc && rc.lateCount > 3 ? "warning" : "default"}
+        />
+        <Metric
+          label="Absent"
+          value={rc ? num(rc.absentDays) : "-"}
+          foot={rc ? `${num(rc.leaveDays)} days on leave` : " "}
+          tone={rc && rc.absentDays > 0 ? "danger" : "default"}
+        />
+        <Metric
+          label="Overtime"
+          value={rc ? fmtDuration(rc.overtimeMinutes) : "-"}
+          foot="Approved overtime"
+        />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -82,10 +107,16 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
                   <TableRow key={d.id}>
                     <TableCell className="whitespace-nowrap">{fmtDateDay(d.date)}</TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground">
-                      {d.scheduleIn ? `${d.shiftName}, ${d.scheduleIn}–${d.scheduleOut}` : d.shiftName}
+                      {d.scheduleIn
+                        ? `${d.shiftName}, ${d.scheduleIn}–${d.scheduleOut}`
+                        : d.shiftName}
                     </TableCell>
-                    <TableCell className="tabular">{d.clockIn ? fmtTime(d.clockIn.at) : "-"}</TableCell>
-                    <TableCell className="tabular">{d.clockOut ? fmtTime(d.clockOut.at) : "-"}</TableCell>
+                    <TableCell className="tabular">
+                      {d.clockIn ? fmtTime(d.clockIn.at) : "-"}
+                    </TableCell>
+                    <TableCell className="tabular">
+                      {d.clockOut ? fmtTime(d.clockOut.at) : "-"}
+                    </TableCell>
                     <TableCell>
                       <StatusBadge tone={ATT_TONE[d.status] ?? "neutral"}>
                         {d.status === "Late" && d.lateMinutes ? `Late ${d.lateMinutes}m` : d.status}
@@ -111,7 +142,9 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
                   <div
                     className="h-full rounded-full bg-primary"
-                    style={{ width: `${Math.min(100, (annual.taken / Math.max(1, annual.entitlement + annual.carryUsed + annual.adjustments)) * 100)}%` }}
+                    style={{
+                      width: `${Math.min(100, (annual.taken / Math.max(1, annual.entitlement + annual.carryUsed + annual.adjustments)) * 100)}%`,
+                    }}
                   />
                 </div>
                 <dl className="mt-4 space-y-1.5 text-sm">
@@ -129,9 +162,13 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
                   ))}
                 </dl>
                 {!annual.eligible ? (
-                  <p className="mt-3 text-xs text-muted-foreground">Eligible for annual leave from {fmtDate(annual.eligibleFrom)}.</p>
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    Eligible for annual leave from {fmtDate(annual.eligibleFrom)}.
+                  </p>
                 ) : (
-                  <p className="mt-3 text-xs text-muted-foreground">Unused days expire on {fmtDate(annual.expiresOn)}.</p>
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    Unused days expire on {fmtDate(annual.expiresOn)}.
+                  </p>
                 )}
               </>
             ) : (
@@ -143,7 +180,10 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
               {(bal.data?.others ?? [])
                 .filter((o) => o.used > 0 || o.pending > 0)
                 .map((o) => (
-                  <li key={o.policy.id} className="flex items-center justify-between px-5 py-2.5 text-sm">
+                  <li
+                    key={o.policy.id}
+                    className="flex items-center justify-between px-5 py-2.5 text-sm"
+                  >
                     <span>{o.policy.name}</span>
                     <span className="tabular text-muted-foreground">
                       {num(o.used)} days{o.pending ? `, ${num(o.pending)} pending` : ""}
@@ -151,7 +191,9 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
                   </li>
                 ))}
               {bal.data && !bal.data.others.some((o) => o.used > 0 || o.pending > 0) ? (
-                <li className="px-5 py-4 text-sm text-muted-foreground">No other leave taken this year.</li>
+                <li className="px-5 py-4 text-sm text-muted-foreground">
+                  No other leave taken this year.
+                </li>
               ) : null}
             </ul>
           </Panel>
@@ -164,15 +206,34 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
 export function EmployeePayslipsTab({ profile }: ProfileTabContext) {
   const id = profile.employee.id;
   const { data, loading } = useApi(() => employeePayslips(id), [id]);
-  const ytd = (data ?? []).filter((p) => p.month.startsWith(String(new Date().getFullYear())) && p.status === "Paid");
+  const ytd = (data ?? []).filter(
+    (p) => p.month.startsWith(String(new Date().getFullYear())) && p.status === "Paid",
+  );
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-        <Metric label="Net pay, year to date" value={idr(ytd.reduce((a, p) => a + p.net, 0))} foot={`${num(ytd.length)} paid months`} />
-        <Metric label="PPh 21, year to date" value={idr(ytd.reduce((a, p) => a + p.pph21, 0))} foot="Withheld through payroll" />
-        <Metric label="Latest net pay" value={data?.[0] ? idr(data[0].net) : "-"} foot={data?.[0] ? data[0].label : " "} className="col-span-2 lg:col-span-1" />
+        <Metric
+          label="Net pay, year to date"
+          value={idr(ytd.reduce((a, p) => a + p.net, 0))}
+          foot={`${num(ytd.length)} paid months`}
+        />
+        <Metric
+          label="PPh 21, year to date"
+          value={idr(ytd.reduce((a, p) => a + p.pph21, 0))}
+          foot="Withheld through payroll"
+        />
+        <Metric
+          label="Latest net pay"
+          value={data?.[0] ? idr(data[0].net) : "-"}
+          foot={data?.[0] ? data[0].label : " "}
+          className="col-span-2 lg:col-span-1"
+        />
       </div>
-      <Panel title="Payslips" description="Published payslips are also visible to the employee in the SBP People app." flush>
+      <Panel
+        title="Payslips"
+        description="Published payslips are also visible to the employee in the SBP People app."
+        flush
+      >
         {loading && !data ? (
           <LoadingBlock />
         ) : data?.length ? (
@@ -192,7 +253,11 @@ export function EmployeePayslipsTab({ profile }: ProfileTabContext) {
               {data.map((p) => (
                 <TableRow key={p.runId}>
                   <TableCell className="font-medium">
-                    <Link to="/payroll/run/$runId" params={{ runId: p.runId }} className="hover:text-primary">
+                    <Link
+                      to="/payroll/run/$runId"
+                      params={{ runId: p.runId }}
+                      className="hover:text-primary"
+                    >
                       {p.label}
                     </Link>
                   </TableCell>
@@ -204,7 +269,10 @@ export function EmployeePayslipsTab({ profile }: ProfileTabContext) {
                     <StatusBadge>{p.status}</StatusBadge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <a href={p.pdfPath} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+                    <a
+                      href={p.pdfPath}
+                      className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                    >
                       <FileText className="h-4 w-4" /> Payslip
                     </a>
                   </TableCell>
@@ -213,7 +281,10 @@ export function EmployeePayslipsTab({ profile }: ProfileTabContext) {
             </TableBody>
           </Table>
         ) : (
-          <EmptyState title="No payslips yet" description="Payslips appear here after the first payroll run that includes this employee." />
+          <EmptyState
+            title="No payslips yet"
+            description="Payslips appear here after the first payroll run that includes this employee."
+          />
         )}
       </Panel>
     </div>
@@ -244,15 +315,31 @@ export function EmployeePerformanceTab({ profile }: ProfileTabContext) {
           foot={latest ? latest.bandLabel : "No published review yet"}
           tone="brand"
         />
-        <Metric label="Active goals" value={num(data.goals.length)} foot={`Weights total ${num(data.weightTotal)}%`} tone={data.weightTotal !== 100 && data.goals.length ? "warning" : "default"} />
-        <Metric label="On track" value={num(data.goals.filter((g) => g.health === "On track").length)} tone="success" />
-        <Metric label="Off track" value={num(data.goals.filter((g) => g.health === "Off track").length)} tone={data.goals.some((g) => g.health === "Off track") ? "danger" : "default"} />
+        <Metric
+          label="Active goals"
+          value={num(data.goals.length)}
+          foot={`Weights total ${num(data.weightTotal)}%`}
+          tone={data.weightTotal !== 100 && data.goals.length ? "warning" : "default"}
+        />
+        <Metric
+          label="On track"
+          value={num(data.goals.filter((g) => g.health === "On track").length)}
+          tone="success"
+        />
+        <Metric
+          label="Off track"
+          value={num(data.goals.filter((g) => g.health === "Off track").length)}
+          tone={data.goals.some((g) => g.health === "Off track") ? "danger" : "default"}
+        />
       </div>
 
       <Panel
         title="Goals and KPI"
         actions={
-          <Link to="/performance/goals" className="text-sm font-medium text-primary hover:underline">
+          <Link
+            to="/performance/goals"
+            className="text-sm font-medium text-primary hover:underline"
+          >
             Open goals
           </Link>
         }
@@ -285,12 +372,21 @@ export function EmployeePerformanceTab({ profile }: ProfileTabContext) {
                   <TableCell className="text-right tabular">
                     {num(g.actual, 2)} {g.unitLabel}
                   </TableCell>
-                  <TableCell className="text-right tabular">{g.weight !== null ? `${g.weight}%` : "-"}</TableCell>
+                  <TableCell className="text-right tabular">
+                    {g.weight !== null ? `${g.weight}%` : "-"}
+                  </TableCell>
                   <TableCell className="min-w-[8rem]">
                     <div className="flex items-center gap-2">
                       <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
                         <div
-                          className={cn("h-full rounded-full", g.achievement >= 100 ? "bg-success" : g.achievement >= 80 ? "bg-amber" : "bg-danger")}
+                          className={cn(
+                            "h-full rounded-full",
+                            g.achievement >= 100
+                              ? "bg-success"
+                              : g.achievement >= 80
+                                ? "bg-amber"
+                                : "bg-danger",
+                          )}
                           style={{ width: `${Math.min(100, g.achievement)}%` }}
                         />
                       </div>
@@ -301,7 +397,9 @@ export function EmployeePerformanceTab({ profile }: ProfileTabContext) {
                     {g.health ? (
                       <StatusBadge tone={HEALTH_TONE[g.health]}>{g.health}</StatusBadge>
                     ) : (
-                      <StatusBadge tone={g.approval === "approved" ? "neutral" : "warning"}>{GOAL_STATE_LABEL(g.approval, g.state)}</StatusBadge>
+                      <StatusBadge tone={g.approval === "approved" ? "neutral" : "warning"}>
+                        {GOAL_STATE_LABEL(g.approval, g.state)}
+                      </StatusBadge>
                     )}
                   </TableCell>
                 </TableRow>
@@ -329,16 +427,28 @@ export function EmployeePerformanceTab({ profile }: ProfileTabContext) {
               {data.reviews.map((r) => (
                 <TableRow key={r.cycleId}>
                   <TableCell className="font-medium">
-                    <Link to="/performance/reviews/$cycleId" params={{ cycleId: r.cycleId }} className="hover:text-primary">
+                    <Link
+                      to="/performance/reviews/$cycleId"
+                      params={{ cycleId: r.cycleId }}
+                      className="hover:text-primary"
+                    >
                       {r.cycleName}
                     </Link>
                   </TableCell>
-                  <TableCell className="text-right tabular">{r.kpiScore?.toFixed(2) ?? "-"}</TableCell>
-                  <TableCell className="text-right tabular">{r.competencyScore?.toFixed(2) ?? "-"}</TableCell>
-                  <TableCell className="text-right font-semibold tabular">{r.finalScore?.toFixed(2) ?? "-"}</TableCell>
+                  <TableCell className="text-right tabular">
+                    {r.kpiScore?.toFixed(2) ?? "-"}
+                  </TableCell>
+                  <TableCell className="text-right tabular">
+                    {r.competencyScore?.toFixed(2) ?? "-"}
+                  </TableCell>
+                  <TableCell className="text-right font-semibold tabular">
+                    {r.finalScore?.toFixed(2) ?? "-"}
+                  </TableCell>
                   <TableCell>
                     {r.bandLabel ? (
-                      <StatusBadge tone="plum">{r.provisional ? `${r.bandLabel} (provisional)` : r.bandLabel}</StatusBadge>
+                      <StatusBadge tone="plum">
+                        {r.provisional ? `${r.bandLabel} (provisional)` : r.bandLabel}
+                      </StatusBadge>
                     ) : (
                       <StatusBadge>{r.status}</StatusBadge>
                     )}

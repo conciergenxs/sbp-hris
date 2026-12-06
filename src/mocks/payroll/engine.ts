@@ -7,10 +7,11 @@
  *     communication allowances, prorated.
  *  3. Attendance-based earnings from `payrollInputsFor(month)`: meal and
  *     transport per day present, night shift allowance, attendance
- *     incentive, overtime (1/173 × wage × statutory multipliers).
+ *     incentive, overtime (1/173 × wage × statutory multipliers, the same
+ *     per-entry calculation as Time's overtime summary).
  *  4. Finance: approved reimbursements (non-taxable), cash advance
  *     settlements; run adjustments (one-off bonus or deduction).
- *  5. Unpaid absence deduction (reduces taxable pay).
+ *  5. Unpaid absence and unpaid leave deductions (reduce taxable pay).
  *  6. BPJS Ketenagakerjaan and Kesehatan on basic + position allowance,
  *     with the JP and Kesehatan wage caps.
  *  7. PPh 21: TER monthly; Pasal 17 annual reconciliation in December and
@@ -27,7 +28,6 @@ import {
   BIAYA_JABATAN,
   BPJS_KES,
   BPJS_TK,
-  OVERTIME,
   PTKP_ANNUAL,
   TER_CATEGORY,
   jpWageCap,
@@ -108,8 +108,27 @@ export interface Payslip {
   npwp: string;
   bank: { name: string; accountNumber: string; accountHolder: string };
   basicSalaryFull: number;
-  proration: { factor: number; daysEmployed: number; daysInMonth: number; from: string; to: string } | null;
-  attendance: Pick<PayrollInput, "scheduledDays" | "presentDays" | "absentDays" | "leaveDays" | "lateCount" | "nightShifts" | "overtimeHours" | "overtime">;
+  proration: {
+    factor: number;
+    daysEmployed: number;
+    daysInMonth: number;
+    from: string;
+    to: string;
+  } | null;
+  attendance: Pick<
+    PayrollInput,
+    | "source"
+    | "scheduledDays"
+    | "presentDays"
+    | "absentDays"
+    | "leaveDays"
+    | "unpaidLeaveDays"
+    | "lateCount"
+    | "lateMinutes"
+    | "nightShifts"
+    | "overtimeHours"
+    | "overtime"
+  >;
   earnings: PayLine[];
   deductions: PayLine[];
   benefits: PayLine[];
@@ -143,7 +162,8 @@ export interface EngineContext {
 }
 
 const r = Math.round;
-const days = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+const days = (from: string, to: string) =>
+  Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
 const nf = new Intl.NumberFormat("id-ID");
 const fmt = (n: number) => `Rp ${nf.format(n)}`;
 
@@ -172,50 +192,128 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
   // ── Fixed earnings ──
   const basicFull = salaryAt(e.id, month);
   const basic = pr(basicFull);
-  earnings.push({ code: "BASIC", label: "Basic salary", amount: basic, taxable: true, note: prorated ? `${fmt(basicFull)} × ${prNote}` : undefined });
+  earnings.push({
+    code: "BASIC",
+    label: "Basic salary",
+    amount: basic,
+    taxable: true,
+    note: prorated ? `${fmt(basicFull)} × ${prNote}` : undefined,
+  });
 
-  const posFull = componentActive("cmp-position") ? POSITION_ALLOWANCE[e.levelId] ?? 0 : 0;
+  const posFull = componentActive("cmp-position") ? (POSITION_ALLOWANCE[e.levelId] ?? 0) : 0;
   const position = pr(posFull);
-  if (position > 0) earnings.push({ code: "POS", label: "Position allowance", amount: position, taxable: true, note: prNote });
+  if (position > 0)
+    earnings.push({
+      code: "POS",
+      label: "Position allowance",
+      amount: position,
+      taxable: true,
+      note: prNote,
+    });
 
-  const commFull = componentActive("cmp-comm") ? COMMUNICATION_ALLOWANCE[e.levelId] ?? (COMMUNICATION_ROLES.has(e.positionId) ? 300_000 : 0) : 0;
+  const commFull = componentActive("cmp-comm")
+    ? (COMMUNICATION_ALLOWANCE[e.levelId] ?? (COMMUNICATION_ROLES.has(e.positionId) ? 300_000 : 0))
+    : 0;
   const comm = pr(commFull);
-  if (comm > 0) earnings.push({ code: "COMM", label: "Communication allowance", amount: comm, taxable: true, note: prNote });
+  if (comm > 0)
+    earnings.push({
+      code: "COMM",
+      label: "Communication allowance",
+      amount: comm,
+      taxable: true,
+      note: prNote,
+    });
 
   // ── Attendance-based ──
   if (rank >= 6) {
     const meal = componentAmount("cmp-meal", 25_000);
     if (componentActive("cmp-meal") && input.presentDays > 0)
-      earnings.push({ code: "MEAL", label: "Meal allowance", amount: input.presentDays * meal, taxable: true, note: `${input.presentDays} days × ${fmt(meal)}` });
+      earnings.push({
+        code: "MEAL",
+        label: "Meal allowance",
+        amount: input.presentDays * meal,
+        taxable: true,
+        note: `${input.presentDays} days × ${fmt(meal)}`,
+      });
     const trans = componentAmount("cmp-transport", 20_000);
     if (componentActive("cmp-transport") && input.presentDays > 0)
-      earnings.push({ code: "TRANS", label: "Transport allowance", amount: input.presentDays * trans, taxable: true, note: `${input.presentDays} days × ${fmt(trans)}` });
+      earnings.push({
+        code: "TRANS",
+        label: "Transport allowance",
+        amount: input.presentDays * trans,
+        taxable: true,
+        note: `${input.presentDays} days × ${fmt(trans)}`,
+      });
   }
   if (input.nightShifts > 0 && componentActive("cmp-shift")) {
     const rate = componentAmount("cmp-shift", 20_000);
-    earnings.push({ code: "SHIFT", label: "Night shift allowance", amount: input.nightShifts * rate, taxable: true, note: `${input.nightShifts} night shifts × ${fmt(rate)}` });
+    earnings.push({
+      code: "SHIFT",
+      label: "Night shift allowance",
+      amount: input.nightShifts * rate,
+      taxable: true,
+      note: `${input.nightShifts} night shifts × ${fmt(rate)}`,
+    });
   }
-  if (rank >= 8 && componentActive("cmp-incentive") && !prorated && input.absentDays === 0 && input.lateCount === 0) {
-    earnings.push({ code: "ATT", label: "Attendance incentive", amount: componentAmount("cmp-incentive", 300_000), taxable: true, note: "No absence or late arrival" });
+  if (
+    rank >= 8 &&
+    componentActive("cmp-incentive") &&
+    !prorated &&
+    input.absentDays === 0 &&
+    input.lateCount === 0
+  ) {
+    earnings.push({
+      code: "ATT",
+      label: "Attendance incentive",
+      amount: componentAmount("cmp-incentive", 300_000),
+      taxable: true,
+      note: "No absence or late arrival",
+    });
   }
-  let overtimePay = 0;
-  if (input.overtimeWeightedHours > 0) {
-    const hourly = r((basicFull + posFull) / OVERTIME.hourlyDivisor);
-    overtimePay = r(hourly * input.overtimeWeightedHours);
-    earnings.push({ code: "OT", label: "Overtime", amount: overtimePay, taxable: true, note: `${input.overtimeHours} h worked, ${input.overtimeWeightedHours} h weighted × ${fmt(hourly)}/h` });
+  // Same entries and the same per-entry calculation as Time's overtime summary.
+  const overtimePay = input.overtimePay;
+  if (overtimePay > 0) {
+    earnings.push({
+      code: "OT",
+      label: "Overtime",
+      amount: overtimePay,
+      taxable: true,
+      note: `${input.overtimeHours} h worked, ${input.overtimeWeightedHours} h weighted × ${fmt(input.overtimeHourlyRate)}/h`,
+    });
   }
 
   // ── Custom components ──
   for (const c of components) {
     if (c.builtIn || !c.active || !c.amount || !customApplies(c, e)) continue;
-    if (c.type === "Allowance") earnings.push({ code: c.code, label: c.name, amount: c.prorate ? pr(c.amount) : c.amount, taxable: c.taxable });
-    if (c.type === "Deduction") deductions.push({ code: c.code, label: c.name, amount: c.amount, taxable: c.taxable });
+    if (c.type === "Allowance")
+      earnings.push({
+        code: c.code,
+        label: c.name,
+        amount: c.prorate ? pr(c.amount) : c.amount,
+        taxable: c.taxable,
+      });
+    if (c.type === "Deduction")
+      deductions.push({ code: c.code, label: c.name, amount: c.amount, taxable: c.taxable });
   }
 
   // ── Adjustments for this run ──
   for (const a of ctx.adjustments) {
-    if (a.kind === "Deduction") deductions.push({ code: "ADJ", label: a.label, amount: a.amount, note: a.note || "One-off deduction", taxable: a.taxable });
-    else earnings.push({ code: a.kind === "Bonus" ? "BONUS" : "ADJ", label: a.label, amount: a.amount, note: a.note || undefined, taxable: a.taxable });
+    if (a.kind === "Deduction")
+      deductions.push({
+        code: "ADJ",
+        label: a.label,
+        amount: a.amount,
+        note: a.note || "One-off deduction",
+        taxable: a.taxable,
+      });
+    else
+      earnings.push({
+        code: a.kind === "Bonus" ? "BONUS" : "ADJ",
+        label: a.label,
+        amount: a.amount,
+        note: a.note || undefined,
+        taxable: a.taxable,
+      });
   }
 
   // ── Finance ──
@@ -223,17 +321,46 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
   let reimbursement = 0;
   for (const x of fin.reimbursements) {
     reimbursement += x.amount;
-    earnings.push({ code: "REIMB", label: `Reimbursement: ${x.label}`, amount: x.amount, note: x.ref, taxable: false });
+    earnings.push({
+      code: "REIMB",
+      label: `Reimbursement: ${x.label}`,
+      amount: x.amount,
+      note: x.ref,
+      taxable: false,
+    });
   }
   for (const x of fin.cashAdvance) {
-    if (x.amount < 0) earnings.push({ code: "CA", label: x.label, amount: -x.amount, note: x.ref, taxable: false });
-    else deductions.push({ code: "CA", label: x.label, amount: x.amount, note: x.ref, taxable: false });
+    if (x.amount < 0)
+      earnings.push({ code: "CA", label: x.label, amount: -x.amount, note: x.ref, taxable: false });
+    else
+      deductions.push({
+        code: "CA",
+        label: x.label,
+        amount: x.amount,
+        note: x.ref,
+        taxable: false,
+      });
   }
 
-  // ── Unpaid absence ──
+  // ── Unpaid absence and unpaid leave ──
+  const perDay = r(basicFull / Math.max(1, input.fullMonthDays));
   if (input.absentDays > 0 && componentActive("cmp-absence")) {
-    const perDay = r(basicFull / Math.max(1, input.fullMonthDays));
-    deductions.push({ code: "ABS", label: "Unpaid absence", amount: perDay * input.absentDays, note: `${input.absentDays} day${input.absentDays > 1 ? "s" : ""} × ${fmt(perDay)}`, taxable: true });
+    deductions.push({
+      code: "ABS",
+      label: "Unpaid absence",
+      amount: perDay * input.absentDays,
+      note: `${input.absentDays} day${input.absentDays > 1 ? "s" : ""} × ${fmt(perDay)}`,
+      taxable: true,
+    });
+  }
+  if (input.unpaidLeaveDays > 0 && componentActive("cmp-absence")) {
+    deductions.push({
+      code: "UNPAID",
+      label: "Unpaid leave",
+      amount: r(perDay * input.unpaidLeaveDays),
+      note: `${input.unpaidLeaveDays} day${input.unpaidLeaveDays !== 1 ? "s" : ""} × ${fmt(perDay)}`,
+      taxable: true,
+    });
   }
 
   // ── BPJS ──
@@ -249,11 +376,34 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
   const jkm = r((wage * BPJS_TK.jkm.company) / 100);
   const kesCo = r((kesBase * BPJS_KES.company) / 100);
   benefits.push(
-    { code: "JHT_CO", label: "BPJS JHT (company 3.7%)", amount: jhtCo, note: `3.7% × ${fmt(wage)}` },
+    {
+      code: "JHT_CO",
+      label: "BPJS JHT (company 3.7%)",
+      amount: jhtCo,
+      note: `3.7% × ${fmt(wage)}`,
+    },
     { code: "JP_CO", label: "BPJS JP (company 2%)", amount: jpCo, note: `2% × ${fmt(jpBase)}` },
-    { code: "JKK", label: `BPJS JKK (${entity.jkkRate}%)`, amount: jkk, note: `${entity.jkkRate}% × ${fmt(wage)}`, taxable: true },
-    { code: "JKM", label: "BPJS JKM (0.3%)", amount: jkm, note: `0.3% × ${fmt(wage)}`, taxable: true },
-    { code: "KES_CO", label: "BPJS Kesehatan (company 4%)", amount: kesCo, note: `4% × ${fmt(kesBase)}`, taxable: true },
+    {
+      code: "JKK",
+      label: `BPJS JKK (${entity.jkkRate}%)`,
+      amount: jkk,
+      note: `${entity.jkkRate}% × ${fmt(wage)}`,
+      taxable: true,
+    },
+    {
+      code: "JKM",
+      label: "BPJS JKM (0.3%)",
+      amount: jkm,
+      note: `0.3% × ${fmt(wage)}`,
+      taxable: true,
+    },
+    {
+      code: "KES_CO",
+      label: "BPJS Kesehatan (company 4%)",
+      amount: kesCo,
+      note: `4% × ${fmt(kesBase)}`,
+      taxable: true,
+    },
   );
 
   // ── PPh 21 ──
@@ -263,13 +413,24 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
   const category = TER_CATEGORY[e.ptkp];
   const rate = terRate(category, monthlyGross);
   const pensionContrib = jhtEe + jpEe;
-  const tax: TaxDetail = { method: "TER", ptkp: e.ptkp, category, monthlyGross, thrTaxed: ctx.thrTaxed, terRate: rate, pph21: Math.floor((monthlyGross * rate) / 100) };
+  const tax: TaxDetail = {
+    method: "TER",
+    ptkp: e.ptkp,
+    category,
+    monthlyGross,
+    thrTaxed: ctx.thrTaxed,
+    terRate: rate,
+    pph21: Math.floor((monthlyGross * rate) / 100),
+  };
 
   if (month.endsWith("-12") || leaver) {
     const prior = ctx.priorPayslips();
     const months = prior.length + 1;
     const annualGross = prior.reduce((s, p) => s + p.tax.monthlyGross, 0) + monthlyGross;
-    const biayaJabatan = Math.min(r((annualGross * BIAYA_JABATAN.rate) / 100), BIAYA_JABATAN.monthlyCap * months);
+    const biayaJabatan = Math.min(
+      r((annualGross * BIAYA_JABATAN.rate) / 100),
+      BIAYA_JABATAN.monthlyCap * months,
+    );
     const employeeContrib = prior.reduce((s, p) => s + p.totals.pensionContrib, 0) + pensionContrib;
     const neto = annualGross - biayaJabatan - employeeContrib;
     const ptkpAmount = PTKP_ANNUAL[e.ptkp];
@@ -277,22 +438,57 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
     const annualTax = pasal17Tax(pkp);
     const withheldBefore = prior.reduce((s, p) => s + p.totals.pph21, 0);
     tax.method = "Annual";
-    tax.annual = { months, annualGross, biayaJabatan, employeeContrib, neto, ptkpAmount, pkp, annualTax, withheldBefore };
+    tax.annual = {
+      months,
+      annualGross,
+      biayaJabatan,
+      employeeContrib,
+      neto,
+      ptkpAmount,
+      pkp,
+      annualTax,
+      withheldBefore,
+    };
     tax.pph21 = annualTax - withheldBefore;
   }
 
   deductions.push(
     { code: "JHT_EE", label: "BPJS JHT (employee 2%)", amount: jhtEe, note: `2% × ${fmt(wage)}` },
     { code: "JP_EE", label: "BPJS JP (employee 1%)", amount: jpEe, note: `1% × ${fmt(jpBase)}` },
-    { code: "KES_EE", label: "BPJS Kesehatan (employee 1%)", amount: kesEe, note: `1% × ${fmt(kesBase)}` },
+    {
+      code: "KES_EE",
+      label: "BPJS Kesehatan (employee 1%)",
+      amount: kesEe,
+      note: `1% × ${fmt(kesBase)}`,
+    },
   );
-  for (const x of fin.loanInstallments) deductions.push({ code: "LOAN", label: `Loan installment: ${x.label}`, amount: x.amount, note: x.ref });
-  const pphNote = tax.method === "TER" ? `TER ${category} ${rate}% × ${fmt(monthlyGross)}` : `Annual ${fmt(tax.annual!.annualTax)} − withheld ${fmt(tax.annual!.withheldBefore)}`;
+  for (const x of fin.loanInstallments)
+    deductions.push({
+      code: "LOAN",
+      label: `Loan installment: ${x.label}`,
+      amount: x.amount,
+      note: x.ref,
+    });
+  const pphNote =
+    tax.method === "TER"
+      ? `TER ${category} ${rate}% × ${fmt(monthlyGross)}`
+      : `Annual ${fmt(tax.annual!.annualTax)} − withheld ${fmt(tax.annual!.withheldBefore)}`;
   if (tax.pph21 < 0) {
     // Over-withheld during the year: refunded through pay as a non-taxable earning.
-    earnings.push({ code: "PPH21_REFUND", label: "PPh 21 refund (annual reconciliation)", amount: -tax.pph21, note: pphNote, taxable: false });
+    earnings.push({
+      code: "PPH21_REFUND",
+      label: "PPh 21 refund (annual reconciliation)",
+      amount: -tax.pph21,
+      note: pphNote,
+      taxable: false,
+    });
   } else {
-    deductions.push({ code: "PPH21", label: tax.method === "Annual" ? "PPh 21 (annual reconciliation)" : "PPh 21", amount: tax.pph21, note: pphNote });
+    deductions.push({
+      code: "PPH21",
+      label: tax.method === "Annual" ? "PPh 21 (annual reconciliation)" : "PPh 21",
+      amount: tax.pph21,
+      note: pphNote,
+    });
   }
 
   const totalEarnings = earnings.reduce((s, x) => s + x.amount, 0);
@@ -315,6 +511,9 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
     basicSalaryFull: basicFull,
     proration: prorated ? { factor, daysEmployed, daysInMonth, from: win.from, to: win.to } : null,
     attendance: {
+      source: input.source,
+      unpaidLeaveDays: input.unpaidLeaveDays,
+      lateMinutes: input.lateMinutes,
       scheduledDays: input.scheduledDays,
       presentDays: input.presentDays,
       absentDays: input.absentDays,

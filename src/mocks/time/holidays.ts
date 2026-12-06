@@ -27,7 +27,12 @@ export interface CalendarEvent {
   createdBy?: string;
 }
 
-const H = (date: string, name: string, kind: EventKind = "national", note?: string): CalendarEvent => ({
+const H = (
+  date: string,
+  name: string,
+  kind: EventKind = "national",
+  note?: string,
+): CalendarEvent => ({
   id: `hol-${date}-${kind}`,
   date,
   endDate: date,
@@ -82,7 +87,9 @@ const NATIONAL: CalendarEvent[] = [
   H("2027-12-25", "Christmas Day"),
 ];
 
-const WAREHOUSES = branches.filter((b) => b.kind === "warehouse" || b.kind === "factory").map((b) => b.id);
+const WAREHOUSES = branches
+  .filter((b) => b.kind === "warehouse" || b.kind === "factory")
+  .map((b) => b.id);
 
 /** Next Saturday on or after `offset` days from today. */
 function saturdayFrom(offset: number): string {
@@ -163,7 +170,9 @@ function companyEvents(): CalendarEvent[] {
   return out;
 }
 
-export const calendarEvents: CalendarEvent[] = [...NATIONAL, ...companyEvents()].sort((a, b) => a.date.localeCompare(b.date));
+export const calendarEvents: CalendarEvent[] = [...NATIONAL, ...companyEvents()].sort((a, b) =>
+  a.date.localeCompare(b.date),
+);
 
 /** Holiday that makes `date` a day off at `branchId`, if any. */
 export function holidayOn(date: string, branchId: string): CalendarEvent | undefined {

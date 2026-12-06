@@ -7,11 +7,22 @@ import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { ReprimandDialog } from "@/components/employees/action-dialogs";
 import { DecisionDialog } from "@/components/employees/decision-dialog";
 import { errorMessage } from "@/components/employees/fields";
-import { cancelReprimand, listReprimands, REPRIMAND_TYPES, type ReprimandRow } from "@/lib/api/employees";
+import {
+  cancelReprimand,
+  listReprimands,
+  REPRIMAND_TYPES,
+  type ReprimandRow,
+} from "@/lib/api/employees";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
 import { employeeById } from "@/mocks/data/employees";
@@ -29,8 +40,17 @@ export const Route = createFileRoute("/_app/employees/reprimands")({
   component: Page,
 });
 
-const STATUS_TONE: Record<ReprimandRow["status"], Tone> = { Active: "warning", Expired: "neutral", Cancelled: "neutral" };
-const TYPE_TONE: Record<string, Tone> = { "Verbal warning": "info", SP1: "warning", SP2: "warning", SP3: "danger" };
+const STATUS_TONE: Record<ReprimandRow["status"], Tone> = {
+  Active: "warning",
+  Expired: "neutral",
+  Cancelled: "neutral",
+};
+const TYPE_TONE: Record<string, Tone> = {
+  "Verbal warning": "info",
+  SP1: "warning",
+  SP2: "warning",
+  SP3: "danger",
+};
 
 function Page() {
   const search = Route.useSearch();
@@ -42,10 +62,19 @@ function Page() {
   const { data, loading } = useApi(() => listReprimands(), []);
   const [creating, setCreating] = useState(false);
   const all = useMemo(() => (data ? scope.byEmployee(data) : undefined), [data, scope]);
-  const rows = useMemo(() => (view === "active" ? all?.filter((r) => r.status === "Active") : all), [all, view]);
+  const rows = useMemo(
+    () => (view === "active" ? all?.filter((r) => r.status === "Active") : all),
+    [all, view],
+  );
   const selected = all?.find((r) => r.id === search.open);
-  const setOpen = (id?: string) => navigate({ to: "/employees/reprimands", search: { ...search, open: id }, replace: true });
-  const setView = (v: View) => navigate({ to: "/employees/reprimands", search: { view: v === "active" ? undefined : v }, replace: true });
+  const setOpen = (id?: string) =>
+    navigate({ to: "/employees/reprimands", search: { ...search, open: id }, replace: true });
+  const setView = (v: View) =>
+    navigate({
+      to: "/employees/reprimands",
+      search: { view: v === "active" ? undefined : v },
+      replace: true,
+    });
 
   const m = useMemo(() => {
     const r = all ?? [];
@@ -76,7 +105,9 @@ function Page() {
     {
       key: "employee",
       header: "Employee",
-      cell: (r) => <EmployeeCell employeeId={r.employeeId} sub={employeeById(r.employeeId)?.employeeId} />,
+      cell: (r) => (
+        <EmployeeCell employeeId={r.employeeId} sub={employeeById(r.employeeId)?.employeeId} />
+      ),
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
       className: "min-w-[200px]",
@@ -92,7 +123,14 @@ function Page() {
       sort: (r) => REPRIMAND_TYPES.findIndex((t) => t.type === r.type),
       csv: (r) => r.type,
     },
-    { key: "reason", header: "Violation", cell: (r) => <span className="line-clamp-2 text-sm">{r.reason}</span>, csv: (r) => r.reason, className: "min-w-[220px] max-w-[360px]", hideOnMobile: true },
+    {
+      key: "reason",
+      header: "Violation",
+      cell: (r) => <span className="line-clamp-2 text-sm">{r.reason}</span>,
+      csv: (r) => r.reason,
+      className: "min-w-[220px] max-w-[360px]",
+      hideOnMobile: true,
+    },
     {
       key: "period",
       header: "Valid",
@@ -105,7 +143,13 @@ function Page() {
       csv: (r) => `${r.effectiveDate} to ${r.endDate}`,
       hideOnMobile: true,
     },
-    { key: "status", header: "Status", cell: (r) => <StatusBadge tone={STATUS_TONE[r.status]}>{r.status}</StatusBadge>, sort: (r) => r.status, csv: (r) => r.status },
+    {
+      key: "status",
+      header: "Status",
+      cell: (r) => <StatusBadge tone={STATUS_TONE[r.status]}>{r.status}</StatusBadge>,
+      sort: (r) => r.status,
+      csv: (r) => r.status,
+    },
   ];
 
   return (
@@ -123,10 +167,32 @@ function Page() {
         }
       />
       <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Metric label="Active reprimands" value={num(m.active)} icon={ShieldAlert} tone={m.active ? "warning" : "default"} foot={`${num(m.people)} employees affected`} />
-        <Metric label="Active SP3" value={num(m.sp3)} icon={AlertTriangle} tone={m.sp3 ? "danger" : "default"} foot="Another violation can lead to termination" />
-        <Metric label="Expiring in 30 days" value={num(m.expiring)} icon={CalendarClock} foot="Ends automatically" />
-        <Metric label="Issued this year" value={num(m.year)} icon={Gavel} foot="Excludes cancelled letters" />
+        <Metric
+          label="Active reprimands"
+          value={num(m.active)}
+          icon={ShieldAlert}
+          tone={m.active ? "warning" : "default"}
+          foot={`${num(m.people)} employees affected`}
+        />
+        <Metric
+          label="Active SP3"
+          value={num(m.sp3)}
+          icon={AlertTriangle}
+          tone={m.sp3 ? "danger" : "default"}
+          foot="Another violation can lead to termination"
+        />
+        <Metric
+          label="Expiring in 30 days"
+          value={num(m.expiring)}
+          icon={CalendarClock}
+          foot="Ends automatically"
+        />
+        <Metric
+          label="Issued this year"
+          value={num(m.year)}
+          icon={Gavel}
+          foot="Excludes cancelled letters"
+        />
       </div>
       <div className="mb-3">
         <Segmented
@@ -144,19 +210,40 @@ function Page() {
           loading={loading}
           columns={columns}
           rowKey={(r) => r.id}
-          searchText={(r) => `${r.number} ${employeeById(r.employeeId)?.fullName} ${employeeById(r.employeeId)?.employeeId} ${r.reason}`}
+          searchText={(r) =>
+            `${r.number} ${employeeById(r.employeeId)?.fullName} ${employeeById(r.employeeId)?.employeeId} ${r.reason}`
+          }
           searchPlaceholder="Search letter, employee or violation"
           filters={[
-            { key: "type", label: "Types", options: REPRIMAND_TYPES.map((t) => ({ value: t.type, label: t.type })), match: (r, v) => r.type === v },
+            {
+              key: "type",
+              label: "Types",
+              options: REPRIMAND_TYPES.map((t) => ({ value: t.type, label: t.type })),
+              match: (r, v) => r.type === v,
+            },
             ...(view === "all"
-              ? [{ key: "status", label: "Statuses", options: ["Active", "Expired", "Cancelled"].map((s) => ({ value: s, label: s })), match: (r: ReprimandRow, v: string) => r.status === v }]
+              ? [
+                  {
+                    key: "status",
+                    label: "Statuses",
+                    options: ["Active", "Expired", "Cancelled"].map((s) => ({
+                      value: s,
+                      label: s,
+                    })),
+                    match: (r: ReprimandRow, v: string) => r.status === v,
+                  },
+                ]
               : []),
           ]}
           onRowClick={(r) => setOpen(r.id)}
           exportName="employee-reprimands"
           initialSort={{ key: "number", dir: "desc" }}
           emptyTitle={view === "active" ? "No active reprimands" : "No reprimands yet"}
-          emptyDescription={view === "active" ? "Expired and cancelled letters are under All reprimands." : "Warning letters you issue will be listed here."}
+          emptyDescription={
+            view === "active"
+              ? "Expired and cancelled letters are under All reprimands."
+              : "Warning letters you issue will be listed here."
+          }
         />
       </Panel>
 
@@ -166,11 +253,22 @@ function Page() {
   );
 }
 
-function ReprimandDetail({ reprimand: r, canEdit, onClose }: { reprimand?: ReprimandRow; canEdit: boolean; onClose: () => void }) {
+function ReprimandDetail({
+  reprimand: r,
+  canEdit,
+  onClose,
+}: {
+  reprimand?: ReprimandRow;
+  canEdit: boolean;
+  onClose: () => void;
+}) {
   const [cancelling, setCancelling] = useState(false);
   const cancel = useMutation(cancelReprimand);
   const e = employeeById(r?.employeeId);
-  const history = useApi(() => (r ? listReprimands(r.employeeId) : Promise.resolve([] as ReprimandRow[])), [r?.employeeId]);
+  const history = useApi(
+    () => (r ? listReprimands(r.employeeId) : Promise.resolve([] as ReprimandRow[])),
+    [r?.employeeId],
+  );
   const others = (history.data ?? []).filter((x) => x.id !== r?.id);
 
   return (
@@ -180,7 +278,9 @@ function ReprimandDetail({ reprimand: r, canEdit, onClose }: { reprimand?: Repri
           <>
             <SheetHeader className="border-b px-6 py-4">
               <div className="flex flex-wrap items-center gap-2">
-                <SheetTitle>{r.type === "Verbal warning" ? "Verbal warning" : `Warning letter ${r.type}`}</SheetTitle>
+                <SheetTitle>
+                  {r.type === "Verbal warning" ? "Verbal warning" : `Warning letter ${r.type}`}
+                </SheetTitle>
                 <StatusBadge tone={STATUS_TONE[r.status]}>{r.status}</StatusBadge>
               </div>
               <SheetDescription>
@@ -188,7 +288,11 @@ function ReprimandDetail({ reprimand: r, canEdit, onClose }: { reprimand?: Repri
               </SheetDescription>
             </SheetHeader>
             <div className="grid gap-5 px-6 py-5">
-              <EmployeeCell employee={e} sub={`${e.employeeId}, ${positionName(e.positionId)}, ${departmentName(e.departmentId)}`} size={40} />
+              <EmployeeCell
+                employee={e}
+                sub={`${e.employeeId}, ${positionName(e.positionId)}, ${departmentName(e.departmentId)}`}
+                size={40}
+              />
               <div className="grid grid-cols-2 gap-4 rounded-lg border p-4 text-sm">
                 <div>
                   <p className="text-xs text-muted-foreground">Effective</p>
@@ -216,18 +320,29 @@ function ReprimandDetail({ reprimand: r, canEdit, onClose }: { reprimand?: Repri
                 ) : null}
               </div>
               {!r.cancelled ? (
-                <a href={`/docs/reprimand-letter/${r.id}`} className="flex items-center gap-3 rounded-lg border p-3 text-sm hover:border-primary/40 hover:bg-magenta-soft/30">
+                <a
+                  href={`/docs/reprimand-letter/${r.id}`}
+                  className="flex items-center gap-3 rounded-lg border p-3 text-sm hover:border-primary/40 hover:bg-magenta-soft/30"
+                >
                   <span className="flex h-8 w-8 items-center justify-center rounded-md bg-danger-soft text-danger">
                     <FileText className="h-4 w-4" />
                   </span>
                   <span className="flex-1">
-                    <span className="block font-medium">{r.type === "Verbal warning" ? "Verbal warning record" : `Surat peringatan ${r.type}`}</span>
-                    <span className="block text-xs text-muted-foreground">Generated letter, PDF</span>
+                    <span className="block font-medium">
+                      {r.type === "Verbal warning"
+                        ? "Verbal warning record"
+                        : `Surat peringatan ${r.type}`}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      Generated letter, PDF
+                    </span>
                   </span>
                 </a>
               ) : null}
               <div>
-                <p className="mb-2 text-sm font-semibold">Other reprimands for {e.fullName.split(" ")[0]}</p>
+                <p className="mb-2 text-sm font-semibold">
+                  Other reprimands for {e.fullName.split(" ")[0]}
+                </p>
                 {others.length ? (
                   <ul className="divide-y rounded-lg border text-sm">
                     {others.map((o) => (
@@ -249,7 +364,11 @@ function ReprimandDetail({ reprimand: r, canEdit, onClose }: { reprimand?: Repri
             </div>
             {canEdit && r.status === "Active" ? (
               <div className="mt-auto flex justify-end gap-2 border-t px-6 py-3">
-                <Button variant="outline" onClick={() => setCancelling(true)} disabled={cancel.pending}>
+                <Button
+                  variant="outline"
+                  onClick={() => setCancelling(true)}
+                  disabled={cancel.pending}
+                >
                   Cancel reprimand
                 </Button>
               </div>

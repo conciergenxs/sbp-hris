@@ -2,9 +2,22 @@
  * Small helpers shared by the Time module's mock stores.
  */
 import { createRng } from "@/mocks/rng";
-import { addDays, parseYmd, ymd } from "@/mocks/dates";
+import { addDays, monthKey, parseYmd, ymd } from "@/mocks/dates";
 import { employeeById, people, type Employee } from "@/mocks/data/employees";
 import type { InboxStep } from "@/mocks/inbox";
+
+/**
+ * First month the Time module holds complete records for: attendance, time
+ * off and overtime requests all start on its 1st. Payroll reads Time's recap
+ * for every closed month from here on.
+ */
+export function historyStartMonth(): string {
+  return monthKey(-3);
+}
+
+export function historyStart(): string {
+  return `${historyStartMonth()}-01`;
+}
 
 /** FNV-1a, so every (employee, day) pair gets its own stable random stream. */
 export function hash(s: string): number {
@@ -98,11 +111,18 @@ export function buildSteps(
 ): InboxStep[] {
   const line = approvalLine(employeeId);
   return line.map((approverId, i) => {
-    if (outcome === "approved") return { approverId, status: "approved", actedAt: actedAt(i), note: i === line.length - 1 ? opts.note : undefined };
+    if (outcome === "approved")
+      return {
+        approverId,
+        status: "approved",
+        actedAt: actedAt(i),
+        note: i === line.length - 1 ? opts.note : undefined,
+      };
     if (outcome === "rejected") {
       const rejectAt = Math.min(opts.approvedSteps ?? 0, line.length - 1);
       if (i < rejectAt) return { approverId, status: "approved", actedAt: actedAt(i) };
-      if (i === rejectAt) return { approverId, status: "rejected", actedAt: actedAt(i), note: opts.note };
+      if (i === rejectAt)
+        return { approverId, status: "rejected", actedAt: actedAt(i), note: opts.note };
       return { approverId, status: "waiting" };
     }
     if (outcome === "cancelled") return { approverId, status: "waiting" };
@@ -119,7 +139,13 @@ export function approveAllSteps(steps: InboxStep[], approverId: string, note?: s
   for (let i = 0; i < steps.length; i++) {
     const s = steps[i]!;
     if (s.status === "waiting") {
-      steps[i] = { ...s, status: "approved", actedAt: now, note: first ? note : undefined, approverId: first ? approverId : s.approverId };
+      steps[i] = {
+        ...s,
+        status: "approved",
+        actedAt: now,
+        note: first ? note : undefined,
+        approverId: first ? approverId : s.approverId,
+      };
       first = false;
     }
   }
@@ -149,7 +175,7 @@ export function round1(n: number): number {
 /** Distance in metres between two coordinates (equirectangular, fine at site scale). */
 export function distanceM(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6_371_000;
-  const x = ((lng2 - lng1) * Math.PI) / 180 * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180);
+  const x = (((lng2 - lng1) * Math.PI) / 180) * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180);
   const y = ((lat2 - lat1) * Math.PI) / 180;
   return Math.sqrt(x * x + y * y) * R;
 }
@@ -164,5 +190,7 @@ export function offsetCoord(lat: number, lng: number, meters: number, bearingDeg
 
 /** Keeps seeded timestamps in the past. */
 export function clampPast(iso: string, minutesBack = 45): string {
-  return new Date(iso).getTime() > Date.now() ? new Date(Date.now() - minutesBack * 60_000).toISOString() : iso;
+  return new Date(iso).getTime() > Date.now()
+    ? new Date(Date.now() - minutesBack * 60_000).toISOString()
+    : iso;
 }

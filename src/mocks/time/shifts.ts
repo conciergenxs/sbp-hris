@@ -53,17 +53,116 @@ const W = (
 });
 
 export const shifts: Shift[] = [
-  W("OFC", "Office", "08:30", "17:30", ["12:00", "13:00"], 15, "#2A5DB0", "Head office and admin staff, Monday to Thursday."),
-  W("OFCF", "Office Friday", "08:30", "17:30", ["11:30", "13:00"], 15, "#5B86CF", "Fridays, with a longer break for Friday prayers."),
-  W("OF6", "Office 6-day", "08:00", "16:00", ["12:00", "13:00"], 15, "#0F7C8A", "Sales, e-commerce and warehouse admin on a 6-day week."),
-  W("OSAT", "Saturday half day", "08:00", "13:00", null, 15, "#4FA3AE", "Short Saturday for 6-day office schedules."),
-  W("FD", "Factory day", "07:30", "15:30", ["11:30", "12:30"], 5, "#12805C", "Factory support, QC and maintenance, Monday to Friday."),
-  W("FDS", "Factory Saturday", "07:30", "12:30", null, 5, "#4DA584", "Shortest working day for 6-day factory schedules."),
-  W("P1", "Production shift 1", "07:00", "15:00", ["11:00", "11:30"], 5, "#C4007A", "Morning production shift."),
-  W("P2", "Production shift 2", "15:00", "23:00", ["18:30", "19:00"], 5, "#E0A100", "Afternoon production shift."),
-  W("P3", "Production shift 3", "23:00", "07:00", ["03:00", "03:30"], 5, "#652761", "Night production shift, ends the next morning."),
-  W("W1", "Warehouse morning", "06:00", "14:00", ["10:00", "10:30"], 10, "#7B4BB7", "Distribution center inbound and picking."),
-  W("W2", "Warehouse afternoon", "14:00", "22:00", ["18:00", "18:30"], 10, "#A15C07", "Distribution center outbound and dispatch."),
+  W(
+    "OFC",
+    "Office",
+    "08:30",
+    "17:30",
+    ["12:00", "13:00"],
+    15,
+    "#2A5DB0",
+    "Head office and admin staff, Monday to Thursday.",
+  ),
+  W(
+    "OFCF",
+    "Office Friday",
+    "08:30",
+    "17:30",
+    ["11:30", "13:00"],
+    15,
+    "#5B86CF",
+    "Fridays, with a longer break for Friday prayers.",
+  ),
+  W(
+    "OF6",
+    "Office 6-day",
+    "08:00",
+    "16:00",
+    ["12:00", "13:00"],
+    15,
+    "#0F7C8A",
+    "Sales, e-commerce and warehouse admin on a 6-day week.",
+  ),
+  W(
+    "OSAT",
+    "Saturday half day",
+    "08:00",
+    "13:00",
+    null,
+    15,
+    "#4FA3AE",
+    "Short Saturday for 6-day office schedules.",
+  ),
+  W(
+    "FD",
+    "Factory day",
+    "07:30",
+    "15:30",
+    ["11:30", "12:30"],
+    5,
+    "#12805C",
+    "Factory support, QC and maintenance, Monday to Friday.",
+  ),
+  W(
+    "FDS",
+    "Factory Saturday",
+    "07:30",
+    "12:30",
+    null,
+    5,
+    "#4DA584",
+    "Shortest working day for 6-day factory schedules.",
+  ),
+  W(
+    "P1",
+    "Production shift 1",
+    "07:00",
+    "15:00",
+    ["11:00", "11:30"],
+    5,
+    "#C4007A",
+    "Morning production shift.",
+  ),
+  W(
+    "P2",
+    "Production shift 2",
+    "15:00",
+    "23:00",
+    ["18:30", "19:00"],
+    5,
+    "#E0A100",
+    "Afternoon production shift.",
+  ),
+  W(
+    "P3",
+    "Production shift 3",
+    "23:00",
+    "07:00",
+    ["03:00", "03:30"],
+    5,
+    "#652761",
+    "Night production shift, ends the next morning.",
+  ),
+  W(
+    "W1",
+    "Warehouse morning",
+    "06:00",
+    "14:00",
+    ["10:00", "10:30"],
+    10,
+    "#7B4BB7",
+    "Distribution center inbound and picking.",
+  ),
+  W(
+    "W2",
+    "Warehouse afternoon",
+    "14:00",
+    "22:00",
+    ["18:00", "18:30"],
+    10,
+    "#A15C07",
+    "Distribution center outbound and dispatch.",
+  ),
   {
     code: "OFF",
     name: "Day off",
@@ -191,7 +290,8 @@ export const patterns: SchedulePattern[] = [
   {
     id: "sch-wh-2shift",
     name: SCHEDULES.find((s) => s.id === "sch-wh-2shift")!.name,
-    description: "Distribution center floor staff. A 7-day cycle of 3 mornings, 3 afternoons and a rest day, staggered across the team.",
+    description:
+      "Distribution center floor staff. A 7-day cycle of 3 mornings, 3 afternoons and a rest day, staggered across the team.",
     workWeek: 6,
     shortestDay: null,
     rotation: "7-day cycle, staggered",
@@ -242,9 +342,18 @@ export function patternShift(e: Employee, date: string): string {
 }
 
 /** Roster overrides: `${employeeId}|${date}` → shift code. */
-export const rosterOverrides = new Map<string, { code: string; by: string; at: string; reason: string }>();
+export const rosterOverrides = new Map<
+  string,
+  { code: string; by: string; at: string; reason: string }
+>();
 
-export function setRosterShift(employeeId: string, date: string, code: string, by: string, reason: string) {
+export function setRosterShift(
+  employeeId: string,
+  date: string,
+  code: string,
+  by: string,
+  reason: string,
+) {
   rosterOverrides.set(`${employeeId}|${date}`, { code, by, at: new Date().toISOString(), reason });
   bumpVersion();
 }

@@ -21,7 +21,12 @@ import {
   type AttendanceRecord,
   type MonthlyRecap,
 } from "@/mocks/time/attendance";
-import { calendarEvents, eventsBetween, nextHolidays, type CalendarEvent } from "@/mocks/time/holidays";
+import {
+  calendarEvents,
+  eventsBetween,
+  nextHolidays,
+  type CalendarEvent,
+} from "@/mocks/time/holidays";
 import {
   annualBalance,
   balanceAdjustments,
@@ -65,7 +70,19 @@ import {
   type SchedulePattern,
   type Shift,
 } from "@/mocks/time/shifts";
-import { approvalLine, approveAllSteps, bumpVersion, dateRange, employedOn, fromMin, round1, toMin } from "@/mocks/time/util";
+import {
+  approvalLine,
+  approveAllSteps,
+  bumpVersion,
+  dateRange,
+  employedOn,
+  fromMin,
+  round1,
+  toMin,
+} from "@/mocks/time/util";
+import { overtimePay } from "@/mocks/time/overtime-source";
+import { approvedOvertime, attendanceInput } from "@/mocks/time/payroll-feed";
+import { bumpInputs } from "@/mocks/payroll/period";
 
 export type {
   AttendanceRecord,
@@ -89,7 +106,12 @@ export { OT_LIMITS } from "@/mocks/time/overtime";
 type Decision = "approved" | "rejected";
 
 /** Admin decision from a module page: approving settles every remaining layer. */
-function adminDecide(r: { status: InboxStatus; steps: import("@/mocks/inbox").InboxStep[] }, by: string, decision: Decision, note?: string) {
+function adminDecide(
+  r: { status: InboxStatus; steps: import("@/mocks/inbox").InboxStep[] },
+  by: string,
+  decision: Decision,
+  note?: string,
+) {
   if (r.status !== "pending") fail("This request has already been processed.");
   if (decision === "rejected") {
     if (!note?.trim()) fail("Add a note so the employee knows why.");
@@ -125,15 +147,23 @@ export interface AdjustInput {
 export function adjustAttendance(input: AdjustInput, by: string) {
   return mockRequest(() => {
     const e = must(employeeById(input.employeeId), "Employee");
-    if (lockedMonths.has(input.date.slice(0, 7))) fail("This period is locked for payroll. Unlock it before editing.");
+    if (lockedMonths.has(input.date.slice(0, 7)))
+      fail("This period is locked for payroll. Unlock it before editing.");
     if (input.date > day(0)) fail("You can't record attendance for a future date.");
-    if (!validTime(input.clockIn) || !validTime(input.clockOut)) fail("Use the 24-hour format, for example 08:05.");
+    if (!validTime(input.clockIn) || !validTime(input.clockOut))
+      fail("Use the 24-hour format, for example 08:05.");
     if (!input.clockIn && !input.clockOut) fail("Enter a clock-in or clock-out time.");
     if (!input.note.trim()) fail("Add a reason for the adjustment.");
     setAttendanceOverride(
       e.id,
       input.date,
-      { clockIn: input.clockIn, clockOut: input.clockOut, method: "Manual adjustment", source: "Manual adjustment", note: input.note.trim() },
+      {
+        clockIn: input.clockIn,
+        clockOut: input.clockOut,
+        method: "Manual adjustment",
+        source: "Manual adjustment",
+        note: input.note.trim(),
+      },
       by,
       `Adjusted to ${input.clockIn ?? "-"} to ${input.clockOut ?? "-"}`,
     );
@@ -143,14 +173,27 @@ export function adjustAttendance(input: AdjustInput, by: string) {
 
 export function bulkMarkPresent(employeeIds: string[], date: string, note: string, by: string) {
   return mockRequest(() => {
-    if (lockedMonths.has(date.slice(0, 7))) fail("This period is locked for payroll. Unlock it before editing.");
+    if (lockedMonths.has(date.slice(0, 7)))
+      fail("This period is locked for payroll. Unlock it before editing.");
     let n = 0;
     for (const id of employeeIds) {
       const e = employeeById(id);
       if (!e) continue;
       const s = shiftFor(e, date);
       if (s.kind !== "work") continue;
-      setAttendanceOverride(id, date, { clockIn: s.start, clockOut: s.end, method: "Manual adjustment", source: "Manual adjustment", note }, by, `Set to scheduled hours ${s.start} to ${s.end}`);
+      setAttendanceOverride(
+        id,
+        date,
+        {
+          clockIn: s.start,
+          clockOut: s.end,
+          method: "Manual adjustment",
+          source: "Manual adjustment",
+          note,
+        },
+        by,
+        `Set to scheduled hours ${s.start} to ${s.end}`,
+      );
       n++;
     }
     return n;
@@ -170,7 +213,10 @@ export interface ImportRow {
 
 /** Parses an attendance machine export (CSV: employee ID, date, clock in, clock out). */
 export function parseAttendanceCsv(text: string): ImportRow[] {
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
   const rows: ImportRow[] = [];
   lines.forEach((l, i) => {
     const cols = l.split(/[,;\t]/).map((c) => c.trim().replace(/^"|"$/g, ""));
@@ -190,7 +236,16 @@ export function parseAttendanceCsv(text: string): ImportRow[] {
     else if (lockedMonths.has(date.slice(0, 7))) problem = "Period is locked";
     else if (!employedOn(e, date)) problem = "Not employed on this date";
     else if (!validTime(ci) || !validTime(co) || (!ci && !co)) problem = "Time not recognised";
-    rows.push({ line: i + 1, employeeCode: code, date, clockIn: ci, clockOut: co, employeeId: e?.id ?? null, employeeName: e?.fullName ?? null, problem });
+    rows.push({
+      line: i + 1,
+      employeeCode: code,
+      date,
+      clockIn: ci,
+      clockOut: co,
+      employeeId: e?.id ?? null,
+      employeeName: e?.fullName ?? null,
+      problem,
+    });
   });
   return rows;
 }
@@ -219,7 +274,13 @@ export function importAttendance(rows: ImportRow[], by: string, fileName: string
       setAttendanceOverride(
         r.employeeId,
         r.date,
-        { clockIn: r.clockIn, clockOut: r.clockOut, method: "Attendance machine import", source: "Machine import", note: `Imported from ${fileName}` },
+        {
+          clockIn: r.clockIn,
+          clockOut: r.clockOut,
+          method: "Attendance machine import",
+          source: "Machine import",
+          note: `Imported from ${fileName}`,
+        },
         by,
         `Imported from ${fileName}`,
       );
@@ -234,12 +295,17 @@ export function listAttendanceRecap(monthKey: string) {
     const [y, m] = monthKey.split("-").map(Number);
     const first = `${monthKey}-01`;
     const last = `${monthKey}-${String(new Date(y!, m!, 0).getDate()).padStart(2, "0")}`;
-    return employees.filter((e) => e.joinDate <= last && (!e.resignDate || e.resignDate > first)).map((e) => recapFor(e.id, monthKey));
+    return employees
+      .filter((e) => e.joinDate <= last && (!e.resignDate || e.resignDate > first))
+      .map((e) => recapFor(e.id, monthKey));
   }, 150);
 }
 
 export function getEmployeeMonth(employeeId: string, monthKey: string) {
-  return mockRequest(() => ({ days: employeeMonth(employeeId, monthKey), recap: recapFor(employeeId, monthKey) }));
+  return mockRequest(() => ({
+    days: employeeMonth(employeeId, monthKey),
+    recap: recapFor(employeeId, monthKey),
+  }));
 }
 
 export function listLockedMonths() {
@@ -261,14 +327,22 @@ export function listCorrections() {
 }
 
 export function createCorrection(
-  input: { employeeId: string; date: string; clockIn: string | null; clockOut: string | null; reason: string; category: CorrectionRequest["category"] },
+  input: {
+    employeeId: string;
+    date: string;
+    clockIn: string | null;
+    clockOut: string | null;
+    reason: string;
+    category: CorrectionRequest["category"];
+  },
   by: string,
 ) {
   return mockRequest(() => {
     const e = must(employeeById(input.employeeId), "Employee");
     if (input.date > day(0)) fail("Corrections can only be filed for today or earlier.");
     if (lockedMonths.has(input.date.slice(0, 7))) fail("This period is locked for payroll.");
-    if (!validTime(input.clockIn) || !validTime(input.clockOut)) fail("Use the 24-hour format, for example 08:05.");
+    if (!validTime(input.clockIn) || !validTime(input.clockOut))
+      fail("Use the 24-hour format, for example 08:05.");
     if (!input.clockIn && !input.clockOut) fail("Enter at least one time.");
     if (!input.reason.trim()) fail("Add a reason.");
     const rec = deriveRecord(e, input.date);
@@ -297,7 +371,10 @@ export function createCorrection(
 
 export function decideCorrection(id: string, by: string, decision: Decision, note?: string) {
   return mockRequest(() => {
-    const r = must(correctionRequests.find((x) => x.id === id), "Request");
+    const r = must(
+      correctionRequests.find((x) => x.id === id),
+      "Request",
+    );
     adminDecide(r, by, decision, note);
     if (r.status === "approved") applyCorrection(r, by);
     bumpVersion();
@@ -333,7 +410,10 @@ export function liveAttendance() {
     }));
     const records = attendanceForDate(day(0));
     // Overnight shifts that started yesterday and are still running.
-    const lastNight = attendanceForDate(day(-1)).filter((r) => r.clockIn && !r.clockOut && shiftSpan(shiftByCode(r.shiftCode) ?? shifts[0]!).end > 1440);
+    const lastNight = attendanceForDate(day(-1)).filter(
+      (r) =>
+        r.clockIn && !r.clockOut && shiftSpan(shiftByCode(r.shiftCode) ?? shifts[0]!).end > 1440,
+    );
     return { events, records, lastNight, generatedAt: new Date().toISOString() };
   }, 200);
 }
@@ -344,7 +424,8 @@ export function listShifts() {
   return mockRequest(() =>
     shifts.map((s) => ({
       ...s,
-      employeesToday: employees.filter((e) => e.active && shiftCodeFor(e, day(0)) === s.code).length,
+      employeesToday: employees.filter((e) => e.active && shiftCodeFor(e, day(0)) === s.code)
+        .length,
     })),
   );
 }
@@ -355,7 +436,8 @@ export function createShift(input: Omit<Shift, "kind" | "active">) {
     if (!/^[A-Z0-9]{1,5}$/.test(code)) fail("Use up to 5 letters or digits for the code.");
     if (shifts.some((s) => s.code === code)) fail(`A shift with code ${code} already exists.`);
     if (!input.name.trim()) fail("Enter a shift name.");
-    if (!validTime(input.start) || !validTime(input.end)) fail("Use the 24-hour format, for example 07:00.");
+    if (!validTime(input.start) || !validTime(input.end))
+      fail("Use the 24-hour format, for example 07:00.");
     if (input.start === input.end) fail("Start and end can't be the same.");
     const s: Shift = { ...input, code, name: input.name.trim(), kind: "work", active: true };
     shifts.splice(shifts.length - 2, 0, s);
@@ -368,8 +450,11 @@ export function setShiftActive(code: string, active: boolean) {
   return mockRequest(() => {
     const s = must(shiftByCode(code), "Shift");
     if (s.kind !== "work") fail("System shifts can't be deactivated.");
-    const inUse = employees.some((e) => e.active && dateRange(day(0), day(13)).some((d) => shiftCodeFor(e, d) === code));
-    if (!active && inUse) fail("This shift is rostered in the next two weeks. Reassign those days first.");
+    const inUse = employees.some(
+      (e) => e.active && dateRange(day(0), day(13)).some((d) => shiftCodeFor(e, d) === code),
+    );
+    if (!active && inUse)
+      fail("This shift is rostered in the next two weeks. Reassign those days first.");
     s.active = active;
     bumpVersion();
   });
@@ -380,7 +465,11 @@ export function listPatterns() {
     patterns.map((p) => ({
       ...p,
       employees: employees.filter((e) => e.active && e.scheduleId === p.id).length,
-      sites: [...new Set(employees.filter((e) => e.active && e.scheduleId === p.id).map((e) => e.branchId))],
+      sites: [
+        ...new Set(
+          employees.filter((e) => e.active && e.scheduleId === p.id).map((e) => e.branchId),
+        ),
+      ],
     })),
   );
 }
@@ -444,7 +533,16 @@ export function listShiftChanges() {
   return mockRequest(() => shiftChangeRequests);
 }
 
-export function createShiftChange(input: { employeeId: string; date: string; toShift: string; reason: string; swapWithId: string | null }, by: string) {
+export function createShiftChange(
+  input: {
+    employeeId: string;
+    date: string;
+    toShift: string;
+    reason: string;
+    swapWithId: string | null;
+  },
+  by: string,
+) {
   return mockRequest(() => {
     const e = must(employeeById(input.employeeId), "Employee");
     if (input.date < day(0)) fail("Shift changes can only be requested for today or later.");
@@ -472,7 +570,10 @@ export function createShiftChange(input: { employeeId: string; date: string; toS
 
 export function decideShiftChange(id: string, by: string, decision: Decision, note?: string) {
   return mockRequest(() => {
-    const r = must(shiftChangeRequests.find((x) => x.id === id), "Request");
+    const r = must(
+      shiftChangeRequests.find((x) => x.id === id),
+      "Request",
+    );
     adminDecide(r, by, decision, note);
     if (r.status === "approved") applyShiftChange(r, by);
     bumpVersion();
@@ -497,14 +598,27 @@ export function listOvertime() {
 
 export function getOvertime(id: string) {
   return mockRequest(() => {
-    const r = must(overtimeRequests.find((x) => x.id === id), "Overtime request");
+    const r = must(
+      overtimeRequests.find((x) => x.id === id),
+      "Overtime request",
+    );
     const e = employeeById(r.employeeId)!;
-    return { request: r, calc: calcOvertime(e, r.date, r.minutes, r.dayType), limits: limitCheck(e, r.date, r.minutes, r.dayType, r.id) };
+    return {
+      request: r,
+      calc: calcOvertime(e, r.date, r.minutes, r.dayType),
+      limits: limitCheck(e, r.date, r.minutes, r.dayType, r.id),
+    };
   });
 }
 
 /** Synchronous calculation preview for the request form. */
-export function previewOvertime(employeeId: string, date: string, start: string, end: string, breakMinutes: number) {
+export function previewOvertime(
+  employeeId: string,
+  date: string,
+  start: string,
+  end: string,
+  breakMinutes: number,
+) {
   const e = employeeById(employeeId);
   if (!e || !date || !validTime(start) || !validTime(end) || !start || !end) return null;
   let gross = toMin(end) - toMin(start);
@@ -512,7 +626,13 @@ export function previewOvertime(employeeId: string, date: string, start: string,
   const minutes = Math.max(0, gross - breakMinutes);
   const dayType = dayTypeFor(e, date);
   const shift = shiftFor(e, date);
-  return { minutes, dayType, shift, calc: calcOvertime(e, date, minutes, dayType), limits: limitCheck(e, date, minutes, dayType) };
+  return {
+    minutes,
+    dayType,
+    shift,
+    calc: calcOvertime(e, date, minutes, dayType),
+    limits: limitCheck(e, date, minutes, dayType),
+  };
 }
 
 export interface OvertimeInput {
@@ -527,16 +647,35 @@ export interface OvertimeInput {
 
 export function createOvertime(input: OvertimeInput, by: string) {
   return mockRequest(() => {
-    const p = previewOvertime(input.employeeId, input.date, input.startTime, input.endTime, input.breakMinutes);
+    const p = previewOvertime(
+      input.employeeId,
+      input.date,
+      input.startTime,
+      input.endTime,
+      input.breakMinutes,
+    );
     if (!p) fail("Fill in the employee, date and times.");
     if (p.minutes < 30) fail("Overtime must be at least 30 minutes.");
     if (!p.limits.dailyOk) fail("This exceeds the 4-hour daily overtime limit (PP 35/2021).");
     if (!p.limits.weeklyOk) fail("This exceeds the 18-hour weekly overtime limit (PP 35/2021).");
-    if (p.dayType !== "Workday" && p.minutes > 11 * 60) fail("Rest-day overtime is capped at 11 hours.");
+    if (p.dayType !== "Workday" && p.minutes > 11 * 60)
+      fail("Rest-day overtime is capped at 11 hours.");
     if (!input.reason.trim()) fail("Add the reason for the overtime.");
-    if (overtimeRequests.some((r) => r.employeeId === input.employeeId && r.date === input.date && (r.status === "pending" || r.status === "approved")))
+    if (lockedMonths.has(input.date.slice(0, 7)))
+      fail("This period is locked for payroll. Overtime for it can't be added.");
+    if (
+      overtimeRequests.some(
+        (r) =>
+          r.employeeId === input.employeeId &&
+          r.date === input.date &&
+          (r.status === "pending" || r.status === "approved"),
+      )
+    )
       fail("This employee already has overtime on that date.");
-    const steps = approvalLine(input.employeeId).map((approverId) => ({ approverId, status: "waiting" as const }));
+    const steps = approvalLine(input.employeeId).map((approverId) => ({
+      approverId,
+      status: "waiting" as const,
+    }));
     const req: OvertimeRequest = {
       id: newId("ot"),
       employeeId: input.employeeId,
@@ -561,21 +700,29 @@ export function createOvertime(input: OvertimeInput, by: string) {
     }
     overtimeRequests.unshift(req);
     bumpVersion();
+    if (req.status === "approved") bumpInputs(employeeById(req.employeeId)!.entityId);
     return req;
   });
 }
 
 export function decideOvertime(id: string, by: string, decision: Decision, note?: string) {
   return mockRequest(() => {
-    const r = must(overtimeRequests.find((x) => x.id === id), "Overtime request");
+    const r = must(
+      overtimeRequests.find((x) => x.id === id),
+      "Overtime request",
+    );
     adminDecide(r, by, decision, note);
     bumpVersion();
+    if (r.status === "approved") bumpInputs(employeeById(r.employeeId)!.entityId);
   });
 }
 
 export function cancelOvertime(id: string) {
   return mockRequest(() => {
-    const r = must(overtimeRequests.find((x) => x.id === id), "Overtime request");
+    const r = must(
+      overtimeRequests.find((x) => x.id === id),
+      "Overtime request",
+    );
     if (r.status !== "pending") fail("Only requests waiting for approval can be cancelled.");
     r.status = "cancelled";
     bumpVersion();
@@ -587,20 +734,32 @@ export function listPlans() {
 }
 
 export function createPlan(
-  input: { name: string; date: string; branchId: string; startTime: string; minutes: number; employeeIds: string[]; reason: string },
+  input: {
+    name: string;
+    date: string;
+    branchId: string;
+    startTime: string;
+    minutes: number;
+    employeeIds: string[];
+    reason: string;
+  },
   by: string,
 ) {
   return mockRequest(() => {
     if (!input.name.trim()) fail("Name the plan.");
     if (input.date < day(0)) fail("Plans are for today or later.");
     if (!input.employeeIds.length) fail("Add at least one employee.");
-    if (input.minutes < 30 || input.minutes > 240) fail("Planned overtime must be between 30 minutes and 4 hours.");
+    if (input.minutes < 30 || input.minutes > 240)
+      fail("Planned overtime must be between 30 minutes and 4 hours.");
     if (!validTime(input.startTime)) fail("Use the 24-hour format, for example 15:30.");
     const over = input.employeeIds.filter((id) => {
       const e = employeeById(id);
       return e && !limitCheck(e, input.date, input.minutes, dayTypeFor(e, input.date)).weeklyOk;
     });
-    if (over.length) fail(`${over.length} employee${over.length > 1 ? "s" : ""} would pass the 18-hour weekly limit.`);
+    if (over.length)
+      fail(
+        `${over.length} employee${over.length > 1 ? "s" : ""} would pass the 18-hour weekly limit.`,
+      );
     const plan: OvertimePlan = {
       id: newId("otp"),
       name: input.name.trim(),
@@ -624,7 +783,10 @@ export function createPlan(
 
 export function decidePlan(id: string, by: string, decision: Decision, note?: string) {
   return mockRequest(() => {
-    const p = must(overtimePlans.find((x) => x.id === id), "Overtime plan");
+    const p = must(
+      overtimePlans.find((x) => x.id === id),
+      "Overtime plan",
+    );
     adminDecide(p, by, decision, note);
     bumpVersion();
   });
@@ -632,9 +794,13 @@ export function decidePlan(id: string, by: string, decision: Decision, note?: st
 
 export function cancelPlanAssignment(planId: string, employeeId: string) {
   return mockRequest(() => {
-    const p = must(overtimePlans.find((x) => x.id === planId), "Overtime plan");
+    const p = must(
+      overtimePlans.find((x) => x.id === planId),
+      "Overtime plan",
+    );
     const claim = p.claims[employeeId];
-    if (claim && claim !== "Not yet claimed") fail("Claimed overtime can't be cancelled from the plan.");
+    if (claim && claim !== "Not yet claimed")
+      fail("Claimed overtime can't be cancelled from the plan.");
     p.employeeIds = p.employeeIds.filter((x) => x !== employeeId);
     delete p.claims[employeeId];
     if (!p.employeeIds.length) p.status = "cancelled";
@@ -659,7 +825,17 @@ function overtimeMonth(monthKey: string): OvertimeMonthRow[] {
     if (r.status !== "approved" || !r.date.startsWith(monthKey)) continue;
     const e = employeeById(r.employeeId);
     if (!e) continue;
-    const row = map.get(r.employeeId) ?? { employeeId: r.employeeId, requests: 0, workdayHours: 0, restDayHours: 0, holidayHours: 0, hours: 0, amount: 0, maxWeekHours: 0, weeks: new Map() };
+    const row = map.get(r.employeeId) ?? {
+      employeeId: r.employeeId,
+      requests: 0,
+      workdayHours: 0,
+      restDayHours: 0,
+      holidayHours: 0,
+      hours: 0,
+      amount: 0,
+      maxWeekHours: 0,
+      weeks: new Map(),
+    };
     const h = r.minutes / 60;
     row.requests++;
     row.hours += h;
@@ -693,7 +869,12 @@ export function listLeavePolicies() {
   return mockRequest(() =>
     leavePolicies.map((p) => ({
       ...p,
-      requestsThisYear: leaveRequests.filter((r) => r.policyId === p.id && r.startDate >= `${today().getFullYear()}-01-01` && r.status === "approved").length,
+      requestsThisYear: leaveRequests.filter(
+        (r) =>
+          r.policyId === p.id &&
+          r.startDate >= `${today().getFullYear()}-01-01` &&
+          r.status === "approved",
+      ).length,
     })),
   );
 }
@@ -718,26 +899,27 @@ export interface BalanceRow {
 }
 
 export function listBalances() {
-  return mockRequest(() =>
-    employees
-      .filter((e) => e.active)
-      .map((e): BalanceRow => {
-        const b = annualBalance(e.id);
-        return {
-          employeeId: e.id,
-          eligibleFrom: b.eligibleFrom,
-          eligible: b.eligible,
-          entitlement: b.entitlement,
-          carriedOver: b.carriedOver,
-          carryExpired: b.carryExpired,
-          adjustments: b.adjustments,
-          taken: b.taken,
-          pending: b.pending,
-          remaining: b.remaining,
-          carryForwardNext: b.carryForwardNext,
-          sickDays: policyUsage(e.id, policyById("lp-sick")!).used,
-        };
-      }),
+  return mockRequest(
+    () =>
+      employees
+        .filter((e) => e.active)
+        .map((e): BalanceRow => {
+          const b = annualBalance(e.id);
+          return {
+            employeeId: e.id,
+            eligibleFrom: b.eligibleFrom,
+            eligible: b.eligible,
+            entitlement: b.entitlement,
+            carriedOver: b.carriedOver,
+            carryExpired: b.carryExpired,
+            adjustments: b.adjustments,
+            taken: b.taken,
+            pending: b.pending,
+            remaining: b.remaining,
+            carryForwardNext: b.carryForwardNext,
+            sickDays: policyUsage(e.id, policyById("lp-sick")!).used,
+          };
+        }),
     150,
   );
 }
@@ -768,7 +950,13 @@ export interface LeaveInput {
 }
 
 /** Synchronous check used by the request form. */
-export function previewLeave(employeeId: string, policyId: string, start: string, end: string, halfDay: boolean) {
+export function previewLeave(
+  employeeId: string,
+  policyId: string,
+  start: string,
+  end: string,
+  halfDay: boolean,
+) {
   const e = employeeById(employeeId);
   const p = policyById(policyId);
   if (!e || !p || !start || !end || end < start) return null;
@@ -779,9 +967,19 @@ export function previewLeave(employeeId: string, policyId: string, start: string
     available = b.remaining - b.pending;
   } else if (p.entitlement !== null) {
     const u = policyUsage(e.id, p);
-    available = p.period === "year" ? null : p.period === "month" || p.period === "employment" ? p.entitlement - u.used - u.pending : p.entitlement;
+    available =
+      p.period === "year"
+        ? null
+        : p.period === "month" || p.period === "employment"
+          ? p.entitlement - u.used - u.pending
+          : p.entitlement;
   }
-  const overlap = leaveRequests.find((r) => r.employeeId === e.id && (r.status === "pending" || r.status === "approved") && !(end < r.startDate || start > r.endDate));
+  const overlap = leaveRequests.find(
+    (r) =>
+      r.employeeId === e.id &&
+      (r.status === "pending" || r.status === "approved") &&
+      !(end < r.startDate || start > r.endDate),
+  );
   const minAllowed = p.tracksBalance ? -2 : 0;
   return {
     days,
@@ -797,14 +995,17 @@ export function createLeaveRequest(input: LeaveInput, by: string) {
   return mockRequest(() => {
     const e = must(employeeById(input.employeeId), "Employee");
     const p = must(policyById(input.policyId), "Policy");
-    if (p.gender && p.gender !== e.gender) fail(`${p.name} applies to ${p.gender.toLowerCase()} employees only.`);
+    if (p.gender && p.gender !== e.gender)
+      fail(`${p.name} applies to ${p.gender.toLowerCase()} employees only.`);
     const pv = previewLeave(e.id, p.id, input.startDate, input.endDate, !!input.halfDay);
     if (!pv) fail("Pick valid dates.");
     if (pv.days <= 0) fail("These dates fall on days off. Pick working days.");
     if (pv.overlap) fail("This overlaps another request for the same employee.");
     if (pv.overMax) fail(`${p.name} allows at most ${p.maxPerRequest} days per request.`);
-    if (!pv.enough) fail(`Not enough balance: ${pv.available} days available, ${pv.days} requested.`);
-    if (p.attachment === "required" && !input.attachmentName) fail(`${p.name} needs a supporting document.`);
+    if (!pv.enough)
+      fail(`Not enough balance: ${pv.available} days available, ${pv.days} requested.`);
+    if (p.attachment === "required" && !input.attachmentName)
+      fail(`${p.name} needs a supporting document.`);
     if (!input.reason.trim()) fail("Add a reason.");
     const req: LeaveRequest = {
       id: newId("lv"),
@@ -834,7 +1035,10 @@ export function createLeaveRequest(input: LeaveInput, by: string) {
 
 export function decideLeave(id: string, by: string, decision: Decision, note?: string) {
   return mockRequest(() => {
-    const r = must(leaveRequests.find((x) => x.id === id), "Time off request");
+    const r = must(
+      leaveRequests.find((x) => x.id === id),
+      "Time off request",
+    );
     adminDecide(r, by, decision, note);
     bumpVersion();
   });
@@ -842,20 +1046,37 @@ export function decideLeave(id: string, by: string, decision: Decision, note?: s
 
 export function cancelLeave(id: string) {
   return mockRequest(() => {
-    const r = must(leaveRequests.find((x) => x.id === id), "Time off request");
-    if (r.status !== "pending" && !(r.status === "approved" && r.startDate > day(0))) fail("Only pending or upcoming requests can be cancelled.");
+    const r = must(
+      leaveRequests.find((x) => x.id === id),
+      "Time off request",
+    );
+    if (r.status !== "pending" && !(r.status === "approved" && r.startDate > day(0)))
+      fail("Only pending or upcoming requests can be cancelled.");
     r.status = "cancelled";
     bumpVersion();
   });
 }
 
-export function adjustBalance(input: { employeeIds: string[]; days: number; reason: string; effectiveDate: string }, by: string) {
+export function adjustBalance(
+  input: { employeeIds: string[]; days: number; reason: string; effectiveDate: string },
+  by: string,
+) {
   return mockRequest(() => {
     if (!input.employeeIds.length) fail("Pick at least one employee.");
-    if (!input.days || Math.abs(input.days) > 30 || Math.round(input.days * 2) !== input.days * 2) fail("Enter a whole or half number of days between -30 and 30.");
+    if (!input.days || Math.abs(input.days) > 30 || Math.round(input.days * 2) !== input.days * 2)
+      fail("Enter a whole or half number of days between -30 and 30.");
     if (!input.reason.trim()) fail("Add a reason; it shows in the balance history.");
     for (const id of input.employeeIds) {
-      balanceAdjustments.push({ id: newId("adj"), employeeId: id, policyId: "lp-annual", days: input.days, reason: input.reason.trim(), effectiveDate: input.effectiveDate, by, at: new Date().toISOString() });
+      balanceAdjustments.push({
+        id: newId("adj"),
+        employeeId: id,
+        policyId: "lp-annual",
+        days: input.days,
+        reason: input.reason.trim(),
+        effectiveDate: input.effectiveDate,
+        by,
+        at: new Date().toISOString(),
+      });
     }
     bumpVersion();
     return input.employeeIds.length;
@@ -883,7 +1104,17 @@ function offBetween(from: string, to: string): OffEntry[] {
     .filter((r) => r.status === "approved" && r.endDate >= from && r.startDate <= to)
     .map((r) => {
       const p = policyById(r.policyId)!;
-      return { employeeId: r.employeeId, requestId: r.id, policyId: p.id, policyName: p.name, code: p.code, color: p.color, startDate: r.startDate, endDate: r.endDate, days: r.days };
+      return {
+        employeeId: r.employeeId,
+        requestId: r.id,
+        policyId: p.id,
+        policyName: p.name,
+        code: p.code,
+        color: p.color,
+        startDate: r.startDate,
+        endDate: r.endDate,
+        days: r.days,
+      };
     })
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
 }
@@ -906,20 +1137,42 @@ export function listCalendar(from: string, to: string) {
       const byCalendar = policyById(o.policyId)?.countBy === "calendar";
       const lo = o.startDate > from ? o.startDate : from;
       const hi = o.endDate < to ? o.endDate : to;
-      const dates = e ? dateRange(lo, hi).filter((d) => byCalendar || shiftFor(e, d).kind === "work") : [];
+      const dates = e
+        ? dateRange(lo, hi).filter((d) => byCalendar || shiftFor(e, d).kind === "work")
+        : [];
       return { ...o, dates };
     });
     return { events: eventsBetween(from, to), off: off.filter((o) => o.dates.length > 0) };
   });
 }
 
-export function createEvent(input: { name: string; date: string; endDate: string; kind: CalendarEvent["kind"]; branchIds: string[] | null; note: string }, by: string) {
+export function createEvent(
+  input: {
+    name: string;
+    date: string;
+    endDate: string;
+    kind: CalendarEvent["kind"];
+    branchIds: string[] | null;
+    note: string;
+  },
+  by: string,
+) {
   return mockRequest(() => {
     if (!input.name.trim()) fail("Name the event.");
     if (input.name.length > 60) fail("Keep the name under 60 characters.");
-    if (!input.date || input.endDate < input.date) fail("The end date must be on or after the start date.");
+    if (!input.date || input.endDate < input.date)
+      fail("The end date must be on or after the start date.");
     if (input.kind === "national") fail("National holidays come from the government calendar.");
-    const ev: CalendarEvent = { id: newId("evt"), name: input.name.trim(), date: input.date, endDate: input.endDate || input.date, kind: input.kind, branchIds: input.branchIds?.length ? input.branchIds : null, note: input.note.trim() || undefined, createdBy: by };
+    const ev: CalendarEvent = {
+      id: newId("evt"),
+      name: input.name.trim(),
+      date: input.date,
+      endDate: input.endDate || input.date,
+      kind: input.kind,
+      branchIds: input.branchIds?.length ? input.branchIds : null,
+      note: input.note.trim() || undefined,
+      createdBy: by,
+    };
     calendarEvents.push(ev);
     calendarEvents.sort((a, b) => a.date.localeCompare(b.date));
     bumpVersion();
@@ -956,7 +1209,21 @@ export interface AttendanceSummary {
 }
 
 function summarize(records: AttendanceRecord[], date: string): AttendanceSummary {
-  const s: AttendanceSummary = { date, scheduled: 0, present: 0, onTime: 0, late: 0, earlyOut: 0, absent: 0, notClockedInYet: 0, timeOff: 0, dayOff: 0, holiday: 0, outsideGeofence: 0, attendanceRate: 0 };
+  const s: AttendanceSummary = {
+    date,
+    scheduled: 0,
+    present: 0,
+    onTime: 0,
+    late: 0,
+    earlyOut: 0,
+    absent: 0,
+    notClockedInYet: 0,
+    timeOff: 0,
+    dayOff: 0,
+    holiday: 0,
+    outsideGeofence: 0,
+    attendanceRate: 0,
+  };
   for (const r of records) {
     if (r.status === "Day off") s.dayOff++;
     else if (r.status === "Holiday") s.holiday++;
@@ -970,7 +1237,8 @@ function summarize(records: AttendanceRecord[], date: string): AttendanceSummary
       if (r.status === "Late") s.late++;
       if (r.status === "Early out") s.earlyOut++;
     }
-    if ((r.clockIn && !r.clockIn.insideGeofence) || (r.clockOut && !r.clockOut.insideGeofence)) s.outsideGeofence++;
+    if ((r.clockIn && !r.clockIn.insideGeofence) || (r.clockOut && !r.clockOut.insideGeofence))
+      s.outsideGeofence++;
   }
   const expected = s.scheduled - s.timeOff - s.notClockedInYet;
   s.attendanceRate = expected > 0 ? Math.round((s.present / expected) * 1000) / 10 : 100;
@@ -980,7 +1248,9 @@ function summarize(records: AttendanceRecord[], date: string): AttendanceSummary
 /** Today's attendance counts for the given companies (all companies when empty). */
 export function attendanceSummaryToday(entityIds: string[] = []) {
   return mockRequest(() => {
-    const list = entityIds.length ? employees.filter((e) => entityIds.includes(e.entityId)) : employees;
+    const list = entityIds.length
+      ? employees.filter((e) => entityIds.includes(e.entityId))
+      : employees;
     return summarize(attendanceForDate(day(0), list), day(0));
   });
 }
@@ -997,7 +1267,10 @@ export function upcomingHolidays(n = 5) {
 
 /** One employee's attendance for a month (`YYYY-MM`): daily rows and a recap. */
 export function employeeAttendance(employeeId: string, month: string) {
-  return mockRequest(() => ({ days: employeeMonth(employeeId, month), recap: recapFor(employeeId, month) }));
+  return mockRequest(() => ({
+    days: employeeMonth(employeeId, month),
+    recap: recapFor(employeeId, month),
+  }));
 }
 
 /** Annual leave balance (with history) and usage of every other policy. */
@@ -1014,24 +1287,30 @@ export interface PayrollTimeInput {
   unpaidLeaveDays: number;
 }
 
-/** Synchronous form for other mock stores (e.g. Payroll seeding). */
+/**
+ * Synchronous form for other mock stores. Reads the same feed Payroll's
+ * engine reads, so these figures are the payslip figures: overtime from the
+ * approved requests (paid with the shared calculation) and the attendance
+ * recap for absence, lateness and unpaid leave.
+ */
 export function payrollInputsSync(monthKey: string): PayrollTimeInput[] {
-  const ot = new Map(overtimeMonth(monthKey).map((r) => [r.employeeId, r]));
+  const ot = approvedOvertime(monthKey);
   const [y, m] = monthKey.split("-").map(Number);
   const first = `${monthKey}-01`;
   const last = `${monthKey}-${String(new Date(y!, m!, 0).getDate()).padStart(2, "0")}`;
   return employees
     .filter((e) => e.joinDate <= last && (!e.resignDate || e.resignDate > first))
     .map((e) => {
-      const rc = recapFor(e.id, monthKey);
-      let unpaid = 0;
-      for (const r of leaveRequests) {
-        if (r.employeeId !== e.id || r.policyId !== "lp-unpaid" || r.status !== "approved") continue;
-        if (r.endDate < first || r.startDate > last) continue;
-        unpaid += r.halfDay ? 0.5 : dateRange(r.startDate > first ? r.startDate : first, r.endDate < last ? r.endDate : last).filter((d) => shiftFor(e, d).kind === "work").length;
-      }
-      const o = ot.get(e.id);
-      return { employeeId: e.id, overtimeHours: o?.hours ?? 0, overtimePay: o?.amount ?? 0, absentDays: rc.absentDays, lateMinutes: rc.lateMinutes, unpaidLeaveDays: unpaid };
+      const a = attendanceInput(e.id, monthKey);
+      const list = ot.get(e.id) ?? [];
+      return {
+        employeeId: e.id,
+        overtimeHours: round1(list.reduce((s, o) => s + o.hours, 0)),
+        overtimePay: overtimePay(e, list).amount,
+        absentDays: a.absentDays,
+        lateMinutes: a.lateMinutes,
+        unpaidLeaveDays: a.unpaidLeaveDays,
+      };
     });
 }
 
@@ -1054,7 +1333,11 @@ export function shiftOn(e: Employee, date: string) {
 export { fromMin, toMin };
 
 /** Calculator: overtime pay for an employee, day type and number of hours. */
-export function calcOvertimeFor(employeeId: string, dayType: import("@/mocks/time/overtime").DayType, hours: number) {
+export function calcOvertimeFor(
+  employeeId: string,
+  dayType: import("@/mocks/time/overtime").DayType,
+  hours: number,
+) {
   const e = employeeById(employeeId);
   if (!e) return null;
   return calcOvertime(e, day(0), Math.round(hours * 60), dayType);

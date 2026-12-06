@@ -1,5 +1,19 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { accounts, roleByKey, type ModuleKey, type Role, type UserAccount } from "@/mocks/data/users";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  accounts,
+  roleByKey,
+  type ModuleKey,
+  type Role,
+  type UserAccount,
+} from "@/mocks/data/users";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import { entities, type Entity } from "@/mocks/data/company";
 import { installMockFileLinkInterceptor } from "@/mocks/files";
@@ -92,22 +106,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    await new Promise((r) => setTimeout(r, 650));
-    const emp = employees.find((e) => e.email.toLowerCase() === email.trim().toLowerCase());
-    const acc = emp && accounts.find((a) => a.employeeId === emp.id);
-    if (!acc) throw new Error("We couldn't find an SBP People account for that email.");
-    if (password.length < 6) throw new Error("Incorrect password. Check it and try again.");
-    persist(acc.id);
-    setAccountId(acc.id);
-    setEntityId("all");
-  }, [setEntityId]);
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      await new Promise((r) => setTimeout(r, 650));
+      const emp = employees.find((e) => e.email.toLowerCase() === email.trim().toLowerCase());
+      const acc = emp && accounts.find((a) => a.employeeId === emp.id);
+      if (!acc) throw new Error("We couldn't find an SBP People account for that email.");
+      if (password.length < 6) throw new Error("Incorrect password. Check it and try again.");
+      persist(acc.id);
+      setAccountId(acc.id);
+      setEntityId("all");
+    },
+    [setEntityId],
+  );
 
-  const switchAccount = useCallback((id: string) => {
-    persist(id);
-    setAccountId(id);
-    setEntityId("all");
-  }, [setEntityId]);
+  const switchAccount = useCallback(
+    (id: string) => {
+      persist(id);
+      setAccountId(id);
+      setEntityId("all");
+    },
+    [setEntityId],
+  );
 
   const signOut = useCallback(() => {
     persist(null);
@@ -120,8 +140,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const employee = employeeById(account.employeeId)!;
     const role = roleByKey(account.role);
     const allowedEntities =
-      account.entityScope === "all" ? entities : entities.filter((e) => (account.entityScope as string[]).includes(e.id));
-    const effective = entityId !== "all" && allowedEntities.some((e) => e.id === entityId) ? entityId : "all";
+      account.entityScope === "all"
+        ? entities
+        : entities.filter((e) => (account.entityScope as string[]).includes(e.id));
+    const effective =
+      entityId !== "all" && allowedEntities.some((e) => e.id === entityId) ? entityId : "all";
     return {
       account,
       employee,
@@ -140,7 +163,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [accountId, entityId, setEntityId]);
 
-  const value = useMemo(() => ({ session, ready, signIn, switchAccount, signOut }), [session, ready, signIn, switchAccount, signOut]);
+  const value = useMemo(
+    () => ({ session, ready, signIn, switchAccount, signOut }),
+    [session, ready, signIn, switchAccount, signOut],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

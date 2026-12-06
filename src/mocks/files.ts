@@ -52,9 +52,7 @@ function describe(path: string): MockFile {
     subtitle: name,
     sections: [
       {
-        lines: [
-          "Document archived in SBP People.",
-        ],
+        lines: ["Document archived in SBP People."],
       },
     ],
   };

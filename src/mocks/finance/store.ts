@@ -5,7 +5,13 @@
  */
 import { createRng } from "@/mocks/rng";
 import { addDays, at, day, monthDiff, monthKey, parseYmd, today, ymd } from "@/mocks/dates";
-import { activeEmployees, employeeById, employees, people, type Employee } from "@/mocks/data/employees";
+import {
+  activeEmployees,
+  employeeById,
+  employees,
+  people,
+  type Employee,
+} from "@/mocks/data/employees";
 import { levelById } from "@/mocks/data/company";
 import { docPath } from "@/mocks/files";
 import type { InboxStep } from "@/mocks/inbox";
@@ -33,12 +39,18 @@ const rank = (e: Employee) => levelById(e.levelId)?.rank ?? 9;
 
 /** The approval chain: direct manager first (if any), then the given approvers. */
 function chain(e: Employee, ...after: string[]): InboxStep[] {
-  const ids = [e.managerId, ...after].filter((x, i, a): x is string => !!x && x !== e.id && a.indexOf(x) === i);
+  const ids = [e.managerId, ...after].filter(
+    (x, i, a): x is string => !!x && x !== e.id && a.indexOf(x) === i,
+  );
   return ids.map((approverId) => ({ approverId, status: "waiting" as const }));
 }
 
 function approveAll(steps: InboxStep[], actedOn: string): InboxStep[] {
-  return steps.map((s, i) => ({ ...s, status: "approved" as const, actedAt: at(0, 9 + i, 15).replace(/^.{10}/, actedOn) }));
+  return steps.map((s, i) => ({
+    ...s,
+    status: "approved" as const,
+    actedAt: at(0, 9 + i, 15).replace(/^.{10}/, actedOn),
+  }));
 }
 
 /** Payroll month a claim approved on `date` lands in: same month up to the 20th, else next. */
@@ -78,12 +90,42 @@ export interface ReimbursementRequest {
 }
 
 const DESCRIPTIONS: Record<string, string[]> = {
-  "rp-medical": ["General practitioner visit and medicine", "Pediatric visit for my child", "Lab test (blood panel)", "Follow-up consultation, internal medicine", "Physiotherapy session", "Prescription refill"],
-  "rp-optical": ["New prescription lenses", "Frame and lenses replacement", "Contact lenses, 6 months supply"],
-  "rp-dental": ["Scaling and polishing", "Tooth filling (2 teeth)", "Wisdom tooth extraction", "Dental check-up and X-ray"],
-  "rp-transport": ["Fuel for customer visits", "Toll and parking, supplier visits", "Fuel and toll, factory visit Cikupa", "Fuel for weekly store audits"],
-  "rp-phone": ["Monthly mobile data package", "Postpaid phone bill", "Home internet for remote work days"],
-  "rp-trip": ["Flight to Surabaya for supplier audit", "Hotel, 2 nights, Semarang trade visit", "Train to Bandung for customer meeting", "Flight and hotel, Medan distributor visit"],
+  "rp-medical": [
+    "General practitioner visit and medicine",
+    "Pediatric visit for my child",
+    "Lab test (blood panel)",
+    "Follow-up consultation, internal medicine",
+    "Physiotherapy session",
+    "Prescription refill",
+  ],
+  "rp-optical": [
+    "New prescription lenses",
+    "Frame and lenses replacement",
+    "Contact lenses, 6 months supply",
+  ],
+  "rp-dental": [
+    "Scaling and polishing",
+    "Tooth filling (2 teeth)",
+    "Wisdom tooth extraction",
+    "Dental check-up and X-ray",
+  ],
+  "rp-transport": [
+    "Fuel for customer visits",
+    "Toll and parking, supplier visits",
+    "Fuel and toll, factory visit Cikupa",
+    "Fuel for weekly store audits",
+  ],
+  "rp-phone": [
+    "Monthly mobile data package",
+    "Postpaid phone bill",
+    "Home internet for remote work days",
+  ],
+  "rp-trip": [
+    "Flight to Surabaya for supplier audit",
+    "Hotel, 2 nights, Semarang trade visit",
+    "Train to Bandung for customer meeting",
+    "Flight and hotel, Medan distributor visit",
+  ],
 };
 
 const AMOUNTS: Record<string, [number, number, number]> = {
@@ -123,7 +165,23 @@ function seedReimbursements() {
   for (let i = 0; i < 190; i++) {
     const e = rng.pick(pool);
     const policies = eligiblePolicies(e);
-    const p = rng.weighted(policies.map((x) => [x, x.id === "rp-medical" ? 6 : x.id === "rp-trip" ? (rank(e) <= 7 ? 2 : 0) : x.id === "rp-transport" ? 3 : 2] as const));
+    const p = rng.weighted(
+      policies.map(
+        (x) =>
+          [
+            x,
+            x.id === "rp-medical"
+              ? 6
+              : x.id === "rp-trip"
+                ? rank(e) <= 7
+                  ? 2
+                  : 0
+                : x.id === "rp-transport"
+                  ? 3
+                  : 2,
+          ] as const,
+      ),
+    );
     const expense = day(-rng.int(22, 330));
     if (expense < e.joinDate) continue;
     const [lo, hi, step] = AMOUNTS[p.id]!;
@@ -134,7 +192,15 @@ function seedReimbursements() {
     const rejected = rng.chance(0.07);
     const steps = approveAll(chain(e, hc), decided);
     if (rejected) {
-      steps[steps.length - 1] = { ...steps[steps.length - 1]!, status: "rejected", note: rng.pick(["Receipt is not legible. Please resubmit with a clear copy.", "Cosmetic treatment isn't covered by the dental policy.", "Duplicate of an earlier claim."]) };
+      steps[steps.length - 1] = {
+        ...steps[steps.length - 1]!,
+        status: "rejected",
+        note: rng.pick([
+          "Receipt is not legible. Please resubmit with a clear copy.",
+          "Cosmetic treatment isn't covered by the dental policy.",
+          "Duplicate of an earlier claim.",
+        ]),
+      };
     }
     reimbursements.push({
       id,
@@ -163,7 +229,8 @@ function seedReimbursements() {
     const expense = ymd(addDays(parseYmd(requestDate), -rng.int(1, 8)));
     const id = `rmb-${String(++reqSeq).padStart(4, "0")}`;
     const steps = chain(e, hc);
-    if (steps.length > 1 && rng.chance(0.45)) steps[0] = { ...steps[0]!, status: "approved", actedAt: at(-rng.int(0, 2), 10, 5) };
+    if (steps.length > 1 && rng.chance(0.45))
+      steps[0] = { ...steps[0]!, status: "approved", actedAt: at(-rng.int(0, 2), 10, 5) };
     reimbursements.push({
       id,
       code: `RMB/${requestDate.slice(2, 4)}${requestDate.slice(5, 7)}/${String(reqSeq).padStart(4, "0")}`,
@@ -178,7 +245,14 @@ function seedReimbursements() {
       steps,
       decidedAt: null,
       payrollMonth: null,
-      submittedAt: at(-Math.max(0, Math.round((today().getTime() - parseYmd(requestDate).getTime()) / 86_400_000)), rng.int(7, 17), rng.int(0, 59)),
+      submittedAt: at(
+        -Math.max(
+          0,
+          Math.round((today().getTime() - parseYmd(requestDate).getTime()) / 86_400_000),
+        ),
+        rng.int(7, 17),
+        rng.int(0, 59),
+      ),
     });
   }
   // Approved this month and waiting for the current payroll (own stream so older seeds stay put).
@@ -230,12 +304,20 @@ export interface ReimbursementBalance {
   remaining: number | null;
 }
 
-export function balancesFor(employeeId: string, year = today().getFullYear()): ReimbursementBalance[] {
+export function balancesFor(
+  employeeId: string,
+  year = today().getFullYear(),
+): ReimbursementBalance[] {
   const e = employeeById(employeeId);
   if (!e) return [];
   return reimbursementPolicies.map((p) => {
     const limit = policyLimit(p, e.levelId);
-    const mine = reimbursements.filter((r) => r.employeeId === employeeId && r.policyId === p.id && r.expenseDate.startsWith(String(year)));
+    const mine = reimbursements.filter(
+      (r) =>
+        r.employeeId === employeeId &&
+        r.policyId === p.id &&
+        r.expenseDate.startsWith(String(year)),
+    );
     const used = mine.filter((r) => r.status === "Approved").reduce((s, r) => s + r.amount, 0);
     const pending = mine.filter((r) => r.status === "Pending").reduce((s, r) => s + r.amount, 0);
     return {
@@ -243,7 +325,8 @@ export function balancesFor(employeeId: string, year = today().getFullYear()): R
       limit: limit === null ? null : Number.isFinite(limit) ? limit : null,
       used,
       pending,
-      remaining: limit === null ? null : Number.isFinite(limit) ? Math.max(0, limit - used - pending) : null,
+      remaining:
+        limit === null ? null : Number.isFinite(limit) ? Math.max(0, limit - used - pending) : null,
     };
   });
 }
@@ -302,7 +385,8 @@ export function finalizeReimbursement(r: ReimbursementRequest, status: "Approved
 
 // ═══ Cash advance ════════════════════════════════════════════════════════
 
-export type CashAdvanceStatus = "Pending" | "Approved" | "Disbursed" | "Settled" | "Rejected" | "Cancelled";
+export type CashAdvanceStatus =
+  "Pending" | "Approved" | "Disbursed" | "Settled" | "Rejected" | "Cancelled";
 
 export interface ExpenseLine {
   type: string;
@@ -310,7 +394,8 @@ export interface ExpenseLine {
   amount: number;
 }
 
-export type SettlementResolution = "Balanced" | "Returned to company" | "Deduct from payroll" | "Pay through payroll";
+export type SettlementResolution =
+  "Balanced" | "Returned to company" | "Deduct from payroll" | "Pay through payroll";
 
 export interface CashAdvance {
   id: string;
@@ -339,20 +424,91 @@ export interface CashAdvance {
   } | null;
 }
 
-const CA_PURPOSES: { category: CashAdvanceCategory; purpose: string; destination: string; lines: [string, string, number, number][] }[] = [
-  { category: "Business trip", purpose: "Supplier audit, metal findings vendor", destination: "Surabaya", lines: [["Transport", "Return flight CGK–SUB", 1_600_000, 2_400_000], ["Accommodation", "Hotel, 2 nights", 900_000, 1_400_000], ["Meals", "Meals and local transport", 400_000, 700_000]] },
-  { category: "Trade show", purpose: "Inacraft booth and logistics", destination: "JICC Senayan, Jakarta", lines: [["Booth and exhibition", "Booth decoration and fixtures", 4_000_000, 7_500_000], ["Transport", "Truck rental for display stock", 900_000, 1_500_000], ["Meals", "Meals for booth staff, 5 days", 1_200_000, 2_000_000]] },
-  { category: "Material sourcing", purpose: "Fabric and trims for the next collection", destination: "Pasar Mayestik and Tanah Abang", lines: [["Materials and supplies", "Fabric and lace swatches", 1_200_000, 2_600_000], ["Materials and supplies", "Beads and hair clip findings", 500_000, 1_200_000], ["Transport", "Taxi and parking", 150_000, 300_000]] },
-  { category: "Customer visit", purpose: "Key account visit and store audit", destination: "Bandung", lines: [["Transport", "Train and taxi", 450_000, 800_000], ["Accommodation", "Hotel, 1 night", 650_000, 950_000], ["Entertainment", "Client lunch", 500_000, 1_200_000]] },
-  { category: "Business trip", purpose: "Batik supplier sourcing", destination: "Pekalongan", lines: [["Transport", "Return train", 600_000, 900_000], ["Accommodation", "Hotel, 2 nights", 700_000, 1_100_000], ["Materials and supplies", "Batik swatches", 800_000, 1_800_000]] },
-  { category: "Operational", purpose: "Urgent spare parts for the plating line", destination: "Glodok, Jakarta", lines: [["Materials and supplies", "Pump seals and rectifier fuses", 1_500_000, 3_200_000], ["Transport", "Courier and parking", 150_000, 350_000]] },
-  { category: "Trade show", purpose: "Indonesia Fashion Week display stock", destination: "JCC Senayan, Jakarta", lines: [["Booth and exhibition", "Mannequins and props rental", 2_500_000, 4_500_000], ["Meals", "Meals for booth staff", 800_000, 1_500_000]] },
+const CA_PURPOSES: {
+  category: CashAdvanceCategory;
+  purpose: string;
+  destination: string;
+  lines: [string, string, number, number][];
+}[] = [
+  {
+    category: "Business trip",
+    purpose: "Supplier audit, metal findings vendor",
+    destination: "Surabaya",
+    lines: [
+      ["Transport", "Return flight CGK–SUB", 1_600_000, 2_400_000],
+      ["Accommodation", "Hotel, 2 nights", 900_000, 1_400_000],
+      ["Meals", "Meals and local transport", 400_000, 700_000],
+    ],
+  },
+  {
+    category: "Trade show",
+    purpose: "Inacraft booth and logistics",
+    destination: "JICC Senayan, Jakarta",
+    lines: [
+      ["Booth and exhibition", "Booth decoration and fixtures", 4_000_000, 7_500_000],
+      ["Transport", "Truck rental for display stock", 900_000, 1_500_000],
+      ["Meals", "Meals for booth staff, 5 days", 1_200_000, 2_000_000],
+    ],
+  },
+  {
+    category: "Material sourcing",
+    purpose: "Fabric and trims for the next collection",
+    destination: "Pasar Mayestik and Tanah Abang",
+    lines: [
+      ["Materials and supplies", "Fabric and lace swatches", 1_200_000, 2_600_000],
+      ["Materials and supplies", "Beads and hair clip findings", 500_000, 1_200_000],
+      ["Transport", "Taxi and parking", 150_000, 300_000],
+    ],
+  },
+  {
+    category: "Customer visit",
+    purpose: "Key account visit and store audit",
+    destination: "Bandung",
+    lines: [
+      ["Transport", "Train and taxi", 450_000, 800_000],
+      ["Accommodation", "Hotel, 1 night", 650_000, 950_000],
+      ["Entertainment", "Client lunch", 500_000, 1_200_000],
+    ],
+  },
+  {
+    category: "Business trip",
+    purpose: "Batik supplier sourcing",
+    destination: "Pekalongan",
+    lines: [
+      ["Transport", "Return train", 600_000, 900_000],
+      ["Accommodation", "Hotel, 2 nights", 700_000, 1_100_000],
+      ["Materials and supplies", "Batik swatches", 800_000, 1_800_000],
+    ],
+  },
+  {
+    category: "Operational",
+    purpose: "Urgent spare parts for the plating line",
+    destination: "Glodok, Jakarta",
+    lines: [
+      ["Materials and supplies", "Pump seals and rectifier fuses", 1_500_000, 3_200_000],
+      ["Transport", "Courier and parking", 150_000, 350_000],
+    ],
+  },
+  {
+    category: "Trade show",
+    purpose: "Indonesia Fashion Week display stock",
+    destination: "JCC Senayan, Jakarta",
+    lines: [
+      ["Booth and exhibition", "Mannequins and props rental", 2_500_000, 4_500_000],
+      ["Meals", "Meals for booth staff", 800_000, 1_500_000],
+    ],
+  },
 ];
 
 export const cashAdvances: CashAdvance[] = [];
 
 function seedCashAdvances() {
-  const pool = activeEmployees().filter((e) => ["dep-sales", "dep-md", "dep-pur", "dep-mkt", "dep-ecom", "dep-mnt", "dep-ga"].includes(e.departmentId) && rank(e) <= 7);
+  const pool = activeEmployees().filter(
+    (e) =>
+      ["dep-sales", "dep-md", "dep-pur", "dep-mkt", "dep-ecom", "dep-mnt", "dep-ga"].includes(
+        e.departmentId,
+      ) && rank(e) <= 7,
+  );
   const fin = people.financeManager().id;
   const plan: CashAdvanceStatus[] = [
     ...Array(13).fill("Settled"),
@@ -364,10 +520,22 @@ function seedCashAdvances() {
   plan.forEach((status, i) => {
     const e = pool[(i * 7 + 3) % pool.length]!;
     const t = CA_PURPOSES[i % CA_PURPOSES.length]!;
-    const lines = t.lines.map(([type, description, lo, hi]) => ({ type, description, amount: rng.step(lo, hi, 50_000) }));
+    const lines = t.lines.map(([type, description, lo, hi]) => ({
+      type,
+      description,
+      amount: rng.step(lo, hi, 50_000),
+    }));
     const amount = lines.reduce((s, l) => s + l.amount, 0);
     const useOffset =
-      status === "Settled" ? -rng.int(20, 300) : status === "Disbursed" ? -rng.int(2, 16) : status === "Approved" ? rng.int(2, 10) : status === "Pending" ? rng.int(3, 18) : -rng.int(10, 120);
+      status === "Settled"
+        ? -rng.int(20, 300)
+        : status === "Disbursed"
+          ? -rng.int(2, 16)
+          : status === "Approved"
+            ? rng.int(2, 10)
+            : status === "Pending"
+              ? rng.int(3, 18)
+              : -rng.int(10, 120);
     const useDate = day(useOffset);
     const submitted = ymd(addDays(parseYmd(useDate), -rng.int(3, 8)));
     const submittedDay = submitted > day(0) ? day(-rng.int(0, 3)) : submitted;
@@ -375,23 +543,45 @@ function seedCashAdvances() {
     const steps = chain(e, fin);
     let st = steps;
     if (status !== "Pending") st = approveAll(steps, ymd(addDays(parseYmd(submittedDay), 1)));
-    if (status === "Rejected") st[st.length - 1] = { ...st[st.length - 1]!, status: "rejected", note: "Please combine with the existing trip budget for this month." };
-    if (status === "Pending" && st.length > 1 && i % 2 === 0) st[0] = { ...st[0]!, status: "approved", actedAt: at(-1, 14, 20) };
+    if (status === "Rejected")
+      st[st.length - 1] = {
+        ...st[st.length - 1]!,
+        status: "rejected",
+        note: "Please combine with the existing trip budget for this month.",
+      };
+    if (status === "Pending" && st.length > 1 && i % 2 === 0)
+      st[0] = { ...st[0]!, status: "approved", actedAt: at(-1, 14, 20) };
     const id = `ca-${String(i + 1).padStart(3, "0")}`;
     let settlement: CashAdvance["settlement"] = null;
     if (status === "Settled") {
-      const actualLines = lines.map((l) => ({ ...l, amount: Math.max(0, l.amount + rng.pick([-1, -1, 0, 0, 1]) * rng.step(50_000, 400_000, 25_000)) }));
+      const actualLines = lines.map((l) => ({
+        ...l,
+        amount: Math.max(
+          0,
+          l.amount + rng.pick([-1, -1, 0, 0, 1]) * rng.step(50_000, 400_000, 25_000),
+        ),
+      }));
       const actual = actualLines.reduce((s, l) => s + l.amount, 0);
       const variance = amount - actual;
       const settledOn = ymd(addDays(parseYmd(useDate), rng.int(2, 6)));
-      const resolution: SettlementResolution = variance === 0 ? "Balanced" : variance > 0 ? (rng.chance(0.5) ? "Returned to company" : "Deduct from payroll") : "Pay through payroll";
+      const resolution: SettlementResolution =
+        variance === 0
+          ? "Balanced"
+          : variance > 0
+            ? rng.chance(0.5)
+              ? "Returned to company"
+              : "Deduct from payroll"
+            : "Pay through payroll";
       settlement = {
         submittedAt: `${settledOn}T09:40:00.000Z`,
         lines: actualLines,
         actual,
         variance,
         resolution,
-        payrollMonth: resolution === "Deduct from payroll" || resolution === "Pay through payroll" ? payrollMonthForDate(settledOn) : null,
+        payrollMonth:
+          resolution === "Deduct from payroll" || resolution === "Pay through payroll"
+            ? payrollMonthForDate(settledOn)
+            : null,
         receiptPath: docPath("ca-settlement", id),
       };
     }
@@ -409,7 +599,10 @@ function seedCashAdvances() {
       status,
       steps: st,
       submittedAt: `${submittedDay}T08:15:00.000Z`,
-      disbursedAt: status === "Settled" || status === "Disbursed" ? `${ymd(addDays(parseYmd(useDate), -1))}T13:00:00.000Z` : null,
+      disbursedAt:
+        status === "Settled" || status === "Disbursed"
+          ? `${ymd(addDays(parseYmd(useDate), -1))}T13:00:00.000Z`
+          : null,
       disbursedBy: status === "Settled" || status === "Disbursed" ? people.payroll().id : null,
       settlement,
     });
@@ -421,7 +614,14 @@ export function cashAdvanceOverdue(c: CashAdvance): boolean {
   return c.status === "Disbursed" && c.dueDate < day(0);
 }
 
-export function createCashAdvance(input: { employeeId: string; category: CashAdvanceCategory; purpose: string; destination: string; useDate: string; lines: ExpenseLine[] }): CashAdvance {
+export function createCashAdvance(input: {
+  employeeId: string;
+  category: CashAdvanceCategory;
+  purpose: string;
+  destination: string;
+  useDate: string;
+  lines: ExpenseLine[];
+}): CashAdvance {
   const e = employeeById(input.employeeId)!;
   const id = `ca-${Date.now().toString(36)}`;
   const amount = input.lines.reduce((s, l) => s + l.amount, 0);
@@ -451,14 +651,24 @@ export function settleCashAdvance(c: CashAdvance, lines: ExpenseLine[], returned
   const actual = lines.reduce((s, l) => s + l.amount, 0);
   const variance = c.amount - actual;
   const e = employeeById(c.employeeId)!;
-  const resolution: SettlementResolution = variance === 0 ? "Balanced" : variance > 0 ? (returned ? "Returned to company" : "Deduct from payroll") : "Pay through payroll";
+  const resolution: SettlementResolution =
+    variance === 0
+      ? "Balanced"
+      : variance > 0
+        ? returned
+          ? "Returned to company"
+          : "Deduct from payroll"
+        : "Pay through payroll";
   c.settlement = {
     submittedAt: new Date().toISOString(),
     lines,
     actual,
     variance,
     resolution,
-    payrollMonth: resolution === "Deduct from payroll" || resolution === "Pay through payroll" ? openPayrollMonth(e.entityId) : null,
+    payrollMonth:
+      resolution === "Deduct from payroll" || resolution === "Pay through payroll"
+        ? openPayrollMonth(e.entityId)
+        : null,
     receiptPath: docPath("ca-settlement", c.id),
   };
   c.status = "Settled";
@@ -498,14 +708,25 @@ export interface Installment {
   status: "Deducted" | "In current run" | "Scheduled" | "Settled early" | "Cancelled";
 }
 
-export function scheduleFor(l: Pick<Loan, "principal" | "tenor" | "annualRate" | "interestType">, startMonth: string): Omit<Installment, "status">[] {
+export function scheduleFor(
+  l: Pick<Loan, "principal" | "tenor" | "annualRate" | "interestType">,
+  startMonth: string,
+): Omit<Installment, "status">[] {
   const base = Math.floor(l.principal / l.tenor);
-  const interest = l.interestType === "Flat" ? Math.round((l.principal * l.annualRate) / 100 / 12) : 0;
+  const interest =
+    l.interestType === "Flat" ? Math.round((l.principal * l.annualRate) / 100 / 12) : 0;
   let balance = l.principal;
   return Array.from({ length: l.tenor }, (_, i) => {
     const principal = i === l.tenor - 1 ? balance : base;
     balance -= principal;
-    return { no: i + 1, month: addMonths(startMonth, i), principal, interest, total: principal + interest, balanceAfter: balance };
+    return {
+      no: i + 1,
+      month: addMonths(startMonth, i),
+      principal,
+      interest,
+      total: principal + interest,
+      balanceAfter: balance,
+    };
   });
 }
 
@@ -514,7 +735,8 @@ export function installmentsOf(l: Loan): Installment[] {
   const e = employeeById(l.employeeId)!;
   return scheduleFor(l, l.startMonth).map((row) => {
     let status: Installment["status"];
-    if (l.closedFrom && row.month >= l.closedFrom) status = l.status === "Terminated" ? "Cancelled" : "Settled early";
+    if (l.closedFrom && row.month >= l.closedFrom)
+      status = l.status === "Terminated" ? "Cancelled" : "Settled early";
     else {
       const rs = runStatusFor(e.entityId, row.month);
       status = rs === "Paid" ? "Deducted" : rs ? "In current run" : "Scheduled";
@@ -529,7 +751,10 @@ export function loanSummary(l: Loan) {
   const paidPrincipal = deducted.reduce((s, r) => s + r.principal, 0);
   const settledEarly = rows.some((r) => r.status === "Settled early");
   const remaining = l.status === "Active" && !settledEarly ? l.principal - paidPrincipal : 0;
-  const status: LoanStatus = l.status === "Active" && (settledEarly || (rows.length > 0 && deducted.length === rows.length)) ? "Paid off" : l.status;
+  const status: LoanStatus =
+    l.status === "Active" && (settledEarly || (rows.length > 0 && deducted.length === rows.length))
+      ? "Paid off"
+      : l.status;
   const next = rows.find((r) => r.status === "In current run" || r.status === "Scheduled");
   return {
     status,
@@ -537,7 +762,7 @@ export function loanSummary(l: Loan) {
     paidPrincipal,
     remaining,
     monthlyInstallment: rows[0]?.total ?? scheduleFor(l, monthKey(0))[0]?.total ?? 0,
-    nextInstallment: l.status === "Active" && !settledEarly ? next ?? null : null,
+    nextInstallment: l.status === "Active" && !settledEarly ? (next ?? null) : null,
     endMonth: rows[rows.length - 1]?.month ?? null,
   };
 }
@@ -545,20 +770,43 @@ export function loanSummary(l: Loan) {
 export const loans: Loan[] = [];
 
 const LOAN_PURPOSES: Record<string, string[]> = {
-  "lp-employee": ["School fees for my children", "House renovation", "Wedding expenses", "Family event in hometown", "Buying a laptop for my child"],
-  "lp-emergency": ["Hospital bill for my parent", "Emergency home repair after flooding", "Medical treatment for my child"],
+  "lp-employee": [
+    "School fees for my children",
+    "House renovation",
+    "Wedding expenses",
+    "Family event in hometown",
+    "Buying a laptop for my child",
+  ],
+  "lp-emergency": [
+    "Hospital bill for my parent",
+    "Emergency home repair after flooding",
+    "Medical treatment for my child",
+  ],
   "lp-vehicle": ["Motorcycle down payment", "Car down payment"],
 };
 
 function seedLoans() {
-  const pool = activeEmployees().filter((e) => rank(e) >= 5 && monthDiff(e.joinDate.slice(0, 7), monthKey(0)) >= 8);
+  const pool = activeEmployees().filter(
+    (e) => rank(e) >= 5 && monthDiff(e.joinDate.slice(0, 7), monthKey(0)) >= 8,
+  );
   const hc = people.hcManager().id;
   const fin = people.financeManager().id;
   const specs: { status: Loan["status"] | "Paid off"; policy: string }[] = [
-    ...Array(11).fill(0).map(() => ({ status: "Active" as const, policy: "lp-employee" })),
-    ...Array(4).fill(0).map(() => ({ status: "Active" as const, policy: "lp-emergency" })),
-    ...Array(3).fill(0).map(() => ({ status: "Active" as const, policy: "lp-vehicle" })),
-    ...Array(6).fill(0).map(() => ({ status: "Paid off" as const, policy: rng.pick(["lp-employee", "lp-emergency"]) })),
+    ...Array(11)
+      .fill(0)
+      .map(() => ({ status: "Active" as const, policy: "lp-employee" })),
+    ...Array(4)
+      .fill(0)
+      .map(() => ({ status: "Active" as const, policy: "lp-emergency" })),
+    ...Array(3)
+      .fill(0)
+      .map(() => ({ status: "Active" as const, policy: "lp-vehicle" })),
+    ...Array(6)
+      .fill(0)
+      .map(() => ({
+        status: "Paid off" as const,
+        policy: rng.pick(["lp-employee", "lp-emergency"]),
+      })),
     { status: "Pending", policy: "lp-employee" },
     { status: "Pending", policy: "lp-emergency" },
     { status: "Pending", policy: "lp-vehicle" },
@@ -568,19 +816,48 @@ function seedLoans() {
   specs.forEach((s, i) => {
     const p = loanPolicyById(s.policy)!;
     let e = rng.pick(pool);
-    for (let t = 0; t < 20 && (used.has(e.id) || (p.id === "lp-vehicle" && (monthDiff(e.joinDate.slice(0, 7), monthKey(0)) < 24 || rank(e) > 7))); t++) e = rng.pick(pool);
+    for (
+      let t = 0;
+      t < 20 &&
+      (used.has(e.id) ||
+        (p.id === "lp-vehicle" &&
+          (monthDiff(e.joinDate.slice(0, 7), monthKey(0)) < 24 || rank(e) > 7)));
+      t++
+    )
+      e = rng.pick(pool);
     used.add(e.id);
-    const tenor = p.id === "lp-vehicle" ? rng.pick([12, 24, 36]) : p.id === "lp-emergency" ? rng.pick([3, 4, 6]) : rng.pick([6, 10, 12, 12, 18, 24]);
-    const principal = p.id === "lp-vehicle" ? rng.step(8_000_000, 24_000_000, 1_000_000) : p.id === "lp-emergency" ? rng.step(1_000_000, 3_000_000, 500_000) : Math.min(p.maxAmount, Math.round((e.basicSalary * rng.pick([0.8, 1, 1.2, 1.5])) / 500_000) * 500_000);
+    const tenor =
+      p.id === "lp-vehicle"
+        ? rng.pick([12, 24, 36])
+        : p.id === "lp-emergency"
+          ? rng.pick([3, 4, 6])
+          : rng.pick([6, 10, 12, 12, 18, 24]);
+    const principal =
+      p.id === "lp-vehicle"
+        ? rng.step(8_000_000, 24_000_000, 1_000_000)
+        : p.id === "lp-emergency"
+          ? rng.step(1_000_000, 3_000_000, 500_000)
+          : Math.min(
+              p.maxAmount,
+              Math.round((e.basicSalary * rng.pick([0.8, 1, 1.2, 1.5])) / 500_000) * 500_000,
+            );
     let startMonth: string | null = null;
     if (s.status === "Active") startMonth = monthKey(-rng.int(1, Math.min(tenor - 1, 14)));
     if (s.status === "Paid off") startMonth = monthKey(-(tenor + rng.int(1, 6)));
-    const submittedOffset = startMonth ? monthDiff(monthKey(0), startMonth) * 30 - rng.int(8, 20) : -rng.int(0, 4);
+    const submittedOffset = startMonth
+      ? monthDiff(monthKey(0), startMonth) * 30 - rng.int(8, 20)
+      : -rng.int(0, 4);
     const submitted = day(Math.min(0, submittedOffset));
     let steps = chain(e, hc, fin);
     if (s.status !== "Pending") steps = approveAll(steps, ymd(addDays(parseYmd(submitted), 2)));
-    if (s.status === "Rejected") steps[steps.length - 1] = { ...steps[steps.length - 1]!, status: "rejected", note: "Installment would exceed 30% of basic salary with the existing loan." };
-    if (s.status === "Pending" && i % 2 === 1 && steps.length > 1) steps[0] = { ...steps[0]!, status: "approved", actedAt: at(-1, 11, 0) };
+    if (s.status === "Rejected")
+      steps[steps.length - 1] = {
+        ...steps[steps.length - 1]!,
+        status: "rejected",
+        note: "Installment would exceed 30% of basic salary with the existing loan.",
+      };
+    if (s.status === "Pending" && i % 2 === 1 && steps.length > 1)
+      steps[0] = { ...steps[0]!, status: "approved", actedAt: at(-1, 11, 0) };
     loans.push({
       id: `ln-${String(i + 1).padStart(3, "0")}`,
       code: `LN/${submitted.slice(2, 4)}${submitted.slice(5, 7)}/${String(i + 1).padStart(3, "0")}`,
@@ -602,7 +879,13 @@ function seedLoans() {
   loans.sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
 }
 
-export function createLoan(input: { employeeId: string; policyId: string; principal: number; tenor: number; purpose: string }): Loan {
+export function createLoan(input: {
+  employeeId: string;
+  policyId: string;
+  principal: number;
+  tenor: number;
+  purpose: string;
+}): Loan {
   const e = employeeById(input.employeeId)!;
   const p = loanPolicyById(input.policyId)!;
   const row: Loan = {
@@ -651,19 +934,45 @@ export interface FinanceInputs {
 /** What Finance adds to or deducts from an employee's pay in a payroll month. */
 export function financeInputsFor(employeeId: string, month: string): FinanceInputs {
   const reimb = reimbursements
-    .filter((r) => r.employeeId === employeeId && r.status === "Approved" && r.payrollMonth === month)
-    .map((r) => ({ ref: r.code, label: reimbursementPolicyById(r.policyId)?.name ?? "Reimbursement", amount: r.amount }));
+    .filter(
+      (r) => r.employeeId === employeeId && r.status === "Approved" && r.payrollMonth === month,
+    )
+    .map((r) => ({
+      ref: r.code,
+      label: reimbursementPolicyById(r.policyId)?.name ?? "Reimbursement",
+      amount: r.amount,
+    }));
   const loanLines: FinanceLine[] = [];
   for (const l of loans) {
-    if (l.employeeId !== employeeId || l.status === "Pending" || l.status === "Rejected" || !l.startMonth) continue;
+    if (
+      l.employeeId !== employeeId ||
+      l.status === "Pending" ||
+      l.status === "Rejected" ||
+      !l.startMonth
+    )
+      continue;
     if (l.closedFrom && month >= l.closedFrom) continue;
     const row = scheduleFor(l, l.startMonth).find((r) => r.month === month);
-    if (row) loanLines.push({ ref: l.code, label: `${loanPolicyById(l.policyId)?.name ?? "Loan"} ${row.no}/${l.tenor}`, amount: row.total });
+    if (row)
+      loanLines.push({
+        ref: l.code,
+        label: `${loanPolicyById(l.policyId)?.name ?? "Loan"} ${row.no}/${l.tenor}`,
+        amount: row.total,
+      });
   }
   const ca: FinanceLine[] = [];
   for (const c of cashAdvances) {
-    if (c.employeeId !== employeeId || !c.settlement?.payrollMonth || c.settlement.payrollMonth !== month) continue;
-    ca.push({ ref: c.code, label: c.settlement.variance > 0 ? "Cash advance not spent" : "Cash advance overspend", amount: c.settlement.variance });
+    if (
+      c.employeeId !== employeeId ||
+      !c.settlement?.payrollMonth ||
+      c.settlement.payrollMonth !== month
+    )
+      continue;
+    ca.push({
+      ref: c.code,
+      label: c.settlement.variance > 0 ? "Cash advance not spent" : "Cash advance overspend",
+      amount: c.settlement.variance,
+    });
   }
   return { reimbursements: reimb, loanInstallments: loanLines, cashAdvance: ca };
 }

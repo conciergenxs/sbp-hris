@@ -28,7 +28,12 @@ function Page() {
           </>
         }
       />
-      <CalendarPage requestOpen={requestOpen} onRequestOpenChange={setRequestOpen} eventOpen={eventOpen} onEventOpenChange={setEventOpen} />
+      <CalendarPage
+        requestOpen={requestOpen}
+        onRequestOpenChange={setRequestOpen}
+        eventOpen={eventOpen}
+        onEventOpenChange={setEventOpen}
+      />
     </div>
   );
 }

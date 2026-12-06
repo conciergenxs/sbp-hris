@@ -15,7 +15,9 @@ type Tab = "requests" | "plans" | "summary" | "policy";
 
 export const Route = createFileRoute("/_app/time/overtime")({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab; id?: string } => ({
-    tab: ["requests", "plans", "summary", "policy"].includes(String(s.tab)) ? (s.tab as Tab) : undefined,
+    tab: ["requests", "plans", "summary", "policy"].includes(String(s.tab))
+      ? (s.tab as Tab)
+      : undefined,
     id: typeof s.id === "string" ? s.id : undefined,
   }),
   component: Page,
@@ -28,7 +30,10 @@ function Page() {
   const [newRequest, setNewRequest] = useState(false);
   const [newPlan, setNewPlan] = useState(false);
   const { data: plans } = useApi(listPlans, []);
-  const pendingPlans = (plans ?? []).filter((p) => p.status === "pending" && scope.entityIds.includes(branchById(p.branchId)?.entityId ?? "")).length;
+  const pendingPlans = (plans ?? []).filter(
+    (p) =>
+      p.status === "pending" && scope.entityIds.includes(branchById(p.branchId)?.entityId ?? ""),
+  ).length;
   useEffect(() => {
     if (search.tab) setTab(search.tab);
   }, [search.tab]);
@@ -70,8 +75,20 @@ function Page() {
           { value: "policy", label: "Policy and calculator" },
         ]}
       />
-      {tab === "requests" ? <OvertimeRequestsView focusId={search.tab !== "plans" ? search.id : undefined} newOpen={newRequest} onNewOpenChange={setNewRequest} /> : null}
-      {tab === "plans" ? <PlansView focusId={search.tab === "plans" ? search.id : undefined} newOpen={newPlan} onNewOpenChange={setNewPlan} /> : null}
+      {tab === "requests" ? (
+        <OvertimeRequestsView
+          focusId={search.tab !== "plans" ? search.id : undefined}
+          newOpen={newRequest}
+          onNewOpenChange={setNewRequest}
+        />
+      ) : null}
+      {tab === "plans" ? (
+        <PlansView
+          focusId={search.tab === "plans" ? search.id : undefined}
+          newOpen={newPlan}
+          onNewOpenChange={setNewPlan}
+        />
+      ) : null}
       {tab === "summary" ? <MonthlySummaryView /> : null}
       {tab === "policy" ? <PolicyView /> : null}
     </div>

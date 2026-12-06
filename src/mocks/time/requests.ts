@@ -19,7 +19,12 @@ export interface CorrectionRequest {
   clockIn: string | null;
   clockOut: string | null;
   reason: string;
-  category: "Forgot to clock out" | "Forgot to clock in" | "Outside geofence" | "Machine offline" | "Wrong time recorded";
+  category:
+    | "Forgot to clock out"
+    | "Forgot to clock in"
+    | "Outside geofence"
+    | "Machine offline"
+    | "Wrong time recorded";
   attachmentName: string | null;
   submittedAt: string;
   status: InboxStatus;
@@ -77,22 +82,64 @@ function seedCorrections(): CorrectionRequest[] {
       clockIn = s.start;
     } else continue;
     const reasons: Record<CorrectionRequest["category"], string[]> = {
-      "Forgot to clock out": ["Phone battery died at the end of the shift.", "Left in a hurry for a family emergency and forgot to clock out.", "App froze when I tried to clock out."],
-      "Forgot to clock in": ["Came in through the loading dock and forgot to clock in.", "Was called straight to the line by my supervisor."],
-      "Outside geofence": ["Clocked in from the customer's warehouse during a delivery.", "GPS drifted; I was inside the site.", "Attending the supplier meeting in Glodok."],
-      "Machine offline": ["Face terminal at the gate was offline in the morning.", "Power outage, the terminal did not record."],
-      "Wrong time recorded": ["Was at the gate on time but the queue at the terminal was long.", "Clocked in at the gate; the app synced late."],
+      "Forgot to clock out": [
+        "Phone battery died at the end of the shift.",
+        "Left in a hurry for a family emergency and forgot to clock out.",
+        "App froze when I tried to clock out.",
+      ],
+      "Forgot to clock in": [
+        "Came in through the loading dock and forgot to clock in.",
+        "Was called straight to the line by my supervisor.",
+      ],
+      "Outside geofence": [
+        "Clocked in from the customer's warehouse during a delivery.",
+        "GPS drifted; I was inside the site.",
+        "Attending the supplier meeting in Glodok.",
+      ],
+      "Machine offline": [
+        "Face terminal at the gate was offline in the morning.",
+        "Power outage, the terminal did not record.",
+      ],
+      "Wrong time recorded": [
+        "Was at the gate on time but the queue at the terminal was long.",
+        "Clocked in at the gate; the app synced late.",
+      ],
     };
     const recent = offset >= -4;
-    let status: InboxStatus = recent ? rng.weighted([["pending", 75], ["approved", 25]] as const) : rng.weighted([["approved", 75], ["rejected", 18], ["pending", 7]] as const);
+    let status: InboxStatus = recent
+      ? rng.weighted([
+          ["pending", 75],
+          ["approved", 25],
+        ] as const)
+      : rng.weighted([
+          ["approved", 75],
+          ["rejected", 18],
+          ["pending", 7],
+        ] as const);
     if (offset < -12 && status === "pending") status = "approved";
-    let submittedAt = recent && status === "pending" && rng.chance(0.5) ? minutesAgo(rng.int(30, 420)) : at(offset + rng.int(0, 1), rng.int(8, 20), rng.int(0, 59));
+    let submittedAt =
+      recent && status === "pending" && rng.chance(0.5)
+        ? minutesAgo(rng.int(30, 420))
+        : at(offset + rng.int(0, 1), rng.int(8, 20), rng.int(0, 59));
     if (new Date(submittedAt).getTime() > Date.now()) submittedAt = minutesAgo(rng.int(30, 300));
-    const steps = buildSteps(e.id, status, (i) => at(Math.min(offset + 1 + i, 0), rng.int(8, 12), rng.int(0, 59)), {
-      approvedSteps: status === "pending" ? (rng.chance(0.3) ? 1 : 0) : 0,
-      note: status === "rejected" ? rng.pick(["CCTV shows arrival at 08:52. Please submit the actual time.", "No supporting evidence. Use the attendance terminal next time."]) : undefined,
-    });
-    for (const st of steps) if (st.actedAt && new Date(st.actedAt).getTime() > Date.now()) st.actedAt = minutesAgo(rng.int(5, 60));
+    const steps = buildSteps(
+      e.id,
+      status,
+      (i) => at(Math.min(offset + 1 + i, 0), rng.int(8, 12), rng.int(0, 59)),
+      {
+        approvedSteps: status === "pending" ? (rng.chance(0.3) ? 1 : 0) : 0,
+        note:
+          status === "rejected"
+            ? rng.pick([
+                "CCTV shows arrival at 08:52. Please submit the actual time.",
+                "No supporting evidence. Use the attendance terminal next time.",
+              ])
+            : undefined,
+      },
+    );
+    for (const st of steps)
+      if (st.actedAt && new Date(st.actedAt).getTime() > Date.now())
+        st.actedAt = minutesAgo(rng.int(5, 60));
     out.push({
       id: `cor-${String(out.length + 1).padStart(3, "0")}`,
       employeeId: e.id,
@@ -103,7 +150,10 @@ function seedCorrections(): CorrectionRequest[] {
       clockOut,
       reason: rng.pick(reasons[category]),
       category,
-      attachmentName: category === "Outside geofence" || rng.chance(0.3) ? rng.pick(["surat-jalan.jpg", "screenshot-app.png", "memo-supervisor.pdf"]) : null,
+      attachmentName:
+        category === "Outside geofence" || rng.chance(0.3)
+          ? rng.pick(["surat-jalan.jpg", "screenshot-app.png", "memo-supervisor.pdf"])
+          : null,
       submittedAt,
       status,
       steps,
@@ -111,7 +161,8 @@ function seedCorrections(): CorrectionRequest[] {
     });
   }
   // Apply already approved corrections to the attendance record.
-  for (const c of out) if (c.status === "approved") applyCorrection(c, c.steps[c.steps.length - 1]?.approverId ?? "");
+  for (const c of out)
+    if (c.status === "approved") applyCorrection(c, c.steps[c.steps.length - 1]?.approverId ?? "");
   return out.sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
 }
 
@@ -119,7 +170,13 @@ export function applyCorrection(c: CorrectionRequest, by: string) {
   setAttendanceOverride(
     c.employeeId,
     c.date,
-    { clockIn: c.clockIn, clockOut: c.clockOut, method: "Manual adjustment", source: "Correction request", note: c.reason },
+    {
+      clockIn: c.clockIn,
+      clockOut: c.clockOut,
+      method: "Manual adjustment",
+      source: "Correction request",
+      note: c.reason,
+    },
     by,
     `Correction request approved: ${c.clockIn ?? "-"} to ${c.clockOut ?? "-"}`,
   );
@@ -127,7 +184,9 @@ export function applyCorrection(c: CorrectionRequest, by: string) {
 
 function seedShiftChanges(): ShiftChangeRequest[] {
   const rng = createRng(9191);
-  const pool = employees.filter((e) => e.active && (e.scheduleId === "sch-factory-3shift" || e.scheduleId === "sch-wh-2shift"));
+  const pool = employees.filter(
+    (e) => e.active && (e.scheduleId === "sch-factory-3shift" || e.scheduleId === "sch-wh-2shift"),
+  );
   const out: ShiftChangeRequest[] = [];
   const reasons = [
     "Taking my child to the puskesmas in the morning.",
@@ -145,16 +204,35 @@ function seedShiftChanges(): ShiftChangeRequest[] {
     if (!["P1", "P2", "P3", "W1", "W2"].includes(from)) continue;
     const options = e.scheduleId === "sch-wh-2shift" ? ["W1", "W2"] : ["P1", "P2", "P3"];
     const to = rng.pick(options.filter((o) => o !== from));
-    const swap = rng.chance(0.4) ? pool.find((x) => x.id !== e.id && x.branchId === e.branchId && shiftCodeFor(x, date) === to) ?? null : null;
+    const swap = rng.chance(0.4)
+      ? (pool.find(
+          (x) => x.id !== e.id && x.branchId === e.branchId && shiftCodeFor(x, date) === to,
+        ) ?? null)
+      : null;
     const past = offset < 0;
-    let status: InboxStatus = past ? rng.weighted([["approved", 80], ["rejected", 20]] as const) : rng.weighted([["pending", 70], ["approved", 30]] as const);
+    let status: InboxStatus = past
+      ? rng.weighted([
+          ["approved", 80],
+          ["rejected", 20],
+        ] as const)
+      : rng.weighted([
+          ["pending", 70],
+          ["approved", 30],
+        ] as const);
     if (offset < -2 && status === "pending") status = "approved";
     const subOffset = Math.min(offset - rng.int(1, 5), 0);
-    const steps = buildSteps(e.id, status, (i) => at(Math.min(subOffset + 1 + i, 0), rng.int(8, 16), rng.int(0, 59)), {
-      approvedSteps: status === "pending" && rng.chance(0.3) ? 1 : 0,
-      note: status === "rejected" ? "Line 3 is short-staffed on that shift." : undefined,
-    });
-    for (const st of steps) if (st.actedAt && new Date(st.actedAt).getTime() > Date.now()) st.actedAt = minutesAgo(rng.int(5, 60));
+    const steps = buildSteps(
+      e.id,
+      status,
+      (i) => at(Math.min(subOffset + 1 + i, 0), rng.int(8, 16), rng.int(0, 59)),
+      {
+        approvedSteps: status === "pending" && rng.chance(0.3) ? 1 : 0,
+        note: status === "rejected" ? "Line 3 is short-staffed on that shift." : undefined,
+      },
+    );
+    for (const st of steps)
+      if (st.actedAt && new Date(st.actedAt).getTime() > Date.now())
+        st.actedAt = minutesAgo(rng.int(5, 60));
     const req: ShiftChangeRequest = {
       id: `scr-${String(out.length + 1).padStart(3, "0")}`,
       employeeId: e.id,
@@ -163,7 +241,10 @@ function seedShiftChanges(): ShiftChangeRequest[] {
       toShift: to,
       reason: rng.pick(reasons),
       swapWithId: swap?.id ?? null,
-      submittedAt: status === "pending" && rng.chance(0.5) ? minutesAgo(rng.int(40, 600)) : clampPast(at(subOffset, rng.int(8, 20), rng.int(0, 59)), 200),
+      submittedAt:
+        status === "pending" && rng.chance(0.5)
+          ? minutesAgo(rng.int(40, 600))
+          : clampPast(at(subOffset, rng.int(8, 20), rng.int(0, 59)), 200),
       status,
       steps,
       filedBy: null,
@@ -176,7 +257,8 @@ function seedShiftChanges(): ShiftChangeRequest[] {
 
 export function applyShiftChange(r: ShiftChangeRequest, by: string) {
   setRosterShift(r.employeeId, r.date, r.toShift, by, "Change-shift request approved");
-  if (r.swapWithId) setRosterShift(r.swapWithId, r.date, r.fromShift, by, "Swap from change-shift request");
+  if (r.swapWithId)
+    setRosterShift(r.swapWithId, r.date, r.fromShift, by, "Swap from change-shift request");
 }
 
 export const correctionRequests: CorrectionRequest[] = seedCorrections();

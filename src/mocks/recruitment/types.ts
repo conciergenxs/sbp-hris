@@ -28,7 +28,15 @@ export type Stage =
   | "rejected"
   | "withdrawn";
 
-export const ACTIVE_STAGES: Stage[] = ["applied", "screening", "assessment", "interview-hr", "interview-user", "offer", "hired"];
+export const ACTIVE_STAGES: Stage[] = [
+  "applied",
+  "screening",
+  "assessment",
+  "interview-hr",
+  "interview-user",
+  "offer",
+  "hired",
+];
 export const FINAL_STAGES: Stage[] = ["rejected", "withdrawn"];
 
 export const STAGE_LABEL: Record<Stage, string> = {
@@ -355,4 +363,8 @@ export interface JobStreetAccount {
   syncLog: { id: string; at: string; jobId: string; imported: number; duplicates: number }[];
 }
 
-export const AD_COST: Record<AdType, number> = { Classic: 650_000, StandOut: 1_150_000, Premium: 1_950_000 };
+export const AD_COST: Record<AdType, number> = {
+  Classic: 650_000,
+  StandOut: 1_150_000,
+  Premium: 1_950_000,
+};

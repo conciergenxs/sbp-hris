@@ -4,7 +4,15 @@
  */
 import { fail, mockRequest, must } from "@/mocks/runtime";
 import { day, monthKey, monthLabel, today, ymd, parseYmd } from "@/mocks/dates";
-import { branchById, departmentById, departments, entities, entityById, jobLevels, levelById } from "@/mocks/data/company";
+import {
+  branchById,
+  departmentById,
+  departments,
+  entities,
+  entityById,
+  jobLevels,
+  levelById,
+} from "@/mocks/data/company";
 import { employeeById, employees } from "@/mocks/data/employees";
 import type { InboxStep } from "@/mocks/inbox";
 import {
@@ -34,8 +42,21 @@ import {
 } from "@/mocks/payroll/store";
 import type { Adjustment, Payslip, PayLine } from "@/mocks/payroll/engine";
 import { FROZEN, bumpInputs, openPayrollMonth, type RunStatus } from "@/mocks/payroll/period";
-import { components, POSITION_ALLOWANCE, type PayrollComponent, ENTITY_IDS, PAYROLL_SETTINGS, COMPANY_BANK } from "@/mocks/payroll/config";
-import { addSalaryChange, currentSalary, salaryHistory, type SalaryChange, type SalaryReason } from "@/mocks/payroll/salary";
+import {
+  components,
+  POSITION_ALLOWANCE,
+  type PayrollComponent,
+  ENTITY_IDS,
+  PAYROLL_SETTINGS,
+  COMPANY_BANK,
+} from "@/mocks/payroll/config";
+import {
+  addSalaryChange,
+  currentSalary,
+  salaryHistory,
+  type SalaryChange,
+  type SalaryReason,
+} from "@/mocks/payroll/salary";
 import { inputFor, payrollInputsFor } from "@/mocks/payroll/inputs";
 import { financeInputsFor } from "@/mocks/finance/store";
 import {
@@ -68,9 +89,30 @@ import {
   type PaymentState,
   type StatutoryType,
 } from "@/mocks/payroll/compliance";
-import { a1Path, bankFile, payslipPath, runTransferRows, thrSlipPath, thrTransferRows } from "@/mocks/payroll/docs";
+import {
+  a1Path,
+  bankFile,
+  payslipPath,
+  runTransferRows,
+  thrSlipPath,
+  thrTransferRows,
+} from "@/mocks/payroll/docs";
 
-export type { Payslip, PayLine, Adjustment, RunStatus, RunTotals, RunEvent, PayrollComponent, SalaryChange, SalaryReason, ThrLine, A1, PaymentState, StatutoryType };
+export type {
+  Payslip,
+  PayLine,
+  Adjustment,
+  RunStatus,
+  RunTotals,
+  RunEvent,
+  PayrollComponent,
+  SalaryChange,
+  SalaryReason,
+  ThrLine,
+  A1,
+  PaymentState,
+  StatutoryType,
+};
 export { PAYROLL_SETTINGS, STATUTORY_TYPES };
 export { SALARY_REASONS } from "@/mocks/payroll/salary";
 
@@ -115,11 +157,15 @@ function summary(r: PayrollRun): RunSummary {
 }
 
 export function listRuns(year?: number): Promise<RunSummary[]> {
-  return mockRequest(() => runs.filter((r) => !year || r.month.startsWith(`${year}-`)).map(summary));
+  return mockRequest(() =>
+    runs.filter((r) => !year || r.month.startsWith(`${year}-`)).map(summary),
+  );
 }
 
 export function runYears(): Promise<number[]> {
-  return mockRequest(() => [...new Set(runs.map((r) => Number(r.month.slice(0, 4))))].sort((a, b) => b - a));
+  return mockRequest(() =>
+    [...new Set(runs.map((r) => Number(r.month.slice(0, 4))))].sort((a, b) => b - a),
+  );
 }
 
 export interface PayslipRow extends Payslip {
@@ -150,7 +196,11 @@ export function getRun(id: string): Promise<RunDetail> {
       submittedBy: r.approval?.submittedBy ?? null,
       history: [...r.history].reverse(),
       adjustmentList: r.adjustments,
-      payslips: ps.map((p) => ({ ...p, pdfPath: payslipPath(r, p.employeeId), adjustments: r.adjustments.filter((a) => a.employeeId === p.employeeId) })),
+      payslips: ps.map((p) => ({
+        ...p,
+        pdfPath: payslipPath(r, p.employeeId),
+        adjustments: r.adjustments.filter((a) => a.employeeId === p.employeeId),
+      })),
       editable: ["Draft", "Calculated", "Rejected"].includes(r.status),
     };
   });
@@ -208,7 +258,8 @@ export function previewRun(entityId: string, month: string): Promise<RunPreview>
       f.reimbursements.forEach((x) => ((reimb.count += 1), (reimb.amount += x.amount)));
       f.loanInstallments.forEach((x) => ((loansT.count += 1), (loansT.amount += x.amount)));
       f.cashAdvance.forEach((x) => ((ca.count += 1), (ca.amount += x.amount)));
-      if (salaryHistory(e.id).some((c) => c.effectiveMonth === month && c.reason !== "New hire")) salaryChanges++;
+      if (salaryHistory(e.id).some((c) => c.effectiveMonth === month && c.reason !== "New hire"))
+        salaryChanges++;
     }
     return {
       entityId,
@@ -237,7 +288,10 @@ export function previewRun(entityId: string, month: string): Promise<RunPreview>
   }, 250);
 }
 
-export function createPayrollRun(input: { entityId: string; month: string; paymentDate: string }, by: string): Promise<{ id: string }> {
+export function createPayrollRun(
+  input: { entityId: string; month: string; paymentDate: string },
+  by: string,
+): Promise<{ id: string }> {
   return mockRequest(() => {
     if (!input.paymentDate) fail("Choose a payment date.");
     const r = createRun(input.entityId, input.month, input.paymentDate, by);
@@ -253,7 +307,10 @@ export function recalculateRun(id: string, by: string): Promise<RunTotals> {
   }, 900);
 }
 
-export function addRunAdjustment(id: string, adj: Omit<Adjustment, "id" | "createdAt">): Promise<void> {
+export function addRunAdjustment(
+  id: string,
+  adj: Omit<Adjustment, "id" | "createdAt">,
+): Promise<void> {
   return mockRequest(() => {
     if (!adj.label.trim()) fail("Enter a description.");
     if (!(adj.amount > 0)) fail("Enter an amount greater than zero.");
@@ -262,14 +319,22 @@ export function addRunAdjustment(id: string, adj: Omit<Adjustment, "id" | "creat
 }
 
 export function removeRunAdjustment(id: string, adjustmentId: string, by: string): Promise<void> {
-  return mockRequest(() => removeAdjustment(must(runById(id), "Payroll run"), adjustmentId, by), 300);
+  return mockRequest(
+    () => removeAdjustment(must(runById(id), "Payroll run"), adjustmentId, by),
+    300,
+  );
 }
 
 export function submitRunForApproval(id: string, by: string, note?: string): Promise<void> {
   return mockRequest(() => submitRun(must(runById(id), "Payroll run"), by, note));
 }
 
-export function decidePayrollRun(id: string, by: string, decision: "approved" | "rejected", note?: string): Promise<void> {
+export function decidePayrollRun(
+  id: string,
+  by: string,
+  decision: "approved" | "rejected",
+  note?: string,
+): Promise<void> {
   return mockRequest(() => {
     if (decision === "rejected" && !note?.trim()) fail("Add a reason for rejecting.");
     decideRun(must(runById(id), "Payroll run"), by, decision, note);
@@ -314,15 +379,33 @@ export interface CurrentPayrollStatus {
   label: string;
   paymentDate: string;
   daysToPayday: number;
-  companies: { entityId: string; name: string; runId: string | null; status: RunStatus | "Not started"; headcount: number; net: number | null }[];
+  companies: {
+    entityId: string;
+    name: string;
+    runId: string | null;
+    status: RunStatus | "Not started";
+    headcount: number;
+    net: number | null;
+  }[];
   totals: { headcount: number; net: number; employerCost: number };
   /** The least advanced stage across the companies. */
   stage: RunStatus | "Not started";
 }
 
-const STAGE_ORDER: (RunStatus | "Not started")[] = ["Not started", "Rejected", "Draft", "Calculated", "Waiting approval", "Approved", "Locked", "Paid"];
+const STAGE_ORDER: (RunStatus | "Not started")[] = [
+  "Not started",
+  "Rejected",
+  "Draft",
+  "Calculated",
+  "Waiting approval",
+  "Approved",
+  "Locked",
+  "Paid",
+];
 
-export function currentPayrollStatus(entityIds: string[] = ENTITY_IDS): Promise<CurrentPayrollStatus> {
+export function currentPayrollStatus(
+  entityIds: string[] = ENTITY_IDS,
+): Promise<CurrentPayrollStatus> {
   return mockRequest(() => {
     const month = monthKey(0);
     const paymentDate = paydayFor(month);
@@ -347,7 +430,10 @@ export function currentPayrollStatus(entityIds: string[] = ENTITY_IDS): Promise<
       const r = c.runId ? runById(c.runId) : null;
       totals.employerCost += (r && totalsOf(r)?.employerCost) || 0;
     }
-    const stage = companies.reduce<RunStatus | "Not started">((acc, c) => (STAGE_ORDER.indexOf(c.status) < STAGE_ORDER.indexOf(acc) ? c.status : acc), "Paid");
+    const stage = companies.reduce<RunStatus | "Not started">(
+      (acc, c) => (STAGE_ORDER.indexOf(c.status) < STAGE_ORDER.indexOf(acc) ? c.status : acc),
+      "Paid",
+    );
     return {
       month,
       label: monthLabel(month),
@@ -368,7 +454,11 @@ export function nextPayday(): Promise<{ date: string; month: string; daysUntil: 
       month = monthKey(1);
       date = paydayFor(month);
     }
-    return { date, month, daysUntil: Math.round((parseYmd(date).getTime() - today().getTime()) / 86_400_000) };
+    return {
+      date,
+      month,
+      daysUntil: Math.round((parseYmd(date).getTime() - today().getTime()) / 86_400_000),
+    };
   });
 }
 
@@ -391,7 +481,20 @@ function costPoints(months: number, entityIds: string[]): CostPoint[] {
   const out: CostPoint[] = [];
   for (let off = -(months - 1); off <= 0; off++) {
     const month = monthKey(off);
-    const p: CostPoint = { month, label: monthLabel(month).replace(/(\w{3})\w* (\d{4})/, "$1 $2"), headcount: 0, earnings: 0, basic: 0, allowances: 0, overtime: 0, net: 0, pph21: 0, bpjsEmployee: 0, bpjsCompany: 0, employerCost: 0 };
+    const p: CostPoint = {
+      month,
+      label: monthLabel(month).replace(/(\w{3})\w* (\d{4})/, "$1 $2"),
+      headcount: 0,
+      earnings: 0,
+      basic: 0,
+      allowances: 0,
+      overtime: 0,
+      net: 0,
+      pph21: 0,
+      bpjsEmployee: 0,
+      bpjsCompany: 0,
+      employerCost: 0,
+    };
     let any = false;
     for (const id of entityIds) {
       const r = runFor(id, month);
@@ -415,7 +518,10 @@ function costPoints(months: number, entityIds: string[]): CostPoint[] {
 }
 
 /** Monthly payroll cost for the last `months` months (current month included once calculated). */
-export function payrollCostTrend(months = 12, entityIds: string[] = ENTITY_IDS): Promise<CostPoint[]> {
+export function payrollCostTrend(
+  months = 12,
+  entityIds: string[] = ENTITY_IDS,
+): Promise<CostPoint[]> {
   return mockRequest(() => costPoints(months, entityIds));
 }
 
@@ -467,31 +573,52 @@ export function listComponents(): Promise<PayrollComponent[]> {
   return mockRequest(() => components);
 }
 
-export function updateComponent(id: string, patch: { amount?: number | null; active?: boolean }): Promise<void> {
+export function updateComponent(
+  id: string,
+  patch: { amount?: number | null; active?: boolean },
+): Promise<void> {
   return mockRequest(() => {
-    const c = must(components.find((x) => x.id === id), "Component");
+    const c = must(
+      components.find((x) => x.id === id),
+      "Component",
+    );
     if (patch.active === false && c.statutory) fail("Statutory components can't be switched off.");
-    if (patch.amount !== undefined && patch.amount !== null && !(patch.amount >= 0)) fail("Enter a valid amount.");
+    if (patch.amount !== undefined && patch.amount !== null && !(patch.amount >= 0))
+      fail("Enter a valid amount.");
     if (patch.amount !== undefined) c.amount = patch.amount;
     if (patch.active !== undefined) c.active = patch.active;
     ENTITY_IDS.forEach(bumpInputs);
   });
 }
 
-export function createComponent(input: { name: string; type: "Allowance" | "Deduction"; amount: number; taxable: boolean; prorate: boolean; levelIds: string[] }): Promise<PayrollComponent> {
+export function createComponent(input: {
+  name: string;
+  type: "Allowance" | "Deduction";
+  amount: number;
+  taxable: boolean;
+  prorate: boolean;
+  levelIds: string[];
+}): Promise<PayrollComponent> {
   return mockRequest(() => {
     const name = input.name.trim();
     if (!name) fail("Enter a component name.");
-    if (components.some((c) => c.name.toLowerCase() === name.toLowerCase())) fail("A component with this name already exists.");
+    if (components.some((c) => c.name.toLowerCase() === name.toLowerCase()))
+      fail("A component with this name already exists.");
     if (!(input.amount > 0)) fail("Enter an amount greater than zero.");
-    const code = name.toUpperCase().replace(/[^A-Z]+/g, "_").slice(0, 10).replace(/_$/, "");
+    const code = name
+      .toUpperCase()
+      .replace(/[^A-Z]+/g, "_")
+      .slice(0, 10)
+      .replace(/_$/, "");
     const c: PayrollComponent = {
       id: `cmp-${Date.now().toString(36)}`,
       code,
       name,
       type: input.type,
       basis: "Fixed",
-      rule: input.levelIds.length ? `Fixed amount for ${input.levelIds.map((l) => levelById(l)?.name).join(", ")}` : "Fixed amount for every employee",
+      rule: input.levelIds.length
+        ? `Fixed amount for ${input.levelIds.map((l) => levelById(l)?.name).join(", ")}`
+        : "Fixed amount for every employee",
       amount: input.amount,
       taxable: input.taxable,
       bpjsBase: false,
@@ -511,7 +638,10 @@ export function createComponent(input: { name: string; type: "Allowance" | "Dedu
 
 export function deleteComponent(id: string): Promise<void> {
   return mockRequest(() => {
-    const c = must(components.find((x) => x.id === id), "Component");
+    const c = must(
+      components.find((x) => x.id === id),
+      "Component",
+    );
     if (c.builtIn) fail("Built-in components can't be deleted.");
     components.splice(components.indexOf(c), 1);
     ENTITY_IDS.forEach(bumpInputs);
@@ -537,7 +667,9 @@ export interface LevelBand {
 export function salaryStructure(entityIds: string[] = ENTITY_IDS): Promise<LevelBand[]> {
   return mockRequest(() =>
     jobLevels.map((l) => {
-      const list = employees.filter((e) => e.active && e.levelId === l.id && entityIds.includes(e.entityId)).map((e) => currentSalary(e.id));
+      const list = employees
+        .filter((e) => e.active && e.levelId === l.id && entityIds.includes(e.entityId))
+        .map((e) => currentSalary(e.id));
       const sum = list.reduce((s, x) => s + x, 0);
       return {
         levelId: l.id,
@@ -606,18 +738,40 @@ export function earliestSalaryMonth(employeeId: string): string {
   return e ? openPayrollMonth(e.entityId) : monthKey(0);
 }
 
-export function updateSalary(input: { employeeId: string; amount: number; effectiveMonth: string; reason: SalaryReason; note: string }, by: string): Promise<SalaryChange> {
+export function updateSalary(
+  input: {
+    employeeId: string;
+    amount: number;
+    effectiveMonth: string;
+    reason: SalaryReason;
+    note: string;
+  },
+  by: string,
+): Promise<SalaryChange> {
   return mockRequest(() => {
     const e = must(employeeById(input.employeeId), "Employee");
     if (!(input.amount > 0)) fail("Enter the new basic salary.");
     const open = openPayrollMonth(e.entityId);
-    if (input.effectiveMonth < open) fail(`Payroll is closed until ${monthLabel(open)}. Choose ${monthLabel(open)} or later.`);
+    if (input.effectiveMonth < open)
+      fail(`Payroll is closed until ${monthLabel(open)}. Choose ${monthLabel(open)} or later.`);
     const branch = branchById(e.branchId);
-    if (branch && input.amount < branch.umk) fail(`Basic salary can't be below the ${branch.city} minimum wage (UMK).`);
+    if (branch && input.amount < branch.umk)
+      fail(`Basic salary can't be below the ${branch.city} minimum wage (UMK).`);
     const hist = salaryHistory(e.id);
-    const prev = [...hist].reverse().find((c) => c.effectiveMonth <= input.effectiveMonth) ?? hist[hist.length - 1];
-    if (prev && prev.amount === input.amount) fail("The new salary is the same as the current one.");
-    const row = addSalaryChange({ employeeId: e.id, effectiveMonth: input.effectiveMonth, amount: input.amount, previous: prev?.amount ?? null, reason: input.reason, note: input.note.trim(), createdBy: by });
+    const prev =
+      [...hist].reverse().find((c) => c.effectiveMonth <= input.effectiveMonth) ??
+      hist[hist.length - 1];
+    if (prev && prev.amount === input.amount)
+      fail("The new salary is the same as the current one.");
+    const row = addSalaryChange({
+      employeeId: e.id,
+      effectiveMonth: input.effectiveMonth,
+      amount: input.amount,
+      previous: prev?.amount ?? null,
+      reason: input.reason,
+      note: input.note.trim(),
+      createdBy: by,
+    });
     bumpInputs(e.entityId);
     return row;
   });
@@ -658,7 +812,11 @@ function thrSummary(r: ThrRun): ThrRunSummary {
 }
 
 export function listThrRuns(): Promise<ThrRunSummary[]> {
-  return mockRequest(() => [...thrRuns].sort((a, b) => b.holiday.localeCompare(a.holiday) || a.entityId.localeCompare(b.entityId)).map(thrSummary));
+  return mockRequest(() =>
+    [...thrRuns]
+      .sort((a, b) => b.holiday.localeCompare(a.holiday) || a.entityId.localeCompare(b.entityId))
+      .map(thrSummary),
+  );
 }
 
 export interface ThrDetail extends ThrRunSummary {
@@ -669,26 +827,43 @@ export interface ThrDetail extends ThrRunSummary {
 export function getThrRun(id: string): Promise<ThrDetail> {
   return mockRequest(() => {
     const r = must(thrRunById(id), "THR run");
-    return { ...thrSummary(r), lines: (r.lines ?? []).map((l) => ({ ...l, slipPath: thrSlipPath(r, l.employeeId) })), history: [...r.history].reverse() };
+    return {
+      ...thrSummary(r),
+      lines: (r.lines ?? []).map((l) => ({ ...l, slipPath: thrSlipPath(r, l.employeeId) })),
+      history: [...r.history].reverse(),
+    };
   });
 }
 
-const thrOp = <A extends unknown[]>(fn: (r: ThrRun, ...a: A) => void, delay = 0) => (id: string, ...a: A) => mockRequest(() => fn(must(thrRunById(id), "THR run"), ...a), delay);
+const thrOp =
+  <A extends unknown[]>(fn: (r: ThrRun, ...a: A) => void, delay = 0) =>
+  (id: string, ...a: A) =>
+    mockRequest(() => fn(must(thrRunById(id), "THR run"), ...a), delay);
 
 export const calculateThrRun = thrOp((r, by: string) => calculateThr(r, by), 900);
-export const setThrLineAmount = thrOp((r, employeeId: string, amount: number, by: string) => setThrAmount(r, employeeId, amount, by));
+export const setThrLineAmount = thrOp((r, employeeId: string, amount: number, by: string) =>
+  setThrAmount(r, employeeId, amount, by),
+);
 export const submitThrRun = thrOp((r, by: string) => submitThr(r, by));
-export const decideThrRun = thrOp((r, by: string, decision: "approved" | "rejected", note?: string) => {
-  if (decision === "rejected" && !note?.trim()) fail("Add a reason for rejecting.");
-  decideThr(r, by, decision, note);
-});
+export const decideThrRun = thrOp(
+  (r, by: string, decision: "approved" | "rejected", note?: string) => {
+    if (decision === "rejected" && !note?.trim()) fail("Add a reason for rejecting.");
+    decideThr(r, by, decision, note);
+  },
+);
 export const markThrRunPaid = thrOp((r, by: string) => markThrPaid(r, by));
 
 export function generateThrBankFile(id: string, by: string): Promise<BankFile> {
   return mockRequest(() => {
     const r = must(thrRunById(id), "THR run");
     markThrBankFile(r, by);
-    return bankFile(r.entityId, `IDUL FITRI ${r.hijriYear}`, r.paymentDate, thrTransferRows(r), "THR");
+    return bankFile(
+      r.entityId,
+      `IDUL FITRI ${r.hijriYear}`,
+      r.paymentDate,
+      thrTransferRows(r),
+      "THR",
+    );
   }, 600);
 }
 
@@ -775,7 +950,15 @@ export function taxDetail(entityId: string, month: string): Promise<TaxDetailRow
   return mockRequest(() => {
     const run = runFor(entityId, month);
     if (!run || run.status === "Draft") return [];
-    return ensureSnapshot(run).map((p) => ({ employeeId: p.employeeId, ptkp: p.ptkp, method: p.tax.method, category: p.tax.category, rate: p.tax.terRate, gross: p.tax.monthlyGross, pph21: p.tax.pph21 }));
+    return ensureSnapshot(run).map((p) => ({
+      employeeId: p.employeeId,
+      ptkp: p.ptkp,
+      method: p.tax.method,
+      category: p.tax.category,
+      rate: p.tax.terRate,
+      gross: p.tax.monthlyGross,
+      pph21: p.tax.pph21,
+    }));
   });
 }
 
@@ -805,21 +988,52 @@ export function bpjsDetail(entityId: string, month: string): Promise<BpjsDetailR
       const tk = bpjsTkOf(p);
       const kes = bpjsKesOf(p);
       const e = employeeById(p.employeeId)!;
-      return { employeeId: p.employeeId, wage: tk.wage, jhtCo: tk.jhtCo, jhtEe: tk.jhtEe, jpCo: tk.jpCo, jpEe: tk.jpEe, jkk: tk.jkk, jkm: tk.jkm, tkTotal: tk.total, kesBase: kes.base, kesCo: kes.co, kesEe: kes.ee, kesTotal: kes.total, bpjsTk: e.bpjsKetenagakerjaan, bpjsKes: e.bpjsKesehatan };
+      return {
+        employeeId: p.employeeId,
+        wage: tk.wage,
+        jhtCo: tk.jhtCo,
+        jhtEe: tk.jhtEe,
+        jpCo: tk.jpCo,
+        jpEe: tk.jpEe,
+        jkk: tk.jkk,
+        jkm: tk.jkm,
+        tkTotal: tk.total,
+        kesBase: kes.base,
+        kesCo: kes.co,
+        kesEe: kes.ee,
+        kesTotal: kes.total,
+        bpjsTk: e.bpjsKetenagakerjaan,
+        bpjsKes: e.bpjsKesehatan,
+      };
     });
   });
 }
 
-export function exportEBupot(entityId: string, month: string): Promise<{ filename: string; content: string }> {
+export function exportEBupot(
+  entityId: string,
+  month: string,
+): Promise<{ filename: string; content: string }> {
   return mockRequest(() => {
     const run = runFor(entityId, month);
-    if (!run || !["Locked", "Paid"].includes(run.status)) fail("e-Bupot can be exported once the payroll run is locked.");
+    if (!run || !["Locked", "Paid"].includes(run.status))
+      fail("e-Bupot can be exported once the payroll run is locked.");
     return eBupotCsv(run);
   }, 400);
 }
 
-export function recordStatutoryPayment(input: { entityId: string; month: string; type: StatutoryType; paidOn: string; reference: string }, by: string): Promise<void> {
-  return mockRequest(() => recordPayment(input.entityId, input.month, input.type, input.paidOn, input.reference, by));
+export function recordStatutoryPayment(
+  input: {
+    entityId: string;
+    month: string;
+    type: StatutoryType;
+    paidOn: string;
+    reference: string;
+  },
+  by: string,
+): Promise<void> {
+  return mockRequest(() =>
+    recordPayment(input.entityId, input.month, input.type, input.paidOn, input.reference, by),
+  );
 }
 
 export interface A1Row extends A1 {
@@ -841,7 +1055,9 @@ export function listA1(year: number, entityIds: string[] = ENTITY_IDS): Promise<
 
 /** Months that have runs, newest first (for period pickers). */
 export function payrollMonths(): Promise<string[]> {
-  return mockRequest(() => [...new Set(runs.filter((r) => r.status !== "Draft").map((r) => r.month))].sort().reverse());
+  return mockRequest(() =>
+    [...new Set(runs.filter((r) => r.status !== "Draft").map((r) => r.month))].sort().reverse(),
+  );
 }
 
 // ── Reports ─────────────────────────────────────────────────────────────
@@ -869,7 +1085,10 @@ export interface PayrollReport {
   runs: { id: string; entityId: string; status: RunStatus }[];
 }
 
-export function payrollReport(month: string, entityIds: string[] = ENTITY_IDS): Promise<PayrollReport> {
+export function payrollReport(
+  month: string,
+  entityIds: string[] = ENTITY_IDS,
+): Promise<PayrollReport> {
   return mockRequest(() => {
     const slips: Payslip[] = [];
     const rs: PayrollReport["runs"] = [];
@@ -879,11 +1098,24 @@ export function payrollReport(month: string, entityIds: string[] = ENTITY_IDS): 
       rs.push({ id: r.id, entityId: r.entityId, status: r.status });
       slips.push(...ensureSnapshot(r));
     }
-    const group = (key: (p: Payslip) => string, label: (k: string) => { label: string; sub?: string }) => {
+    const group = (
+      key: (p: Payslip) => string,
+      label: (k: string) => { label: string; sub?: string },
+    ) => {
       const map = new Map<string, BreakdownRow>();
       for (const p of slips) {
         const k = key(p);
-        const row = map.get(k) ?? { key: k, ...label(k), headcount: 0, earnings: 0, overtime: 0, net: 0, bpjsCompany: 0, employerCost: 0, pph21: 0 };
+        const row = map.get(k) ?? {
+          key: k,
+          ...label(k),
+          headcount: 0,
+          earnings: 0,
+          overtime: 0,
+          net: 0,
+          bpjsCompany: 0,
+          employerCost: 0,
+          pph21: 0,
+        };
         row.headcount++;
         row.earnings += p.totals.earnings;
         row.overtime += p.totals.overtime;
@@ -924,38 +1156,104 @@ export function payrollReport(month: string, entityIds: string[] = ENTITY_IDS): 
 }
 
 /** General-ledger journal for a payroll month (debits = credits). */
-export function glJournal(month: string, entityIds: string[] = ENTITY_IDS): Promise<{ filename: string; content: string; lines: number }> {
+export function glJournal(
+  month: string,
+  entityIds: string[] = ENTITY_IDS,
+): Promise<{ filename: string; content: string; lines: number }> {
   return mockRequest(() => {
-    const rows: string[][] = [["Journal date", "Company", "Account", "Account name", "Cost center", "Description", "Debit", "Credit"]];
+    const rows: string[][] = [
+      [
+        "Journal date",
+        "Company",
+        "Account",
+        "Account name",
+        "Cost center",
+        "Description",
+        "Debit",
+        "Credit",
+      ],
+    ];
     for (const id of entityIds) {
       const r = runFor(id, month);
       if (!r || !["Approved", "Locked", "Paid"].includes(r.status)) continue;
       const ent = entityById(id)!;
       const ps = ensureSnapshot(r);
-      const byCc = new Map<string, { salary: number; allowance: number; overtime: number; bonus: number; reimb: number; bpjs: number }>();
-      let pph = 0, bpjsPayable = 0, loans = 0, ca = 0, net = 0, other = 0;
+      const byCc = new Map<
+        string,
+        {
+          salary: number;
+          allowance: number;
+          overtime: number;
+          bonus: number;
+          reimb: number;
+          bpjs: number;
+        }
+      >();
+      let pph = 0,
+        bpjsPayable = 0,
+        loans = 0,
+        ca = 0,
+        net = 0,
+        other = 0;
       for (const p of ps) {
         const cc = departmentById(p.departmentId)?.costCenter ?? "CC-000";
-        const x = byCc.get(cc) ?? { salary: 0, allowance: 0, overtime: 0, bonus: 0, reimb: 0, bpjs: 0 };
+        const x = byCc.get(cc) ?? {
+          salary: 0,
+          allowance: 0,
+          overtime: 0,
+          bonus: 0,
+          reimb: 0,
+          bpjs: 0,
+        };
         x.salary += line(p, "BASIC") - line(p, "ABS");
         x.overtime += line(p, "OT");
         x.bonus += line(p, "BONUS");
         x.reimb += line(p, "REIMB");
         const caPaid = p.earnings.filter((l) => l.code === "CA").reduce((s, l) => s + l.amount, 0);
-        x.allowance += p.totals.earnings - line(p, "BASIC") - line(p, "OT") - line(p, "BONUS") - line(p, "REIMB") - line(p, "PPH21_REFUND") - caPaid;
+        x.allowance +=
+          p.totals.earnings -
+          line(p, "BASIC") -
+          line(p, "OT") -
+          line(p, "BONUS") -
+          line(p, "REIMB") -
+          line(p, "PPH21_REFUND") -
+          caPaid;
         x.bpjs += p.totals.benefits;
         byCc.set(cc, x);
         pph += p.totals.pph21;
         bpjsPayable += p.totals.bpjsEmployee + p.totals.benefits;
         loans += line(p, "LOAN");
-        ca += p.deductions.filter((l) => l.code === "CA").reduce((s, l) => s + l.amount, 0) - caPaid;
-        other += p.deductions.filter((l) => l.code === "ADJ" || (!["ABS", "LOAN", "CA", "PPH21", "JHT_EE", "JP_EE", "KES_EE"].includes(l.code))).reduce((s, l) => s + l.amount, 0);
+        ca +=
+          p.deductions.filter((l) => l.code === "CA").reduce((s, l) => s + l.amount, 0) - caPaid;
+        other += p.deductions
+          .filter(
+            (l) =>
+              l.code === "ADJ" ||
+              !["ABS", "LOAN", "CA", "PPH21", "JHT_EE", "JP_EE", "KES_EE"].includes(l.code),
+          )
+          .reduce((s, l) => s + l.amount, 0);
         net += p.totals.net;
       }
       const date = r.paymentDate;
-      const push = (acct: string, name: string, cc: string, desc: string, dr: number, cr: number) => {
+      const push = (
+        acct: string,
+        name: string,
+        cc: string,
+        desc: string,
+        dr: number,
+        cr: number,
+      ) => {
         if (dr === 0 && cr === 0) return;
-        rows.push([date, ent.code, acct, name, cc, desc, dr ? String(dr) : "", cr ? String(cr) : ""]);
+        rows.push([
+          date,
+          ent.code,
+          acct,
+          name,
+          cc,
+          desc,
+          dr ? String(dr) : "",
+          cr ? String(cr) : "",
+        ]);
       };
       const label = `Payroll ${monthLabel(month)}`;
       for (const [cc, x] of [...byCc.entries()].sort()) {
@@ -971,11 +1269,21 @@ export function glJournal(month: string, entityIds: string[] = ENTITY_IDS): Prom
       push("1105", "Employee loans receivable", "", label, 0, loans);
       push("1106", "Cash advances to employees", "", label, ca < 0 ? -ca : 0, ca > 0 ? ca : 0);
       push("2105", "Other payroll deductions", "", label, 0, other);
-      push("2101", "Salaries payable", "", `${label}, net pay to ${COMPANY_BANK[id]!.bank} ${COMPANY_BANK[id]!.account}`, 0, net);
+      push(
+        "2101",
+        "Salaries payable",
+        "",
+        `${label}, net pay to ${COMPANY_BANK[id]!.bank} ${COMPANY_BANK[id]!.account}`,
+        0,
+        net,
+      );
     }
     if (rows.length === 1) fail("No approved payroll for this period yet.");
     const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-    return { filename: `GL-journal-payroll-${month}.csv`, content: rows.map((r) => r.map(esc).join(",")).join("\n"), lines: rows.length - 1 };
+    return {
+      filename: `GL-journal-payroll-${month}.csv`,
+      content: rows.map((r) => r.map(esc).join(",")).join("\n"),
+      lines: rows.length - 1,
+    };
   }, 400);
 }
-

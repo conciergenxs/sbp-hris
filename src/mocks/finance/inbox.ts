@@ -31,7 +31,14 @@ function reimbItem(r: ReimbursementRequest): InboxItem {
     title: `${p.name} reimbursement`,
     summary: `${r.description}, ${rp(r.amount)}`,
     submittedAt: r.submittedAt,
-    status: r.status === "Pending" ? "pending" : r.status === "Approved" ? "approved" : r.status === "Rejected" ? "rejected" : "cancelled",
+    status:
+      r.status === "Pending"
+        ? "pending"
+        : r.status === "Approved"
+          ? "approved"
+          : r.status === "Rejected"
+            ? "rejected"
+            : "cancelled",
     amount: r.amount,
     details: [
       { label: "Request number", value: r.code },
@@ -40,7 +47,12 @@ function reimbItem(r: ReimbursementRequest): InboxItem {
       { label: "Amount", value: rp(r.amount) },
       { label: "Merchant", value: r.receipts[0]?.merchant ?? "-" },
       { label: "Receipts", value: `${r.receipts.length} file${r.receipts.length > 1 ? "s" : ""}` },
-      { label: "Paid through", value: r.payrollMonth ? `${fmtMonth(r.payrollMonth)} payroll` : "Next payroll after approval" },
+      {
+        label: "Paid through",
+        value: r.payrollMonth
+          ? `${fmtMonth(r.payrollMonth)} payroll`
+          : "Next payroll after approval",
+      },
     ],
     steps: r.steps,
     href: "/finance/reimbursement",
@@ -58,7 +70,14 @@ function caItem(c: CashAdvance): InboxItem {
     title: `Cash advance: ${c.purpose}`,
     summary: `${c.destination}, ${fmtDate(c.useDate)}, ${rp(c.amount)}`,
     submittedAt: c.submittedAt,
-    status: c.status === "Pending" ? "pending" : c.status === "Rejected" ? "rejected" : c.status === "Cancelled" ? "cancelled" : "approved",
+    status:
+      c.status === "Pending"
+        ? "pending"
+        : c.status === "Rejected"
+          ? "rejected"
+          : c.status === "Cancelled"
+            ? "cancelled"
+            : "approved",
     amount: c.amount,
     details: [
       { label: "Request number", value: c.code },
@@ -93,10 +112,16 @@ function loanItem(l: Loan): InboxItem {
       { label: "Policy", value: p.name },
       { label: "Amount", value: rp(l.principal) },
       { label: "Tenor", value: `${l.tenor} months` },
-      { label: "Interest", value: l.interestType === "Flat" ? `${l.annualRate}% a year, flat` : "Interest-free" },
+      {
+        label: "Interest",
+        value: l.interestType === "Flat" ? `${l.annualRate}% a year, flat` : "Interest-free",
+      },
       { label: "Monthly installment", value: rp(first?.total ?? 0) },
       { label: "Purpose", value: l.purpose },
-      { label: "First deduction", value: l.startMonth ? `${fmtMonth(l.startMonth)} payroll` : "Next payroll after approval" },
+      {
+        label: "First deduction",
+        value: l.startMonth ? `${fmtMonth(l.startMonth)} payroll` : "Next payroll after approval",
+      },
     ],
     steps: l.steps,
     href: "/finance/loans",
@@ -106,7 +131,10 @@ function loanItem(l: Loan): InboxItem {
 registerInboxSource({
   key: "reimbursement",
   category: "Reimbursement",
-  list: () => reimbursements.filter((r) => r.status === "Pending" || r.requestDate.slice(0, 7) >= RECENT()).map(reimbItem),
+  list: () =>
+    reimbursements
+      .filter((r) => r.status === "Pending" || r.requestDate.slice(0, 7) >= RECENT())
+      .map(reimbItem),
   approve: (id, approverId, note) => decideReimbursement(id, approverId, "approved", note),
   reject: (id, approverId, note) => decideReimbursement(id, approverId, "rejected", note),
 });
@@ -114,7 +142,10 @@ registerInboxSource({
 registerInboxSource({
   key: "cash-advance",
   category: "Cash advance",
-  list: () => cashAdvances.filter((c) => c.status === "Pending" || c.submittedAt.slice(0, 7) >= RECENT()).map(caItem),
+  list: () =>
+    cashAdvances
+      .filter((c) => c.status === "Pending" || c.submittedAt.slice(0, 7) >= RECENT())
+      .map(caItem),
   approve: (id, approverId, note) => decideCashAdvance(id, approverId, "approved", note),
   reject: (id, approverId, note) => decideCashAdvance(id, approverId, "rejected", note),
 });
@@ -122,7 +153,10 @@ registerInboxSource({
 registerInboxSource({
   key: "loan",
   category: "Loan",
-  list: () => loans.filter((l) => l.status === "Pending" || l.submittedAt.slice(0, 7) >= RECENT()).map(loanItem),
+  list: () =>
+    loans
+      .filter((l) => l.status === "Pending" || l.submittedAt.slice(0, 7) >= RECENT())
+      .map(loanItem),
   approve: (id, approverId, note) => decideLoan(id, approverId, "approved", note),
   reject: (id, approverId, note) => decideLoan(id, approverId, "rejected", note),
 });

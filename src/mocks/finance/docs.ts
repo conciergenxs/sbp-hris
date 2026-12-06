@@ -10,7 +10,8 @@ import { loanPolicyById, reimbursementPolicyById } from "@/mocks/finance/policie
 import { cashAdvances, loans, reimbursements, scheduleFor } from "@/mocks/finance/store";
 import { monthKey } from "@/mocks/dates";
 
-const rp = (n: number) => `${n < 0 ? "-" : ""}Rp ${new Intl.NumberFormat("id-ID").format(Math.abs(Math.round(n)))}`;
+const rp = (n: number) =>
+  `${n < 0 ? "-" : ""}Rp ${new Intl.NumberFormat("id-ID").format(Math.abs(Math.round(n)))}`;
 
 function receiptDoc(id: string, n: number): MockFile | null {
   const r = reimbursements.find((x) => x.id === id);
@@ -24,9 +25,21 @@ function receiptDoc(id: string, n: number): MockFile | null {
     title: rc.merchant,
     subtitle: `Receipt no. INV/${rc.date.replace(/-/g, "")}/${ref}`,
     sections: [
-      { lines: [`Date: ${fmtDate(rc.date)}`, `Customer: ${e.fullName}`, `Payment: ${n % 2 ? "Debit card" : "Cash"}`] },
-      { heading: "Items", lines: [`${r.description}: ${rp(rc.amount)}`, `Total paid: ${rp(rc.amount)}`] },
-      { heading: "Attached to claim", lines: [`${r.code}, ${p.name}, submitted ${fmtDate(r.requestDate)}`] },
+      {
+        lines: [
+          `Date: ${fmtDate(rc.date)}`,
+          `Customer: ${e.fullName}`,
+          `Payment: ${n % 2 ? "Debit card" : "Cash"}`,
+        ],
+      },
+      {
+        heading: "Items",
+        lines: [`${r.description}: ${rp(rc.amount)}`, `Total paid: ${rp(rc.amount)}`],
+      },
+      {
+        heading: "Attached to claim",
+        lines: [`${r.code}, ${p.name}, submitted ${fmtDate(r.requestDate)}`],
+      },
     ],
   };
 }
@@ -42,9 +55,27 @@ function settlementDoc(id: string): MockFile | null {
     title: "Cash advance settlement",
     subtitle: `${c.code}, ${ent.legalName}`,
     sections: [
-      { lines: [`Employee: ${e.fullName} (${e.employeeId}), ${positionById(e.positionId)?.name}`, `Purpose: ${c.purpose}, ${c.destination}`, `Date of use: ${fmtDate(c.useDate)}, settled ${fmtDate(s.submittedAt)}`] },
-      { heading: "Advance received", lines: [...c.lines.map((l) => `${l.type}, ${l.description}: ${rp(l.amount)}`), `Total advance: ${rp(c.amount)}`] },
-      { heading: "Actual expenses", lines: [...s.lines.map((l) => `${l.type}, ${l.description}: ${rp(l.amount)}`), `Total spent: ${rp(s.actual)}`] },
+      {
+        lines: [
+          `Employee: ${e.fullName} (${e.employeeId}), ${positionById(e.positionId)?.name}`,
+          `Purpose: ${c.purpose}, ${c.destination}`,
+          `Date of use: ${fmtDate(c.useDate)}, settled ${fmtDate(s.submittedAt)}`,
+        ],
+      },
+      {
+        heading: "Advance received",
+        lines: [
+          ...c.lines.map((l) => `${l.type}, ${l.description}: ${rp(l.amount)}`),
+          `Total advance: ${rp(c.amount)}`,
+        ],
+      },
+      {
+        heading: "Actual expenses",
+        lines: [
+          ...s.lines.map((l) => `${l.type}, ${l.description}: ${rp(l.amount)}`),
+          `Total spent: ${rp(s.actual)}`,
+        ],
+      },
       {
         heading: "Variance",
         lines: [
@@ -71,7 +102,13 @@ function loanDoc(id: string): MockFile | null {
     subtitle: `${l.code}, ${ent.legalName}`,
     sections: [
       { lines: [ent.address] },
-      { heading: "Parties", lines: [`Lender: ${ent.legalName}`, `Borrower: ${e.fullName} (${e.employeeId}), NIK ${e.nik}`] },
+      {
+        heading: "Parties",
+        lines: [
+          `Lender: ${ent.legalName}`,
+          `Borrower: ${e.fullName} (${e.employeeId}), NIK ${e.nik}`,
+        ],
+      },
       {
         heading: "Terms",
         lines: [

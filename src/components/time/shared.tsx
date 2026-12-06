@@ -1,12 +1,42 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Check, ChevronLeft, ChevronRight, ChevronsUpDown, CalendarDays, CircleCheck, CircleX, Clock3, Loader2 } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsUpDown,
+  CalendarDays,
+  CircleCheck,
+  CircleX,
+  Clock3,
+  Loader2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
@@ -19,7 +49,17 @@ import { addDays, monthKey, parseYmd, ymd, day } from "@/mocks/dates";
 import { shiftByCode, type AttStatus } from "@/lib/api/time";
 import type { InboxStatus, InboxStep } from "@/mocks/inbox";
 
-export function ShiftChip({ code, className, showTime = true, small }: { code: string; className?: string; showTime?: boolean; small?: boolean }) {
+export function ShiftChip({
+  code,
+  className,
+  showTime = true,
+  small,
+}: {
+  code: string;
+  className?: string;
+  showTime?: boolean;
+  small?: boolean;
+}) {
   const s = shiftByCode(code);
   const color = s?.color ?? "#8A7B86";
   return (
@@ -32,8 +72,14 @@ export function ShiftChip({ code, className, showTime = true, small }: { code: s
       style={{ backgroundColor: `${color}14`, borderColor: `${color}40`, color }}
       title={s ? `${s.name}${s.kind === "work" ? `, ${s.start}–${s.end}` : ""}` : code}
     >
-      <span className="font-semibold">{s?.kind === "work" ? code : s?.kind === "holiday" ? "Holiday" : "Off"}</span>
-      {showTime && s?.kind === "work" ? <span className="font-normal opacity-80 tabular">{s.start}–{s.end}</span> : null}
+      <span className="font-semibold">
+        {s?.kind === "work" ? code : s?.kind === "holiday" ? "Holiday" : "Off"}
+      </span>
+      {showTime && s?.kind === "work" ? (
+        <span className="font-normal opacity-80 tabular">
+          {s.start}–{s.end}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -56,7 +102,9 @@ export function AttendanceBadge({ status }: { status: AttStatus }) {
 }
 
 export function requestStatusLabel(status: InboxStatus): string {
-  return { pending: "Pending", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled" }[status];
+  return { pending: "Pending", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled" }[
+    status
+  ];
 }
 
 export function RequestBadge({ status, steps }: { status: InboxStatus; steps?: InboxStep[] }) {
@@ -68,7 +116,15 @@ export function RequestBadge({ status, steps }: { status: InboxStatus; steps?: I
   return <StatusBadge>{requestStatusLabel(status)}</StatusBadge>;
 }
 
-export function ApprovalTimeline({ steps, submittedAt, submittedBy }: { steps: InboxStep[]; submittedAt: string; submittedBy?: string }) {
+export function ApprovalTimeline({
+  steps,
+  submittedAt,
+  submittedBy,
+}: {
+  steps: InboxStep[];
+  submittedAt: string;
+  submittedBy?: string;
+}) {
   return (
     <ol className="space-y-3">
       <li className="flex gap-3">
@@ -97,7 +153,8 @@ export function ApprovalTimeline({ steps, submittedAt, submittedBy }: { steps: I
                 "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
                 s.status === "approved" && "bg-success-soft text-success",
                 s.status === "rejected" && "bg-danger-soft text-danger",
-                (s.status === "waiting" || s.status === "pending") && "bg-muted text-muted-foreground",
+                (s.status === "waiting" || s.status === "pending") &&
+                  "bg-muted text-muted-foreground",
                 s.status === "cancelled" && "bg-muted text-muted-foreground",
               )}
             >
@@ -107,14 +164,28 @@ export function ApprovalTimeline({ steps, submittedAt, submittedBy }: { steps: I
               <p className="font-medium">
                 {who?.fullName ?? "Approver"}{" "}
                 <span className="font-normal text-muted-foreground">
-                  {i === steps.length - 1 && steps.length > 1 ? "(HR)" : steps.length > 1 ? "(manager)" : "(HR)"}
+                  {i === steps.length - 1 && steps.length > 1
+                    ? "(HR)"
+                    : steps.length > 1
+                      ? "(manager)"
+                      : "(HR)"}
                 </span>
               </p>
               <p className="text-xs text-muted-foreground">
-                {s.status === "waiting" ? "Waiting" : s.status === "approved" ? "Approved" : s.status === "rejected" ? "Rejected" : "Cancelled"}
+                {s.status === "waiting"
+                  ? "Waiting"
+                  : s.status === "approved"
+                    ? "Approved"
+                    : s.status === "rejected"
+                      ? "Rejected"
+                      : "Cancelled"}
                 {s.actedAt ? `, ${fmtDateTime(s.actedAt)}` : ""}
               </p>
-              {s.note ? <p className="mt-1 rounded-md bg-muted px-2.5 py-1.5 text-xs text-foreground">{s.note}</p> : null}
+              {s.note ? (
+                <p className="mt-1 rounded-md bg-muted px-2.5 py-1.5 text-xs text-foreground">
+                  {s.note}
+                </p>
+              ) : null}
             </div>
           </li>
         );
@@ -124,7 +195,17 @@ export function ApprovalTimeline({ steps, submittedAt, submittedBy }: { steps: I
 }
 
 /** Date button with a calendar popover and previous/next day arrows. */
-export function DateStepper({ value, onChange, min, max }: { value: string; onChange: (d: string) => void; min?: string; max?: string }) {
+export function DateStepper({
+  value,
+  onChange,
+  min,
+  max,
+}: {
+  value: string;
+  onChange: (d: string) => void;
+  min?: string;
+  max?: string;
+}) {
   const [open, setOpen] = useState(false);
   const step = (n: number) => {
     const next = ymd(addDays(parseYmd(value), n));
@@ -133,12 +214,22 @@ export function DateStepper({ value, onChange, min, max }: { value: string; onCh
   };
   return (
     <div className="inline-flex items-center rounded-md border bg-card shadow-sm">
-      <Button variant="ghost" size="icon" className="h-9 w-9 rounded-r-none" onClick={() => step(-1)} disabled={!!min && value <= min} aria-label="Previous day">
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-9 w-9 rounded-r-none"
+        onClick={() => step(-1)}
+        disabled={!!min && value <= min}
+        aria-label="Previous day"
+      >
         <ChevronLeft />
       </Button>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button type="button" className="inline-flex h-9 cursor-pointer items-center gap-2 border-x px-3 text-sm font-medium hover:bg-accent">
+          <button
+            type="button"
+            className="inline-flex h-9 cursor-pointer items-center gap-2 border-x px-3 text-sm font-medium hover:bg-accent"
+          >
             <CalendarDays className="h-4 w-4 text-muted-foreground" />
             {value === day(0) ? `Today, ${fmtDate(value)}` : fmtDateDay(value)}
           </button>
@@ -157,7 +248,14 @@ export function DateStepper({ value, onChange, min, max }: { value: string; onCh
           />
         </PopoverContent>
       </Popover>
-      <Button variant="ghost" size="icon" className="h-9 w-9 rounded-l-none" onClick={() => step(1)} disabled={!!max && value >= max} aria-label="Next day">
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-9 w-9 rounded-l-none"
+        onClick={() => step(1)}
+        disabled={!!max && value >= max}
+        aria-label="Next day"
+      >
         <ChevronRight />
       </Button>
     </div>
@@ -165,12 +263,30 @@ export function DateStepper({ value, onChange, min, max }: { value: string; onCh
 }
 
 /** Plain date field with a calendar popover. */
-export function DateField({ value, onChange, min, max, id, placeholder = "Pick a date" }: { value: string; onChange: (d: string) => void; min?: string; max?: string; id?: string; placeholder?: string }) {
+export function DateField({
+  value,
+  onChange,
+  min,
+  max,
+  id,
+  placeholder = "Pick a date",
+}: {
+  value: string;
+  onChange: (d: string) => void;
+  min?: string;
+  max?: string;
+  id?: string;
+  placeholder?: string;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button id={id} variant="outline" className={cn("w-full justify-start font-normal", !value && "text-muted-foreground")}>
+        <Button
+          id={id}
+          variant="outline"
+          className={cn("w-full justify-start font-normal", !value && "text-muted-foreground")}
+        >
           <CalendarDays className="text-muted-foreground" />
           {value ? fmtDateDay(value) : placeholder}
         </Button>
@@ -192,7 +308,19 @@ export function DateField({ value, onChange, min, max, id, placeholder = "Pick a
   );
 }
 
-export function MonthSelect({ value, onChange, back = 5, forward = 0, className }: { value: string; onChange: (m: string) => void; back?: number; forward?: number; className?: string }) {
+export function MonthSelect({
+  value,
+  onChange,
+  back = 5,
+  forward = 0,
+  className,
+}: {
+  value: string;
+  onChange: (m: string) => void;
+  back?: number;
+  forward?: number;
+  className?: string;
+}) {
   const options = useMemo(() => {
     const out: string[] = [];
     for (let i = forward; i >= -back; i--) out.push(monthKey(i));
@@ -229,7 +357,13 @@ export function FilterSelect({
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className={cn("h-9 w-auto min-w-[9rem] gap-2", value !== "all" && "border-primary/40 bg-magenta-soft/40", className)}>
+      <SelectTrigger
+        className={cn(
+          "h-9 w-auto min-w-[9rem] gap-2",
+          value !== "all" && "border-primary/40 bg-magenta-soft/40",
+          className,
+        )}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -247,7 +381,10 @@ export function FilterSelect({
 /** Active employees the current session may see. */
 export function useVisibleEmployees(filter?: (e: Employee) => boolean) {
   const scope = useScope();
-  return useMemo(() => employees.filter((e) => e.active && scope.visibleEmployee(e) && (!filter || filter(e))), [scope, filter]);
+  return useMemo(
+    () => employees.filter((e) => e.active && scope.visibleEmployee(e) && (!filter || filter(e))),
+    [scope, filter],
+  );
 }
 
 export function EmployeePicker({
@@ -268,7 +405,12 @@ export function EmployeePicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button id={id} variant="outline" role="combobox" className="w-full justify-between font-normal">
+        <Button
+          id={id}
+          variant="outline"
+          role="combobox"
+          className="w-full justify-between font-normal"
+        >
           {selected ? (
             <span className="flex min-w-0 items-center gap-2">
               <PersonAvatar name={selected.fullName} hue={selected.avatarHue} size={20} />
@@ -355,7 +497,9 @@ export function DecisionDialog({
           {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>
         <div className="space-y-1.5">
-          <Label htmlFor="decision-note">{decision === "rejected" ? "Reason" : "Note (optional)"}</Label>
+          <Label htmlFor="decision-note">
+            {decision === "rejected" ? "Reason" : "Note (optional)"}
+          </Label>
           <Textarea
             id="decision-note"
             value={note}
@@ -364,7 +508,9 @@ export function DecisionDialog({
               setError(null);
             }}
             rows={3}
-            placeholder={decision === "rejected" ? "Explain what needs to change" : "Visible to the employee"}
+            placeholder={
+              decision === "rejected" ? "Explain what needs to change" : "Visible to the employee"
+            }
           />
           {error ? <p className="text-xs text-danger">{error}</p> : null}
         </div>
@@ -372,7 +518,11 @@ export function DecisionDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button variant={decision === "rejected" ? "destructive" : "default"} onClick={submit} disabled={pending}>
+          <Button
+            variant={decision === "rejected" ? "destructive" : "default"}
+            onClick={submit}
+            disabled={pending}
+          >
             {pending ? <Loader2 className="animate-spin" /> : null}
             {decision === "approved" ? "Approve" : "Reject"}
           </Button>
@@ -406,7 +556,15 @@ export function timeOf(iso: string | null | undefined): string {
 }
 
 /** "08:05" plus a "+1" marker when the punch falls on the next calendar day. */
-export function PunchTime({ iso, date, className }: { iso: string | null | undefined; date: string; className?: string }) {
+export function PunchTime({
+  iso,
+  date,
+  className,
+}: {
+  iso: string | null | undefined;
+  date: string;
+  className?: string;
+}) {
   if (!iso) return <span className={cn("text-muted-foreground", className)}>-</span>;
   const nextDay = ymd(new Date(iso)) !== date;
   return (

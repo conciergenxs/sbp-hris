@@ -1,7 +1,20 @@
 import { parseYmd } from "@/mocks/dates";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTHS_LONG = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const idrFmt = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
@@ -25,7 +38,10 @@ export function idrShort(n: number): string {
 
 /** Plain thousands-separated number, Indonesian style: 1.234.567 */
 export function num(n: number, digits = 0): string {
-  return new Intl.NumberFormat("id-ID", { maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(n);
+  return new Intl.NumberFormat("id-ID", {
+    maximumFractionDigits: digits,
+    minimumFractionDigits: 0,
+  }).format(n);
 }
 
 export function pct(n: number, digits = 1): string {
@@ -107,14 +123,17 @@ export function fmtTenure(from: string, to?: string | null): string {
   const y = Math.floor(months / 12);
   const m = months % 12;
   if (y === 0 && m === 0) return "Less than a month";
-  return [y ? `${y} year${y > 1 ? "s" : ""}` : "", m ? `${m} month${m > 1 ? "s" : ""}` : ""].filter(Boolean).join(" ");
+  return [y ? `${y} year${y > 1 ? "s" : ""}` : "", m ? `${m} month${m > 1 ? "s" : ""}` : ""]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function age(birthDate: string): number {
   const b = toDate(birthDate);
   const t = new Date();
   let a = t.getFullYear() - b.getFullYear();
-  if (t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())) a -= 1;
+  if (t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate()))
+    a -= 1;
   return a;
 }
 

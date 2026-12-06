@@ -1,5 +1,11 @@
 import { FileText, Plus } from "lucide-react";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { EmployeeCell } from "@/components/app/person";
 import { idr, fmtDate, fmtMonth, num } from "@/lib/format";
@@ -7,18 +13,38 @@ import { cn } from "@/lib/utils";
 import { branchById, departmentById, levelById } from "@/mocks/data/company";
 import type { PayLine, PayslipRow } from "@/lib/api/payroll";
 
-function Lines({ title, lines, total, totalLabel, negative }: { title: string; lines: PayLine[]; total: number; totalLabel: string; negative?: boolean }) {
+function Lines({
+  title,
+  lines,
+  total,
+  totalLabel,
+  negative,
+}: {
+  title: string;
+  lines: PayLine[];
+  total: number;
+  totalLabel: string;
+  negative?: boolean;
+}) {
   return (
     <section>
       <h3 className="mb-2 text-sm font-semibold text-foreground">{title}</h3>
       <div className="rounded-lg border">
         {lines.map((l, i) => (
-          <div key={i} className="flex items-start justify-between gap-4 border-b px-3 py-2 last:border-b-0">
+          <div
+            key={i}
+            className="flex items-start justify-between gap-4 border-b px-3 py-2 last:border-b-0"
+          >
             <div className="min-w-0">
               <p className="text-sm text-foreground">{l.label}</p>
               {l.note ? <p className="text-xs text-muted-foreground">{l.note}</p> : null}
             </div>
-            <span className={cn("shrink-0 text-sm tabular", l.amount < 0 ? "text-success" : "text-foreground")}>
+            <span
+              className={cn(
+                "shrink-0 text-sm tabular",
+                l.amount < 0 ? "text-success" : "text-foreground",
+              )}
+            >
               {idr(Math.abs(l.amount))}
               {l.amount < 0 ? " refund" : ""}
             </span>
@@ -59,7 +85,11 @@ export function PayslipSheet({
               </SheetDescription>
             </SheetHeader>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <EmployeeCell employeeId={p.employeeId} sub={`${p.employeeCode}, ${levelById(p.levelId)?.name}, PTKP ${p.ptkp}`} size={40} />
+              <EmployeeCell
+                employeeId={p.employeeId}
+                sub={`${p.employeeCode}, ${levelById(p.levelId)?.name}, PTKP ${p.ptkp}`}
+                size={40}
+              />
               <div className="flex gap-2">
                 {onAdjust ? (
                   <Button variant="outline" size="sm" onClick={() => onAdjust(p.employeeId)}>
@@ -91,14 +121,26 @@ export function PayslipSheet({
 
             {p.proration ? (
               <p className="rounded-lg border border-info/20 bg-info-soft px-3 py-2 text-xs text-info">
-                Prorated for {p.proration.daysEmployed} of {p.proration.daysInMonth} calendar days ({fmtDate(p.proration.from)} to {fmtDate(p.proration.to)})
+                Prorated for {p.proration.daysEmployed} of {p.proration.daysInMonth} calendar days (
+                {fmtDate(p.proration.from)} to {fmtDate(p.proration.to)})
                 {p.joiner ? ", joined this month" : ""}
                 {p.leaver ? ", last working day this month" : ""}.
               </p>
             ) : null}
 
-            <Lines title="Earnings" lines={p.earnings} total={p.totals.earnings} totalLabel="Total earnings" />
-            <Lines title="Deductions" lines={p.deductions} total={p.totals.deductions} totalLabel="Total deductions" negative />
+            <Lines
+              title="Earnings"
+              lines={p.earnings}
+              total={p.totals.earnings}
+              totalLabel="Total earnings"
+            />
+            <Lines
+              title="Deductions"
+              lines={p.deductions}
+              total={p.totals.deductions}
+              totalLabel="Total deductions"
+              negative
+            />
 
             <div className="flex items-center justify-between rounded-lg border border-primary/20 bg-magenta-soft/60 px-3 py-2.5">
               <div>
@@ -111,14 +153,24 @@ export function PayslipSheet({
               <span className="text-lg font-bold text-primary tabular">{idr(p.totals.net)}</span>
             </div>
 
-            <Lines title="Company contributions" lines={p.benefits} total={p.totals.benefits} totalLabel={`Employer cost ${idr(p.totals.employerCost)}, contributions`} />
+            <Lines
+              title="Company contributions"
+              lines={p.benefits}
+              total={p.totals.benefits}
+              totalLabel={`Employer cost ${idr(p.totals.employerCost)}, contributions`}
+            />
 
             <section>
               <h3 className="mb-2 text-sm font-semibold text-foreground">PPh 21 calculation</h3>
               <div className="space-y-1.5 rounded-lg border p-3 text-sm">
                 <Row label="PTKP status" value={`${p.tax.ptkp}, TER category ${p.tax.category}`} />
-                <Row label="Monthly gross (incl. JKK, JKM, BPJS Kesehatan company)" value={idr(p.tax.monthlyGross)} />
-                {p.tax.thrTaxed ? <Row label="Includes THR paid this month" value={idr(p.tax.thrTaxed)} /> : null}
+                <Row
+                  label="Monthly gross (incl. JKK, JKM, BPJS Kesehatan company)"
+                  value={idr(p.tax.monthlyGross)}
+                />
+                {p.tax.thrTaxed ? (
+                  <Row label="Includes THR paid this month" value={idr(p.tax.thrTaxed)} />
+                ) : null}
                 {p.tax.method === "TER" ? (
                   <>
                     <Row label={`TER ${p.tax.category} rate`} value={`${p.tax.terRate}%`} />
@@ -126,23 +178,43 @@ export function PayslipSheet({
                   </>
                 ) : (
                   <>
-                    <p className="pt-1 text-xs text-muted-foreground">Annual reconciliation (Pasal 17) over {p.tax.annual!.months} months</p>
+                    <p className="pt-1 text-xs text-muted-foreground">
+                      Annual reconciliation (Pasal 17) over {p.tax.annual!.months} months
+                    </p>
                     <Row label="Annual gross" value={idr(p.tax.annual!.annualGross)} />
-                    <Row label="Biaya jabatan (5%, max Rp 500.000 a month)" value={`- ${idr(p.tax.annual!.biayaJabatan)}`} />
-                    <Row label="Employee JHT and JP" value={`- ${idr(p.tax.annual!.employeeContrib)}`} />
+                    <Row
+                      label="Biaya jabatan (5%, max Rp 500.000 a month)"
+                      value={`- ${idr(p.tax.annual!.biayaJabatan)}`}
+                    />
+                    <Row
+                      label="Employee JHT and JP"
+                      value={`- ${idr(p.tax.annual!.employeeContrib)}`}
+                    />
                     <Row label="Net income" value={idr(p.tax.annual!.neto)} />
-                    <Row label={`PTKP ${p.tax.ptkp}`} value={`- ${idr(p.tax.annual!.ptkpAmount)}`} />
+                    <Row
+                      label={`PTKP ${p.tax.ptkp}`}
+                      value={`- ${idr(p.tax.annual!.ptkpAmount)}`}
+                    />
                     <Row label="Taxable income (PKP)" value={idr(p.tax.annual!.pkp)} />
                     <Row label="Annual PPh 21" value={idr(p.tax.annual!.annualTax)} />
-                    <Row label="Withheld earlier this year" value={`- ${idr(p.tax.annual!.withheldBefore)}`} />
-                    <Row label={p.tax.pph21 < 0 ? "Refunded this month" : "PPh 21 this month"} value={idr(Math.abs(p.tax.pph21))} strong />
+                    <Row
+                      label="Withheld earlier this year"
+                      value={`- ${idr(p.tax.annual!.withheldBefore)}`}
+                    />
+                    <Row
+                      label={p.tax.pph21 < 0 ? "Refunded this month" : "PPh 21 this month"}
+                      value={idr(Math.abs(p.tax.pph21))}
+                      strong
+                    />
                   </>
                 )}
               </div>
             </section>
 
             <section>
-              <h3 className="mb-2 text-sm font-semibold text-foreground">Attendance from the Time module</h3>
+              <h3 className="mb-2 text-sm font-semibold text-foreground">
+                Attendance from the Time module
+              </h3>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
                 {[
                   ["Scheduled", p.attendance.scheduledDays],
@@ -162,7 +234,10 @@ export function PayslipSheet({
                 <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
                   {p.attendance.overtime.map((o, i) => (
                     <li key={i}>
-                      {fmtDate(o.date)}: {num(o.hours, 1)} h {o.restDay ? "on a rest day (2×, 3×, 4×)" : "on a workday (1.5× first hour, then 2×)"}
+                      {fmtDate(o.date)}: {num(o.hours, 1)} h{" "}
+                      {o.restDay
+                        ? "on a rest day (2×, 3×, 4×)"
+                        : "on a workday (1.5× first hour, then 2×)"}
                     </li>
                   ))}
                 </ul>
@@ -177,7 +252,12 @@ export function PayslipSheet({
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className={cn("flex items-start justify-between gap-4", strong && "border-t pt-1.5 font-semibold")}>
+    <div
+      className={cn(
+        "flex items-start justify-between gap-4",
+        strong && "border-t pt-1.5 font-semibold",
+      )}
+    >
       <span className={cn("text-muted-foreground", strong && "text-foreground")}>{label}</span>
       <span className="shrink-0 tabular">{value}</span>
     </div>

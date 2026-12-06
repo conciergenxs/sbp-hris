@@ -35,9 +35,20 @@ function list(): InboxItem[] {
       details: [
         { label: "Candidate", value: c.name },
         { label: "Position", value: `${job.title} (${job.code})` },
-        { label: "Employment", value: o.employmentType === "Contract (PKWT)" ? `PKWT, ${o.contractMonths ?? 12} months` : o.employmentType === "Permanent" ? `PKWTT, ${o.probationMonths}-month probation` : o.employmentType },
+        {
+          label: "Employment",
+          value:
+            o.employmentType === "Contract (PKWT)"
+              ? `PKWT, ${o.contractMonths ?? 12} months`
+              : o.employmentType === "Permanent"
+                ? `PKWTT, ${o.probationMonths}-month probation`
+                : o.employmentType,
+        },
         { label: "Basic salary", value: idr(o.baseSalary) },
-        { label: "Allowances", value: o.allowances.map((a) => `${a.label} ${idr(a.amount)}`).join(", ") || "-" },
+        {
+          label: "Allowances",
+          value: o.allowances.map((a) => `${a.label} ${idr(a.amount)}`).join(", ") || "-",
+        },
         { label: "Budget", value: `${idr(job.salaryMin)} – ${idr(job.salaryMax)}` },
         { label: "Start date", value: fmtDate(o.startDate) },
         { label: "AI match score", value: String(c.ai.score) },

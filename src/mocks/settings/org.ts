@@ -103,11 +103,36 @@ export interface BranchMeta {
 }
 
 export const branchMeta: Record<string, BranchMeta> = {
-  "br-asemka": { code: "HO-ASM", phone: "(021) 690 1188", attendance: "GPS and face recognition", active: true },
-  "br-kapuk": { code: "DC-KPK", phone: "(021) 5596 3301", attendance: "GPS and face recognition", active: true },
-  "br-cikupa": { code: "FC-CKP", phone: "(021) 5940 2211", attendance: "Face recognition", active: true },
-  "br-kalideres": { code: "WS-KLD", phone: "(021) 5431 7720", attendance: "GPS and face recognition", active: true },
-  "br-cikarang": { code: "PL-CKR", phone: "(021) 8983 4410", attendance: "Face recognition", active: true },
+  "br-asemka": {
+    code: "HO-ASM",
+    phone: "(021) 690 1188",
+    attendance: "GPS and face recognition",
+    active: true,
+  },
+  "br-kapuk": {
+    code: "DC-KPK",
+    phone: "(021) 5596 3301",
+    attendance: "GPS and face recognition",
+    active: true,
+  },
+  "br-cikupa": {
+    code: "FC-CKP",
+    phone: "(021) 5940 2211",
+    attendance: "Face recognition",
+    active: true,
+  },
+  "br-kalideres": {
+    code: "WS-KLD",
+    phone: "(021) 5431 7720",
+    attendance: "GPS and face recognition",
+    active: true,
+  },
+  "br-cikarang": {
+    code: "PL-CKR",
+    phone: "(021) 8983 4410",
+    attendance: "Face recognition",
+    active: true,
+  },
 };
 
 export interface DepartmentMeta {
@@ -119,14 +144,19 @@ export interface DepartmentMeta {
 /** Department head: the most senior active person in the department. */
 function headOf(depId: string): string | null {
   const rank = (lv: string) => Number(lv.replace("lv-", ""));
-  const pool = employees.filter((e) => e.active && e.departmentId === depId).sort((a, b) => rank(a.levelId) - rank(b.levelId));
+  const pool = employees
+    .filter((e) => e.active && e.departmentId === depId)
+    .sort((a, b) => rank(a.levelId) - rank(b.levelId));
   return pool[0]?.id ?? null;
 }
 
 const DIRECT = new Set(["dep-prod", "dep-ppic", "dep-qc", "dep-mnt", "dep-wh", "dep-log"]);
 
 export const departmentMeta: Record<string, DepartmentMeta> = Object.fromEntries(
-  departments.map((d) => [d.id, { headId: headOf(d.id), active: true, costType: DIRECT.has(d.id) ? "Direct" : "Indirect" }]),
+  departments.map((d) => [
+    d.id,
+    { headId: headOf(d.id), active: true, costType: DIRECT.has(d.id) ? "Direct" : "Indirect" },
+  ]),
 );
 
 export interface EmploymentStatusSetting {
@@ -147,10 +177,76 @@ export interface EmploymentStatusSetting {
 }
 
 export const employmentStatuses: EmploymentStatusSetting[] = [
-  { id: "es-permanent", name: "Permanent", base: "Permanent", agreement: "PKWTT", hasEndDate: false, defaultMonths: null, probationMonths: 3, reminderDays: [], system: true, active: true },
-  { id: "es-probation", name: "Probation", base: "Probation", agreement: "Probation", hasEndDate: true, defaultMonths: 3, probationMonths: null, reminderDays: [30, 14, 7], system: true, active: true },
-  { id: "es-contract-12", name: "Contract 12 months", base: "Contract", agreement: "PKWT", hasEndDate: true, defaultMonths: 12, probationMonths: null, reminderDays: [60, 30, 14], system: true, active: true },
-  { id: "es-contract-6", name: "Contract 6 months", base: "Contract", agreement: "PKWT", hasEndDate: true, defaultMonths: 6, probationMonths: null, reminderDays: [30, 14], system: false, active: true },
-  { id: "es-internship", name: "Internship (magang)", base: "Internship", agreement: "Internship", hasEndDate: true, defaultMonths: 6, probationMonths: null, reminderDays: [14], system: true, active: true },
-  { id: "es-seasonal", name: "Seasonal contract (peak season)", base: "Contract", agreement: "PKWT", hasEndDate: true, defaultMonths: 4, probationMonths: null, reminderDays: [21, 7], system: false, active: true },
+  {
+    id: "es-permanent",
+    name: "Permanent",
+    base: "Permanent",
+    agreement: "PKWTT",
+    hasEndDate: false,
+    defaultMonths: null,
+    probationMonths: 3,
+    reminderDays: [],
+    system: true,
+    active: true,
+  },
+  {
+    id: "es-probation",
+    name: "Probation",
+    base: "Probation",
+    agreement: "Probation",
+    hasEndDate: true,
+    defaultMonths: 3,
+    probationMonths: null,
+    reminderDays: [30, 14, 7],
+    system: true,
+    active: true,
+  },
+  {
+    id: "es-contract-12",
+    name: "Contract 12 months",
+    base: "Contract",
+    agreement: "PKWT",
+    hasEndDate: true,
+    defaultMonths: 12,
+    probationMonths: null,
+    reminderDays: [60, 30, 14],
+    system: true,
+    active: true,
+  },
+  {
+    id: "es-contract-6",
+    name: "Contract 6 months",
+    base: "Contract",
+    agreement: "PKWT",
+    hasEndDate: true,
+    defaultMonths: 6,
+    probationMonths: null,
+    reminderDays: [30, 14],
+    system: false,
+    active: true,
+  },
+  {
+    id: "es-internship",
+    name: "Internship (magang)",
+    base: "Internship",
+    agreement: "Internship",
+    hasEndDate: true,
+    defaultMonths: 6,
+    probationMonths: null,
+    reminderDays: [14],
+    system: true,
+    active: true,
+  },
+  {
+    id: "es-seasonal",
+    name: "Seasonal contract (peak season)",
+    base: "Contract",
+    agreement: "PKWT",
+    hasEndDate: true,
+    defaultMonths: 4,
+    probationMonths: null,
+    reminderDays: [21, 7],
+    system: false,
+    active: true,
+  },
 ];

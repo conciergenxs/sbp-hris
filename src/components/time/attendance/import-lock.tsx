@@ -3,18 +3,38 @@ import { Download, FileSpreadsheet, Loader2, Lock, LockOpen, Upload } from "luci
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/app/status-badge";
 import { FilterSelect, MonthSelect, downloadText } from "@/components/time/shared";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtMonth, num } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
-import { attendanceTemplateCsv, importAttendance, listLockedMonths, parseAttendanceCsv, setMonthLock, type ImportRow } from "@/lib/api/time";
+import {
+  attendanceTemplateCsv,
+  importAttendance,
+  listLockedMonths,
+  parseAttendanceCsv,
+  setMonthLock,
+  type ImportRow,
+} from "@/lib/api/time";
 import { branches } from "@/mocks/data/company";
 import { monthKey } from "@/mocks/dates";
 
-export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+export function ImportDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
   const session = useSession();
   const scope = useScope();
   const sites = branches.filter((b) => scope.entityIds.includes(b.entityId));
@@ -55,7 +75,10 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Import from attendance machine</DialogTitle>
-          <DialogDescription>Upload the CSV export from a fingerprint or face terminal. Rows are matched by employee ID and overwrite that day's punches.</DialogDescription>
+          <DialogDescription>
+            Upload the CSV export from a fingerprint or face terminal. Rows are matched by employee
+            ID and overwrite that day's punches.
+          </DialogDescription>
         </DialogHeader>
         {!rows ? (
           <div className="space-y-4">
@@ -74,12 +97,20 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
               onClick={() => input.current?.click()}
               className={cn(
                 "flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors",
-                drag ? "border-primary bg-magenta-soft/40" : "hover:border-primary/40 hover:bg-muted/40",
+                drag
+                  ? "border-primary bg-magenta-soft/40"
+                  : "hover:border-primary/40 hover:bg-muted/40",
               )}
             >
-              {reading ? <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /> : <Upload className="h-6 w-6 text-plum" />}
+              {reading ? (
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              ) : (
+                <Upload className="h-6 w-6 text-plum" />
+              )}
               <p className="mt-2 text-sm font-medium">Drop a CSV file here or click to browse</p>
-              <p className="mt-1 text-xs text-muted-foreground">Columns: employee_id, date (YYYY-MM-DD or DD/MM/YYYY), clock_in, clock_out</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Columns: employee_id, date (YYYY-MM-DD or DD/MM/YYYY), clock_in, clock_out
+              </p>
               <input
                 ref={input}
                 type="file"
@@ -95,7 +126,12 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             <div className="flex flex-wrap items-end gap-2 rounded-lg bg-muted/50 p-3">
               <div className="space-y-1.5">
                 <Label className="text-xs">Template for site</Label>
-                <FilterSelect value={site} onChange={(v) => setSite(v === "all" ? (sites[0]?.id ?? site) : v)} allLabel="Pick a site" options={sites.map((b) => ({ value: b.id, label: b.name }))} />
+                <FilterSelect
+                  value={site}
+                  onChange={(v) => setSite(v === "all" ? (sites[0]?.id ?? site) : v)}
+                  allLabel="Pick a site"
+                  options={sites.map((b) => ({ value: b.id, label: b.name }))}
+                />
               </div>
               <Button
                 variant="outline"
@@ -106,7 +142,10 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
               >
                 <Download /> Download template
               </Button>
-              <p className="basis-full text-xs text-muted-foreground">The template is pre-filled with yesterday's roster for the site, so you can correct and re-upload it.</p>
+              <p className="basis-full text-xs text-muted-foreground">
+                The template is pre-filled with yesterday's roster for the site, so you can correct
+                and re-upload it.
+              </p>
             </div>
           </div>
         ) : (
@@ -115,7 +154,9 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
               <FileSpreadsheet className="h-4 w-4 text-plum" />
               <span className="font-medium">{fileName}</span>
               <StatusBadge tone="success">{`${num(valid.length)} ready`}</StatusBadge>
-              {invalid.length ? <StatusBadge tone="danger">{`${num(invalid.length)} skipped`}</StatusBadge> : null}
+              {invalid.length ? (
+                <StatusBadge tone="danger">{`${num(invalid.length)} skipped`}</StatusBadge>
+              ) : null}
               <Button variant="link" size="sm" className="ml-auto" onClick={() => setRows(null)}>
                 Choose another file
               </Button>
@@ -138,12 +179,24 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                       <td className="px-3 py-1.5 text-muted-foreground tabular">{r.line}</td>
                       <td className="px-3 py-1.5">
                         <span className="font-medium">{r.employeeName ?? r.employeeCode}</span>
-                        {r.employeeName ? <span className="ml-1 text-xs text-muted-foreground">{r.employeeCode}</span> : null}
+                        {r.employeeName ? (
+                          <span className="ml-1 text-xs text-muted-foreground">
+                            {r.employeeCode}
+                          </span>
+                        ) : null}
                       </td>
-                      <td className="px-3 py-1.5 whitespace-nowrap">{/^\d{4}-\d{2}-\d{2}$/.test(r.date) ? fmtDate(r.date) : r.date}</td>
+                      <td className="px-3 py-1.5 whitespace-nowrap">
+                        {/^\d{4}-\d{2}-\d{2}$/.test(r.date) ? fmtDate(r.date) : r.date}
+                      </td>
                       <td className="px-3 py-1.5 tabular">{r.clockIn ?? "-"}</td>
                       <td className="px-3 py-1.5 tabular">{r.clockOut ?? "-"}</td>
-                      <td className="px-3 py-1.5">{r.problem ? <span className="text-xs text-danger">{r.problem}</span> : <span className="text-xs text-success">Ready</span>}</td>
+                      <td className="px-3 py-1.5">
+                        {r.problem ? (
+                          <span className="text-xs text-danger">{r.problem}</span>
+                        ) : (
+                          <span className="text-xs text-success">Ready</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -160,7 +213,11 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             onClick={async () => {
               try {
                 const n = await m.run(valid, session.employee.id, fileName ?? "import.csv");
-                toast.success(`Imported ${num(n)} attendance records`, { description: invalid.length ? `${num(invalid.length)} rows were skipped.` : undefined });
+                toast.success(`Imported ${num(n)} attendance records`, {
+                  description: invalid.length
+                    ? `${num(invalid.length)} rows were skipped.`
+                    : undefined,
+                });
                 onOpenChange(false);
               } catch (e) {
                 toast.error(e instanceof Error ? e.message : "Import failed");
@@ -176,7 +233,13 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
   );
 }
 
-export function LockDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+export function LockDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
   const { data } = useApi(listLockedMonths, []);
   const [month, setMonth] = useState(monthKey(-1));
   const m = useMutation(setMonthLock);
@@ -186,7 +249,10 @@ export function LockDialog({ open, onOpenChange }: { open: boolean; onOpenChange
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Attendance locking</DialogTitle>
-          <DialogDescription>Lock a period before running payroll. Locked attendance can't be edited, imported or corrected.</DialogDescription>
+          <DialogDescription>
+            Lock a period before running payroll. Locked attendance can't be edited, imported or
+            corrected.
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
@@ -194,7 +260,9 @@ export function LockDialog({ open, onOpenChange }: { open: boolean; onOpenChange
             <MonthSelect value={month} onChange={setMonth} back={5} className="w-full" />
           </div>
           <div className="rounded-lg border">
-            <p className="border-b px-3 py-2 text-xs font-medium text-muted-foreground">Locked periods</p>
+            <p className="border-b px-3 py-2 text-xs font-medium text-muted-foreground">
+              Locked periods
+            </p>
             {data?.length ? (
               <ul>
                 {data.map((k) => (
@@ -222,7 +290,9 @@ export function LockDialog({ open, onOpenChange }: { open: boolean; onOpenChange
             onClick={async () => {
               try {
                 await m.run(month, !isLocked);
-                toast.success(isLocked ? `${fmtMonth(month)} unlocked` : `${fmtMonth(month)} locked`);
+                toast.success(
+                  isLocked ? `${fmtMonth(month)} unlocked` : `${fmtMonth(month)} locked`,
+                );
               } catch (e) {
                 toast.error(e instanceof Error ? e.message : "Something went wrong");
               }

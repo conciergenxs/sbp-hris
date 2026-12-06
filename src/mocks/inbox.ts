@@ -74,11 +74,22 @@ export function inboxSources(): InboxSource[] {
  * Helper for sources: applies one approval step to a request with a
  * multi-layer chain. Returns the new overall status.
  */
-export function applyStep(steps: InboxStep[], approverId: string, decision: "approved" | "rejected", note?: string): InboxStatus {
+export function applyStep(
+  steps: InboxStep[],
+  approverId: string,
+  decision: "approved" | "rejected",
+  note?: string,
+): InboxStatus {
   const now = new Date().toISOString();
   const idx = steps.findIndex((s) => s.status === "waiting");
   const i = idx === -1 ? steps.length - 1 : idx;
-  steps[i] = { ...steps[i]!, approverId: steps[i]?.approverId ?? approverId, status: decision, actedAt: now, note };
+  steps[i] = {
+    ...steps[i]!,
+    approverId: steps[i]?.approverId ?? approverId,
+    status: decision,
+    actedAt: now,
+    note,
+  };
   if (decision === "rejected") return "rejected";
   return steps.every((s) => s.status === "approved") ? "approved" : "pending";
 }

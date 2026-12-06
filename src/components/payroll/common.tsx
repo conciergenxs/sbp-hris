@@ -3,8 +3,21 @@ import { Check, ChevronsUpDown, CircleCheck, CircleDashed, CircleX, Clock } from
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
 import { PersonAvatar } from "@/components/app/person";
 import { cn } from "@/lib/utils";
@@ -51,7 +64,12 @@ export function PayrollStatus({ status, className }: { status: string; className
 
 /** Horizontal progress through the run lifecycle. */
 export function RunStepper({ status, className }: { status: string; className?: string }) {
-  const idx = status === "Rejected" ? 1 : status === "Draft" ? -1 : RUN_STAGES.indexOf(status as (typeof RUN_STAGES)[number]);
+  const idx =
+    status === "Rejected"
+      ? 1
+      : status === "Draft"
+        ? -1
+        : RUN_STAGES.indexOf(status as (typeof RUN_STAGES)[number]);
   return (
     <ol className={cn("flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2", className)}>
       {RUN_STAGES.map((s, i) => {
@@ -69,10 +87,20 @@ export function RunStepper({ status, className }: { status: string; className?: 
                 !done && !current && !rejected && "text-muted-foreground",
               )}
             >
-              {done ? <Check className="h-3 w-3" /> : rejected ? <CircleX className="h-3 w-3" /> : current ? <Clock className="h-3 w-3" /> : <CircleDashed className="h-3 w-3" />}
+              {done ? (
+                <Check className="h-3 w-3" />
+              ) : rejected ? (
+                <CircleX className="h-3 w-3" />
+              ) : current ? (
+                <Clock className="h-3 w-3" />
+              ) : (
+                <CircleDashed className="h-3 w-3" />
+              )}
               {rejected ? "Rejected" : s}
             </span>
-            {i < RUN_STAGES.length - 1 ? <span className="hidden h-px w-4 bg-border sm:block" /> : null}
+            {i < RUN_STAGES.length - 1 ? (
+              <span className="hidden h-px w-4 bg-border sm:block" />
+            ) : null}
           </li>
         );
       })}
@@ -83,8 +111,15 @@ export function RunStepper({ status, className }: { status: string; className?: 
 const ROLE_LABEL = ["Payroll supervisor", "HC manager", "Finance manager"];
 
 /** Vertical approval chain with who acted and when. */
-export function ApprovalChain({ steps, roles = ROLE_LABEL }: { steps: InboxStep[]; roles?: string[] }) {
-  if (!steps.length) return <p className="text-sm text-muted-foreground">Not submitted for approval yet.</p>;
+export function ApprovalChain({
+  steps,
+  roles = ROLE_LABEL,
+}: {
+  steps: InboxStep[];
+  roles?: string[];
+}) {
+  if (!steps.length)
+    return <p className="text-sm text-muted-foreground">Not submitted for approval yet.</p>;
   return (
     <ol className="space-y-3">
       {steps.map((s, i) => {
@@ -103,12 +138,24 @@ export function ApprovalChain({ steps, roles = ROLE_LABEL }: { steps: InboxStep[
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 text-sm">
                 <span className="font-medium text-foreground">{e?.fullName ?? "Approver"}</span>
-                <span className="text-xs text-muted-foreground">{roles[i] ?? positionById(e?.positionId ?? "")?.name}</span>
+                <span className="text-xs text-muted-foreground">
+                  {roles[i] ?? positionById(e?.positionId ?? "")?.name}
+                </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                {s.status === "approved" ? `Approved ${fmtDateTime(s.actedAt)}` : s.status === "rejected" ? `Rejected ${fmtDateTime(s.actedAt)}` : s.status === "cancelled" ? "Cancelled" : "Waiting"}
+                {s.status === "approved"
+                  ? `Approved ${fmtDateTime(s.actedAt)}`
+                  : s.status === "rejected"
+                    ? `Rejected ${fmtDateTime(s.actedAt)}`
+                    : s.status === "cancelled"
+                      ? "Cancelled"
+                      : "Waiting"}
               </p>
-              {s.note ? <p className="mt-1 rounded-md bg-muted px-2.5 py-1.5 text-xs text-foreground">{s.note}</p> : null}
+              {s.note ? (
+                <p className="mt-1 rounded-md bg-muted px-2.5 py-1.5 text-xs text-foreground">
+                  {s.note}
+                </p>
+              ) : null}
             </div>
           </li>
         );
@@ -131,7 +178,10 @@ export function useActor() {
 }
 
 /** Runs a mutation with a success toast, and an error toast on failure. */
-export async function withToast<T>(p: Promise<T>, success: string | ((r: T) => string)): Promise<{ ok: boolean; value?: T }> {
+export async function withToast<T>(
+  p: Promise<T>,
+  success: string | ((r: T) => string),
+): Promise<{ ok: boolean; value?: T }> {
   try {
     const r = await p;
     toast.success(typeof success === "function" ? success(r) : success);
@@ -142,7 +192,17 @@ export async function withToast<T>(p: Promise<T>, success: string | ((r: T) => s
   }
 }
 
-export function MonthSelect({ value, onChange, months, className }: { value: string; onChange: (v: string) => void; months: string[]; className?: string }) {
+export function MonthSelect({
+  value,
+  onChange,
+  months,
+  className,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  months: string[];
+  className?: string;
+}) {
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger className={cn("h-9 w-[11rem]", className)} aria-label="Period">
@@ -160,7 +220,19 @@ export function MonthSelect({ value, onChange, months, className }: { value: str
 }
 
 /** Company picker limited to the companies in view; "all" optional. */
-export function CompanySelect({ value, onChange, entityIds, allowAll, className }: { value: string; onChange: (v: string) => void; entityIds: string[]; allowAll?: boolean; className?: string }) {
+export function CompanySelect({
+  value,
+  onChange,
+  entityIds,
+  allowAll,
+  className,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  entityIds: string[];
+  allowAll?: boolean;
+  className?: string;
+}) {
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger className={cn("h-9 w-[15rem]", className)} aria-label="Company">
@@ -202,7 +274,14 @@ export function EmployeePicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button id={id} type="button" variant="outline" role="combobox" aria-expanded={open} className={cn("h-10 w-full justify-between px-3 font-normal", invalid && "border-danger")}>
+        <Button
+          id={id}
+          type="button"
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          className={cn("h-10 w-full justify-between px-3 font-normal", invalid && "border-danger")}
+        >
           {selected ? (
             <span className="flex min-w-0 items-center gap-2">
               <PersonAvatar name={selected.fullName} hue={selected.avatarHue} size={22} />
@@ -215,7 +294,10 @@ export function EmployeePicker({
           <ChevronsUpDown className="opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[18rem] p-0" align="start">
+      <PopoverContent
+        className="w-[var(--radix-popover-trigger-width)] min-w-[18rem] p-0"
+        align="start"
+      >
         <Command>
           <CommandInput placeholder="Search by name or ID" />
           <CommandList>
@@ -245,23 +327,57 @@ export function EmployeePicker({
 }
 
 /** Label + control + error message for dialog forms. */
-export function Field({ label, htmlFor, error, hint, children, className }: { label: string; htmlFor?: string; error?: string | null; hint?: ReactNode; children: ReactNode; className?: string }) {
+export function Field({
+  label,
+  htmlFor,
+  error,
+  hint,
+  children,
+  className,
+}: {
+  label: string;
+  htmlFor?: string;
+  error?: string | null;
+  hint?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <div className={cn("space-y-1.5", className)}>
       <label htmlFor={htmlFor} className="text-sm font-medium text-foreground">
         {label}
       </label>
       {children}
-      {error ? <p className="text-xs text-danger">{error}</p> : hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      {error ? (
+        <p className="text-xs text-danger">{error}</p>
+      ) : hint ? (
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      ) : null}
     </div>
   );
 }
 
 /** Rupiah input that shows thousands separators and returns a number. */
-export function MoneyInput({ value, onChange, id, invalid, placeholder, className }: { value: number | ""; onChange: (v: number | "") => void; id?: string; invalid?: boolean; placeholder?: string; className?: string }) {
+export function MoneyInput({
+  value,
+  onChange,
+  id,
+  invalid,
+  placeholder,
+  className,
+}: {
+  value: number | "";
+  onChange: (v: number | "") => void;
+  id?: string;
+  invalid?: boolean;
+  placeholder?: string;
+  className?: string;
+}) {
   return (
     <div className={cn("relative", className)}>
-      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
+      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+        Rp
+      </span>
       <input
         id={id}
         inputMode="numeric"

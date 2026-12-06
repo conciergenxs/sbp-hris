@@ -39,7 +39,10 @@ export function OrgTree({
         m.set(p.managerId, list);
       }
     }
-    for (const list of m.values()) list.sort((a, b) => a.levelId.localeCompare(b.levelId) || a.fullName.localeCompare(b.fullName));
+    for (const list of m.values())
+      list.sort(
+        (a, b) => a.levelId.localeCompare(b.levelId) || a.fullName.localeCompare(b.fullName),
+      );
     return m;
   }, [people]);
 
@@ -60,7 +63,10 @@ export function OrgTree({
     const s = new Set<string>();
     roots.forEach((r) => {
       s.add(r.id);
-      if (roots.length <= 2) (children.get(r.id) ?? []).forEach((c) => (children.get(c.id)?.length ?? 0) <= 4 && s.add(c.id));
+      if (roots.length <= 2)
+        (children.get(r.id) ?? []).forEach(
+          (c) => (children.get(c.id)?.length ?? 0) <= 4 && s.add(c.id),
+        );
     });
     return s;
   }, [roots, children]);
@@ -116,7 +122,14 @@ export function OrgTree({
     const allLeaves = kids.length > 0 && kids.every((k) => !children.has(k.id));
     return (
       <>
-        <NodeCard employee={e} reports={kids.length} total={total.get(e.id) ?? 0} open={open} onToggle={kids.length ? () => toggle(e.id) : undefined} highlighted={highlightId === e.id} />
+        <NodeCard
+          employee={e}
+          reports={kids.length}
+          total={total.get(e.id) ?? 0}
+          open={open}
+          onToggle={kids.length ? () => toggle(e.id) : undefined}
+          highlighted={highlightId === e.id}
+        />
         {open && kids.length ? (
           <>
             <div className="mx-auto h-5 w-px bg-border" />
@@ -145,7 +158,10 @@ export function OrgTree({
   };
 
   return (
-    <div ref={container} className="h-[calc(100vh-20rem)] min-h-[480px] overflow-auto rounded-b-xl bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] [background-size:18px_18px]">
+    <div
+      ref={container}
+      className="h-[calc(100vh-20rem)] min-h-[480px] overflow-auto rounded-b-xl bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] [background-size:18px_18px]"
+    >
       <div className="inline-block min-w-full p-8" style={{ zoom }}>
         <ul className="flex justify-center gap-6">
           {roots.map((r) => (
@@ -185,7 +201,11 @@ function NodeCard({
       <div className="flex justify-center">
         <PersonAvatar name={e.fullName} hue={e.avatarHue} size={40} />
       </div>
-      <Link to="/employees/$employeeId" params={{ employeeId: e.id }} className="mt-1.5 block truncate text-sm font-semibold hover:text-primary">
+      <Link
+        to="/employees/$employeeId"
+        params={{ employeeId: e.id }}
+        className="mt-1.5 block truncate text-sm font-semibold hover:text-primary"
+      >
         {e.fullName}
       </Link>
       <p className="truncate text-xs text-muted-foreground">{positionName(e.positionId)}</p>
@@ -218,12 +238,17 @@ function CompactCard({ employee: e, highlighted }: { employee: Employee; highlig
       data-node={e.id}
       to="/employees/$employeeId"
       params={{ employeeId: e.id }}
-      className={cn("flex w-[16rem] items-center gap-2 rounded-lg border bg-card px-2.5 py-1.5 hover:border-primary/40", highlighted && "border-primary ring-2 ring-primary/30")}
+      className={cn(
+        "flex w-[16rem] items-center gap-2 rounded-lg border bg-card px-2.5 py-1.5 hover:border-primary/40",
+        highlighted && "border-primary ring-2 ring-primary/30",
+      )}
     >
       <PersonAvatar name={e.fullName} hue={e.avatarHue} size={26} />
       <span className="min-w-0 leading-tight">
         <span className="block truncate text-xs font-semibold">{e.fullName}</span>
-        <span className="block truncate text-[11px] text-muted-foreground">{positionName(e.positionId)}</span>
+        <span className="block truncate text-[11px] text-muted-foreground">
+          {positionName(e.positionId)}
+        </span>
       </span>
     </Link>
   );

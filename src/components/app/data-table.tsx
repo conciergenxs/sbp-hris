@@ -1,10 +1,32 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Download, Search, X } from "lucide-react";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Search,
+  X,
+} from "lucide-react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { EmptyState, LoadingBlock } from "@/components/app/page";
 import { cn } from "@/lib/utils";
 import { num } from "@/lib/format";
@@ -76,7 +98,9 @@ export function DataTable<T>({
 }) {
   const [q, setQ] = useState("");
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
-  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(initialSort ?? null);
+  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(
+    initialSort ?? null,
+  );
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
@@ -98,7 +122,10 @@ export function DataTable<T>({
           if (av === bv) return 0;
           if (av === null || av === undefined) return 1;
           if (bv === null || bv === undefined) return -1;
-          const cmp = typeof av === "number" && typeof bv === "number" ? av - bv : String(av).localeCompare(String(bv));
+          const cmp =
+            typeof av === "number" && typeof bv === "number"
+              ? av - bv
+              : String(av).localeCompare(String(bv));
           return sort.dir === "asc" ? cmp : -cmp;
         });
       }
@@ -116,7 +143,9 @@ export function DataTable<T>({
   const activeFilters = Object.values(filterValues).filter((v) => v && v !== "__all").length;
 
   const toggleSort = (key: string) =>
-    setSort((s) => (s?.key !== key ? { key, dir: "asc" } : s.dir === "asc" ? { key, dir: "desc" } : null));
+    setSort((s) =>
+      s?.key !== key ? { key, dir: "asc" } : s.dir === "asc" ? { key, dir: "desc" } : null,
+    );
 
   const exportCsv = () => {
     const cols = columns.filter((c) => c.csv || c.sort);
@@ -125,7 +154,9 @@ export function DataTable<T>({
       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const header = cols.map((c) => esc(typeof c.header === "string" ? c.header : c.key)).join(",");
-    const body = filtered.map((r) => cols.map((c) => esc((c.csv ?? c.sort)!(r))).join(",")).join("\n");
+    const body = filtered
+      .map((r) => cols.map((c) => esc((c.csv ?? c.sort)!(r))).join(","))
+      .join("\n");
     const blob = new Blob([header + "\n" + body], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -143,7 +174,12 @@ export function DataTable<T>({
           {searchText ? (
             <div className="relative w-full sm:w-64">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={searchPlaceholder} className="h-9 pl-8" />
+              <Input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={searchPlaceholder}
+                className="h-9 pl-8"
+              />
             </div>
           ) : null}
           {filters?.map((f) => (
@@ -152,7 +188,14 @@ export function DataTable<T>({
               value={filterValues[f.key] ?? "__all"}
               onValueChange={(v) => setFilterValues((s) => ({ ...s, [f.key]: v }))}
             >
-              <SelectTrigger className={cn("h-9 w-auto min-w-[9rem] gap-2", filterValues[f.key] && filterValues[f.key] !== "__all" && "border-primary/40 bg-magenta-soft/40")}>
+              <SelectTrigger
+                className={cn(
+                  "h-9 w-auto min-w-[9rem] gap-2",
+                  filterValues[f.key] &&
+                    filterValues[f.key] !== "__all" &&
+                    "border-primary/40 bg-magenta-soft/40",
+                )}
+              >
                 <SelectValue placeholder={f.label} />
               </SelectTrigger>
               <SelectContent>
@@ -166,7 +209,12 @@ export function DataTable<T>({
             </Select>
           ))}
           {activeFilters ? (
-            <Button variant="ghost" size="sm" onClick={() => setFilterValues({})} className="text-muted-foreground">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setFilterValues({})}
+              className="text-muted-foreground"
+            >
               <X /> Clear filters
             </Button>
           ) : null}
@@ -185,7 +233,12 @@ export function DataTable<T>({
         <div className="flex flex-wrap items-center gap-3 border-b bg-magenta-soft/50 px-4 py-2 text-sm">
           <span className="font-medium text-primary">{num(selectedRows.length)} selected</span>
           {bulkActions(selectedRows, () => setSelected(new Set()))}
-          <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setSelected(new Set())}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto"
+            onClick={() => setSelected(new Set())}
+          >
             Clear selection
           </Button>
         </div>
@@ -197,7 +250,9 @@ export function DataTable<T>({
         <EmptyState
           icon={Search}
           title={q || activeFilters ? "No results match your search" : emptyTitle}
-          description={q || activeFilters ? "Try a different keyword or clear the filters." : emptyDescription}
+          description={
+            q || activeFilters ? "Try a different keyword or clear the filters." : emptyDescription
+          }
         />
       ) : (
         <Table>
@@ -232,11 +287,18 @@ export function DataTable<T>({
                     <button
                       type="button"
                       onClick={() => toggleSort(c.key)}
-                      className={cn("inline-flex cursor-pointer items-center gap-1 hover:text-foreground", c.align === "right" && "flex-row-reverse")}
+                      className={cn(
+                        "inline-flex cursor-pointer items-center gap-1 hover:text-foreground",
+                        c.align === "right" && "flex-row-reverse",
+                      )}
                     >
                       {c.header}
                       {sort?.key === c.key ? (
-                        sort.dir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
+                        sort.dir === "asc" ? (
+                          <ArrowUp className="h-3 w-3" />
+                        ) : (
+                          <ArrowDown className="h-3 w-3" />
+                        )
                       ) : (
                         <ArrowUpDown className="h-3 w-3 opacity-40" />
                       )}
@@ -298,16 +360,31 @@ export function DataTable<T>({
       {filtered.length > pageSize ? (
         <div className="flex items-center justify-between gap-3 border-t px-4 py-2.5 text-xs text-muted-foreground">
           <span className="tabular">
-            {num(page * pageSize + 1)}–{num(Math.min(filtered.length, (page + 1) * pageSize))} of {num(filtered.length)}
+            {num(page * pageSize + 1)}–{num(Math.min(filtered.length, (page + 1) * pageSize))} of{" "}
+            {num(filtered.length)}
           </span>
           <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon" className="h-7 w-7" disabled={page === 0} onClick={() => setPage((p) => p - 1)} aria-label="Previous page">
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-7 w-7"
+              disabled={page === 0}
+              onClick={() => setPage((p) => p - 1)}
+              aria-label="Previous page"
+            >
               <ChevronLeft />
             </Button>
             <span className="px-2 tabular">
               Page {page + 1} of {pageCount}
             </span>
-            <Button variant="outline" size="icon" className="h-7 w-7" disabled={page >= pageCount - 1} onClick={() => setPage((p) => p + 1)} aria-label="Next page">
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-7 w-7"
+              disabled={page >= pageCount - 1}
+              onClick={() => setPage((p) => p + 1)}
+              aria-label="Next page"
+            >
               <ChevronRight />
             </Button>
           </div>

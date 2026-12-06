@@ -1,13 +1,32 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Field, SelectField, EmployeePicker, MoneyInput, errorMessage } from "@/components/employees/fields";
+import {
+  Field,
+  SelectField,
+  EmployeePicker,
+  MoneyInput,
+  errorMessage,
+} from "@/components/employees/fields";
 import { employeeById, SCHEDULES, type ScheduleId } from "@/mocks/data/employees";
-import { branches, entityById, EMPLOYMENT_STATUSES, jobPositions, type EmploymentStatus } from "@/mocks/data/company";
+import {
+  branches,
+  entityById,
+  EMPLOYMENT_STATUSES,
+  jobPositions,
+  type EmploymentStatus,
+} from "@/mocks/data/company";
 import {
   assignManager,
   assignSchedule,
@@ -80,7 +99,15 @@ export function ReprimandDialog({
     setErrors(errs);
     if (Object.keys(errs).length || !employeeId) return;
     try {
-      await run({ employeeId, type, reason, notes, effectiveDate, endDate, issuedById: session.employee.id });
+      await run({
+        employeeId,
+        type,
+        reason,
+        notes,
+        effectiveDate,
+        endDate,
+        issuedById: session.employee.id,
+      });
       toast.success(type === "Verbal warning" ? "Verbal warning recorded" : `${type} issued`);
       onOpenChange(false);
     } catch (e) {
@@ -95,26 +122,64 @@ export function ReprimandDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Issue reprimand</DialogTitle>
-          <DialogDescription>Record a verbal warning or a warning letter (SP). The letter is generated as a PDF.</DialogDescription>
+          <DialogDescription>
+            Record a verbal warning or a warning letter (SP). The letter is generated as a PDF.
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Employee" required error={errors.employee} className="sm:col-span-2" hint={suggested && suggested !== "Verbal warning" ? `Has an active reprimand. Next level: ${suggested}.` : undefined}>
-            <EmployeePicker value={employeeId} onChange={setEmployeeId} disabled={!!presetId} invalid={!!errors.employee} />
+          <Field
+            label="Employee"
+            required
+            error={errors.employee}
+            className="sm:col-span-2"
+            hint={
+              suggested && suggested !== "Verbal warning"
+                ? `Has an active reprimand. Next level: ${suggested}.`
+                : undefined
+            }
+          >
+            <EmployeePicker
+              value={employeeId}
+              onChange={setEmployeeId}
+              disabled={!!presetId}
+              invalid={!!errors.employee}
+            />
           </Field>
           <Field label="Type" required className="sm:col-span-2">
-            <SelectField value={type} onChange={(v) => setType(v as ReprimandType)} options={REPRIMAND_TYPES.map((t) => ({ value: t.type, label: `${t.type}: ${t.description.toLowerCase()} (${t.months} months)` }))} />
+            <SelectField
+              value={type}
+              onChange={(v) => setType(v as ReprimandType)}
+              options={REPRIMAND_TYPES.map((t) => ({
+                value: t.type,
+                label: `${t.type}: ${t.description.toLowerCase()} (${t.months} months)`,
+              }))}
+            />
           </Field>
           <Field label="Effective date" required>
-            <Input type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
+            <Input
+              type="date"
+              value={effectiveDate}
+              onChange={(e) => setEffectiveDate(e.target.value)}
+            />
           </Field>
           <Field label="Valid until" required error={errors.end}>
             <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
           </Field>
           <Field label="Violation" required error={errors.reason} className="sm:col-span-2">
-            <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="For example: absent without notice for 2 consecutive days" />
+            <Textarea
+              rows={2}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="For example: absent without notice for 2 consecutive days"
+            />
           </Field>
           <Field label="Notes" className="sm:col-span-2">
-            <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Coaching agreed, follow-up date" />
+            <Textarea
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Coaching agreed, follow-up date"
+            />
           </Field>
         </div>
         <DialogFooter>
@@ -178,15 +243,35 @@ export function ContractActionDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{action === "renew" ? (e.status === "Probation" ? "Continue on contract" : "Renew contract") : "Make permanent"}</DialogTitle>
+          <DialogTitle>
+            {action === "renew"
+              ? e.status === "Probation"
+                ? "Continue on contract"
+                : "Renew contract"
+              : "Make permanent"}
+          </DialogTitle>
           <DialogDescription>
             {e.fullName}, {e.status.toLowerCase()} ending {fmtDate(end)}.{" "}
-            {action === "renew" ? "A new PKWT term starts the day after the current end date." : "The employee moves to PKWTT and the end date is removed."}
+            {action === "renew"
+              ? "A new PKWT term starts the day after the current end date."
+              : "The employee moves to PKWTT and the end date is removed."}
           </DialogDescription>
         </DialogHeader>
         {action === "renew" ? (
-          <Field label="New term" hint={`New end date: ${fmtDate(plusMonths(end, Number(months)))}`}>
-            <Segmented value={months} onChange={setMonths} options={[{ value: "3", label: "3 months" }, { value: "6", label: "6 months" }, { value: "12", label: "12 months" }, { value: "24", label: "24 months" }]} />
+          <Field
+            label="New term"
+            hint={`New end date: ${fmtDate(plusMonths(end, Number(months)))}`}
+          >
+            <Segmented
+              value={months}
+              onChange={setMonths}
+              options={[
+                { value: "3", label: "3 months" },
+                { value: "6", label: "6 months" },
+                { value: "12", label: "12 months" },
+                { value: "24", label: "24 months" },
+              ]}
+            />
           </Field>
         ) : (
           <Field label="Effective date">
@@ -209,7 +294,15 @@ export function ContractActionDialog({
 
 // ── Rehire ────────────────────────────────────────────────────────────────
 
-export function RehireDialog({ open, onOpenChange, employeeId }: { open: boolean; onOpenChange: (v: boolean) => void; employeeId: string | null }) {
+export function RehireDialog({
+  open,
+  onOpenChange,
+  employeeId,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  employeeId: string | null;
+}) {
   const session = useSession();
   const e = employeeById(employeeId);
   const [joinDate, setJoinDate] = useState(day(7));
@@ -233,7 +326,14 @@ export function RehireDialog({ open, onOpenChange, employeeId }: { open: boolean
   const allowed = session.allowedEntities.map((x) => x.id);
   const submit = async () => {
     try {
-      await run(e.id, { joinDate, status, branchId, positionId, basicSalary: salary === "" ? 0 : salary, endDate: status === "Permanent" ? null : endDate });
+      await run(e.id, {
+        joinDate,
+        status,
+        branchId,
+        positionId,
+        basicSalary: salary === "" ? 0 : salary,
+        endDate: status === "Permanent" ? null : endDate,
+      });
       toast.success(`${e.fullName} rehired`);
       onOpenChange(false);
     } catch (err) {
@@ -245,20 +345,39 @@ export function RehireDialog({ open, onOpenChange, employeeId }: { open: boolean
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Rehire {e.fullName}</DialogTitle>
-          <DialogDescription>Left on {fmtDate(e.resignDate)}. Their profile, documents and history are kept.</DialogDescription>
+          <DialogDescription>
+            Left on {fmtDate(e.resignDate)}. Their profile, documents and history are kept.
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Rehire date" required>
             <Input type="date" value={joinDate} onChange={(ev) => setJoinDate(ev.target.value)} />
           </Field>
           <Field label="Employment status" required>
-            <SelectField value={status} onChange={(v) => setStatus(v as EmploymentStatus)} options={EMPLOYMENT_STATUSES.map((s) => ({ value: s, label: s }))} />
+            <SelectField
+              value={status}
+              onChange={(v) => setStatus(v as EmploymentStatus)}
+              options={EMPLOYMENT_STATUSES.map((s) => ({ value: s, label: s }))}
+            />
           </Field>
           <Field label="Site" required>
-            <SelectField value={branchId} onChange={setBranchId} options={branches.filter((b) => allowed.includes(b.entityId)).map((b) => ({ value: b.id, label: `${b.name} (${entityById(b.entityId)?.code})` }))} />
+            <SelectField
+              value={branchId}
+              onChange={setBranchId}
+              options={branches
+                .filter((b) => allowed.includes(b.entityId))
+                .map((b) => ({
+                  value: b.id,
+                  label: `${b.name} (${entityById(b.entityId)?.code})`,
+                }))}
+            />
           </Field>
           <Field label="Job position" required>
-            <SelectField value={positionId} onChange={setPositionId} options={jobPositions.map((p) => ({ value: p.id, label: p.name }))} />
+            <SelectField
+              value={positionId}
+              onChange={setPositionId}
+              options={jobPositions.map((p) => ({ value: p.id, label: p.name }))}
+            />
           </Field>
           <Field label="Basic salary" required>
             <MoneyInput value={salary} onChange={setSalary} />
@@ -285,7 +404,17 @@ export function RehireDialog({ open, onOpenChange, employeeId }: { open: boolean
 
 // ── Bulk: assign schedule / manager ───────────────────────────────────────
 
-export function AssignScheduleDialog({ open, onOpenChange, employeeIds, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; employeeIds: string[]; onDone?: () => void }) {
+export function AssignScheduleDialog({
+  open,
+  onOpenChange,
+  employeeIds,
+  onDone,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  employeeIds: string[];
+  onDone?: () => void;
+}) {
   const [scheduleId, setScheduleId] = useState<string>("");
   const { run, pending } = useMutation(assignSchedule);
   useEffect(() => {
@@ -308,11 +437,17 @@ export function AssignScheduleDialog({ open, onOpenChange, employeeIds, onDone }
         <DialogHeader>
           <DialogTitle>Assign schedule</DialogTitle>
           <DialogDescription>
-            Applies to {employeeIds.length} selected employee{employeeIds.length === 1 ? "" : "s"} from the next working day.
+            Applies to {employeeIds.length} selected employee{employeeIds.length === 1 ? "" : "s"}{" "}
+            from the next working day.
           </DialogDescription>
         </DialogHeader>
         <Field label="Work schedule" required>
-          <SelectField value={scheduleId} onChange={setScheduleId} options={SCHEDULES.map((s) => ({ value: s.id, label: s.name }))} placeholder="Select schedule" />
+          <SelectField
+            value={scheduleId}
+            onChange={setScheduleId}
+            options={SCHEDULES.map((s) => ({ value: s.id, label: s.name }))}
+            placeholder="Select schedule"
+          />
         </Field>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -328,7 +463,17 @@ export function AssignScheduleDialog({ open, onOpenChange, employeeIds, onDone }
   );
 }
 
-export function AssignManagerDialog({ open, onOpenChange, employeeIds, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; employeeIds: string[]; onDone?: () => void }) {
+export function AssignManagerDialog({
+  open,
+  onOpenChange,
+  employeeIds,
+  onDone,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  employeeIds: string[];
+  onDone?: () => void;
+}) {
   const [managerId, setManagerId] = useState<string | null>(null);
   const { run, pending } = useMutation(assignManager);
   useEffect(() => {
@@ -350,10 +495,17 @@ export function AssignManagerDialog({ open, onOpenChange, employeeIds, onDone }:
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Set manager</DialogTitle>
-          <DialogDescription>Updates the reporting line and approval line for {employeeIds.length} employee{employeeIds.length === 1 ? "" : "s"}.</DialogDescription>
+          <DialogDescription>
+            Updates the reporting line and approval line for {employeeIds.length} employee
+            {employeeIds.length === 1 ? "" : "s"}.
+          </DialogDescription>
         </DialogHeader>
         <Field label="Manager" required>
-          <EmployeePicker value={managerId} onChange={setManagerId} filter={(e) => !employeeIds.includes(e.id)} />
+          <EmployeePicker
+            value={managerId}
+            onChange={setManagerId}
+            filter={(e) => !employeeIds.includes(e.id)}
+          />
         </Field>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

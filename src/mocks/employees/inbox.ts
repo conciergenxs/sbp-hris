@@ -11,7 +11,13 @@ import {
   resignations,
   transfers,
 } from "@/mocks/employees/store";
-import { branchName, departmentName, entityShort, placementDiff, positionName } from "@/mocks/employees/labels";
+import {
+  branchName,
+  departmentName,
+  entityShort,
+  placementDiff,
+  positionName,
+} from "@/mocks/employees/labels";
 import { reasonByKey } from "@/lib/api/employees-severance";
 import { day } from "@/mocks/dates";
 import { fail } from "@/mocks/runtime";
@@ -85,7 +91,10 @@ registerInboxSource({
           status: r.status,
           details: [
             { label: "Request number", value: r.number },
-            { label: "Position", value: e ? `${positionName(e.positionId)}, ${branchName(e.branchId)}` : "-" },
+            {
+              label: "Position",
+              value: e ? `${positionName(e.positionId)}, ${branchName(e.branchId)}` : "-",
+            },
             { label: "Last working day", value: fmtDate(r.lastDay) },
             { label: "Reason", value: reasonByKey(r.reasonKey).label },
             { label: "Employee note", value: r.note || "-" },
@@ -106,7 +115,12 @@ registerInboxSource({
       if (e) {
         e.resignDate = r.lastDay;
         e.resignReason = r.note || reasonByKey(r.reasonKey).label;
-        r.offboarding = { status: "Ready to offboard", startedAt: null, completedAt: null, tasks: offboardingTasks(e, r.lastDay, r.id) };
+        r.offboarding = {
+          status: "Ready to offboard",
+          startedAt: null,
+          completedAt: null,
+          tasks: offboardingTasks(e, r.lastDay, r.id),
+        };
       }
     }
   },
@@ -138,11 +152,16 @@ registerInboxSource({
         { label: "Request type", value: r.type },
         { label: "Job position", value: positionName(r.positionId) },
         { label: "Department", value: departmentName(r.departmentId) },
-        { label: "Company and site", value: `${entityShort(r.entityId)}, ${branchName(r.branchId)}` },
+        {
+          label: "Company and site",
+          value: `${entityShort(r.entityId)}, ${branchName(r.branchId)}`,
+        },
         { label: "Employment status", value: r.employmentStatus },
         { label: "Requested headcount", value: String(r.headcount) },
         { label: "Start month", value: fmtMonth(r.startMonth) },
-        ...(r.replacedEmployeeId ? [{ label: "Replacing", value: employeeById(r.replacedEmployeeId)?.fullName ?? "-" }] : []),
+        ...(r.replacedEmployeeId
+          ? [{ label: "Replacing", value: employeeById(r.replacedEmployeeId)?.fullName ?? "-" }]
+          : []),
         { label: "Justification", value: r.justification },
       ],
       steps: r.steps,
@@ -198,4 +217,3 @@ registerInboxSource({
     r.status = applyStep(r.steps, approverId, "rejected", note);
   },
 });
-

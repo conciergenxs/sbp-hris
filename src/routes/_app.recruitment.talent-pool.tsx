@@ -1,14 +1,43 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Archive, Check, Loader2, Plus, Sparkles, Trash2, UserPlus, Users, Zap } from "lucide-react";
+import {
+  Archive,
+  Check,
+  Loader2,
+  Plus,
+  Sparkles,
+  Trash2,
+  UserPlus,
+  Users,
+  Zap,
+} from "lucide-react";
 import { DetailList, EmptyState, Metric, PageHeader, Panel } from "@/components/app/page";
 import { DataTable, type Column, type Filter } from "@/components/app/data-table";
 import { PersonAvatar } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,8 +52,29 @@ import { useApi, useMutation } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { fmtDate, idr, num } from "@/lib/format";
-import { addTalentToJob, findMatches, listJobs, listTalentPool, removeFromTalentPool, FAMILIES, STAGE_LABEL, type JobRow, type TalentProfile } from "@/lib/api/recruitment";
-import { AiLabel, AiThinking, ErrorText, ScoreBadge, companyCode, stageLower, scopeKey, siteLabel, useRecruitScope, useRecruitmentLive } from "@/components/recruitment/shared";
+import {
+  addTalentToJob,
+  findMatches,
+  listJobs,
+  listTalentPool,
+  removeFromTalentPool,
+  FAMILIES,
+  STAGE_LABEL,
+  type JobRow,
+  type TalentProfile,
+} from "@/lib/api/recruitment";
+import {
+  AiLabel,
+  AiThinking,
+  ErrorText,
+  ScoreBadge,
+  companyCode,
+  stageLower,
+  scopeKey,
+  siteLabel,
+  useRecruitScope,
+  useRecruitmentLive,
+} from "@/components/recruitment/shared";
 
 export const Route = createFileRoute("/_app/recruitment/talent-pool")({
   component: Page,
@@ -72,8 +122,27 @@ function Page() {
         </div>
       ),
     },
-    { key: "family", header: "Role family", sort: (r) => FAMILIES[r.family].label, csv: (r) => FAMILIES[r.family].label, cell: (r) => <span className="text-sm">{FAMILIES[r.family].label}</span> },
-    { key: "exp", header: "Experience", align: "right", hideOnMobile: true, sort: (r) => r.yearsExperience, cell: (r) => <span className="text-sm tabular">{r.yearsExperience ? `${r.yearsExperience} yr${r.yearsExperience === 1 ? "" : "s"}` : "Fresh grad"}</span> },
+    {
+      key: "family",
+      header: "Role family",
+      sort: (r) => FAMILIES[r.family].label,
+      csv: (r) => FAMILIES[r.family].label,
+      cell: (r) => <span className="text-sm">{FAMILIES[r.family].label}</span>,
+    },
+    {
+      key: "exp",
+      header: "Experience",
+      align: "right",
+      hideOnMobile: true,
+      sort: (r) => r.yearsExperience,
+      cell: (r) => (
+        <span className="text-sm tabular">
+          {r.yearsExperience
+            ? `${r.yearsExperience} yr${r.yearsExperience === 1 ? "" : "s"}`
+            : "Fresh grad"}
+        </span>
+      ),
+    },
     {
       key: "tags",
       header: "Tags",
@@ -101,7 +170,17 @@ function Page() {
         </div>
       ),
     },
-    { key: "pooled", header: "Added", align: "right", sort: (r) => r.pooledAt, cell: (r) => <span className="whitespace-nowrap text-sm text-muted-foreground">{fmtDate(r.pooledAt)}</span> },
+    {
+      key: "pooled",
+      header: "Added",
+      align: "right",
+      sort: (r) => r.pooledAt,
+      cell: (r) => (
+        <span className="whitespace-nowrap text-sm text-muted-foreground">
+          {fmtDate(r.pooledAt)}
+        </span>
+      ),
+    },
     {
       key: "act",
       header: "",
@@ -125,7 +204,12 @@ function Page() {
   ];
 
   const filters: Filter<TalentProfile>[] = [
-    { key: "family", label: "Role families", options: Object.values(FAMILIES).map((f) => ({ value: f.family, label: f.label })), match: (r, v) => r.family === v },
+    {
+      key: "family",
+      label: "Role families",
+      options: Object.values(FAMILIES).map((f) => ({ value: f.family, label: f.label })),
+      match: (r, v) => r.family === v,
+    },
     {
       key: "exp",
       label: "Experience levels",
@@ -134,7 +218,12 @@ function Page() {
         { value: "1", label: "1 to 3 years" },
         { value: "4", label: "4 years or more" },
       ],
-      match: (r, v) => (v === "0" ? r.yearsExperience === 0 : v === "1" ? r.yearsExperience >= 1 && r.yearsExperience <= 3 : r.yearsExperience >= 4),
+      match: (r, v) =>
+        v === "0"
+          ? r.yearsExperience === 0
+          : v === "1"
+            ? r.yearsExperience >= 1 && r.yearsExperience <= 3
+            : r.yearsExperience >= 4,
     },
   ];
 
@@ -154,9 +243,24 @@ function Page() {
       />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Metric label="In talent pool" value={num(all.length)} icon={Archive} />
-        <Metric label="Added in the last 30 days" value={num(all.filter((t) => t.pooledAt >= monthAgo).length)} icon={UserPlus} />
-        <Metric label="Available immediately" value={num(all.filter((t) => t.tags.includes("Available immediately")).length)} icon={Zap} tone="brand" />
-        <Metric label="Moved into a job" value={num(all.filter((t) => t.addedToJobIds.length).length)} icon={Users} tone="success" foot="Saves a JobStreet ad credit each time" />
+        <Metric
+          label="Added in the last 30 days"
+          value={num(all.filter((t) => t.pooledAt >= monthAgo).length)}
+          icon={UserPlus}
+        />
+        <Metric
+          label="Available immediately"
+          value={num(all.filter((t) => t.tags.includes("Available immediately")).length)}
+          icon={Zap}
+          tone="brand"
+        />
+        <Metric
+          label="Moved into a job"
+          value={num(all.filter((t) => t.addedToJobIds.length).length)}
+          icon={Users}
+          tone="success"
+          foot="Saves a JobStreet ad credit each time"
+        />
       </div>
       {tagCounts.length ? (
         <div className="mb-3 flex flex-wrap items-center gap-1.5">
@@ -170,7 +274,9 @@ function Page() {
                 onClick={() => setTags((x) => (on ? x.filter((y) => y !== g) : [...x, g]))}
                 className={cn(
                   "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors",
-                  on ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-primary/40",
+                  on
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "bg-card hover:border-primary/40",
                 )}
               >
                 {on ? <Check className="h-3 w-3" /> : null}
@@ -192,24 +298,48 @@ function Page() {
           columns={columns}
           rowKey={(r) => r.id}
           searchPlaceholder="Search name, skill, role or area"
-          searchText={(r) => `${r.name} ${r.email} ${r.skills.join(" ")} ${r.lastRole} ${r.lastCompany} ${r.area} ${r.previousJobTitle}`}
+          searchText={(r) =>
+            `${r.name} ${r.email} ${r.skills.join(" ")} ${r.lastRole} ${r.lastCompany} ${r.area} ${r.previousJobTitle}`
+          }
           filters={filters}
           onRowClick={(r) => setOpenId(r.id)}
           exportName="talent-pool"
           initialSort={{ key: "pooled", dir: "desc" }}
           emptyTitle={all.length ? "No one matches these filters" : "The talent pool is empty"}
-          emptyDescription={all.length ? "Remove a tag or change the search." : "Add strong runner-up candidates from a job's pipeline to keep them for later."}
+          emptyDescription={
+            all.length
+              ? "Remove a tag or change the search."
+              : "Add strong runner-up candidates from a job's pipeline to keep them for later."
+          }
         />
       </div>
 
-      <TalentSheet talent={current} jobs={jobs ?? []} onClose={() => setOpenId(null)} onAdd={(t) => setAdding(t)} canManage={canManage} />
+      <TalentSheet
+        talent={current}
+        jobs={jobs ?? []}
+        onClose={() => setOpenId(null)}
+        onAdd={(t) => setAdding(t)}
+        canManage={canManage}
+      />
       <AddToJobDialog talent={adding} jobs={openJobs} onOpenChange={(v) => !v && setAdding(null)} />
       <FindMatchesDialog open={matchOpen} onOpenChange={setMatchOpen} jobs={openJobs} pool={all} />
     </div>
   );
 }
 
-function TalentSheet({ talent: t, jobs, onClose, onAdd, canManage }: { talent: TalentProfile | null; jobs: JobRow[]; onClose: () => void; onAdd: (t: TalentProfile) => void; canManage: boolean }) {
+function TalentSheet({
+  talent: t,
+  jobs,
+  onClose,
+  onAdd,
+  canManage,
+}: {
+  talent: TalentProfile | null;
+  jobs: JobRow[];
+  onClose: () => void;
+  onAdd: (t: TalentProfile) => void;
+  canManage: boolean;
+}) {
   const [confirm, setConfirm] = useState(false);
   const remove = useMutation(removeFromTalentPool);
   return (
@@ -233,7 +363,12 @@ function TalentSheet({ talent: t, jobs, onClose, onAdd, canManage }: { talent: T
                   <Button size="sm" onClick={() => onAdd(t)}>
                     <Plus /> Add to job
                   </Button>
-                  <Button size="sm" variant="outline" className="text-danger hover:text-danger" onClick={() => setConfirm(true)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-danger hover:text-danger"
+                    onClick={() => setConfirm(true)}
+                  >
                     <Trash2 /> Remove from pool
                   </Button>
                 </div>
@@ -252,8 +387,14 @@ function TalentSheet({ talent: t, jobs, onClose, onAdd, canManage }: { talent: T
                   { label: "Email", value: t.email },
                   { label: "Phone", value: t.phone },
                   { label: "Domicile", value: `${t.area}, ${t.city}` },
-                  { label: "Experience", value: t.yearsExperience ? `${t.yearsExperience} years` : "Fresh graduate" },
-                  { label: "Education", value: `${t.education.level} ${t.education.major}, ${t.education.institution} (${t.education.year})` },
+                  {
+                    label: "Experience",
+                    value: t.yearsExperience ? `${t.yearsExperience} years` : "Fresh graduate",
+                  },
+                  {
+                    label: "Education",
+                    value: `${t.education.level} ${t.education.major}, ${t.education.institution} (${t.education.year})`,
+                  },
                   { label: "Expected salary", value: `${idr(t.expectedSalary)} per month` },
                 ]}
               />
@@ -270,7 +411,8 @@ function TalentSheet({ talent: t, jobs, onClose, onAdd, canManage }: { talent: T
               <Panel title="Why they're in the pool">
                 <p className="text-sm">{t.reason}</p>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Applied for {t.previousJobTitle} ({companyCode(t.entityId)}), reached {stageLower(t.previousStage)}. Added {fmtDate(t.pooledAt)}.
+                  Applied for {t.previousJobTitle} ({companyCode(t.entityId)}), reached{" "}
+                  {stageLower(t.previousStage)}. Added {fmtDate(t.pooledAt)}.
                 </p>
               </Panel>
               {t.addedToJobIds.length ? (
@@ -278,7 +420,13 @@ function TalentSheet({ talent: t, jobs, onClose, onAdd, canManage }: { talent: T
                   <ul className="space-y-1 text-sm">
                     {t.addedToJobIds.map((id) => {
                       const j = jobs.find((x) => x.id === id);
-                      return <li key={id}>{j ? `${j.title}, ${companyCode(j.entityId)} ${siteLabel(j.branchId)}` : id}</li>;
+                      return (
+                        <li key={id}>
+                          {j
+                            ? `${j.title}, ${companyCode(j.entityId)} ${siteLabel(j.branchId)}`
+                            : id}
+                        </li>
+                      );
                     })}
                   </ul>
                 </Panel>
@@ -288,7 +436,10 @@ function TalentSheet({ talent: t, jobs, onClose, onAdd, canManage }: { talent: T
               <AlertDialogContent>
                 <AlertDialogHeader>
                   <AlertDialogTitle>Remove {t.name} from the talent pool?</AlertDialogTitle>
-                  <AlertDialogDescription>Their past applications stay on record. They won't show up in AI matches any more.</AlertDialogDescription>
+                  <AlertDialogDescription>
+                    Their past applications stay on record. They won't show up in AI matches any
+                    more.
+                  </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -312,7 +463,15 @@ function TalentSheet({ talent: t, jobs, onClose, onAdd, canManage }: { talent: T
   );
 }
 
-function AddToJobDialog({ talent, jobs, onOpenChange }: { talent: TalentProfile | null; jobs: JobRow[]; onOpenChange: (v: boolean) => void }) {
+function AddToJobDialog({
+  talent,
+  jobs,
+  onOpenChange,
+}: {
+  talent: TalentProfile | null;
+  jobs: JobRow[];
+  onOpenChange: (v: boolean) => void;
+}) {
   const session = useSession();
   const navigate = useNavigate();
   const add = useMutation(addTalentToJob);
@@ -330,7 +489,15 @@ function AddToJobDialog({ talent, jobs, onOpenChange }: { talent: TalentProfile 
       const j = jobs.find((x) => x.id === pick)!;
       toast.success(`${talent.name} added to ${j.title}`, {
         description: "AI screening started.",
-        action: { label: "Open", onClick: () => navigate({ to: "/recruitment/jobs/$jobId", params: { jobId: j.id }, search: { candidate: c.id } }) },
+        action: {
+          label: "Open",
+          onClick: () =>
+            navigate({
+              to: "/recruitment/jobs/$jobId",
+              params: { jobId: j.id },
+              search: { candidate: c.id },
+            }),
+        },
       });
       setJobId("");
       onOpenChange(false);
@@ -353,7 +520,10 @@ function AddToJobDialog({ talent, jobs, onOpenChange }: { talent: TalentProfile 
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Add {talent?.name} to a job</DialogTitle>
-          <DialogDescription>They join the pipeline at Applied and the AI scores them against the job's requirements. No ad credit is used.</DialogDescription>
+          <DialogDescription>
+            They join the pipeline at Applied and the AI scores them against the job's requirements.
+            No ad credit is used.
+          </DialogDescription>
         </DialogHeader>
         {jobs.length ? (
           <Select value={pick} onValueChange={setJobId}>
@@ -392,7 +562,17 @@ function AddToJobDialog({ talent, jobs, onOpenChange }: { talent: TalentProfile 
 
 type Match = Awaited<ReturnType<typeof findMatches>>[number];
 
-function FindMatchesDialog({ open, onOpenChange, jobs, pool }: { open: boolean; onOpenChange: (v: boolean) => void; jobs: JobRow[]; pool: TalentProfile[] }) {
+function FindMatchesDialog({
+  open,
+  onOpenChange,
+  jobs,
+  pool,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  jobs: JobRow[];
+  pool: TalentProfile[];
+}) {
   const session = useSession();
   const [jobId, setJobId] = useState("");
   const [matches, setMatches] = useState<Match[] | null>(null);
@@ -430,7 +610,10 @@ function FindMatchesDialog({ open, onOpenChange, jobs, pool }: { open: boolean; 
           <DialogTitle className="flex items-center gap-2">
             Find matches in the talent pool <AiLabel />
           </DialogTitle>
-          <DialogDescription>The AI scores all {pool.length} people in the pool against the job's requirements, salary range and commute.</DialogDescription>
+          <DialogDescription>
+            The AI scores all {pool.length} people in the pool against the job's requirements,
+            salary range and commute.
+          </DialogDescription>
         </DialogHeader>
         <Select value={jobId} onValueChange={run}>
           <SelectTrigger>
@@ -445,7 +628,15 @@ function FindMatchesDialog({ open, onOpenChange, jobs, pool }: { open: boolean; 
           </SelectContent>
         </Select>
         {running ? (
-          <AiThinking steps={["Reading the job requirements", `Scoring ${pool.length} profiles`, "Checking salary and commute", "Ranking the best matches"]} className="py-6" />
+          <AiThinking
+            steps={[
+              "Reading the job requirements",
+              `Scoring ${pool.length} profiles`,
+              "Checking salary and commute",
+              "Ranking the best matches",
+            ]}
+            className="py-6"
+          />
         ) : matches && job ? (
           matches.length ? (
             <ul className="divide-y rounded-lg border">
@@ -468,8 +659,12 @@ function FindMatchesDialog({ open, onOpenChange, jobs, pool }: { open: boolean; 
                       <p className="mt-1 text-sm">{m.summary}</p>
                       {m.strengths[0] || m.gaps[0] ? (
                         <p className="mt-1 text-xs">
-                          {m.strengths[0] ? <span className="text-success">+ {m.strengths[0]}</span> : null}
-                          {m.strengths[0] && m.gaps[0] ? <span className="text-muted-foreground"> · </span> : null}
+                          {m.strengths[0] ? (
+                            <span className="text-success">+ {m.strengths[0]}</span>
+                          ) : null}
+                          {m.strengths[0] && m.gaps[0] ? (
+                            <span className="text-muted-foreground"> · </span>
+                          ) : null}
                           {m.gaps[0] ? <span className="text-warning">− {m.gaps[0]}</span> : null}
                         </p>
                       ) : null}
@@ -491,17 +686,30 @@ function FindMatchesDialog({ open, onOpenChange, jobs, pool }: { open: boolean; 
                         }
                       }}
                     >
-                      {busy === t.id ? <Loader2 className="animate-spin" /> : done ? <Check /> : <Plus />} {done ? "Added" : "Add to job"}
+                      {busy === t.id ? (
+                        <Loader2 className="animate-spin" />
+                      ) : done ? (
+                        <Check />
+                      ) : (
+                        <Plus />
+                      )}{" "}
+                      {done ? "Added" : "Add to job"}
                     </Button>
                   </li>
                 );
               })}
             </ul>
           ) : (
-            <EmptyState title="No matches" description="Nobody in the pool fits this job yet." className="py-6" />
+            <EmptyState
+              title="No matches"
+              description="Nobody in the pool fits this job yet."
+              className="py-6"
+            />
           )
         ) : (
-          <p className="py-4 text-center text-sm text-muted-foreground">Choose a job to rank the talent pool against it.</p>
+          <p className="py-4 text-center text-sm text-muted-foreground">
+            Choose a job to rank the talent pool against it.
+          </p>
         )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

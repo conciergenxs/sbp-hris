@@ -11,7 +11,12 @@ import { fail, must } from "@/mocks/runtime";
 import type { InboxStep } from "@/mocks/inbox";
 import { computePayslip, type Adjustment, type Payslip } from "@/mocks/payroll/engine";
 import { employmentWindow } from "@/mocks/payroll/inputs";
-import { FROZEN, inputsVersion, setRunStatusProvider, type RunStatus } from "@/mocks/payroll/period";
+import {
+  FROZEN,
+  inputsVersion,
+  setRunStatusProvider,
+  type RunStatus,
+} from "@/mocks/payroll/period";
 import { thrTaxedIn } from "@/mocks/payroll/thr";
 import { PAYROLL_SETTINGS } from "@/mocks/payroll/config";
 
@@ -66,10 +71,15 @@ export interface PayrollRun {
   totals: RunTotals | null;
 }
 
-export const APPROVERS = () => [people.payroll().id, people.hcManager().id, people.financeManager().id];
+export const APPROVERS = () => [
+  people.payroll().id,
+  people.hcManager().id,
+  people.financeManager().id,
+];
 
 /** HR Generalist at head office who prepares payroll. */
-export const preparer = () => employees.find((e) => e.positionId === "pos-hr-staff" && e.branchId === "br-asemka")!;
+export const preparer = () =>
+  employees.find((e) => e.positionId === "pos-hr-staff" && e.branchId === "br-asemka")!;
 
 function addMonths(key: string, n: number): string {
   const [y, m] = key.split("-").map(Number);
@@ -80,7 +90,8 @@ function addMonths(key: string, n: number): string {
 /** Payday: the 25th, moved back to the previous working day on weekends and public holidays. */
 export function paydayFor(month: string): string {
   let d = parseYmd(dayOfMonth(month, PAYROLL_SETTINGS.payday));
-  const holiday = (x: Date) => (x.getMonth() === 11 && x.getDate() === 25) || (x.getMonth() === 0 && x.getDate() === 1);
+  const holiday = (x: Date) =>
+    (x.getMonth() === 11 && x.getDate() === 25) || (x.getMonth() === 0 && x.getDate() === 1);
   while (d.getDay() === 0 || d.getDay() === 6 || holiday(d)) d = addDays(d, -1);
   return ymd(d);
 }
@@ -134,7 +145,12 @@ function newRun(entityId: string, month: string, status: RunStatus): PayrollRun 
   };
 }
 
-const BONUS_NOTES = ["Q3 sales target achieved", "Best line output, monthly award", "Project completion bonus", "Referral bonus for a successful hire"];
+const BONUS_NOTES = [
+  "Q3 sales target achieved",
+  "Best line output, monthly award",
+  "Project completion bonus",
+  "Referral bonus for a successful hire",
+];
 
 function seed() {
   const prep = preparer().id;
@@ -154,7 +170,12 @@ function seed() {
         steps: [
           { approverId: a1!, status: "approved", actedAt: d(-5, 9, 40) },
           { approverId: a2!, status: "approved", actedAt: d(-4, 11, 5) },
-          { approverId: a3!, status: "approved", actedAt: d(-3, 16, 30), note: "Funds reserved in the payroll account." },
+          {
+            approverId: a3!,
+            status: "approved",
+            actedAt: d(-3, 16, 30),
+            note: "Funds reserved in the payroll account.",
+          },
         ],
       };
       run.lockedAt = d(-2, 9);
@@ -167,7 +188,12 @@ function seed() {
         { at: run.approval.submittedAt, by: prep, action: "Submitted for approval" },
         { at: d(-5, 9, 40), by: a1!, action: "Approved" },
         { at: d(-4, 11, 5), by: a2!, action: "Approved" },
-        { at: d(-3, 16, 30), by: a3!, action: "Approved", note: "Funds reserved in the payroll account." },
+        {
+          at: d(-3, 16, 30),
+          by: a3!,
+          action: "Approved",
+          note: "Funds reserved in the payroll account.",
+        },
         { at: run.lockedAt, by: prep, action: "Locked" },
         { at: run.publishedAt, by: prep, action: "Payslips published" },
         { at: run.bankFileGeneratedAt, by: prep, action: "Bank transfer file generated" },
@@ -204,7 +230,12 @@ function seed() {
     submittedAt: iso(ymd(addDays(today(), -2)), 10, 5),
     submittedBy: prep,
     steps: [
-      { approverId: a1!, status: "approved", actedAt: iso(ymd(addDays(today(), -1)), 13, 45), note: "Overtime matches the Time module." },
+      {
+        approverId: a1!,
+        status: "approved",
+        actedAt: iso(ymd(addDays(today(), -1)), 13, 45),
+        note: "Overtime matches the Time module.",
+      },
       { approverId: a2!, status: "waiting" },
       { approverId: a3!, status: "waiting" },
     ],
@@ -213,7 +244,12 @@ function seed() {
     { at: sbp.createdAt, by: prep, action: "Run created" },
     { at: sbp.calculatedAt, by: prep, action: "Calculated" },
     { at: sbp.approval.submittedAt, by: prep, action: "Submitted for approval" },
-    { at: sbp.approval.steps[0]!.actedAt!, by: a1!, action: "Approved", note: "Overtime matches the Time module." },
+    {
+      at: sbp.approval.steps[0]!.actedAt!,
+      by: a1!,
+      action: "Approved",
+      note: "Overtime matches the Time module.",
+    },
   ];
 
   const bka = newRun("ent-bka", month, "Calculated");
@@ -223,9 +259,21 @@ function seed() {
     { at: bka.createdAt, by: prep, action: "Run created" },
     { at: bka.calculatedAt, by: prep, action: "Calculated" },
   ];
-  const bkaPool = employees.filter((e) => e.entityId === "ent-bka" && e.active && e.positionId === "pos-line-lead");
+  const bkaPool = employees.filter(
+    (e) => e.entityId === "ent-bka" && e.active && e.positionId === "pos-line-lead",
+  );
   bkaPool.slice(0, 3).forEach((e, i) =>
-    bka.adjustments.push({ id: `adj-${bka.id}-${i}`, employeeId: e.id, kind: "Bonus", label: "Production target bonus", amount: 750_000, taxable: true, note: "Line output above 105% of target", createdAt: bka.createdAt, createdBy: prep }),
+    bka.adjustments.push({
+      id: `adj-${bka.id}-${i}`,
+      employeeId: e.id,
+      kind: "Bonus",
+      label: "Production target bonus",
+      amount: 750_000,
+      taxable: true,
+      note: "Line output above 105% of target",
+      createdAt: bka.createdAt,
+      createdBy: prep,
+    }),
   );
 
   const bdn = newRun("ent-bdn", month, "Approved");
@@ -237,14 +285,24 @@ function seed() {
     steps: [
       { approverId: a1!, status: "approved", actedAt: iso(ymd(addDays(today(), -4)), 14, 0) },
       { approverId: a2!, status: "approved", actedAt: iso(ymd(addDays(today(), -3)), 10, 20) },
-      { approverId: a3!, status: "approved", actedAt: iso(ymd(addDays(today(), -2)), 17, 5), note: "Approved. Transfer on the 24th because of Christmas." },
+      {
+        approverId: a3!,
+        status: "approved",
+        actedAt: iso(ymd(addDays(today(), -2)), 17, 5),
+        note: "Approved. Transfer on the 24th because of Christmas.",
+      },
     ],
   };
   bdn.history = [
     { at: bdn.createdAt, by: prep, action: "Run created" },
     { at: bdn.calculatedAt, by: prep, action: "Calculated" },
     { at: bdn.approval.submittedAt, by: prep, action: "Submitted for approval" },
-    ...bdn.approval.steps.map((s) => ({ at: s.actedAt!, by: s.approverId, action: "Approved", note: s.note })),
+    ...bdn.approval.steps.map((s) => ({
+      at: s.actedAt!,
+      by: s.approverId,
+      action: "Approved",
+      note: s.note,
+    })),
   ];
   void start;
   runs.push(sbp, bka, bdn);
@@ -274,7 +332,12 @@ function baselinePayslip(employeeId: string, month: string): Payslip | null {
   const key = `${employeeId}|${month}`;
   if (baseline.has(key)) return baseline.get(key)!;
   const e = employeeById(employeeId)!;
-  const p = computePayslip(e, { month, adjustments: [], priorPayslips: () => priorPayslips(employeeId, e.entityId, month), thrTaxed: thrTaxedIn(employeeId, e.entityId, month) });
+  const p = computePayslip(e, {
+    month,
+    adjustments: [],
+    priorPayslips: () => priorPayslips(employeeId, e.entityId, month),
+    thrTaxed: thrTaxedIn(employeeId, e.entityId, month),
+  });
   baseline.set(key, p);
   return p;
 }
@@ -284,7 +347,9 @@ export function priorPayslips(employeeId: string, entityId: string, month: strin
   const out: Payslip[] = [];
   for (let m = `${month.slice(0, 4)}-01`; m < month; m = addMonths(m, 1)) {
     const run = runFor(entityId, m);
-    const p = run ? ensureSnapshot(run).find((x) => x.employeeId === employeeId) : baselinePayslip(employeeId, m);
+    const p = run
+      ? ensureSnapshot(run).find((x) => x.employeeId === employeeId)
+      : baselinePayslip(employeeId, m);
     if (p) out.push(p);
   }
   return out;
@@ -311,7 +376,24 @@ function calculate(run: PayrollRun): Payslip[] {
 }
 
 export function summarize(payslips: Payslip[]): RunTotals {
-  const t: RunTotals = { headcount: payslips.length, joiners: 0, leavers: 0, earnings: 0, deductions: 0, net: 0, benefits: 0, employerCost: 0, pph21: 0, bpjsEmployee: 0, bpjsCompany: 0, overtime: 0, reimbursement: 0, basic: 0, allowances: 0, loans: 0 };
+  const t: RunTotals = {
+    headcount: payslips.length,
+    joiners: 0,
+    leavers: 0,
+    earnings: 0,
+    deductions: 0,
+    net: 0,
+    benefits: 0,
+    employerCost: 0,
+    pph21: 0,
+    bpjsEmployee: 0,
+    bpjsCompany: 0,
+    overtime: 0,
+    reimbursement: 0,
+    basic: 0,
+    allowances: 0,
+    loans: 0,
+  };
   for (const p of payslips) {
     if (p.joiner) t.joiners++;
     if (p.leaver) t.leavers++;
@@ -329,7 +411,16 @@ export function summarize(payslips: Payslip[]): RunTotals {
     t.basic += basic;
     t.loans += p.deductions.filter((x) => x.code === "LOAN").reduce((s, x) => s + x.amount, 0);
   }
-  t.allowances = t.earnings - t.basic - t.overtime - t.reimbursement - payslips.reduce((s, p) => s + p.earnings.filter((x) => x.code === "PPH21_REFUND").reduce((a, x) => a + x.amount, 0), 0);
+  t.allowances =
+    t.earnings -
+    t.basic -
+    t.overtime -
+    t.reimbursement -
+    payslips.reduce(
+      (s, p) =>
+        s + p.earnings.filter((x) => x.code === "PPH21_REFUND").reduce((a, x) => a + x.amount, 0),
+      0,
+    );
   return t;
 }
 
@@ -349,7 +440,12 @@ export function totalsOf(run: PayrollRun): RunTotals | null {
 }
 
 export function isStale(run: PayrollRun): boolean {
-  return !FROZEN.includes(run.status) && run.status !== "Draft" && !!run.payslips && run.inputsVersion < inputsVersion(run.entityId);
+  return (
+    !FROZEN.includes(run.status) &&
+    run.status !== "Draft" &&
+    !!run.payslips &&
+    run.inputsVersion < inputsVersion(run.entityId)
+  );
 }
 
 // ── Actions ─────────────────────────────────────────────────────────────
@@ -361,7 +457,8 @@ function log(run: PayrollRun, by: string, action: string, note?: string) {
 const EDITABLE: RunStatus[] = ["Draft", "Calculated", "Rejected"];
 
 export function recalculate(run: PayrollRun, by: string, silent = false) {
-  if (!EDITABLE.includes(run.status)) fail("This run can't be recalculated after it has been submitted.");
+  if (!EDITABLE.includes(run.status))
+    fail("This run can't be recalculated after it has been submitted.");
   run.payslips = calculate(run);
   run.totals = summarize(run.payslips);
   run.calcVersion += 1;
@@ -371,10 +468,16 @@ export function recalculate(run: PayrollRun, by: string, silent = false) {
   if (!silent) log(run, by, "Recalculated");
 }
 
-export function createRun(entityId: string, month: string, paymentDate: string, by: string): PayrollRun {
+export function createRun(
+  entityId: string,
+  month: string,
+  paymentDate: string,
+  by: string,
+): PayrollRun {
   if (runFor(entityId, month)) fail("A payroll run already exists for this company and period.");
   const prev = runFor(entityId, addMonths(month, -1));
-  if (prev && !FROZEN.includes(prev.status)) fail("Submit the previous month's run for approval before starting this one.");
+  if (prev && !FROZEN.includes(prev.status))
+    fail("Submit the previous month's run for approval before starting this one.");
   const run = newRun(entityId, month, "Draft");
   run.paymentDate = paymentDate;
   run.createdAt = new Date().toISOString();
@@ -388,17 +491,29 @@ export function createRun(entityId: string, month: string, paymentDate: string, 
 }
 
 export function addAdjustment(run: PayrollRun, adj: Omit<Adjustment, "id" | "createdAt">) {
-  if (!EDITABLE.includes(run.status)) fail("Adjustments can only be added before the run is submitted.");
-  if (!run.payslips?.some((p) => p.employeeId === adj.employeeId) && !runEmployees(run.entityId, run.month).some((e) => e.id === adj.employeeId))
+  if (!EDITABLE.includes(run.status))
+    fail("Adjustments can only be added before the run is submitted.");
+  if (
+    !run.payslips?.some((p) => p.employeeId === adj.employeeId) &&
+    !runEmployees(run.entityId, run.month).some((e) => e.id === adj.employeeId)
+  )
     fail("This employee isn't in this payroll run.");
-  run.adjustments.push({ ...adj, id: `adj-${Date.now().toString(36)}`, createdAt: new Date().toISOString() });
+  run.adjustments.push({
+    ...adj,
+    id: `adj-${Date.now().toString(36)}`,
+    createdAt: new Date().toISOString(),
+  });
   log(run, adj.createdBy, `Adjustment added: ${adj.label}`);
   recalculate(run, adj.createdBy, true);
 }
 
 export function removeAdjustment(run: PayrollRun, adjustmentId: string, by: string) {
-  if (!EDITABLE.includes(run.status)) fail("Adjustments can only be changed before the run is submitted.");
-  const a = must(run.adjustments.find((x) => x.id === adjustmentId), "Adjustment");
+  if (!EDITABLE.includes(run.status))
+    fail("Adjustments can only be changed before the run is submitted.");
+  const a = must(
+    run.adjustments.find((x) => x.id === adjustmentId),
+    "Adjustment",
+  );
   run.adjustments = run.adjustments.filter((x) => x.id !== adjustmentId);
   log(run, by, `Adjustment removed: ${a.label}`);
   recalculate(run, by, true);
@@ -406,9 +521,14 @@ export function removeAdjustment(run: PayrollRun, adjustmentId: string, by: stri
 
 export function submitRun(run: PayrollRun, by: string, note?: string) {
   if (run.status !== "Calculated") fail("Only a calculated run can be submitted for approval.");
-  if (isStale(run)) fail("Inputs changed since the last calculation. Recalculate before submitting.");
+  if (isStale(run))
+    fail("Inputs changed since the last calculation. Recalculate before submitting.");
   run.status = "Waiting approval";
-  run.approval = { submittedAt: new Date().toISOString(), submittedBy: by, steps: APPROVERS().map((approverId) => ({ approverId, status: "waiting" as const })) };
+  run.approval = {
+    submittedAt: new Date().toISOString(),
+    submittedBy: by,
+    steps: APPROVERS().map((approverId) => ({ approverId, status: "waiting" as const })),
+  };
   log(run, by, "Submitted for approval", note);
 }
 
@@ -420,29 +540,38 @@ export function lockRun(run: PayrollRun, by: string) {
 }
 
 export function publishRun(run: PayrollRun, by: string) {
-  if (run.status !== "Locked" && run.status !== "Paid") fail("Lock the run before publishing payslips.");
+  if (run.status !== "Locked" && run.status !== "Paid")
+    fail("Lock the run before publishing payslips.");
   if (run.publishedAt) fail("Payslips are already published.");
   run.publishedAt = new Date().toISOString();
   log(run, by, "Payslips published");
 }
 
 export function markBankFile(run: PayrollRun, by: string) {
-  if (run.status !== "Locked" && run.status !== "Paid") fail("Lock the run before generating the bank file.");
+  if (run.status !== "Locked" && run.status !== "Paid")
+    fail("Lock the run before generating the bank file.");
   run.bankFileGeneratedAt = new Date().toISOString();
   log(run, by, "Bank transfer file generated");
 }
 
 export function markPaid(run: PayrollRun, by: string) {
   if (run.status !== "Locked") fail("Only a locked run can be marked as paid.");
-  if (!run.bankFileGeneratedAt) fail("Generate the bank transfer file before marking the run as paid.");
+  if (!run.bankFileGeneratedAt)
+    fail("Generate the bank transfer file before marking the run as paid.");
   run.status = "Paid";
   run.paidAt = new Date().toISOString();
   if (!run.publishedAt) run.publishedAt = run.paidAt;
   log(run, by, "Marked as paid");
 }
 
-export function decideRun(run: PayrollRun, approverId: string, decision: "approved" | "rejected", note?: string) {
-  if (run.status !== "Waiting approval" || !run.approval) fail("This run isn't waiting for approval.");
+export function decideRun(
+  run: PayrollRun,
+  approverId: string,
+  decision: "approved" | "rejected",
+  note?: string,
+) {
+  if (run.status !== "Waiting approval" || !run.approval)
+    fail("This run isn't waiting for approval.");
   const steps = run.approval.steps;
   const idx = steps.findIndex((s) => s.status === "waiting");
   if (idx === -1) fail("This run isn't waiting for approval.");

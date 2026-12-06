@@ -9,10 +9,29 @@ import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { useApi, useMutation } from "@/lib/use-api";
-import { approveInboxItem, bulkApprove, listInbox, rejectInboxItem, type InboxItem } from "@/lib/api/inbox";
+import {
+  approveInboxItem,
+  bulkApprove,
+  listInbox,
+  rejectInboxItem,
+  type InboxItem,
+} from "@/lib/api/inbox";
 import { useScope, useSession } from "@/lib/session";
 import { fmtDateTime, fmtRelative, idr, num } from "@/lib/format";
 import { employeeById } from "@/mocks/data/employees";
@@ -46,7 +65,8 @@ function InboxPage() {
   const visible = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
   const categories = useMemo(() => {
     const m = new Map<string, number>();
-    for (const i of visible) if (i.status === "pending") m.set(i.category, (m.get(i.category) ?? 0) + 1);
+    for (const i of visible)
+      if (i.status === "pending") m.set(i.category, (m.get(i.category) ?? 0) + 1);
     const all = [...new Set(visible.map((i) => i.category))].sort();
     return all.map((c) => ({ name: c, pending: m.get(c) ?? 0 }));
   }, [visible]);
@@ -54,7 +74,11 @@ function InboxPage() {
   const rows = useMemo(
     () =>
       visible.filter(
-        (i) => (category === "all" || i.category === category) && (view === "all" || i.status === view || (view === "rejected" && i.status === "cancelled")),
+        (i) =>
+          (category === "all" || i.category === category) &&
+          (view === "all" ||
+            i.status === view ||
+            (view === "rejected" && i.status === "cancelled")),
       ),
     [visible, category, view],
   );
@@ -78,7 +102,9 @@ function InboxPage() {
   const doApprove = async (item: InboxItem) => {
     try {
       await approve.run(item.id, session.employee.id);
-      toast.success("Request approved", { description: `${item.title} for ${employeeById(item.employeeId)?.fullName}` });
+      toast.success("Request approved", {
+        description: `${item.title} for ${employeeById(item.employeeId)?.fullName}`,
+      });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't approve this request.");
     }
@@ -122,7 +148,11 @@ function InboxPage() {
     {
       key: "submitted",
       header: "Submitted",
-      cell: (r) => <span className="whitespace-nowrap text-sm text-muted-foreground">{fmtRelative(r.submittedAt)}</span>,
+      cell: (r) => (
+        <span className="whitespace-nowrap text-sm text-muted-foreground">
+          {fmtRelative(r.submittedAt)}
+        </span>
+      ),
       sort: (r) => r.submittedAt,
       csv: (r) => fmtDateTime(r.submittedAt),
     },
@@ -142,7 +172,12 @@ function InboxPage() {
             <Button size="sm" variant="outline" className="h-8" onClick={() => setRejecting([r])}>
               Reject
             </Button>
-            <Button size="sm" className="h-8" onClick={() => doApprove(r)} disabled={approve.pending}>
+            <Button
+              size="sm"
+              className="h-8"
+              onClick={() => doApprove(r)}
+              disabled={approve.pending}
+            >
               Approve
             </Button>
           </div>
@@ -170,9 +205,20 @@ function InboxPage() {
       />
       <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
-          <CategoryButton active={category === "all"} onClick={() => setCategory("all")} label="All requests" count={visible.filter((i) => i.status === "pending").length} />
+          <CategoryButton
+            active={category === "all"}
+            onClick={() => setCategory("all")}
+            label="All requests"
+            count={visible.filter((i) => i.status === "pending").length}
+          />
           {categories.map((c) => (
-            <CategoryButton key={c.name} active={category === c.name} onClick={() => setCategory(c.name)} label={c.name} count={c.pending} />
+            <CategoryButton
+              key={c.name}
+              active={category === c.name}
+              onClick={() => setCategory(c.name)}
+              label={c.name}
+              count={c.pending}
+            />
           ))}
         </nav>
         <Panel flush>
@@ -181,13 +227,17 @@ function InboxPage() {
             loading={loading}
             columns={columns}
             rowKey={(r) => r.id}
-            searchText={(r) => `${employeeById(r.employeeId)?.fullName} ${r.title} ${r.summary} ${r.category}`}
+            searchText={(r) =>
+              `${employeeById(r.employeeId)?.fullName} ${r.title} ${r.summary} ${r.category}`
+            }
             searchPlaceholder="Search name or request"
             onRowClick={(r) => setOpenId(r.id)}
             selectable={view === "pending"}
             exportName="inbox-requests"
             emptyTitle={view === "pending" ? "You're all caught up" : "No requests here"}
-            emptyDescription={view === "pending" ? "New requests from employees will appear here." : undefined}
+            emptyDescription={
+              view === "pending" ? "New requests from employees will appear here." : undefined
+            }
             bulkActions={(sel, clear) => (
               <>
                 <Button
@@ -195,14 +245,22 @@ function InboxPage() {
                   className="h-8"
                   disabled={bulk.pending}
                   onClick={async () => {
-                    const n = await bulk.run(sel.map((s) => s.id), session.employee.id);
+                    const n = await bulk.run(
+                      sel.map((s) => s.id),
+                      session.employee.id,
+                    );
                     toast.success(`${num(n)} requests approved`);
                     clear();
                   }}
                 >
                   {bulk.pending ? <Loader2 className="animate-spin" /> : <Check />} Approve selected
                 </Button>
-                <Button size="sm" variant="outline" className="h-8" onClick={() => setRejecting(sel)}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8"
+                  onClick={() => setRejecting(sel)}
+                >
                   <X /> Reject selected
                 </Button>
               </>
@@ -230,7 +288,9 @@ function InboxPage() {
         onConfirm={async (note) => {
           if (!rejecting) return;
           for (const it of rejecting) await reject.run(it.id, session.employee.id, note);
-          toast.success(rejecting.length > 1 ? `${rejecting.length} requests rejected` : "Request rejected");
+          toast.success(
+            rejecting.length > 1 ? `${rejecting.length} requests rejected` : "Request rejected",
+          );
           setRejecting(null);
         }}
         busy={reject.pending}
@@ -239,19 +299,36 @@ function InboxPage() {
   );
 }
 
-function CategoryButton({ active, onClick, label, count }: { active: boolean; onClick: () => void; label: string; count: number }) {
+function CategoryButton({
+  active,
+  onClick,
+  label,
+  count,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  count: number;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
       className={cn(
         "flex shrink-0 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors",
-        active ? "bg-card font-semibold text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
+        active
+          ? "bg-card font-semibold text-foreground shadow-sm ring-1 ring-border"
+          : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
       )}
     >
       <span className="whitespace-nowrap">{label}</span>
       {count ? (
-        <span className={cn("rounded-full px-1.5 text-[11px] font-semibold tabular", active ? "bg-primary text-white" : "bg-muted text-muted-foreground")}>
+        <span
+          className={cn(
+            "rounded-full px-1.5 text-[11px] font-semibold tabular",
+            active ? "bg-primary text-white" : "bg-muted text-muted-foreground",
+          )}
+        >
           {count}
         </span>
       ) : null}
@@ -259,7 +336,17 @@ function CategoryButton({ active, onClick, label, count }: { active: boolean; on
   );
 }
 
-function RequestDetail({ item, onApprove, onReject, busy }: { item: InboxItem; onApprove: () => void; onReject: () => void; busy: boolean }) {
+function RequestDetail({
+  item,
+  onApprove,
+  onReject,
+  busy,
+}: {
+  item: InboxItem;
+  onApprove: () => void;
+  onReject: () => void;
+  busy: boolean;
+}) {
   const e = employeeById(item.employeeId);
   return (
     <>
@@ -274,13 +361,28 @@ function RequestDetail({ item, onApprove, onReject, busy }: { item: InboxItem; o
       <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
         {e ? (
           <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/40 p-3">
-            <EmployeeCell employee={e} sub={`${positionById(e.positionId)?.name}, ${e.employeeId}`} size={38} />
-            <span className="whitespace-nowrap text-xs text-muted-foreground">{fmtDateTime(item.submittedAt)}</span>
+            <EmployeeCell
+              employee={e}
+              sub={`${positionById(e.positionId)?.name}, ${e.employeeId}`}
+              size={38}
+            />
+            <span className="whitespace-nowrap text-xs text-muted-foreground">
+              {fmtDateTime(item.submittedAt)}
+            </span>
           </div>
         ) : null}
-        <DetailList columns={2} items={[...(item.amount ? [{ label: "Amount", value: idr(item.amount) }] : []), ...item.details]} />
+        <DetailList
+          columns={2}
+          items={[
+            ...(item.amount ? [{ label: "Amount", value: idr(item.amount) }] : []),
+            ...item.details,
+          ]}
+        />
         {item.attachmentPath ? (
-          <a href={item.attachmentPath} className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium hover:border-primary/40 hover:text-primary">
+          <a
+            href={item.attachmentPath}
+            className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium hover:border-primary/40 hover:text-primary"
+          >
             <Paperclip className="h-4 w-4" /> View attachment
           </a>
         ) : null}
@@ -291,8 +393,14 @@ function RequestDetail({ item, onApprove, onReject, busy }: { item: InboxItem; o
               const a = employeeById(s.approverId);
               return (
                 <li key={i} className="relative flex gap-3 pb-5 last:pb-0">
-                  {i < item.steps.length - 1 ? <span className="absolute left-4 top-9 h-[calc(100%-2.25rem)] w-px bg-border" /> : null}
-                  {a ? <PersonAvatar name={a.fullName} hue={a.avatarHue} size={32} /> : <span className="h-8 w-8 rounded-full bg-muted" />}
+                  {i < item.steps.length - 1 ? (
+                    <span className="absolute left-4 top-9 h-[calc(100%-2.25rem)] w-px bg-border" />
+                  ) : null}
+                  {a ? (
+                    <PersonAvatar name={a.fullName} hue={a.avatarHue} size={32} />
+                  ) : (
+                    <span className="h-8 w-8 rounded-full bg-muted" />
+                  )}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-medium">{a?.fullName ?? "Approver"}</span>
@@ -302,7 +410,9 @@ function RequestDetail({ item, onApprove, onReject, busy }: { item: InboxItem; o
                       {a ? positionById(a.positionId)?.name : ""}
                       {s.actedAt ? `, ${fmtDateTime(s.actedAt)}` : ""}
                     </div>
-                    {s.note ? <p className="mt-1.5 rounded-md bg-muted px-2.5 py-1.5 text-sm">{s.note}</p> : null}
+                    {s.note ? (
+                      <p className="mt-1.5 rounded-md bg-muted px-2.5 py-1.5 text-sm">{s.note}</p>
+                    ) : null}
                   </div>
                 </li>
               );
@@ -310,7 +420,10 @@ function RequestDetail({ item, onApprove, onReject, busy }: { item: InboxItem; o
           </ol>
         </div>
         {item.href ? (
-          <Link to={item.href} className="inline-block text-sm font-medium text-primary hover:underline">
+          <Link
+            to={item.href}
+            className="inline-block text-sm font-medium text-primary hover:underline"
+          >
             Open in {item.category}
           </Link>
         ) : null}
@@ -355,8 +468,12 @@ function RejectDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{items && items.length > 1 ? `Reject ${items.length} requests` : "Reject request"}</DialogTitle>
-          <DialogDescription>The employee sees your reason in the app and by email.</DialogDescription>
+          <DialogTitle>
+            {items && items.length > 1 ? `Reject ${items.length} requests` : "Reject request"}
+          </DialogTitle>
+          <DialogDescription>
+            The employee sees your reason in the app and by email.
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
           <Label htmlFor="reject-note">Reason</Label>

@@ -8,9 +8,21 @@ import { employees, people } from "@/mocks/data/employees";
 import { levelById } from "@/mocks/data/company";
 import { createRng } from "@/mocks/rng";
 
-export type SalaryReason = "New hire" | "Annual increment" | "UMK adjustment" | "Promotion" | "Market adjustment" | "Correction";
+export type SalaryReason =
+  | "New hire"
+  | "Annual increment"
+  | "UMK adjustment"
+  | "Promotion"
+  | "Market adjustment"
+  | "Correction";
 
-export const SALARY_REASONS: SalaryReason[] = ["Annual increment", "Promotion", "Market adjustment", "UMK adjustment", "Correction"];
+export const SALARY_REASONS: SalaryReason[] = [
+  "Annual increment",
+  "Promotion",
+  "Market adjustment",
+  "UMK adjustment",
+  "Correction",
+];
 
 export interface SalaryChange {
   id: string;
@@ -44,7 +56,11 @@ function seed(): SalaryChange[] {
       if (joinMonth >= jan) continue;
       const rate = rank === 9 ? 0.065 : rng.pick([0.04, 0.05, 0.05, 0.06, 0.07]);
       const prev = roundTo(amount / (1 + rate), rank === 9 ? 1 : 50_000);
-      steps.unshift({ month: jan, amount, reason: rank === 9 ? "UMK adjustment" : "Annual increment" });
+      steps.unshift({
+        month: jan,
+        amount,
+        reason: rank === 9 ? "UMK adjustment" : "Annual increment",
+      });
       amount = prev;
     }
     out.push({
@@ -67,7 +83,10 @@ function seed(): SalaryChange[] {
         amount: s.amount,
         previous: prev,
         reason: s.reason,
-        note: s.reason === "UMK adjustment" ? `Minimum wage (UMK) ${s.month.slice(0, 4)}` : `Merit increase ${s.month.slice(0, 4)}`,
+        note:
+          s.reason === "UMK adjustment"
+            ? `Minimum wage (UMK) ${s.month.slice(0, 4)}`
+            : `Merit increase ${s.month.slice(0, 4)}`,
         createdAt: `${Number(s.month.slice(0, 4)) - 1}-12-18T10:00:00.000Z`,
         createdBy: payroll.id,
       });
@@ -87,7 +106,11 @@ function index() {
     list.push(c);
     byEmployee.set(c.employeeId, list);
   }
-  for (const list of byEmployee.values()) list.sort((a, b) => a.effectiveMonth.localeCompare(b.effectiveMonth) || a.createdAt.localeCompare(b.createdAt));
+  for (const list of byEmployee.values())
+    list.sort(
+      (a, b) =>
+        a.effectiveMonth.localeCompare(b.effectiveMonth) || a.createdAt.localeCompare(b.createdAt),
+    );
 }
 index();
 
@@ -108,7 +131,11 @@ export function currentSalary(employeeId: string): number {
 }
 
 export function addSalaryChange(change: Omit<SalaryChange, "id" | "createdAt">): SalaryChange {
-  const row: SalaryChange = { ...change, id: `sal-${Date.now().toString(36)}`, createdAt: new Date().toISOString() };
+  const row: SalaryChange = {
+    ...change,
+    id: `sal-${Date.now().toString(36)}`,
+    createdAt: new Date().toISOString(),
+  };
   salaryChanges.push(row);
   index();
   return row;

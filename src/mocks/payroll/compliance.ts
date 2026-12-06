@@ -12,7 +12,11 @@ import type { Payslip } from "@/mocks/payroll/engine";
 import { thrRuns } from "@/mocks/payroll/thr";
 
 export type StatutoryType = "PPh 21" | "BPJS Kesehatan" | "BPJS Ketenagakerjaan";
-export const STATUTORY_TYPES: StatutoryType[] = ["PPh 21", "BPJS Ketenagakerjaan", "BPJS Kesehatan"];
+export const STATUTORY_TYPES: StatutoryType[] = [
+  "PPh 21",
+  "BPJS Ketenagakerjaan",
+  "BPJS Kesehatan",
+];
 
 export interface StatutoryPayment {
   entityId: string;
@@ -30,7 +34,10 @@ function nextMonth(key: string): string {
 }
 
 export function dueDate(type: StatutoryType, month: string): string {
-  return dayOfMonth(nextMonth(month), type === "PPh 21" ? DEADLINES.pph21PayDay : DEADLINES.bpjsPayDay);
+  return dayOfMonth(
+    nextMonth(month),
+    type === "PPh 21" ? DEADLINES.pph21PayDay : DEADLINES.bpjsPayDay,
+  );
 }
 
 function hashRef(s: string, len: number, alphabet = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ"): string {
@@ -80,7 +87,11 @@ export const payments: StatutoryPayment[] = [];
   }
 })();
 
-export function paymentFor(entityId: string, month: string, type: StatutoryType): StatutoryPayment | undefined {
+export function paymentFor(
+  entityId: string,
+  month: string,
+  type: StatutoryType,
+): StatutoryPayment | undefined {
   return payments.find((p) => p.entityId === entityId && p.month === month && p.type === type);
 }
 
@@ -94,9 +105,17 @@ export function paymentState(entityId: string, month: string, type: StatutoryTyp
   return ymd(today()) > dueDate(type, month) ? "Overdue" : "Due";
 }
 
-export function recordPayment(entityId: string, month: string, type: StatutoryType, paidOn: string, reference: string, by: string) {
+export function recordPayment(
+  entityId: string,
+  month: string,
+  type: StatutoryType,
+  paidOn: string,
+  reference: string,
+  by: string,
+) {
   const run = runFor(entityId, month);
-  if (!run || run.status !== "Paid") fail("Pay the payroll for this period before recording the deposit.");
+  if (!run || run.status !== "Paid")
+    fail("Pay the payroll for this period before recording the deposit.");
   if (!reference.trim()) fail("Enter the payment reference.");
   let p = paymentFor(entityId, month, type);
   if (!p) {
@@ -112,7 +131,9 @@ export function recordPayment(entityId: string, month: string, type: StatutoryTy
 // ── Amounts from payslips ───────────────────────────────────────────────
 
 export function line(p: Payslip, code: string): number {
-  return [...p.earnings, ...p.deductions, ...p.benefits].filter((x) => x.code === code).reduce((s, x) => s + x.amount, 0);
+  return [...p.earnings, ...p.deductions, ...p.benefits]
+    .filter((x) => x.code === code)
+    .reduce((s, x) => s + x.amount, 0);
 }
 
 export function bpjsTkOf(p: Payslip) {
@@ -123,7 +144,18 @@ export function bpjsTkOf(p: Payslip) {
   const jkk = line(p, "JKK");
   const jkm = line(p, "JKM");
   const wage = line(p, "BASIC") + line(p, "POS");
-  return { wage, jhtCo, jhtEe, jpCo, jpEe, jkk, jkm, company: jhtCo + jpCo + jkk + jkm, employee: jhtEe + jpEe, total: jhtCo + jhtEe + jpCo + jpEe + jkk + jkm };
+  return {
+    wage,
+    jhtCo,
+    jhtEe,
+    jpCo,
+    jpEe,
+    jkk,
+    jkm,
+    company: jhtCo + jpCo + jkk + jkm,
+    employee: jhtEe + jpEe,
+    total: jhtCo + jhtEe + jpCo + jpEe + jkk + jkm,
+  };
 }
 
 export function bpjsKesOf(p: Payslip) {
@@ -145,7 +177,22 @@ export function amountFor(run: PayrollRun, type: StatutoryType): number {
 export function eBupotCsv(run: PayrollRun): { filename: string; content: string } {
   const ent = entityById(run.entityId)!;
   const [y, m] = run.month.split("-");
-  const header = ["Masa Pajak", "Tahun Pajak", "NPWP Pemotong", "Status", "NIK/NPWP Penerima", "Nama", "Status PTKP", "Kode Objek Pajak", "Fasilitas", "Penghasilan Bruto", "Metode", "Tarif (%)", "PPh Dipotong", "Tanggal Pemotongan"];
+  const header = [
+    "Masa Pajak",
+    "Tahun Pajak",
+    "NPWP Pemotong",
+    "Status",
+    "NIK/NPWP Penerima",
+    "Nama",
+    "Status PTKP",
+    "Kode Objek Pajak",
+    "Fasilitas",
+    "Penghasilan Bruto",
+    "Metode",
+    "Tarif (%)",
+    "PPh Dipotong",
+    "Tanggal Pemotongan",
+  ];
   const rows = ensureSnapshot(run).map((p) => {
     const e = employeeById(p.employeeId)!;
     return [
@@ -198,14 +245,17 @@ export interface A1 {
 /** Employees with payroll in a company during a tax year. */
 export function a1Employees(entityId: string, year: number): string[] {
   const ids = new Set<string>();
-  for (const run of runs) if (run.entityId === entityId && run.month.startsWith(`${year}-`) && run.status === "Paid") for (const p of ensureSnapshot(run)) ids.add(p.employeeId);
+  for (const run of runs)
+    if (run.entityId === entityId && run.month.startsWith(`${year}-`) && run.status === "Paid")
+      for (const p of ensureSnapshot(run)) ids.add(p.employeeId);
   return [...ids].sort();
 }
 
 export function computeA1(entityId: string, employeeId: string, year: number): A1 | null {
   const slips: Payslip[] = [];
   for (const run of runs) {
-    if (run.entityId !== entityId || !run.month.startsWith(`${year}-`) || run.status !== "Paid") continue;
+    if (run.entityId !== entityId || !run.month.startsWith(`${year}-`) || run.status !== "Paid")
+      continue;
     const p = ensureSnapshot(run).find((x) => x.employeeId === employeeId);
     if (p) slips.push(p);
   }
@@ -220,7 +270,10 @@ export function computeA1(entityId: string, employeeId: string, year: number): A
   const gross = sum((p) => p.tax.monthlyGross);
   const allowances = gross - salary - overtime - bonusThr - insurance;
   const months = slips.length;
-  const biayaJabatan = Math.min(Math.round((gross * BIAYA_JABATAN.rate) / 100), BIAYA_JABATAN.monthlyCap * months);
+  const biayaJabatan = Math.min(
+    Math.round((gross * BIAYA_JABATAN.rate) / 100),
+    BIAYA_JABATAN.monthlyCap * months,
+  );
   const pension = sum((p) => p.totals.pensionContrib);
   const neto = gross - biayaJabatan - pension;
   const ptkpAmount = PTKP_ANNUAL[e.ptkp];

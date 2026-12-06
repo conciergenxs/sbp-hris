@@ -74,16 +74,22 @@ function SignIn() {
             <span className="text-lg font-bold tracking-[-0.01em]">SBP People</span>
           </div>
           <div className="max-w-md">
-            <img src="/brand/sbp-mark.png" alt="" className="mb-10 h-40 w-40 drop-shadow-[0_20px_40px_rgba(236,0,139,0.35)]" />
+            <img
+              src="/brand/sbp-mark.png"
+              alt=""
+              className="mb-10 h-40 w-40 drop-shadow-[0_20px_40px_rgba(236,0,139,0.35)]"
+            />
             <h1 className="text-[2.6rem] font-bold leading-[1.08] tracking-[-0.03em]">
               Every Gamechanger, one place.
             </h1>
             <p className="mt-4 text-base leading-relaxed text-sidebar-muted">
-              People data, attendance, payroll, hiring and performance for every company in SBP Group, from Asemka to
-              Cikarang.
+              People data, attendance, payroll, hiring and performance for every company in SBP
+              Group, from Asemka to Cikarang.
             </p>
           </div>
-          <p className="text-xs text-sidebar-muted">© {new Date().getFullYear()} PT Sumber Bintang Perkasa</p>
+          <p className="text-xs text-sidebar-muted">
+            © {new Date().getFullYear()} PT Sumber Bintang Perkasa
+          </p>
         </div>
       </aside>
 
@@ -116,7 +122,11 @@ function SignIn() {
                 <button
                   type="button"
                   className="cursor-pointer text-xs font-medium text-primary hover:underline"
-                  onClick={() => toast.success("Reset link sent", { description: `Check ${email || "your inbox"} for a link to set a new password.` })}
+                  onClick={() =>
+                    toast.success("Reset link sent", {
+                      description: `Check ${email || "your inbox"} for a link to set a new password.`,
+                    })
+                  }
                 >
                   Forgot password?
                 </button>
@@ -145,7 +155,9 @@ function SignIn() {
               <Checkbox checked={remember} onCheckedChange={(v) => setRemember(Boolean(v))} />
               Remember my email on this device
             </label>
-            {error ? <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p> : null}
+            {error ? (
+              <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>
+            ) : null}
             <Button type="submit" className="h-11 w-full text-[0.95rem]" disabled={busy}>
               {busy ? <Loader2 className="animate-spin" /> : null}
               Sign in

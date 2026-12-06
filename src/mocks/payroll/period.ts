@@ -6,7 +6,8 @@
  */
 import { monthKey } from "@/mocks/dates";
 
-export type RunStatus = "Draft" | "Calculated" | "Waiting approval" | "Approved" | "Locked" | "Paid" | "Rejected";
+export type RunStatus =
+  "Draft" | "Calculated" | "Waiting approval" | "Approved" | "Locked" | "Paid" | "Rejected";
 
 /** Statuses after which a run no longer takes new inputs. */
 export const FROZEN: RunStatus[] = ["Waiting approval", "Approved", "Locked", "Paid"];

@@ -1,20 +1,48 @@
 import { useEffect, useState } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useMutation, useApi } from "@/lib/use-api";
 import { fmtMonth, idr } from "@/lib/format";
-import { createComponent, earliestSalaryMonth, getSalaryHistory, updateComponent, updateSalary, SALARY_REASONS, type PayrollComponent, type SalaryReason } from "@/lib/api/payroll";
+import {
+  createComponent,
+  earliestSalaryMonth,
+  getSalaryHistory,
+  updateComponent,
+  updateSalary,
+  SALARY_REASONS,
+  type PayrollComponent,
+  type SalaryReason,
+} from "@/lib/api/payroll";
 import { jobLevels, levelById } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
 import { monthKey } from "@/mocks/dates";
 import { Field, MoneyInput, MonthSelect, useActor, withToast } from "@/components/payroll/common";
 
-export function NewComponentDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+export function NewComponentDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+}) {
   const [name, setName] = useState("");
   const [type, setType] = useState<"Allowance" | "Deduction">("Allowance");
   const [amount, setAmount] = useState<number | "">("");
@@ -34,11 +62,17 @@ export function NewComponentDialog({ open, onOpenChange }: { open: boolean; onOp
       setTried(false);
     }
   }, [open]);
-  const errors = { name: !name.trim() ? "Enter a name." : null, amount: !amount ? "Enter a monthly amount." : null };
+  const errors = {
+    name: !name.trim() ? "Enter a name." : null,
+    amount: !amount ? "Enter a monthly amount." : null,
+  };
   const submit = async () => {
     setTried(true);
     if (errors.name || errors.amount) return;
-    const r = await withToast(save.run({ name, type, amount: Number(amount), taxable, prorate, levelIds: levels }), `${name.trim()} added. Open runs need recalculating`);
+    const r = await withToast(
+      save.run({ name, type, amount: Number(amount), taxable, prorate, levelIds: levels }),
+      `${name.trim()} added. Open runs need recalculating`,
+    );
     if (r.ok) onOpenChange(false);
   };
   return (
@@ -46,12 +80,21 @@ export function NewComponentDialog({ open, onOpenChange }: { open: boolean; onOp
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>Add component</DialogTitle>
-          <DialogDescription>A fixed monthly allowance or deduction, applied to every employee or to selected job levels.</DialogDescription>
+          <DialogDescription>
+            A fixed monthly allowance or deduction, applied to every employee or to selected job
+            levels.
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Name" htmlFor="cmp-name" error={tried ? errors.name : null}>
-              <Input id="cmp-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="For example: Housing allowance" className="h-10" />
+              <Input
+                id="cmp-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="For example: Housing allowance"
+                className="h-10"
+              />
             </Field>
             <Field label="Type">
               <Select value={type} onValueChange={(v) => setType(v as "Allowance" | "Deduction")}>
@@ -66,13 +109,29 @@ export function NewComponentDialog({ open, onOpenChange }: { open: boolean; onOp
             </Field>
           </div>
           <Field label="Monthly amount" htmlFor="cmp-amount" error={tried ? errors.amount : null}>
-            <MoneyInput id="cmp-amount" value={amount} onChange={setAmount} invalid={tried && !!errors.amount} />
+            <MoneyInput
+              id="cmp-amount"
+              value={amount}
+              onChange={setAmount}
+              invalid={tried && !!errors.amount}
+            />
           </Field>
-          <Field label="Applies to" hint={levels.length ? `${levels.length} job levels` : "Every employee"}>
+          <Field
+            label="Applies to"
+            hint={levels.length ? `${levels.length} job levels` : "Every employee"}
+          >
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {jobLevels.map((l) => (
-                <label key={l.id} className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm">
-                  <Checkbox checked={levels.includes(l.id)} onCheckedChange={(v) => setLevels((s) => (v ? [...s, l.id] : s.filter((x) => x !== l.id)))} />
+                <label
+                  key={l.id}
+                  className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm"
+                >
+                  <Checkbox
+                    checked={levels.includes(l.id)}
+                    onCheckedChange={(v) =>
+                      setLevels((s) => (v ? [...s, l.id] : s.filter((x) => x !== l.id)))
+                    }
+                  />
                   {l.name}
                 </label>
               ))}
@@ -100,7 +159,13 @@ export function NewComponentDialog({ open, onOpenChange }: { open: boolean; onOp
   );
 }
 
-export function EditComponentDialog({ component, onOpenChange }: { component: PayrollComponent | null; onOpenChange: (v: boolean) => void }) {
+export function EditComponentDialog({
+  component,
+  onOpenChange,
+}: {
+  component: PayrollComponent | null;
+  onOpenChange: (v: boolean) => void;
+}) {
   const [amount, setAmount] = useState<number | "">("");
   const [active, setActive] = useState(true);
   const save = useMutation(updateComponent);
@@ -113,7 +178,13 @@ export function EditComponentDialog({ component, onOpenChange }: { component: Pa
   const c = component;
   const submit = async () => {
     if (!c) return;
-    const r = await withToast(save.run(c.id, { amount: c.amount === null ? undefined : amount === "" ? 0 : amount, active }), `${c.name} updated`);
+    const r = await withToast(
+      save.run(c.id, {
+        amount: c.amount === null ? undefined : amount === "" ? 0 : amount,
+        active,
+      }),
+      `${c.name} updated`,
+    );
     if (r.ok) onOpenChange(false);
   };
   return (
@@ -127,16 +198,27 @@ export function EditComponentDialog({ component, onOpenChange }: { component: Pa
             </DialogHeader>
             <div className="grid gap-4">
               {c.amount !== null ? (
-                <Field label={c.basis === "Daily" ? "Amount per day" : "Monthly amount"} htmlFor="edit-amount" hint="Applies from the next calculation of any open run.">
+                <Field
+                  label={c.basis === "Daily" ? "Amount per day" : "Monthly amount"}
+                  htmlFor="edit-amount"
+                  hint="Applies from the next calculation of any open run."
+                >
                   <MoneyInput id="edit-amount" value={amount} onChange={setAmount} />
                 </Field>
               ) : (
-                <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">The amount is calculated by formula or set per job level, so only its status can be changed here.</p>
+                <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+                  The amount is calculated by formula or set per job level, so only its status can
+                  be changed here.
+                </p>
               )}
               <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5">
                 <span>
                   <span className="block text-sm font-medium">Active</span>
-                  <span className="block text-xs text-muted-foreground">{c.statutory ? "Statutory components are always calculated." : "Inactive components are skipped in payroll."}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {c.statutory
+                      ? "Statutory components are always calculated."
+                      : "Inactive components are skipped in payroll."}
+                  </span>
                 </span>
                 <Switch checked={active} onCheckedChange={setActive} disabled={c.statutory} />
               </label>
@@ -156,7 +238,15 @@ export function EditComponentDialog({ component, onOpenChange }: { component: Pa
   );
 }
 
-export function UpdateSalaryDialog({ employeeId, currentBasic, onOpenChange }: { employeeId: string | null; currentBasic: number; onOpenChange: (v: boolean) => void }) {
+export function UpdateSalaryDialog({
+  employeeId,
+  currentBasic,
+  onOpenChange,
+}: {
+  employeeId: string | null;
+  currentBasic: number;
+  onOpenChange: (v: boolean) => void;
+}) {
   const actor = useActor();
   const e = employeeById(employeeId);
   const first = employeeId ? earliestSalaryMonth(employeeId) : monthKey(0);
@@ -186,7 +276,10 @@ export function UpdateSalaryDialog({ employeeId, currentBasic, onOpenChange }: {
   const submit = async () => {
     setTried(true);
     if (!amount || !employeeId) return;
-    const r = await withToast(save.run({ employeeId, amount: Number(amount), effectiveMonth: month, reason, note }, actor), `Salary updated from ${fmtMonth(month)}`);
+    const r = await withToast(
+      save.run({ employeeId, amount: Number(amount), effectiveMonth: month, reason, note }, actor),
+      `Salary updated from ${fmtMonth(month)}`,
+    );
     if (r.ok) onOpenChange(false);
   };
   return (
@@ -203,13 +296,27 @@ export function UpdateSalaryDialog({ employeeId, currentBasic, onOpenChange }: {
             label="New basic salary"
             htmlFor="sal-amount"
             error={tried && !amount ? "Enter the new basic salary." : null}
-            hint={amount ? `${change >= 0 ? "+" : ""}${(change * 100).toFixed(1)}% change. Band ${idr(lvl?.salaryMin ?? 0)} to ${idr(lvl?.salaryMax ?? 0)}.` : `Band ${idr(lvl?.salaryMin ?? 0)} to ${idr(lvl?.salaryMax ?? 0)}.`}
+            hint={
+              amount
+                ? `${change >= 0 ? "+" : ""}${(change * 100).toFixed(1)}% change. Band ${idr(lvl?.salaryMin ?? 0)} to ${idr(lvl?.salaryMax ?? 0)}.`
+                : `Band ${idr(lvl?.salaryMin ?? 0)} to ${idr(lvl?.salaryMax ?? 0)}.`
+            }
           >
-            <MoneyInput id="sal-amount" value={amount} onChange={setAmount} invalid={tried && !amount} />
+            <MoneyInput
+              id="sal-amount"
+              value={amount}
+              onChange={setAmount}
+              invalid={tried && !amount}
+            />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Effective from payroll" hint="Earlier months are already closed.">
-              <MonthSelect value={month} onChange={setMonth} months={months} className="h-10 w-full" />
+              <MonthSelect
+                value={month}
+                onChange={setMonth}
+                months={months}
+                className="h-10 w-full"
+              />
             </Field>
             <Field label="Reason">
               <Select value={reason} onValueChange={(v) => setReason(v as SalaryReason)}>
@@ -227,7 +334,13 @@ export function UpdateSalaryDialog({ employeeId, currentBasic, onOpenChange }: {
             </Field>
           </div>
           <Field label="Note" htmlFor="sal-note">
-            <Textarea id="sal-note" rows={2} value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="For example: Promotion letter no. 041/HC/XII/2026" />
+            <Textarea
+              id="sal-note"
+              rows={2}
+              value={note}
+              onChange={(ev) => setNote(ev.target.value)}
+              placeholder="For example: Promotion letter no. 041/HC/XII/2026"
+            />
           </Field>
         </div>
         <DialogFooter>
@@ -257,7 +370,9 @@ export function SalaryHistoryList({ employeeId }: { employeeId: string }) {
           </div>
           <p className="text-xs text-muted-foreground">
             {c.reason}
-            {c.previous ? `, ${c.amount >= c.previous ? "+" : ""}${(((c.amount - c.previous) / c.previous) * 100).toFixed(1)}% from ${idr(c.previous)}` : ""}
+            {c.previous
+              ? `, ${c.amount >= c.previous ? "+" : ""}${(((c.amount - c.previous) / c.previous) * 100).toFixed(1)}% from ${idr(c.previous)}`
+              : ""}
           </p>
           {c.note ? <p className="mt-0.5 text-xs text-foreground">{c.note}</p> : null}
         </li>

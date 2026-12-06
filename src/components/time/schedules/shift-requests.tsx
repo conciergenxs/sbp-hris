@@ -7,18 +7,60 @@ import { EmployeeCell } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ApprovalTimeline, DateField, DecisionDialog, EmployeePicker, RequestBadge, ShiftChip, useVisibleEmployees } from "@/components/time/shared";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  ApprovalTimeline,
+  DateField,
+  DecisionDialog,
+  EmployeePicker,
+  RequestBadge,
+  ShiftChip,
+  useVisibleEmployees,
+} from "@/components/time/shared";
 import { fmtDate, fmtDateDay, fmtRelative } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
-import { createShiftChange, decideShiftChange, listShiftChanges, listShifts, shiftOn, type ShiftChangeRequest } from "@/lib/api/time";
+import {
+  createShiftChange,
+  decideShiftChange,
+  listShiftChanges,
+  listShifts,
+  shiftOn,
+  type ShiftChangeRequest,
+} from "@/lib/api/time";
 import { employeeById, employees } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
 
-export function ShiftRequestsView({ focusId, newOpen, onNewOpenChange }: { focusId?: string; newOpen: boolean; onNewOpenChange: (o: boolean) => void }) {
+export function ShiftRequestsView({
+  focusId,
+  newOpen,
+  onNewOpenChange,
+}: {
+  focusId?: string;
+  newOpen: boolean;
+  onNewOpenChange: (o: boolean) => void;
+}) {
   const session = useSession();
   const scope = useScope();
   const { data, loading } = useApi(listShiftChanges, []);
@@ -32,7 +74,13 @@ export function ShiftRequestsView({ focusId, newOpen, onNewOpenChange }: { focus
   const open = rows.find((r) => r.id === openId) ?? null;
 
   const columns: Column<ShiftChangeRequest>[] = [
-    { key: "employee", header: "Employee", cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />, sort: (r) => employeeById(r.employeeId)?.fullName, className: "min-w-[13rem]" },
+    {
+      key: "employee",
+      header: "Employee",
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
+      sort: (r) => employeeById(r.employeeId)?.fullName,
+      className: "min-w-[13rem]",
+    },
     { key: "date", header: "Date", cell: (r) => fmtDate(r.date), sort: (r) => r.date },
     {
       key: "change",
@@ -46,9 +94,32 @@ export function ShiftRequestsView({ focusId, newOpen, onNewOpenChange }: { focus
       ),
       csv: (r) => `${r.fromShift} to ${r.toShift}`,
     },
-    { key: "swap", header: "Swap with", cell: (r) => (r.swapWithId ? employeeById(r.swapWithId)?.fullName : <span className="text-muted-foreground">-</span>), hideOnMobile: true, csv: (r) => employeeById(r.swapWithId)?.fullName ?? "" },
-    { key: "submitted", header: "Submitted", cell: (r) => <span className="text-muted-foreground">{fmtRelative(r.submittedAt)}</span>, sort: (r) => r.submittedAt, hideOnMobile: true },
-    { key: "status", header: "Status", cell: (r) => <RequestBadge status={r.status} steps={r.steps} />, sort: (r) => r.status, csv: (r) => r.status },
+    {
+      key: "swap",
+      header: "Swap with",
+      cell: (r) =>
+        r.swapWithId ? (
+          employeeById(r.swapWithId)?.fullName
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        ),
+      hideOnMobile: true,
+      csv: (r) => employeeById(r.swapWithId)?.fullName ?? "",
+    },
+    {
+      key: "submitted",
+      header: "Submitted",
+      cell: (r) => <span className="text-muted-foreground">{fmtRelative(r.submittedAt)}</span>,
+      sort: (r) => r.submittedAt,
+      hideOnMobile: true,
+    },
+    {
+      key: "status",
+      header: "Status",
+      cell: (r) => <RequestBadge status={r.status} steps={r.steps} />,
+      sort: (r) => r.status,
+      csv: (r) => r.status,
+    },
     {
       key: "actions",
       header: "",
@@ -56,7 +127,11 @@ export function ShiftRequestsView({ focusId, newOpen, onNewOpenChange }: { focus
       cell: (r) =>
         r.status === "pending" ? (
           <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-            <Button size="sm" variant="outline" onClick={() => setDecision({ id: r.id, d: "rejected" })}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setDecision({ id: r.id, d: "rejected" })}
+            >
               Reject
             </Button>
             <Button size="sm" onClick={() => setDecision({ id: r.id, d: "approved" })}>
@@ -112,17 +187,27 @@ export function ShiftRequestsView({ focusId, newOpen, onNewOpenChange }: { focus
                   items={[
                     { label: "Current shift", value: <ShiftChip code={open.fromShift} /> },
                     { label: "Requested shift", value: <ShiftChip code={open.toShift} /> },
-                    { label: "Swap with", value: open.swapWithId ? employeeById(open.swapWithId)?.fullName : "No swap" },
+                    {
+                      label: "Swap with",
+                      value: open.swapWithId ? employeeById(open.swapWithId)?.fullName : "No swap",
+                    },
                     { label: "Reason", value: open.reason },
                   ]}
                 />
                 <div>
                   <p className="mb-2 text-sm font-semibold">Approval</p>
-                  <ApprovalTimeline steps={open.steps} submittedAt={open.submittedAt} submittedBy={open.filedBy ? employeeById(open.filedBy)?.fullName : undefined} />
+                  <ApprovalTimeline
+                    steps={open.steps}
+                    submittedAt={open.submittedAt}
+                    submittedBy={open.filedBy ? employeeById(open.filedBy)?.fullName : undefined}
+                  />
                 </div>
                 {open.status === "pending" ? (
                   <div className="flex gap-2 border-t pt-4">
-                    <Button variant="outline" onClick={() => setDecision({ id: open.id, d: "rejected" })}>
+                    <Button
+                      variant="outline"
+                      onClick={() => setDecision({ id: open.id, d: "rejected" })}
+                    >
                       <X /> Reject
                     </Button>
                     <Button onClick={() => setDecision({ id: open.id, d: "approved" })}>
@@ -140,7 +225,11 @@ export function ShiftRequestsView({ focusId, newOpen, onNewOpenChange }: { focus
         onOpenChange={(o) => !o && setDecision(null)}
         decision={decision?.d ?? "approved"}
         title={decision?.d === "rejected" ? "Reject shift change" : "Approve shift change"}
-        description={decision?.d === "approved" ? "The roster is updated for that day, including the swap partner if there is one." : undefined}
+        description={
+          decision?.d === "approved"
+            ? "The roster is updated for that day, including the swap partner if there is one."
+            : undefined
+        }
         onConfirm={async (note) => {
           if (!decision) return;
           await decide.run(decision.id, session.employee.id, decision.d, note);
@@ -151,7 +240,13 @@ export function ShiftRequestsView({ focusId, newOpen, onNewOpenChange }: { focus
   );
 }
 
-function NewShiftChangeDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+function NewShiftChangeDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
   const session = useSession();
   const options = useVisibleEmployees();
   const { data: shifts } = useApi(listShifts, []);
@@ -176,13 +271,24 @@ function NewShiftChangeDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   const current = e ? shiftOn(e, date) : null;
   const swapOptions = useMemo(() => {
     if (!e || !toShift) return [];
-    return employees.filter((x) => x.active && x.id !== e.id && x.branchId === e.branchId && shiftOn(x, date).code === toShift).slice(0, 40);
+    return employees
+      .filter(
+        (x) =>
+          x.active &&
+          x.id !== e.id &&
+          x.branchId === e.branchId &&
+          shiftOn(x, date).code === toShift,
+      )
+      .slice(0, 40);
   }, [e, toShift, date]);
   const submit = async () => {
     if (!employeeId) return setError("Pick an employee.");
     if (!toShift) return setError("Pick the new shift.");
     try {
-      await m.run({ employeeId, date, toShift, reason, swapWithId: swap === "none" ? null : swap }, session.employee.id);
+      await m.run(
+        { employeeId, date, toShift, reason, swapWithId: swap === "none" ? null : swap },
+        session.employee.id,
+      );
       toast.success("Change-shift request submitted");
       onOpenChange(false);
     } catch (err) {
@@ -194,7 +300,9 @@ function NewShiftChangeDialog({ open, onOpenChange }: { open: boolean; onOpenCha
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Request shift change</DialogTitle>
-          <DialogDescription>Filed on the employee's behalf. It goes to their manager, then HR.</DialogDescription>
+          <DialogDescription>
+            Filed on the employee's behalf. It goes to their manager, then HR.
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
@@ -208,13 +316,25 @@ function NewShiftChangeDialog({ open, onOpenChange }: { open: boolean; onOpenCha
             </div>
             <div className="space-y-1.5">
               <Label>Current shift</Label>
-              <div className="flex h-9 items-center">{current ? <ShiftChip code={current.code} /> : <span className="text-sm text-muted-foreground">Pick an employee</span>}</div>
+              <div className="flex h-9 items-center">
+                {current ? (
+                  <ShiftChip code={current.code} />
+                ) : (
+                  <span className="text-sm text-muted-foreground">Pick an employee</span>
+                )}
+              </div>
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>New shift</Label>
-              <Select value={toShift} onValueChange={(v) => { setToShift(v); setSwap("none"); }}>
+              <Select
+                value={toShift}
+                onValueChange={(v) => {
+                  setToShift(v);
+                  setSwap("none");
+                }}
+              >
                 <SelectTrigger>
                   <SelectValue placeholder="Select shift" />
                 </SelectTrigger>
@@ -249,7 +369,12 @@ function NewShiftChangeDialog({ open, onOpenChange }: { open: boolean; onOpenCha
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="scr-reason">Reason</Label>
-            <Textarea id="scr-reason" rows={3} value={reason} onChange={(ev) => setReason(ev.target.value)} />
+            <Textarea
+              id="scr-reason"
+              rows={3}
+              value={reason}
+              onChange={(ev) => setReason(ev.target.value)}
+            />
           </div>
           {error ? <p className="text-sm text-danger">{error}</p> : null}
         </div>

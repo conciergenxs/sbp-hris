@@ -71,7 +71,17 @@ export function computeThrLine(e: Employee, holiday: string): ThrLine {
     factor = months / 12;
     note = `${months} of 12 months, prorated`;
   }
-  return { employeeId: e.id, joinDate: e.joinDate, serviceMonths: months, wage, basic, positionAllowance: pos, factor, amount: Math.floor(wage * factor), note };
+  return {
+    employeeId: e.id,
+    joinDate: e.joinDate,
+    serviceMonths: months,
+    wage,
+    basic,
+    positionAllowance: pos,
+    factor,
+    amount: Math.floor(wage * factor),
+    note,
+  };
 }
 
 export function computeThrLines(run: Pick<ThrRun, "entityId" | "holiday">): ThrLine[] {
@@ -111,24 +121,44 @@ function seed(): ThrRun[] {
       };
       if (status !== "Draft") {
         run.lines = computeThrLines(run);
-        run.calculatedAt = upcoming ? new Date(Date.now() - (i + 1) * 3_600_000 * 20).toISOString() : `${ymd(addDays(parseYmd(paymentDate), -12))}T02:30:00.000Z`;
-        if (upcoming) run.history = [{ at: run.calculatedAt, by: people.payroll().id, action: "Calculated" }];
+        run.calculatedAt = upcoming
+          ? new Date(Date.now() - (i + 1) * 3_600_000 * 20).toISOString()
+          : `${ymd(addDays(parseYmd(paymentDate), -12))}T02:30:00.000Z`;
+        if (upcoming)
+          run.history = [{ at: run.calculatedAt, by: people.payroll().id, action: "Calculated" }];
       }
       if (status === "Paid") {
-        const d = (n: number, hh: string) => `${ymd(addDays(parseYmd(paymentDate), n))}T${hh}:00:00.000Z`;
+        const d = (n: number, hh: string) =>
+          `${ymd(addDays(parseYmd(paymentDate), n))}T${hh}:00:00.000Z`;
         const approvers = [people.payroll().id, people.hcManager().id, people.financeManager().id];
         run.approval = {
           submittedAt: d(-10, "03"),
           submittedBy: people.payroll().id,
-          steps: approvers.map((approverId, k) => ({ approverId, status: "approved" as const, actedAt: d(-9 + k, "04") })),
+          steps: approvers.map((approverId, k) => ({
+            approverId,
+            status: "approved" as const,
+            actedAt: d(-9 + k, "04"),
+          })),
         };
         run.paidAt = d(0, "02");
         run.bankFileGeneratedAt = d(-1, "08");
         run.history = [
           { at: run.calculatedAt!, by: people.payroll().id, action: "Calculated" },
-          { at: run.approval.submittedAt, by: people.payroll().id, action: "Submitted for approval" },
-          ...run.approval.steps.map((s) => ({ at: s.actedAt!, by: s.approverId, action: "Approved" })),
-          { at: run.bankFileGeneratedAt, by: people.payroll().id, action: "Bank transfer file generated" },
+          {
+            at: run.approval.submittedAt,
+            by: people.payroll().id,
+            action: "Submitted for approval",
+          },
+          ...run.approval.steps.map((s) => ({
+            at: s.actedAt!,
+            by: s.approverId,
+            action: "Approved",
+          })),
+          {
+            at: run.bankFileGeneratedAt,
+            by: people.payroll().id,
+            action: "Bank transfer file generated",
+          },
           { at: run.paidAt, by: people.payroll().id, action: "Marked as paid" },
         ];
       }
@@ -176,13 +206,13 @@ export { entityById };
 
 // ── Actions ─────────────────────────────────────────────────────────────
 
-
 function log(run: ThrRun, by: string, action: string, note?: string) {
   run.history.push({ at: new Date().toISOString(), by, action, note });
 }
 
 export function calculateThr(run: ThrRun, by: string) {
-  if (!["Draft", "Calculated", "Rejected"].includes(run.status)) fail("This THR run can't be recalculated after it has been submitted.");
+  if (!["Draft", "Calculated", "Rejected"].includes(run.status))
+    fail("This THR run can't be recalculated after it has been submitted.");
   run.lines = computeThrLines(run);
   run.calculatedAt = new Date().toISOString();
   run.status = "Calculated";
@@ -206,13 +236,21 @@ export function submitThr(run: ThrRun, by: string) {
   run.approval = {
     submittedAt: new Date().toISOString(),
     submittedBy: by,
-    steps: [people.payroll().id, people.hcManager().id, people.financeManager().id].map((approverId) => ({ approverId, status: "waiting" as const })),
+    steps: [people.payroll().id, people.hcManager().id, people.financeManager().id].map(
+      (approverId) => ({ approverId, status: "waiting" as const }),
+    ),
   };
   log(run, by, "Submitted for approval");
 }
 
-export function decideThr(run: ThrRun, approverId: string, decision: "approved" | "rejected", note?: string) {
-  if (run.status !== "Waiting approval" || !run.approval) fail("This THR run isn't waiting for approval.");
+export function decideThr(
+  run: ThrRun,
+  approverId: string,
+  decision: "approved" | "rejected",
+  note?: string,
+) {
+  if (run.status !== "Waiting approval" || !run.approval)
+    fail("This THR run isn't waiting for approval.");
   const steps = run.approval.steps;
   const idx = steps.findIndex((s) => s.status === "waiting");
   if (idx === -1) fail("This THR run isn't waiting for approval.");
@@ -223,14 +261,16 @@ export function decideThr(run: ThrRun, approverId: string, decision: "approved" 
 }
 
 export function markThrBankFile(run: ThrRun, by: string) {
-  if (run.status !== "Approved" && run.status !== "Paid") fail("The THR run must be approved before generating the bank file.");
+  if (run.status !== "Approved" && run.status !== "Paid")
+    fail("The THR run must be approved before generating the bank file.");
   run.bankFileGeneratedAt = new Date().toISOString();
   log(run, by, "Bank transfer file generated");
 }
 
 export function markThrPaid(run: ThrRun, by: string) {
   if (run.status !== "Approved") fail("Only an approved THR run can be marked as paid.");
-  if (!run.bankFileGeneratedAt) fail("Generate the bank transfer file before marking the run as paid.");
+  if (!run.bankFileGeneratedAt)
+    fail("Generate the bank transfer file before marking the run as paid.");
   run.status = "Paid";
   run.paidAt = new Date().toISOString();
   log(run, by, "Marked as paid");

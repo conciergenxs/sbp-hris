@@ -1,11 +1,32 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { AlertTriangle, Briefcase, CalendarClock, Copy, Eye, FileText, MoreHorizontal, Pause, Play, Plus, Sparkles, UserCheck, Users, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  Briefcase,
+  CalendarClock,
+  Copy,
+  Eye,
+  FileText,
+  MoreHorizontal,
+  Pause,
+  Play,
+  Plus,
+  Sparkles,
+  UserCheck,
+  Users,
+  XCircle,
+} from "lucide-react";
 import { PageHeader, Panel, Metric, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,7 +41,17 @@ import { useApi, useMutation } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
 import { num } from "@/lib/format";
 import { departmentById, entities, branches } from "@/mocks/data/company";
-import { duplicateJob, getJobStreetAccount, listCandidates, listInterviews, listJobs, publishDraft, setJobStatus, type JobRow, type JobStatus } from "@/lib/api/recruitment";
+import {
+  duplicateJob,
+  getJobStreetAccount,
+  listCandidates,
+  listInterviews,
+  listJobs,
+  publishDraft,
+  setJobStatus,
+  type JobRow,
+  type JobStatus,
+} from "@/lib/api/recruitment";
 import {
   ChannelChips,
   JobStatusBadge,
@@ -60,32 +91,81 @@ function Page() {
   const publish = useMutation(publishDraft);
   const canManage = session.role.key !== "manager";
 
-  const rows = useMemo(() => (jobs ?? []).filter((j) => tab === "all" || j.status === tab), [jobs, tab]);
+  const rows = useMemo(
+    () => (jobs ?? []).filter((j) => tab === "all" || j.status === tab),
+    [jobs, tab],
+  );
   const count = (s: JobStatus) => (jobs ?? []).filter((j) => j.status === s).length;
 
   const open = (jobs ?? []).filter((j) => j.status === "open");
   const weekAgo = Date.now() - 7 * 86_400_000;
   const weekAhead = Date.now() + 7 * 86_400_000;
   const newWeek = (cands ?? []).filter((c) => new Date(c.appliedAt).getTime() >= weekAgo);
-  const ivWeek = (interviews ?? []).filter((i) => i.status === "scheduled" && i.startsAt && new Date(i.startsAt).getTime() >= Date.now() - 3_600_000 && new Date(i.startsAt).getTime() <= weekAhead);
+  const ivWeek = (interviews ?? []).filter(
+    (i) =>
+      i.status === "scheduled" &&
+      i.startsAt &&
+      new Date(i.startsAt).getTime() >= Date.now() - 3_600_000 &&
+      new Date(i.startsAt).getTime() <= weekAhead,
+  );
   const hired = open.reduce((a, j) => a + j.hired, 0);
   const needed = open.reduce((a, j) => a + j.headcount, 0);
 
   const attention = useMemo(() => {
-    const out: { icon: typeof AlertTriangle; text: string; to: string; params?: Record<string, string>; tone: string }[] = [];
+    const out: {
+      icon: typeof AlertTriangle;
+      text: string;
+      to: string;
+      params?: Record<string, string>;
+      tone: string;
+    }[] = [];
     for (const j of jobs ?? []) {
       const left = daysLeft(j.jobstreet?.expiresAt ?? null);
       if (j.status === "open" && j.jobstreet?.status === "live" && left !== null && left <= 5)
-        out.push({ icon: CalendarClock, text: `${j.title}: JobStreet ad expires in ${left} day${left === 1 ? "" : "s"}`, to: "/recruitment/jobs/$jobId", params: { jobId: j.id }, tone: "text-warning" });
+        out.push({
+          icon: CalendarClock,
+          text: `${j.title}: JobStreet ad expires in ${left} day${left === 1 ? "" : "s"}`,
+          to: "/recruitment/jobs/$jobId",
+          params: { jobId: j.id },
+          tone: "text-warning",
+        });
       if (j.status === "draft" && j.aiDraft)
-        out.push({ icon: Sparkles, text: `${j.title}: AI description ready for review`, to: "/recruitment/jobs/$jobId", params: { jobId: j.id }, tone: "text-plum" });
+        out.push({
+          icon: Sparkles,
+          text: `${j.title}: AI description ready for review`,
+          to: "/recruitment/jobs/$jobId",
+          params: { jobId: j.id },
+          tone: "text-plum",
+        });
     }
-    const unreviewed = (jobs ?? []).reduce((a, j) => a + (j.status === "open" ? j.unreviewed : 0), 0);
-    if (unreviewed) out.push({ icon: Users, text: `${unreviewed} new applicant${unreviewed === 1 ? "" : "s"} not yet reviewed`, to: "/recruitment/candidates", tone: "text-info" });
+    const unreviewed = (jobs ?? []).reduce(
+      (a, j) => a + (j.status === "open" ? j.unreviewed : 0),
+      0,
+    );
+    if (unreviewed)
+      out.push({
+        icon: Users,
+        text: `${unreviewed} new applicant${unreviewed === 1 ? "" : "s"} not yet reviewed`,
+        to: "/recruitment/candidates",
+        tone: "text-info",
+      });
     const signed = (cands ?? []).filter((c) => c.stage === "offer" && c.offer?.status === "signed");
-    for (const c of signed) out.push({ icon: UserCheck, text: `${c.name} signed the offer: mark as hired`, to: "/recruitment/jobs/$jobId", params: { jobId: c.jobId }, tone: "text-success" });
+    for (const c of signed)
+      out.push({
+        icon: UserCheck,
+        text: `${c.name} signed the offer: mark as hired`,
+        to: "/recruitment/jobs/$jobId",
+        params: { jobId: c.jobId },
+        tone: "text-success",
+      });
     const approvals = (cands ?? []).filter((c) => c.offer?.status === "pending-approval").length;
-    if (approvals) out.push({ icon: FileText, text: `${approvals} offer${approvals === 1 ? "" : "s"} waiting for approval`, to: "/inbox", tone: "text-primary" });
+    if (approvals)
+      out.push({
+        icon: FileText,
+        text: `${approvals} offer${approvals === 1 ? "" : "s"} waiting for approval`,
+        to: "/inbox",
+        tone: "text-primary",
+      });
     return out.slice(0, 6);
   }, [jobs, cands]);
 
@@ -97,7 +177,12 @@ function Page() {
       csv: (r) => r.title,
       cell: (r) => (
         <div className="min-w-[13rem]">
-          <Link to="/recruitment/jobs/$jobId" params={{ jobId: r.id }} className="font-medium text-foreground hover:text-primary" onClick={(e) => e.stopPropagation()}>
+          <Link
+            to="/recruitment/jobs/$jobId"
+            params={{ jobId: r.id }}
+            className="font-medium text-foreground hover:text-primary"
+            onClick={(e) => e.stopPropagation()}
+          >
             {r.title}
           </Link>
           <p className="text-xs text-muted-foreground">
@@ -106,8 +191,19 @@ function Page() {
         </div>
       ),
     },
-    { key: "dept", header: "Department", hideOnMobile: true, sort: (r) => departmentById(r.departmentId)?.name, cell: (r) => <span className="text-sm">{departmentById(r.departmentId)?.name}</span> },
-    { key: "status", header: "Status", sort: (r) => r.status, cell: (r) => <JobStatusBadge status={r.status} /> },
+    {
+      key: "dept",
+      header: "Department",
+      hideOnMobile: true,
+      sort: (r) => departmentById(r.departmentId)?.name,
+      cell: (r) => <span className="text-sm">{departmentById(r.departmentId)?.name}</span>,
+    },
+    {
+      key: "status",
+      header: "Status",
+      sort: (r) => r.status,
+      cell: (r) => <JobStatusBadge status={r.status} />,
+    },
     {
       key: "filled",
       header: "Filled",
@@ -120,7 +216,10 @@ function Page() {
             <span className="text-muted-foreground"> of {r.headcount}</span>
           </p>
           <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-success" style={{ width: `${Math.min(100, (r.hired / r.headcount) * 100)}%` }} />
+            <div
+              className="h-full rounded-full bg-success"
+              style={{ width: `${Math.min(100, (r.hired / r.headcount) * 100)}%` }}
+            />
           </div>
         </div>
       ),
@@ -133,11 +232,25 @@ function Page() {
       cell: (r) => (
         <div>
           <span className="font-semibold tabular">{num(r.applicants)}</span>
-          {r.newThisWeek ? <span className="block text-xs text-success">+{r.newThisWeek} this week</span> : null}
+          {r.newThisWeek ? (
+            <span className="block text-xs text-success">+{r.newThisWeek} this week</span>
+          ) : null}
         </div>
       ),
     },
-    { key: "days", header: "Days open", align: "right", hideOnMobile: true, sort: (r) => r.daysOpen, cell: (r) => (r.openedAt ? <span className="tabular">{r.daysOpen}</span> : <span className="text-muted-foreground">-</span>) },
+    {
+      key: "days",
+      header: "Days open",
+      align: "right",
+      hideOnMobile: true,
+      sort: (r) => r.daysOpen,
+      cell: (r) =>
+        r.openedAt ? (
+          <span className="tabular">{r.daysOpen}</span>
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        ),
+    },
     {
       key: "channels",
       header: "Channels",
@@ -145,8 +258,14 @@ function Page() {
       csv: (r) => r.channels.join(" "),
       cell: (r) => (
         <div className="flex max-w-[16rem] flex-wrap items-center gap-1.5">
-          {r.channels.includes("jobstreet") && r.status !== "draft" ? <JobStreetStatus posting={r.jobstreet} /> : null}
-          <ChannelChips channels={r.status === "draft" ? r.channels : r.channels.filter((c) => c !== "jobstreet")} />
+          {r.channels.includes("jobstreet") && r.status !== "draft" ? (
+            <JobStreetStatus posting={r.jobstreet} />
+          ) : null}
+          <ChannelChips
+            channels={
+              r.status === "draft" ? r.channels : r.channels.filter((c) => c !== "jobstreet")
+            }
+          />
         </div>
       ),
     },
@@ -158,12 +277,21 @@ function Page() {
         <div onClick={(e) => e.stopPropagation()}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Actions for ${r.title}`}>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                aria-label={`Actions for ${r.title}`}
+              >
                 <MoreHorizontal />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => navigate({ to: "/recruitment/jobs/$jobId", params: { jobId: r.id } })}>
+              <DropdownMenuItem
+                onClick={() =>
+                  navigate({ to: "/recruitment/jobs/$jobId", params: { jobId: r.id } })
+                }
+              >
                 <Eye /> View pipeline
               </DropdownMenuItem>
               {canManage ? (
@@ -173,7 +301,11 @@ function Page() {
                       onClick={async () => {
                         try {
                           await publish.run(r.id, "Classic");
-                          toast.success(`${r.title} published`, { description: r.channels.includes("jobstreet") ? "Submitted to JobStreet for review." : undefined });
+                          toast.success(`${r.title} published`, {
+                            description: r.channels.includes("jobstreet")
+                              ? "Submitted to JobStreet for review."
+                              : undefined,
+                          });
                         } catch (e) {
                           toast.error((e as Error).message);
                         }
@@ -195,7 +327,9 @@ function Page() {
                     <DropdownMenuItem
                       onClick={async () => {
                         await status.run(r.id, "on-hold");
-                        toast.success(`${r.title} put on hold`, { description: r.jobstreet ? "The JobStreet ad was taken down." : undefined });
+                        toast.success(`${r.title} put on hold`, {
+                          description: r.jobstreet ? "The JobStreet ad was taken down." : undefined,
+                        });
                       }}
                     >
                       <Pause /> Put on hold
@@ -206,7 +340,11 @@ function Page() {
                       onClick={async () => {
                         try {
                           await status.run(r.id, "open");
-                          toast.success(`${r.title} reopened`, { description: r.jobstreet ? "The JobStreet ad was resubmitted." : undefined });
+                          toast.success(`${r.title} reopened`, {
+                            description: r.jobstreet
+                              ? "The JobStreet ad was resubmitted."
+                              : undefined,
+                          });
                         } catch (e) {
                           toast.error((e as Error).message);
                         }
@@ -218,7 +356,10 @@ function Page() {
                   {r.status !== "closed" && r.status !== "draft" ? (
                     <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem className="text-danger focus:text-danger" onClick={() => setClosing(r)}>
+                      <DropdownMenuItem
+                        className="text-danger focus:text-danger"
+                        onClick={() => setClosing(r)}
+                      >
                         <XCircle /> Close job
                       </DropdownMenuItem>
                     </>
@@ -243,7 +384,11 @@ function Page() {
           <>
             <Button variant="outline" onClick={() => setJsOpen(true)}>
               <JobStreetMark />
-              {js ? (js.connected ? `JobStreet: ${js.credits.Classic} credits` : "Connect JobStreet") : "JobStreet"}
+              {js
+                ? js.connected
+                  ? `JobStreet: ${js.credits.Classic} credits`
+                  : "Connect JobStreet"
+                : "JobStreet"}
             </Button>
             {canManage ? (
               <Button onClick={() => setCreateOpen(true)}>
@@ -255,11 +400,38 @@ function Page() {
       />
 
       <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <Metric label="Open jobs" value={num(open.length)} icon={Briefcase} foot={`${count("draft")} draft, ${count("on-hold")} on hold`} />
-        <Metric label="New applicants" value={num(newWeek.length)} icon={Users} foot={`Last 7 days, ${newWeek.filter((c) => c.source === "jobstreet").length} from JobStreet`} tone="brand" />
-        <Metric label="In pipeline" value={num(open.reduce((a, j) => a + j.inPipeline, 0))} foot="Active candidates in open jobs" />
-        <Metric label="Interviews" value={num(ivWeek.length)} icon={CalendarClock} foot="Scheduled in the next 7 days" />
-        <Metric label="Positions filled" value={`${hired} of ${needed}`} icon={UserCheck} foot="Across open jobs" tone="success" className="col-span-2 lg:col-span-1" />
+        <Metric
+          label="Open jobs"
+          value={num(open.length)}
+          icon={Briefcase}
+          foot={`${count("draft")} draft, ${count("on-hold")} on hold`}
+        />
+        <Metric
+          label="New applicants"
+          value={num(newWeek.length)}
+          icon={Users}
+          foot={`Last 7 days, ${newWeek.filter((c) => c.source === "jobstreet").length} from JobStreet`}
+          tone="brand"
+        />
+        <Metric
+          label="In pipeline"
+          value={num(open.reduce((a, j) => a + j.inPipeline, 0))}
+          foot="Active candidates in open jobs"
+        />
+        <Metric
+          label="Interviews"
+          value={num(ivWeek.length)}
+          icon={CalendarClock}
+          foot="Scheduled in the next 7 days"
+        />
+        <Metric
+          label="Positions filled"
+          value={`${hired} of ${needed}`}
+          icon={UserCheck}
+          foot="Across open jobs"
+          tone="success"
+          className="col-span-2 lg:col-span-1"
+        />
       </div>
 
       {attention.length ? (
@@ -308,18 +480,31 @@ function Page() {
           onRowClick={(r) => navigate({ to: "/recruitment/jobs/$jobId", params: { jobId: r.id } })}
           filters={[
             ...(visibleEntities.length > 1
-              ? [{ key: "company", label: "Companies", options: visibleEntities.map((e) => ({ value: e.id, label: e.shortName })), match: (r: JobRow, v: string) => r.entityId === v }]
+              ? [
+                  {
+                    key: "company",
+                    label: "Companies",
+                    options: visibleEntities.map((e) => ({ value: e.id, label: e.shortName })),
+                    match: (r: JobRow, v: string) => r.entityId === v,
+                  },
+                ]
               : []),
             {
               key: "site",
               label: "Sites",
-              options: branches.filter((b) => session.entityIdsInView.includes(b.entityId)).map((b) => ({ value: b.id, label: b.name })),
+              options: branches
+                .filter((b) => session.entityIdsInView.includes(b.entityId))
+                .map((b) => ({ value: b.id, label: b.name })),
               match: (r: JobRow, v: string) => r.branchId === v,
             },
           ]}
           exportName="job-openings"
           emptyTitle={tab === "open" ? "No open jobs" : "No jobs in this view"}
-          emptyDescription={canManage ? "Create a job to start receiving applicants from JobStreet and the career page." : "Jobs you hire for or interview on appear here."}
+          emptyDescription={
+            canManage
+              ? "Create a job to start receiving applicants from JobStreet and the career page."
+              : "Jobs you hire for or interview on appear here."
+          }
         />
       </Panel>
 
@@ -331,7 +516,9 @@ function Page() {
           <AlertDialogHeader>
             <AlertDialogTitle>Close {closing?.title}?</AlertDialogTitle>
             <AlertDialogDescription>
-              {closing?.jobstreet?.status === "live" ? "The JobStreet ad will be removed and the career page listing taken down. " : ""}
+              {closing?.jobstreet?.status === "live"
+                ? "The JobStreet ad will be removed and the career page listing taken down. "
+                : ""}
               Candidates still in the pipeline stay visible, but no new applications are accepted.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -342,7 +529,10 @@ function Page() {
               onClick={async () => {
                 if (!closing) return;
                 await status.run(closing.id, "closed");
-                toast.success(`${closing.title} closed`, { description: closing.jobstreet?.status === "live" ? "JobStreet ad removed." : undefined });
+                toast.success(`${closing.title} closed`, {
+                  description:
+                    closing.jobstreet?.status === "live" ? "JobStreet ad removed." : undefined,
+                });
                 setClosing(null);
               }}
             >

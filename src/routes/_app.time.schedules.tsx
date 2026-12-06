@@ -14,7 +14,9 @@ type Tab = "roster" | "shifts" | "patterns" | "requests";
 
 export const Route = createFileRoute("/_app/time/schedules")({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab; id?: string } => ({
-    tab: ["roster", "shifts", "patterns", "requests"].includes(String(s.tab)) ? (s.tab as Tab) : undefined,
+    tab: ["roster", "shifts", "patterns", "requests"].includes(String(s.tab))
+      ? (s.tab as Tab)
+      : undefined,
     id: typeof s.id === "string" ? s.id : undefined,
   }),
   component: Page,
@@ -72,7 +74,13 @@ function Page() {
       {tab === "roster" ? <RosterView /> : null}
       {tab === "shifts" ? <ShiftsView newOpen={newShift} onNewOpenChange={setNewShift} /> : null}
       {tab === "patterns" ? <PatternsView /> : null}
-      {tab === "requests" ? <ShiftRequestsView focusId={search.id} newOpen={newRequest} onNewOpenChange={setNewRequest} /> : null}
+      {tab === "requests" ? (
+        <ShiftRequestsView
+          focusId={search.id}
+          newOpen={newRequest}
+          onNewOpenChange={setNewRequest}
+        />
+      ) : null}
     </div>
   );
 }

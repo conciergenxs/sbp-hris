@@ -4,7 +4,14 @@
  */
 import { addMockFileDescriber, docPath, type MockFile } from "@/mocks/files";
 import { monthLabel } from "@/mocks/dates";
-import { branchById, departmentById, entityById, levelById, positionById, type Entity } from "@/mocks/data/company";
+import {
+  branchById,
+  departmentById,
+  entityById,
+  levelById,
+  positionById,
+  type Entity,
+} from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
 import type { PdfSection } from "@/mocks/pdf";
 import { ensureSnapshot, runById, type PayrollRun } from "@/mocks/payroll/store";
@@ -12,9 +19,11 @@ import { thrRunById, type ThrRun } from "@/mocks/payroll/thr";
 import { computeA1 } from "@/mocks/payroll/compliance";
 import { BANK_CODES, COMPANY_BANK } from "@/mocks/payroll/config";
 
-const rp = (n: number) => `${n < 0 ? "-" : ""}Rp ${new Intl.NumberFormat("id-ID").format(Math.abs(Math.round(n)))}`;
+const rp = (n: number) =>
+  `${n < 0 ? "-" : ""}Rp ${new Intl.NumberFormat("id-ID").format(Math.abs(Math.round(n)))}`;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const d = (ymd: string) => `${Number(ymd.slice(8, 10))} ${MONTHS[Number(ymd.slice(5, 7)) - 1]} ${ymd.slice(0, 4)}`;
+const d = (ymd: string) =>
+  `${Number(ymd.slice(8, 10))} ${MONTHS[Number(ymd.slice(5, 7)) - 1]} ${ymd.slice(0, 4)}`;
 
 function letterhead(ent: Entity): PdfSection {
   return { lines: [ent.address, `NPWP ${ent.npwp}, BPJS Ketenagakerjaan NPP ${ent.npp}`] };
@@ -40,7 +49,8 @@ function payslipDoc(runId: string, employeeId: string): MockFile | null {
   if (!p || !e) return null;
   const ent = entityById(run.entityId)!;
   const lvl = levelById(e.levelId);
-  const fmtLine = (l: { label: string; amount: number; note?: string }) => `${l.label}: ${rp(l.amount)}${l.note ? `   (${l.note})` : ""}`;
+  const fmtLine = (l: { label: string; amount: number; note?: string }) =>
+    `${l.label}: ${rp(l.amount)}${l.note ? `   (${l.note})` : ""}`;
   const b = (code: string) => p.benefits.find((x) => x.code === code)?.amount ?? 0;
   const a = p.attendance;
   return {
@@ -57,9 +67,18 @@ function payslipDoc(runId: string, employeeId: string): MockFile | null {
           `Period ${d(run.cutoff.payrollFrom)} to ${d(run.cutoff.payrollTo)}, paid on ${d(run.paymentDate)}${p.proration ? `, prorated ${p.proration.daysEmployed}/${p.proration.daysInMonth} days` : ""}`,
         ],
       },
-      { heading: "Earnings", lines: [...p.earnings.map(fmtLine), `Total earnings: ${rp(p.totals.earnings)}`] },
-      { heading: "Deductions", lines: [...p.deductions.map(fmtLine), `Total deductions: ${rp(p.totals.deductions)}`] },
-      { heading: `Take home pay: ${rp(p.totals.net)}`, lines: [`Transferred to ${e.bank.name} ${e.bank.accountNumber} (${e.bank.accountHolder})`] },
+      {
+        heading: "Earnings",
+        lines: [...p.earnings.map(fmtLine), `Total earnings: ${rp(p.totals.earnings)}`],
+      },
+      {
+        heading: "Deductions",
+        lines: [...p.deductions.map(fmtLine), `Total deductions: ${rp(p.totals.deductions)}`],
+      },
+      {
+        heading: `Take home pay: ${rp(p.totals.net)}`,
+        lines: [`Transferred to ${e.bank.name} ${e.bank.accountNumber} (${e.bank.accountHolder})`],
+      },
       {
         heading: "Company contributions (not deducted from your pay)",
         lines: [
@@ -94,7 +113,10 @@ function thrSlipDoc(runId: string, employeeId: string): MockFile | null {
       letterhead(ent),
       {
         heading: "Employee",
-        lines: [`${e.fullName} (${e.employeeId}), ${positionById(e.positionId)?.name}`, `Joined ${d(l.joinDate)}, ${l.serviceMonths} months of service on ${d(run.holiday)}`],
+        lines: [
+          `${e.fullName} (${e.employeeId}), ${positionById(e.positionId)?.name}`,
+          `Joined ${d(l.joinDate)}, ${l.serviceMonths} months of service on ${d(run.holiday)}`,
+        ],
       },
       {
         heading: "Calculation",
@@ -128,10 +150,18 @@ function a1Doc(year: number, entityId: string, employeeId: string): MockFile | n
     title: `Form 1721-A1, tax year ${year}`,
     subtitle: `Bukti pemotongan PPh 21 bagi pegawai tetap. ${ent.legalName}`,
     sections: [
-      { lines: [`Withholder NPWP ${ent.npwp}, ${ent.address}`, `Masa perolehan ${a.periodFrom.slice(5)} to ${a.periodTo.slice(5)} ${year} (${a.months} months)`] },
+      {
+        lines: [
+          `Withholder NPWP ${ent.npwp}, ${ent.address}`,
+          `Masa perolehan ${a.periodFrom.slice(5)} to ${a.periodTo.slice(5)} ${year} (${a.months} months)`,
+        ],
+      },
       {
         heading: "Employee",
-        lines: [`${e.fullName}, NIK ${e.nik}, NPWP ${e.npwp}`, `${positionById(e.positionId)?.name}, PTKP status ${a.ptkp}`],
+        lines: [
+          `${e.fullName}, NIK ${e.nik}, NPWP ${e.npwp}`,
+          `${positionById(e.positionId)?.name}, PTKP status ${a.ptkp}`,
+        ],
       },
       {
         heading: "Gross income",
@@ -148,7 +178,11 @@ function a1Doc(year: number, entityId: string, employeeId: string): MockFile | n
       },
       {
         heading: "Deductions",
-        lines: [`9. Occupational expense (biaya jabatan): ${rp(a.biayaJabatan)}`, `10. Pension and JHT contributions: ${rp(a.pension)}`, `11. Total deductions: ${rp(a.biayaJabatan + a.pension)}`],
+        lines: [
+          `9. Occupational expense (biaya jabatan): ${rp(a.biayaJabatan)}`,
+          `10. Pension and JHT contributions: ${rp(a.pension)}`,
+          `11. Total deductions: ${rp(a.biayaJabatan + a.pension)}`,
+        ],
       },
       {
         heading: "Tax calculation",
@@ -186,7 +220,13 @@ export interface TransferRow {
   amount: number;
 }
 
-export function bankFile(entityId: string, label: string, paymentDate: string, rows: TransferRow[], kind: "PAYROLL" | "THR"): { filename: string; content: string; total: number; count: number } {
+export function bankFile(
+  entityId: string,
+  label: string,
+  paymentDate: string,
+  rows: TransferRow[],
+  kind: "PAYROLL" | "THR",
+): { filename: string; content: string; total: number; count: number } {
   const ent = entityById(entityId)!;
   const acct = COMPANY_BANK[entityId]!;
   const valid = rows.filter((r) => r.amount > 0);
@@ -195,14 +235,26 @@ export function bankFile(entityId: string, label: string, paymentDate: string, r
   const date = paymentDate.replace(/-/g, "");
   const remark = `${kind} ${label}`.toUpperCase().slice(0, 18);
   const lines = [
-    ["H", acct.corporateId, acct.companyCode, acct.account, date, String(valid.length), amt(total), remark].join(","),
+    [
+      "H",
+      acct.corporateId,
+      acct.companyCode,
+      acct.account,
+      date,
+      String(valid.length),
+      amt(total),
+      remark,
+    ].join(","),
     ...valid.map((r, i) =>
       [
         "D",
         String(i + 1).padStart(5, "0"),
         r.account,
         BANK_CODES[r.bank] ?? "000",
-        r.name.toUpperCase().replace(/[^A-Z .]/g, "").slice(0, 35),
+        r.name
+          .toUpperCase()
+          .replace(/[^A-Z .]/g, "")
+          .slice(0, 35),
         amt(r.amount),
         r.employeeId,
         remark,
@@ -211,16 +263,33 @@ export function bankFile(entityId: string, label: string, paymentDate: string, r
     ),
     ["T", String(valid.length), amt(total)].join(","),
   ];
-  return { filename: `KlikBCA-${kind === "THR" ? "THR" : "Payroll"}-${ent.code}-${date}.csv`, content: lines.join("\r\n"), total, count: valid.length };
+  return {
+    filename: `KlikBCA-${kind === "THR" ? "THR" : "Payroll"}-${ent.code}-${date}.csv`,
+    content: lines.join("\r\n"),
+    total,
+    count: valid.length,
+  };
 }
 
 export function runTransferRows(run: PayrollRun): TransferRow[] {
-  return ensureSnapshot(run).map((p) => ({ employeeId: p.employeeCode, name: p.bank.accountHolder, bank: p.bank.name, account: p.bank.accountNumber, amount: p.totals.net }));
+  return ensureSnapshot(run).map((p) => ({
+    employeeId: p.employeeCode,
+    name: p.bank.accountHolder,
+    bank: p.bank.name,
+    account: p.bank.accountNumber,
+    amount: p.totals.net,
+  }));
 }
 
 export function thrTransferRows(run: ThrRun): TransferRow[] {
   return (run.lines ?? []).map((l) => {
     const e = employeeById(l.employeeId)!;
-    return { employeeId: e.employeeId, name: e.bank.accountHolder, bank: e.bank.name, account: e.bank.accountNumber, amount: l.amount };
+    return {
+      employeeId: e.employeeId,
+      name: e.bank.accountHolder,
+      bank: e.bank.name,
+      account: e.bank.accountNumber,
+      amount: l.amount,
+    };
   });
 }

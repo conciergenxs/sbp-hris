@@ -72,7 +72,12 @@ const SITE_IP: Record<string, { ip: string; location: string }> = {
   "br-kapuk": { ip: "103.28.53.9", location: "Jakarta Utara, ID (Distribution Center Kapuk)" },
   "br-kalideres": { ip: "103.28.54.22", location: "Jakarta Barat, ID (Workshop Kalideres)" },
 };
-const DEVICES = ["Chrome 131 on Windows 11", "Edge 131 on Windows 11", "Chrome 131 on macOS 15", "Safari 18 on macOS 15"];
+const DEVICES = [
+  "Chrome 131 on Windows 11",
+  "Edge 131 on Windows 11",
+  "Chrome 131 on macOS 15",
+  "Safari 18 on macOS 15",
+];
 const MOBILE = "SBP People app 4.12 on Android 14";
 
 function originsOf(e: Employee) {
@@ -80,8 +85,14 @@ function originsOf(e: Employee) {
     const site = SITE_IP[e.branchId];
     const desk = DEVICES[(Number(e.id.replace(/\D/g, "")) || 1) % DEVICES.length]!;
     ORIGINS[e.id] = [
-      site ? { ip: site.ip, location: site.location, device: desk } : { ...OFFICE[(e.id.length + 1) % 2]!, device: desk },
-      { ip: `114.124.${rng.int(130, 250)}.${rng.int(2, 250)}`, location: "Jakarta, ID (Telkomsel mobile)", device: MOBILE },
+      site
+        ? { ip: site.ip, location: site.location, device: desk }
+        : { ...OFFICE[(e.id.length + 1) % 2]!, device: desk },
+      {
+        ip: `114.124.${rng.int(130, 250)}.${rng.int(2, 250)}`,
+        location: "Jakarta, ID (Telkomsel mobile)",
+        device: MOBILE,
+      },
     ];
   }
   return ORIGINS[e.id]!;
@@ -89,7 +100,9 @@ function originsOf(e: Employee) {
 
 export function originFor(actorId: string) {
   const e = employeeById(actorId);
-  return e ? originsOf(e)[0]! : { ip: "103.28.52.14", location: "Jakarta Barat, ID", device: DEVICES[0]! };
+  return e
+    ? originsOf(e)[0]!
+    : { ip: "103.28.52.14", location: "Jakarta Barat, ID", device: DEVICES[0]! };
 }
 
 let seq = 0;
@@ -106,10 +119,15 @@ const agus = people.hrCikupa();
 const yuli = people.hrCikarang();
 const hendra = people.prodManagerCikupa();
 
-const pickEmp = (filter?: (e: Employee) => boolean) => rng.pick(employees.filter((e) => e.active && (!filter || filter(e))));
-const masked = (n: number) => `Rp ${"•".repeat(2)}.${String(n).slice(-6, -3)}.${String(n).slice(-3)}`;
+const pickEmp = (filter?: (e: Employee) => boolean) =>
+  rng.pick(employees.filter((e) => e.active && (!filter || filter(e))));
+const masked = (n: number) =>
+  `Rp ${"•".repeat(2)}.${String(n).slice(-6, -3)}.${String(n).slice(-3)}`;
 
-type Template = (d: number) => Omit<AuditEntry, "id" | "at" | "ip" | "device" | "location"> & { mobile?: boolean; hour?: number };
+type Template = (d: number) => Omit<AuditEntry, "id" | "at" | "ip" | "device" | "location"> & {
+  mobile?: boolean;
+  hour?: number;
+};
 
 const TEMPLATES: [Template, number][] = [
   // Sign-ins dominate the trail.
@@ -138,7 +156,11 @@ const TEMPLATES: [Template, number][] = [
         module: "Authentication",
         action: "Failed sign-in",
         target: a.email,
-        summary: rng.pick(["Incorrect password", "Authenticator code expired", "Incorrect authenticator code"]),
+        summary: rng.pick([
+          "Incorrect password",
+          "Authenticator code expired",
+          "Incorrect authenticator code",
+        ]),
         changes: [],
         severity: "Notice",
         result: "Failed",
@@ -193,7 +215,11 @@ const TEMPLATES: [Template, number][] = [
         summary: "Payroll bank account updated, verified against the account holder name",
         changes: [
           { field: "Bank", before: rng.pick(["BCA", "Mandiri", "BRI"]), after: e.bank.name },
-          { field: "Account number", before: `•••• ${rng.digits(4)}`, after: `•••• ${e.bank.accountNumber.slice(-4)}` },
+          {
+            field: "Account number",
+            before: `•••• ${rng.digits(4)}`,
+            after: `•••• ${e.bank.accountNumber.slice(-4)}`,
+          },
         ],
         severity: "Notice",
         result: "Success",
@@ -224,7 +250,13 @@ const TEMPLATES: [Template, number][] = [
   [
     () => {
       const e = pickEmp();
-      const field = rng.pick(["Phone number", "Address", "Emergency contact", "Marital status", "PTKP status"]);
+      const field = rng.pick([
+        "Phone number",
+        "Address",
+        "Emergency contact",
+        "Marital status",
+        "PTKP status",
+      ]);
       return {
         actorId: rng.pick([rina, agus, yuli, nabila]).id,
         module: "Employees",
@@ -286,7 +318,13 @@ const TEMPLATES: [Template, number][] = [
         action: "Attendance corrected",
         target: `${e.fullName} (${e.employeeId})`,
         summary: "Missing clock-out added from the face recognition device log",
-        changes: [{ field: "Clock out", before: "-", after: `${rng.int(16, 22)}:${String(rng.int(0, 59)).padStart(2, "0")}` }],
+        changes: [
+          {
+            field: "Clock out",
+            before: "-",
+            after: `${rng.int(16, 22)}:${String(rng.int(0, 59)).padStart(2, "0")}`,
+          },
+        ],
         severity: "Info",
         result: "Success",
       };
@@ -330,7 +368,11 @@ const TEMPLATES: [Template, number][] = [
       actorId: nabila.id,
       module: "Recruitment",
       action: "Candidate moved",
-      target: rng.pick(["Production Operator, Factory Cikupa", "Sewing Operator, Plant Cikarang", "Marketplace Specialist, Head Office"]),
+      target: rng.pick([
+        "Production Operator, Factory Cikupa",
+        "Sewing Operator, Plant Cikarang",
+        "Marketplace Specialist, Head Office",
+      ]),
       summary: `Candidate moved to ${rng.pick(["Interview", "Offer", "Hired", "Psychotest"])}`,
       changes: [],
       severity: "Info",
@@ -356,7 +398,12 @@ const TEMPLATES: [Template, number][] = [
       actorId: rng.pick(admins).id,
       module: "Employees",
       action: "Data exported",
-      target: rng.pick(["Employee directory", "Attendance summary", "Overtime report", "Payroll summary"]),
+      target: rng.pick([
+        "Employee directory",
+        "Attendance summary",
+        "Overtime report",
+        "Payroll summary",
+      ]),
       summary: "Export downloaded as CSV with sensitive fields masked",
       changes: [],
       severity: "Notice",
@@ -376,11 +423,25 @@ function weightedTemplate(): Template {
   return TEMPLATES[0]![0];
 }
 
-function stamp(partial: ReturnType<Template>, offset: number, hour: number, minute: number): AuditEntry {
+function stamp(
+  partial: ReturnType<Template>,
+  offset: number,
+  hour: number,
+  minute: number,
+): AuditEntry {
   const actor = employeeById(partial.actorId);
-  const origin = actor ? originsOf(actor)[partial.mobile ? 1 : 0]! : { ip: "103.28.52.14", device: DEVICES[0]!, location: "Jakarta Barat, ID" };
+  const origin = actor
+    ? originsOf(actor)[partial.mobile ? 1 : 0]!
+    : { ip: "103.28.52.14", device: DEVICES[0]!, location: "Jakarta Barat, ID" };
   const { mobile: _m, hour: _h, ...rest } = partial;
-  return { id: "", at: at(offset, hour, minute), ip: origin.ip, device: origin.device, location: origin.location, ...rest };
+  return {
+    id: "",
+    at: at(offset, hour, minute),
+    ip: origin.ip,
+    device: origin.device,
+    location: origin.location,
+    ...rest,
+  };
 }
 
 function seed(): AuditEntry[] {
@@ -398,20 +459,22 @@ function seed(): AuditEntry[] {
   // Fixed milestones the story relies on.
   const lastMonth = monthLabel(monthKey(-1));
   const fixed: [number, number, Omit<AuditEntry, "id" | "at" | "ip" | "device" | "location">][] = [
-    ...entities.map((e, i): [number, number, Omit<AuditEntry, "id" | "at" | "ip" | "device" | "location">] => [
-      -11 + i,
-      16,
-      {
-        actorId: dewi.id,
-        module: "Payroll",
-        action: "Payroll locked",
-        target: `${e.legalName}, ${lastMonth}`,
-        summary: `Payroll for ${lastMonth} approved by Finance and locked. Payslips published to employees.`,
-        changes: [{ field: "Status", before: "In review", after: "Locked" }],
-        severity: "Critical",
-        result: "Success",
-      },
-    ]),
+    ...entities.map(
+      (e, i): [number, number, Omit<AuditEntry, "id" | "at" | "ip" | "device" | "location">] => [
+        -11 + i,
+        16,
+        {
+          actorId: dewi.id,
+          module: "Payroll",
+          action: "Payroll locked",
+          target: `${e.legalName}, ${lastMonth}`,
+          summary: `Payroll for ${lastMonth} approved by Finance and locked. Payslips published to employees.`,
+          changes: [{ field: "Status", before: "In review", after: "Locked" }],
+          severity: "Critical",
+          result: "Success",
+        },
+      ],
+    ),
     [
       -9,
       10,
@@ -480,7 +543,9 @@ function seed(): AuditEntry[] {
         action: "Field masking updated",
         target: "Salary and bank account",
         summary: "Salary and bank account numbers masked for HR Admin and Manager roles",
-        changes: [{ field: "Visible to", before: "All admin roles", after: "Super Admin, Payroll Admin" }],
+        changes: [
+          { field: "Visible to", before: "All admin roles", after: "Super Admin, Payroll Admin" },
+        ],
         severity: "Critical",
         result: "Success",
       },
@@ -508,7 +573,9 @@ function seed(): AuditEntry[] {
         action: "Approval rule updated",
         target: "Overtime",
         summary: "Added HR as the final approver for overtime above 3 hours",
-        changes: [{ field: "Approval layers", before: "Direct manager", after: "Direct manager, then HR" }],
+        changes: [
+          { field: "Approval layers", before: "Direct manager", after: "Direct manager, then HR" },
+        ],
         severity: "Notice",
         result: "Success",
       },
@@ -530,17 +597,32 @@ function seed(): AuditEntry[] {
   ];
   for (const [d, h, entry] of fixed) out.push(stamp(entry, d, h, rng.int(0, 59)));
   // The current session's own sign-ins, so the newest entries are always recent.
-  for (const [a, mins] of [[accounts[0], 58], [accounts[1], 290]] as const) {
+  for (const [a, mins] of [
+    [accounts[0], 58],
+    [accounts[1], 290],
+  ] as const) {
     if (!a) continue;
-    const e = stamp({ actorId: a.employeeId, module: "Authentication", action: "Signed in", target: employeeById(a.employeeId)?.email ?? "", summary: "Signed in with Google Workspace", changes: [], severity: "Info", result: "Success" }, 0, 0, 0);
+    const e = stamp(
+      {
+        actorId: a.employeeId,
+        module: "Authentication",
+        action: "Signed in",
+        target: employeeById(a.employeeId)?.email ?? "",
+        summary: "Signed in with Google Workspace",
+        changes: [],
+        severity: "Info",
+        result: "Success",
+      },
+      0,
+      0,
+      0,
+    );
     out.push({ ...e, at: new Date(Date.now() - mins * 60_000).toISOString() });
   }
 
   out.sort((a, b) => b.at.localeCompare(a.at));
   const now = Date.now();
-  return out
-    .filter((e) => new Date(e.at).getTime() <= now)
-    .map((e) => ({ ...e, id: nextId() }));
+  return out.filter((e) => new Date(e.at).getTime() <= now).map((e) => ({ ...e, id: nextId() }));
 }
 
 export const auditLog: AuditEntry[] = seed();

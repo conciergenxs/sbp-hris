@@ -26,7 +26,14 @@ import { assessmentOutcome, interviewSummary, scoreCandidate } from "./ai";
 import type { Activity, Candidate, Interview, Job, Stage } from "./types";
 import { STAGE_LABEL } from "./types";
 
-export const db = { jobs, candidates, interviews, talentPool, jobstreet: jobstreetAccount, activity };
+export const db = {
+  jobs,
+  candidates,
+  interviews,
+  talentPool,
+  jobstreet: jobstreetAccount,
+  activity,
+};
 
 const simRng = createRng(41_2026);
 const nowIso = () => new Date().toISOString();
@@ -57,7 +64,12 @@ export function jobOf(id: string): Job | undefined {
 export function candidateOf(id: string): Candidate | undefined {
   return candidates.find((c) => c.id === id);
 }
-export function log(kind: Activity["kind"], text: string, jobId: string | null = null, candidateId: string | null = null) {
+export function log(
+  kind: Activity["kind"],
+  text: string,
+  jobId: string | null = null,
+  candidateId: string | null = null,
+) {
   activity.unshift({ id: nextActivityId(), at: nowIso(), kind, text, jobId, candidateId });
 }
 let tlSeq = 10_000;
@@ -65,11 +77,23 @@ export function track(c: Candidate, text: string, actor: string) {
   c.timeline.push({ id: `tl-${++tlSeq}`, at: nowIso(), text, actor });
 }
 const first = (c: Candidate) => c.name.split(" ")[0]!;
-const STAGE_ORDER: Stage[] = ["applied", "screening", "assessment", "interview-hr", "interview-user", "offer", "hired"];
+const STAGE_ORDER: Stage[] = [
+  "applied",
+  "screening",
+  "assessment",
+  "interview-hr",
+  "interview-user",
+  "offer",
+  "hired",
+];
 export function setStage(c: Candidate, stage: Stage) {
   c.stage = stage;
   c.stageChangedAt = nowIso();
-  if (STAGE_ORDER.includes(stage) && STAGE_ORDER.indexOf(stage) > STAGE_ORDER.indexOf(c.furthestStage)) c.furthestStage = stage;
+  if (
+    STAGE_ORDER.includes(stage) &&
+    STAGE_ORDER.indexOf(stage) > STAGE_ORDER.indexOf(c.furthestStage)
+  )
+    c.furthestStage = stage;
 }
 
 function later(ms: number, fn: () => void) {
@@ -93,11 +117,26 @@ export function screen(c: Candidate, delayMs = 2600) {
         track(c, `Auto-advanced to AI screening (score above ${job.rules.autoAdvance})`, "ai");
       } else if (job.rules.autoReject !== null && c.ai.score < job.rules.autoReject) {
         setStage(c, "rejected");
-        c.rejection = { reason: `AI match score below ${job.rules.autoReject}`, note: "", emailSent: job.rules.notify, at: nowIso(), byAi: true };
-        track(c, `Auto-rejected by AI screening (score ${c.ai.score})${job.rules.notify ? ". Rejection email sent." : "."}`, "ai");
+        c.rejection = {
+          reason: `AI match score below ${job.rules.autoReject}`,
+          note: "",
+          emailSent: job.rules.notify,
+          at: nowIso(),
+          byAi: true,
+        };
+        track(
+          c,
+          `Auto-rejected by AI screening (score ${c.ai.score})${job.rules.notify ? ". Rejection email sent." : "."}`,
+          "ai",
+        );
       }
     }
-    emit({ title: `AI screened ${c.name}`, description: `Match score ${c.ai.score} for ${job.title}`, jobId: job.id, candidateId: c.id });
+    emit({
+      title: `AI screened ${c.name}`,
+      description: `Match score ${c.ai.score} for ${job.title}`,
+      jobId: job.id,
+      candidateId: c.id,
+    });
   });
 }
 
@@ -111,7 +150,12 @@ export function submitToJobStreet(job: Job) {
   later(2200, () => {
     if (js.status !== "submitting") return;
     js.status = "pending-review";
-    emit({ title: "Ad submitted to JobStreet", description: `${job.title} is in SEEK review`, tone: "info", jobId: job.id });
+    emit({
+      title: "Ad submitted to JobStreet",
+      description: `${job.title} is in SEEK review`,
+      tone: "info",
+      jobId: job.id,
+    });
   });
   later(7500, () => {
     if (js.status !== "pending-review") return;
@@ -122,7 +166,11 @@ export function submitToJobStreet(job: Job) {
     exp.setDate(exp.getDate() + 30);
     js.expiresAt = exp.toISOString();
     log("jobstreet", `JobStreet ad for ${job.title} is live (${js.adType})`, job.id);
-    emit({ title: `${job.title} is live on JobStreet`, description: `JobStreet job ID ${js.jobStreetId}`, jobId: job.id });
+    emit({
+      title: `${job.title} is live on JobStreet`,
+      description: `JobStreet job ID ${js.jobStreetId}`,
+      jobId: job.id,
+    });
     // First applicants arrive soon after the ad goes live.
     later(14_000, () => {
       if (job.status === "open" && js.status === "live") importApplicants(job, 2, true);
@@ -134,10 +182,27 @@ export function submitToJobStreet(job: Job) {
 export function importApplicants(job: Job, count: number, notify: boolean): Candidate[] {
   const out: Candidate[] = [];
   for (let i = 0; i < count; i++) {
-    const tier = simRng.weighted([[2, 30], [1, 50], [0, 20]] as const) as 0 | 1 | 2;
-    const c = makeApplicant(job, nextCandidateId(), tier, new Date(Date.now() - simRng.int(2, 55) * 60_000).toISOString(), "jobstreet");
+    const tier = simRng.weighted([
+      [2, 30],
+      [1, 50],
+      [0, 20],
+    ] as const) as 0 | 1 | 2;
+    const c = makeApplicant(
+      job,
+      nextCandidateId(),
+      tier,
+      new Date(Date.now() - simRng.int(2, 55) * 60_000).toISOString(),
+      "jobstreet",
+    );
     c.opened = false;
-    c.timeline = [{ id: `tl-${++tlSeq}`, at: c.appliedAt, text: `Applied ${SOURCE_VIA.jobstreet}`, actor: "candidate" }];
+    c.timeline = [
+      {
+        id: `tl-${++tlSeq}`,
+        at: c.appliedAt,
+        text: `Applied ${SOURCE_VIA.jobstreet}`,
+        actor: "candidate",
+      },
+    ];
     c.stage = "applied";
     candidates.push(c);
     out.push(c);
@@ -152,9 +217,25 @@ export function importApplicants(job: Job, count: number, notify: boolean): Cand
     js.applyStarts += count * simRng.int(3, 6);
   }
   jobstreetAccount.lastSyncAt = nowIso();
-  jobstreetAccount.syncLog.unshift({ id: `sync-${Date.now()}`, at: nowIso(), jobId: job.id, imported: count, duplicates: dup });
-  log("jobstreet", `JobStreet sync: ${count} applicant${count === 1 ? "" : "s"} imported for ${job.title}${dup ? `, ${dup} duplicate skipped` : ""}`, job.id);
-  if (notify) emit({ title: `${count} new applicant${count === 1 ? "" : "s"} from JobStreet`, description: `${job.title}. AI screening in progress.`, tone: "info", jobId: job.id });
+  jobstreetAccount.syncLog.unshift({
+    id: `sync-${Date.now()}`,
+    at: nowIso(),
+    jobId: job.id,
+    imported: count,
+    duplicates: dup,
+  });
+  log(
+    "jobstreet",
+    `JobStreet sync: ${count} applicant${count === 1 ? "" : "s"} imported for ${job.title}${dup ? `, ${dup} duplicate skipped` : ""}`,
+    job.id,
+  );
+  if (notify)
+    emit({
+      title: `${count} new applicant${count === 1 ? "" : "s"} from JobStreet`,
+      description: `${job.title}. AI screening in progress.`,
+      tone: "info",
+      jobId: job.id,
+    });
   return out;
 }
 
@@ -182,16 +263,39 @@ export function runAssessment(c: Candidate, job: Job) {
     if (c.assessment !== a || a.status !== "invited") return;
     a.status = "in-progress";
     track(c, `Started ${a.name}`, "candidate");
-    emit({ title: `${c.name} started the assessment`, description: a.name, tone: "info", jobId: job.id, candidateId: c.id });
+    emit({
+      title: `${c.name} started the assessment`,
+      description: a.name,
+      tone: "info",
+      jobId: job.id,
+      candidateId: c.id,
+    });
   });
   later(20_000, () => {
     if (c.assessment !== a || a.status !== "in-progress") return;
     const out = assessmentOutcome(job, c);
-    Object.assign(a, { status: "completed", completedAt: nowIso(), score: out.score, breakdown: out.breakdown, videoAnswers: out.videoAnswers, recommendation: out.recommendation });
+    Object.assign(a, {
+      status: "completed",
+      completedAt: nowIso(),
+      score: out.score,
+      breakdown: out.breakdown,
+      videoAnswers: out.videoAnswers,
+      recommendation: out.recommendation,
+    });
     c.opened = false;
     track(c, `Completed ${a.name}: ${out.score}/100`, "candidate");
-    log("pipeline", `${c.name} completed the ${a.name.charAt(0).toLowerCase()}${a.name.slice(1)} (${out.score}/100)`, job.id, c.id);
-    emit({ title: `${c.name} completed the assessment`, description: `${a.name}: ${out.score}/100`, jobId: job.id, candidateId: c.id });
+    log(
+      "pipeline",
+      `${c.name} completed the ${a.name.charAt(0).toLowerCase()}${a.name.slice(1)} (${out.score}/100)`,
+      job.id,
+      c.id,
+    );
+    emit({
+      title: `${c.name} completed the assessment`,
+      description: `${a.name}: ${out.score}/100`,
+      jobId: job.id,
+      candidateId: c.id,
+    });
   });
 }
 
@@ -206,10 +310,25 @@ export function awaitBooking(iv: Interview) {
     iv.startsAt = pick;
     iv.status = "scheduled";
     iv.bookedAt = nowIso();
-    const when = new Date(pick).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-    track(c, `Booked ${iv.stage === "interview-hr" ? "HR" : "user"} interview for ${when}`, "candidate");
+    const when = new Date(pick).toLocaleString("en-GB", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    track(
+      c,
+      `Booked ${iv.stage === "interview-hr" ? "HR" : "user"} interview for ${when}`,
+      "candidate",
+    );
     log("interview", `${c.name} booked the ${STAGE_LABEL[iv.stage]} for ${when}`, job.id, c.id);
-    emit({ title: `${c.name} booked an interview slot`, description: `${STAGE_LABEL[iv.stage]}, ${when}`, jobId: job.id, candidateId: c.id });
+    emit({
+      title: `${c.name} booked an interview slot`,
+      description: `${STAGE_LABEL[iv.stage]}, ${when}`,
+      jobId: job.id,
+      candidateId: c.id,
+    });
   });
 }
 
@@ -223,12 +342,28 @@ export function awaitHiringManager(c: Candidate, job: Job) {
   const o = c.offer;
   if (!o) return;
   later(9000, () => {
-    if (c.offer !== o || o.status !== "pending-approval" || o.steps[0]?.status !== "waiting") return;
+    if (c.offer !== o || o.status !== "pending-approval" || o.steps[0]?.status !== "waiting")
+      return;
     const hm = employeeById(job.hiringManagerId);
     applyStep(o.steps, job.hiringManagerId, "approved", "Approved. Let's close this quickly.");
-    track(c, `Offer approved by ${hm?.fullName ?? "hiring manager"} (hiring manager)`, job.hiringManagerId);
-    log("offer", `${hm?.fullName ?? "Hiring manager"} approved the offer for ${c.name}`, job.id, c.id);
-    emit({ title: `${hm?.fullName ?? "Hiring manager"} approved the offer`, description: `${c.name} is now waiting for Human Capital approval in Inbox`, tone: "info", jobId: job.id, candidateId: c.id });
+    track(
+      c,
+      `Offer approved by ${hm?.fullName ?? "hiring manager"} (hiring manager)`,
+      job.hiringManagerId,
+    );
+    log(
+      "offer",
+      `${hm?.fullName ?? "Hiring manager"} approved the offer for ${c.name}`,
+      job.id,
+      c.id,
+    );
+    emit({
+      title: `${hm?.fullName ?? "Hiring manager"} approved the offer`,
+      description: `${c.name} is now waiting for Human Capital approval in Inbox`,
+      tone: "info",
+      jobId: job.id,
+      candidateId: c.id,
+    });
   });
 }
 
@@ -240,7 +375,13 @@ export function awaitSignature(c: Candidate, job: Job) {
     o.status = "viewed";
     o.viewedAt = nowIso();
     track(c, "Opened the offer letter", "candidate");
-    emit({ title: `${c.name} opened the offer`, description: job.title, tone: "info", jobId: job.id, candidateId: c.id });
+    emit({
+      title: `${c.name} opened the offer`,
+      description: job.title,
+      tone: "info",
+      jobId: job.id,
+      candidateId: c.id,
+    });
   });
   later(16_000, () => {
     if (c.offer !== o || o.status !== "viewed") return;
@@ -249,12 +390,22 @@ export function awaitSignature(c: Candidate, job: Job) {
     c.opened = false;
     track(c, "Signed the offer letter (e-signature)", "candidate");
     log("offer", `${c.name} signed the offer for ${job.title}`, job.id, c.id);
-    emit({ title: `${c.name} signed the offer`, description: `Ready to mark as hired for ${job.title}`, jobId: job.id, candidateId: c.id });
+    emit({
+      title: `${c.name} signed the offer`,
+      description: `Ready to mark as hired for ${job.title}`,
+      jobId: job.id,
+      candidateId: c.id,
+    });
   });
 }
 
 /** Called from the Inbox when an approval finishes. */
-export function offerDecided(c: Candidate, decision: "approved" | "rejected" | "pending", approverId: string, note?: string) {
+export function offerDecided(
+  c: Candidate,
+  decision: "approved" | "rejected" | "pending",
+  approverId: string,
+  note?: string,
+) {
   const o = c.offer;
   const job = jobOf(c.jobId);
   if (!o || !job) return;
@@ -299,7 +450,10 @@ addMockFileDescriber((path) => {
     };
   }
   if (kind === "video") {
-    const [cid, idx] = [id!.slice(0, id!.lastIndexOf("-")), Number(id!.slice(id!.lastIndexOf("-") + 1))];
+    const [cid, idx] = [
+      id!.slice(0, id!.lastIndexOf("-")),
+      Number(id!.slice(id!.lastIndexOf("-") + 1)),
+    ];
     const c = candidateOf(cid);
     const q = c?.assessment?.videoAnswers[idx]?.question ?? "Recorded answer";
     return { kind: "video", caption: `${c?.name ?? "Candidate"}: ${q}` };
@@ -316,7 +470,14 @@ addMockFileDescriber((path) => {
       subtitle: `${c.name}, ${job?.title ?? ""}. ${entityById(job?.entityId ?? "")?.legalName ?? ""}`,
       sections: [
         ...paras.map((p) => ({ lines: p.split("\n") })),
-        ...(o?.signedAt ? [{ heading: "E-signature", lines: [`Signed electronically by ${c.name} on ${fmtDate(o.signedAt)}.`] }] : []),
+        ...(o?.signedAt
+          ? [
+              {
+                heading: "E-signature",
+                lines: [`Signed electronically by ${c.name} on ${fmtDate(o.signedAt)}.`],
+              },
+            ]
+          : []),
       ],
     };
   }
@@ -335,11 +496,22 @@ addMockFileDescriber((path) => {
       {
         heading: "Work experience",
         lines: c.history.length
-          ? c.history.flatMap((h) => [`${h.role}, ${h.company} (${fmtDate(h.start)} - ${h.end ? fmtDate(h.end) : "present"})`, `  ${h.summary}`])
+          ? c.history.flatMap((h) => [
+              `${h.role}, ${h.company} (${fmtDate(h.start)} - ${h.end ? fmtDate(h.end) : "present"})`,
+              `  ${h.summary}`,
+            ])
           : ["No formal work experience yet."],
       },
-      { heading: "Education", lines: [`${c.education.level} ${c.education.major}, ${c.education.institution} (${c.education.year})`] },
-      { heading: "Skills", lines: [c.skills.length ? c.skills.join(", ") : "Basic computer skills, teamwork"] },
+      {
+        heading: "Education",
+        lines: [
+          `${c.education.level} ${c.education.major}, ${c.education.institution} (${c.education.year})`,
+        ],
+      },
+      {
+        heading: "Skills",
+        lines: [c.skills.length ? c.skills.join(", ") : "Basic computer skills, teamwork"],
+      },
     ],
   };
 });

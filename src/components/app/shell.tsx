@@ -41,10 +41,23 @@ import { positionById } from "@/mocks/data/company";
 function usePendingCount() {
   const scope = useScope();
   const { data } = useApi(listInbox, []);
-  return useMemo(() => (data ?? []).filter((i) => i.status === "pending" && scope.byEmployee([i]).length).length, [data, scope]);
+  return useMemo(
+    () => (data ?? []).filter((i) => i.status === "pending" && scope.byEmployee([i]).length).length,
+    [data, scope],
+  );
 }
 
-function SidebarGroup({ group, pathname, onNavigate, badge }: { group: NavGroup; pathname: string; onNavigate: () => void; badge?: number }) {
+function SidebarGroup({
+  group,
+  pathname,
+  onNavigate,
+  badge,
+}: {
+  group: NavGroup;
+  pathname: string;
+  onNavigate: () => void;
+  badge?: number;
+}) {
   const active = groupForPath(pathname)?.key === group.key;
   const [open, setOpen] = useState(active);
   useEffect(() => {
@@ -61,13 +74,17 @@ function SidebarGroup({ group, pathname, onNavigate, badge }: { group: NavGroup;
         onClick={onNavigate}
         className={cn(
           base,
-          active ? "bg-sidebar-accent text-white" : "text-sidebar-muted hover:bg-sidebar-accent/60 hover:text-white",
+          active
+            ? "bg-sidebar-accent text-white"
+            : "text-sidebar-muted hover:bg-sidebar-accent/60 hover:text-white",
         )}
       >
         <Icon className={cn("h-[18px] w-[18px]", active ? "text-amber" : "")} />
         <span className="flex-1">{group.label}</span>
         {badge ? (
-          <span className="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-white tabular">{badge > 99 ? "99+" : badge}</span>
+          <span className="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-white tabular">
+            {badge > 99 ? "99+" : badge}
+          </span>
         ) : null}
       </Link>
     );
@@ -79,20 +96,31 @@ function SidebarGroup({ group, pathname, onNavigate, badge }: { group: NavGroup;
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className={cn(base, active ? "text-white" : "text-sidebar-muted hover:bg-sidebar-accent/60 hover:text-white")}
+        className={cn(
+          base,
+          active ? "text-white" : "text-sidebar-muted hover:bg-sidebar-accent/60 hover:text-white",
+        )}
       >
         <Icon className={cn("h-[18px] w-[18px]", active ? "text-amber" : "")} />
         <span className="flex-1 text-left">{group.label}</span>
-        <ChevronDown className={cn("h-4 w-4 opacity-60 transition-transform", open && "rotate-180")} />
+        <ChevronDown
+          className={cn("h-4 w-4 opacity-60 transition-transform", open && "rotate-180")}
+        />
       </button>
       {open ? (
         <div className="mb-1 ml-[1.15rem] mt-0.5 border-l border-sidebar-border pl-3">
           {group.children!.map((c) => {
-            const isActive = pathname === c.to || (c.to !== "/payroll" && c.to !== "/recruitment" && c.to !== "/performance" && c.to !== "/employees" && pathname.startsWith(c.to + "/")) ||
-              ((c.to === "/employees") && /^\/employees\/(emp-|new)/.test(pathname)) ||
-              ((c.to === "/payroll") && /^\/payroll\/run/.test(pathname)) ||
-              ((c.to === "/recruitment") && /^\/recruitment\/jobs/.test(pathname)) ||
-              ((c.to === "/performance/reviews") && /^\/performance\/reviews\//.test(pathname));
+            const isActive =
+              pathname === c.to ||
+              (c.to !== "/payroll" &&
+                c.to !== "/recruitment" &&
+                c.to !== "/performance" &&
+                c.to !== "/employees" &&
+                pathname.startsWith(c.to + "/")) ||
+              (c.to === "/employees" && /^\/employees\/(emp-|new)/.test(pathname)) ||
+              (c.to === "/payroll" && /^\/payroll\/run/.test(pathname)) ||
+              (c.to === "/recruitment" && /^\/recruitment\/jobs/.test(pathname)) ||
+              (c.to === "/performance/reviews" && /^\/performance\/reviews\//.test(pathname));
             return (
               <Link
                 key={c.to}
@@ -100,10 +128,14 @@ function SidebarGroup({ group, pathname, onNavigate, badge }: { group: NavGroup;
                 onClick={onNavigate}
                 className={cn(
                   "relative block rounded-md px-3 py-1.5 text-[0.84rem] transition-colors",
-                  isActive ? "bg-sidebar-accent font-semibold text-white" : "text-sidebar-muted hover:text-white",
+                  isActive
+                    ? "bg-sidebar-accent font-semibold text-white"
+                    : "text-sidebar-muted hover:text-white",
                 )}
               >
-                {isActive ? <span className="absolute -left-[13px] top-1/2 h-4 w-[2px] -translate-y-1/2 rounded bg-amber" /> : null}
+                {isActive ? (
+                  <span className="absolute -left-[13px] top-1/2 h-4 w-[2px] -translate-y-1/2 rounded bg-amber" />
+                ) : null}
                 {c.label}
               </Link>
             );
@@ -121,7 +153,9 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const groups = NAV.filter((g) => session.can(g.key));
   return (
     <>
-      {open ? <div className="fixed inset-0 z-30 bg-plum-900/40 lg:hidden" onClick={onClose} /> : null}
+      {open ? (
+        <div className="fixed inset-0 z-30 bg-plum-900/40 lg:hidden" onClick={onClose} />
+      ) : null}
       <aside
         className={cn(
           "fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col bg-sidebar text-sidebar-foreground transition-transform lg:translate-x-0",
@@ -134,13 +168,23 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
             <div className="text-[0.95rem] font-bold tracking-[-0.01em] text-white">SBP People</div>
             <div className="text-[11px] text-sidebar-muted">SBP Group HRIS</div>
           </div>
-          <button className="ml-auto rounded p-1 text-sidebar-muted hover:text-white lg:hidden" onClick={onClose} aria-label="Close menu">
+          <button
+            className="ml-auto rounded p-1 text-sidebar-muted hover:text-white lg:hidden"
+            onClick={onClose}
+            aria-label="Close menu"
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
         <nav className="scrollbar-thin flex-1 space-y-0.5 overflow-y-auto px-3 pb-6 pt-2 [scrollbar-color:#5c2557_transparent]">
           {groups.map((g) => (
-            <SidebarGroup key={g.key} group={g} pathname={pathname} onNavigate={onClose} badge={g.key === "inbox" ? pending : undefined} />
+            <SidebarGroup
+              key={g.key}
+              group={g}
+              pathname={pathname}
+              onNavigate={onClose}
+              badge={g.key === "inbox" ? pending : undefined}
+            />
           ))}
         </nav>
         <div className="border-t border-sidebar-border px-5 py-3 text-[11px] text-sidebar-muted">
@@ -167,23 +211,46 @@ function EntitySwitcher() {
       <DropdownMenuTrigger asChild>
         <button className="flex min-w-0 max-w-[8.5rem] cursor-pointer items-center gap-2 rounded-lg border bg-card px-2.5 py-1.5 text-sm hover:border-primary/30 sm:max-w-[18rem] sm:px-3">
           <Building2 className="h-4 w-4 shrink-0 text-plum" />
-          <span className="truncate font-medium">{current ? current.legalName : "SBP Group, all companies"}</span>
+          <span className="truncate font-medium">
+            {current ? current.legalName : "SBP Group, all companies"}
+          </span>
           <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-80">
-        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Company</DropdownMenuLabel>
-        <DropdownMenuItem onClick={() => s.setEntityId("all")} className="flex items-start gap-2 py-2">
-          <Check className={cn("mt-0.5 h-4 w-4", s.entityId === "all" ? "opacity-100 text-primary" : "opacity-0")} />
+        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+          Company
+        </DropdownMenuLabel>
+        <DropdownMenuItem
+          onClick={() => s.setEntityId("all")}
+          className="flex items-start gap-2 py-2"
+        >
+          <Check
+            className={cn(
+              "mt-0.5 h-4 w-4",
+              s.entityId === "all" ? "opacity-100 text-primary" : "opacity-0",
+            )}
+          />
           <div>
             <div className="font-medium">SBP Group, all companies</div>
-            <div className="text-xs text-muted-foreground">{s.allowedEntities.length} companies</div>
+            <div className="text-xs text-muted-foreground">
+              {s.allowedEntities.length} companies
+            </div>
           </div>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         {s.allowedEntities.map((e) => (
-          <DropdownMenuItem key={e.id} onClick={() => s.setEntityId(e.id)} className="flex items-start gap-2 py-2">
-            <Check className={cn("mt-0.5 h-4 w-4", s.entityId === e.id ? "opacity-100 text-primary" : "opacity-0")} />
+          <DropdownMenuItem
+            key={e.id}
+            onClick={() => s.setEntityId(e.id)}
+            className="flex items-start gap-2 py-2"
+          >
+            <Check
+              className={cn(
+                "mt-0.5 h-4 w-4",
+                s.entityId === e.id ? "opacity-100 text-primary" : "opacity-0",
+              )}
+            />
             <div className="min-w-0">
               <div className="truncate font-medium">{e.legalName}</div>
               <div className="truncate text-xs text-muted-foreground">{e.description}</div>
@@ -248,7 +315,11 @@ function ProfileMenu() {
           <div className="text-xs text-muted-foreground">{s.employee.email}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => navigate({ to: "/employees/$employeeId", params: { employeeId: s.employee.id } })}>
+        <DropdownMenuItem
+          onClick={() =>
+            navigate({ to: "/employees/$employeeId", params: { employeeId: s.employee.id } })
+          }
+        >
           <UserRound /> My profile
         </DropdownMenuItem>
         <DropdownMenuSub>
@@ -259,7 +330,14 @@ function ProfileMenu() {
             {accounts.map((a) => {
               const e = employeeById(a.employeeId)!;
               return (
-                <DropdownMenuItem key={a.id} onClick={() => { switchAccount(a.id); navigate({ to: "/" }); }} className="flex items-center gap-2 py-2">
+                <DropdownMenuItem
+                  key={a.id}
+                  onClick={() => {
+                    switchAccount(a.id);
+                    navigate({ to: "/" });
+                  }}
+                  className="flex items-center gap-2 py-2"
+                >
                   <PersonAvatar name={e.fullName} hue={e.avatarHue} size={28} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">{e.fullName}</div>
@@ -316,7 +394,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 bg-card/95 backdrop-blur">
           <div className="brand-hairline" />
           <div className="flex h-[60px] items-center gap-2 border-b px-3 sm:gap-3 sm:px-4 lg:px-6">
-            <button className="rounded-md p-1.5 hover:bg-accent lg:hidden" onClick={() => setNavOpen(true)} aria-label="Open menu">
+            <button
+              className="rounded-md p-1.5 hover:bg-accent lg:hidden"
+              onClick={() => setNavOpen(true)}
+              aria-label="Open menu"
+            >
               <Menu className="h-5 w-5" />
             </button>
             <EntitySwitcher />
@@ -329,7 +411,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               <kbd className="rounded border bg-card px-1.5 text-[10px] font-medium">⌘K</kbd>
             </button>
             <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1.5">
-              <button className="rounded-md p-2 hover:bg-accent md:hidden" onClick={() => setPaletteOpen(true)} aria-label="Search">
+              <button
+                className="rounded-md p-2 hover:bg-accent md:hidden"
+                onClick={() => setPaletteOpen(true)}
+                aria-label="Search"
+              >
                 <Search className="h-5 w-5" />
               </button>
               <QuickActions />

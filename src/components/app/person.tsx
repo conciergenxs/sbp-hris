@@ -19,7 +19,10 @@ export function PersonAvatar({
   return (
     <span
       aria-hidden
-      className={cn("inline-flex shrink-0 items-center justify-center rounded-full font-semibold select-none", className)}
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center rounded-full font-semibold select-none",
+        className,
+      )}
       style={{
         width: size,
         height: size,
@@ -53,20 +56,28 @@ export function EmployeeCell({
   if (!e) return <span className="text-muted-foreground">-</span>;
   const secondary = sub === undefined ? `${positionById(e.positionId)?.name ?? ""}` : sub;
   const name = (
-    <span className="block truncate font-medium text-foreground group-hover:text-primary">{e.fullName}</span>
+    <span className="block truncate font-medium text-foreground group-hover:text-primary">
+      {e.fullName}
+    </span>
   );
   return (
     <div className={cn("flex min-w-0 items-center gap-2.5", className)}>
       <PersonAvatar name={e.fullName} hue={e.avatarHue} size={size} />
       <div className="min-w-0 leading-tight">
         {link ? (
-          <Link to="/employees/$employeeId" params={{ employeeId: e.id }} className="group block min-w-0">
+          <Link
+            to="/employees/$employeeId"
+            params={{ employeeId: e.id }}
+            className="group block min-w-0"
+          >
             {name}
           </Link>
         ) : (
           name
         )}
-        {secondary ? <span className="block truncate text-xs text-muted-foreground">{secondary}</span> : null}
+        {secondary ? (
+          <span className="block truncate text-xs text-muted-foreground">{secondary}</span>
+        ) : null}
       </div>
     </div>
   );

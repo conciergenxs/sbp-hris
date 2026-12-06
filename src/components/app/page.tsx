@@ -36,8 +36,12 @@ export function PageHeader({
             ))}
           </nav>
         ) : null}
-        <h1 className="text-[1.6rem] font-bold leading-tight tracking-[-0.02em] text-foreground">{title}</h1>
-        {description ? <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{description}</p> : null}
+        <h1 className="text-[1.6rem] font-bold leading-tight tracking-[-0.02em] text-foreground">
+          {title}
+        </h1>
+        {description ? (
+          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{description}</p>
+        ) : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -64,12 +68,18 @@ export function Panel({
   flush?: boolean;
 }) {
   return (
-    <section className={cn("rounded-xl border bg-card shadow-[0_1px_2px_rgba(58,18,54,0.04)]", className)}>
+    <section
+      className={cn("rounded-xl border bg-card shadow-[0_1px_2px_rgba(58,18,54,0.04)]", className)}
+    >
       {title || actions ? (
         <header className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5">
           <div className="min-w-0">
-            {title ? <h2 className="text-[0.95rem] font-semibold text-foreground">{title}</h2> : null}
-            {description ? <p className="mt-0.5 text-xs text-muted-foreground">{description}</p> : null}
+            {title ? (
+              <h2 className="text-[0.95rem] font-semibold text-foreground">{title}</h2>
+            ) : null}
+            {description ? (
+              <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+            ) : null}
           </div>
           {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
         </header>
@@ -108,7 +118,9 @@ export function Metric({
         <span>{label}</span>
         {Icon ? <Icon className="h-4 w-4 opacity-70" /> : null}
       </div>
-      <div className={cn("mt-1.5 text-2xl font-bold tracking-[-0.02em] tabular", toneCls)}>{value}</div>
+      <div className={cn("mt-1.5 text-2xl font-bold tracking-[-0.02em] tabular", toneCls)}>
+        {value}
+      </div>
       {foot ? <div className="mt-1 text-xs text-muted-foreground">{foot}</div> : null}
     </div>
   );
@@ -128,22 +140,37 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center justify-center px-6 py-14 text-center", className)}>
+    <div
+      className={cn("flex flex-col items-center justify-center px-6 py-14 text-center", className)}
+    >
       {Icon ? (
         <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-plum">
           <Icon className="h-5 w-5" />
         </div>
       ) : null}
       <p className="text-sm font-semibold text-foreground">{title}</p>
-      {description ? <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p> : null}
+      {description ? (
+        <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>
+      ) : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
 }
 
-export function LoadingBlock({ label = "Loading", className }: { label?: string; className?: string }) {
+export function LoadingBlock({
+  label = "Loading",
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
   return (
-    <div className={cn("flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground", className)}>
+    <div
+      className={cn(
+        "flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground",
+        className,
+      )}
+    >
       <Loader2 className="h-4 w-4 animate-spin" />
       {label}
     </div>
@@ -164,14 +191,20 @@ export function DetailList({
     <dl
       className={cn(
         "grid gap-x-8 gap-y-4",
-        columns === 1 ? "grid-cols-1" : columns === 2 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
+        columns === 1
+          ? "grid-cols-1"
+          : columns === 2
+            ? "grid-cols-1 sm:grid-cols-2"
+            : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
         className,
       )}
     >
       {items.map((it, i) => (
         <div key={i} className="min-w-0">
           <dt className="text-xs text-muted-foreground">{it.label}</dt>
-          <dd className="mt-0.5 break-words text-sm font-medium text-foreground">{it.value ?? "-"}</dd>
+          <dd className="mt-0.5 break-words text-sm font-medium text-foreground">
+            {it.value ?? "-"}
+          </dd>
         </div>
       ))}
     </dl>
@@ -191,7 +224,9 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   return (
-    <div className={cn("inline-flex flex-wrap items-center gap-1 rounded-lg bg-muted p-1", className)}>
+    <div
+      className={cn("inline-flex flex-wrap items-center gap-1 rounded-lg bg-muted p-1", className)}
+    >
       {options.map((o) => (
         <button
           key={o.value}
@@ -199,7 +234,9 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.value)}
           className={cn(
             "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-            value === o.value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+            value === o.value
+              ? "bg-card text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
           )}
         >
           {o.label}
@@ -207,7 +244,9 @@ export function Segmented<T extends string>({
             <span
               className={cn(
                 "rounded-full px-1.5 text-[11px] tabular",
-                value === o.value ? "bg-magenta-soft text-primary" : "bg-card/70 text-muted-foreground",
+                value === o.value
+                  ? "bg-magenta-soft text-primary"
+                  : "bg-card/70 text-muted-foreground",
               )}
             >
               {o.count}

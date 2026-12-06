@@ -15,7 +15,13 @@ import { employees } from "@/mocks/data/employees";
 import { positionById } from "@/mocks/data/company";
 import { PersonAvatar } from "@/components/app/person";
 
-export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+export function CommandPalette({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
   const navigate = useNavigate();
   const session = useSession();
   const scope = useScope();
@@ -23,11 +29,16 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const pages = useMemo(
     () =>
       NAV.filter((g) => session.can(g.key)).flatMap((g) =>
-        g.children ? g.children.map((c) => ({ label: `${g.label}: ${c.label}`, to: c.to, icon: g.icon })) : [{ label: g.label, to: g.to!, icon: g.icon }],
+        g.children
+          ? g.children.map((c) => ({ label: `${g.label}: ${c.label}`, to: c.to, icon: g.icon }))
+          : [{ label: g.label, to: g.to!, icon: g.icon }],
       ),
     [session],
   );
-  const people = useMemo(() => employees.filter((e) => e.active && scope.visibleEmployee(e)), [scope]);
+  const people = useMemo(
+    () => employees.filter((e) => e.active && scope.visibleEmployee(e)),
+    [scope],
+  );
 
   const go = (to: string, params?: Record<string, string>) => {
     onOpenChange(false);

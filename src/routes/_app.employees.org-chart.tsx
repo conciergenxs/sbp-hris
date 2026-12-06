@@ -1,11 +1,28 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronsDownUp, ChevronsUpDown, Crosshair, Download, Minus, Plus, Search, UserRound, Users } from "lucide-react";
+import {
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Crosshair,
+  Download,
+  Minus,
+  Plus,
+  Search,
+  UserRound,
+  Users,
+} from "lucide-react";
 import { EmptyState, LoadingBlock, PageHeader, Panel, Segmented } from "@/components/app/page";
 import { EmployeeCell, PersonAvatar } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 import { SelectField } from "@/components/employees/fields";
 import { OrgTree, type OrgTreeApi } from "@/components/employees/org-tree";
 import { downloadCsv } from "@/components/employees/csv";
@@ -14,7 +31,13 @@ import { useApi } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
 import { departments, entities, levelById, type Department } from "@/mocks/data/company";
 import type { Employee } from "@/mocks/data/employees";
-import { branchName, departmentName, entityShort, personName, positionName } from "@/mocks/employees/labels";
+import {
+  branchName,
+  departmentName,
+  entityShort,
+  personName,
+  positionName,
+} from "@/mocks/employees/labels";
 import { num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +60,10 @@ function Page() {
   }, []);
 
   const people = useMemo(
-    () => (data ?? []).filter((e) => e.active && scope.visibleEmployee(e) && (entity === "all" || e.entityId === entity)),
+    () =>
+      (data ?? []).filter(
+        (e) => e.active && scope.visibleEmployee(e) && (entity === "all" || e.entityId === entity),
+      ),
     [data, scope, entity],
   );
   const roots = useMemo(() => {
@@ -55,7 +81,12 @@ function Page() {
     api.current?.focus(id);
   };
 
-  const entityOptions = [{ value: "all", label: "All companies" }, ...entities.filter((e) => scope.entityIds.includes(e.id)).map((e) => ({ value: e.id, label: e.shortName }))];
+  const entityOptions = [
+    { value: "all", label: "All companies" },
+    ...entities
+      .filter((e) => scope.entityIds.includes(e.id))
+      .map((e) => ({ value: e.id, label: e.shortName })),
+  ];
 
   return (
     <div>
@@ -69,7 +100,15 @@ function Page() {
               downloadCsv(
                 "reporting-lines",
                 ["Employee", "Employee ID", "Position", "Department", "Site", "Company", "Manager"],
-                people.map((p) => [p.fullName, p.employeeId, positionName(p.positionId), departmentName(p.departmentId), branchName(p.branchId), entityShort(p.entityId), personName(p.managerId)]),
+                people.map((p) => [
+                  p.fullName,
+                  p.employeeId,
+                  positionName(p.positionId),
+                  departmentName(p.departmentId),
+                  branchName(p.branchId),
+                  entityShort(p.entityId),
+                  personName(p.managerId),
+                ]),
               )
             }
           >
@@ -100,14 +139,22 @@ function Page() {
         </Panel>
       ) : people.length === 0 ? (
         <Panel>
-          <EmptyState icon={Users} title="No one in this view" description="Pick another company." />
+          <EmptyState
+            icon={Users}
+            title="No one in this view"
+            description="Pick another company."
+          />
         </Panel>
       ) : view === "tree" ? (
         <Panel flush>
           <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
             <Popover open={searchOpen} onOpenChange={setSearchOpen}>
               <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="w-full justify-start text-muted-foreground sm:w-64">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full justify-start text-muted-foreground sm:w-64"
+                >
                   <Search /> Find a person
                 </Button>
               </PopoverTrigger>
@@ -118,11 +165,17 @@ function Page() {
                     <CommandEmpty>No one found.</CommandEmpty>
                     <CommandGroup>
                       {people.map((p) => (
-                        <CommandItem key={p.id} value={`${p.fullName} ${p.employeeId} ${positionName(p.positionId)}`} onSelect={() => focus(p.id)}>
+                        <CommandItem
+                          key={p.id}
+                          value={`${p.fullName} ${p.employeeId} ${positionName(p.positionId)}`}
+                          onSelect={() => focus(p.id)}
+                        >
                           <PersonAvatar name={p.fullName} hue={p.avatarHue} size={22} />
                           <span className="min-w-0 flex-1 truncate">
                             {p.fullName}
-                            <span className="ml-1.5 text-xs text-muted-foreground">{positionName(p.positionId)}</span>
+                            <span className="ml-1.5 text-xs text-muted-foreground">
+                              {positionName(p.positionId)}
+                            </span>
                           </span>
                         </CommandItem>
                       ))}
@@ -140,26 +193,58 @@ function Page() {
               <Button variant="ghost" size="sm" onClick={() => api.current?.expandAll()}>
                 <ChevronsUpDown /> Expand all
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => { api.current?.collapseAll(); setHighlight(null); }}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  api.current?.collapseAll();
+                  setHighlight(null);
+                }}
+              >
                 <ChevronsDownUp /> Collapse
               </Button>
               <div className="ml-2 flex items-center rounded-md border">
-                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.1).toFixed(1)))}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  aria-label="Zoom out"
+                  onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.1).toFixed(1)))}
+                >
                   <Minus />
                 </Button>
-                <button type="button" className="w-12 cursor-pointer text-center text-xs tabular" onClick={() => setZoom(1)} title="Reset zoom">
+                <button
+                  type="button"
+                  className="w-12 cursor-pointer text-center text-xs tabular"
+                  onClick={() => setZoom(1)}
+                  title="Reset zoom"
+                >
                   {Math.round(zoom * 100)}%
                 </button>
-                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(1)))}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  aria-label="Zoom in"
+                  onClick={() => setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(1)))}
+                >
                   <Plus />
                 </Button>
               </div>
             </div>
           </div>
           {unassigned.length > 1 && entity === "all" && !scope.teamIds ? (
-            <div className="border-b bg-warning-soft/60 px-4 py-2 text-xs text-warning">{unassigned.length - 1} employees have no manager set.</div>
+            <div className="border-b bg-warning-soft/60 px-4 py-2 text-xs text-warning">
+              {unassigned.length - 1} employees have no manager set.
+            </div>
           ) : null}
-          <OrgTree people={people} roots={roots} highlightId={highlight} onReady={onReady} zoom={zoom} />
+          <OrgTree
+            people={people}
+            roots={roots}
+            highlightId={highlight}
+            onReady={onReady}
+            zoom={zoom}
+          />
         </Panel>
       ) : (
         <DepartmentView people={people} />
@@ -175,11 +260,15 @@ function DepartmentView({ people }: { people: Employee[] }) {
     people.forEach((p) => m.set(p.departmentId, [...(m.get(p.departmentId) ?? []), p]));
     return m;
   }, [people]);
-  const totalOf = (d: Department): number => (byDept.get(d.id)?.length ?? 0) + departments.filter((c) => c.parentId === d.id).reduce((s, c) => s + totalOf(c), 0);
+  const totalOf = (d: Department): number =>
+    (byDept.get(d.id)?.length ?? 0) +
+    departments.filter((c) => c.parentId === d.id).reduce((s, c) => s + totalOf(c), 0);
   const roots = departments.filter((d) => !d.parentId);
 
   const renderDept = (d: Department, depth: number): ReactNode => {
-    const members = (byDept.get(d.id) ?? []).sort((a, b) => (levelById(a.levelId)?.rank ?? 9) - (levelById(b.levelId)?.rank ?? 9));
+    const members = (byDept.get(d.id) ?? []).sort(
+      (a, b) => (levelById(a.levelId)?.rank ?? 9) - (levelById(b.levelId)?.rank ?? 9),
+    );
     const total = totalOf(d);
     if (!total) return null;
     const head = members[0];
@@ -205,12 +294,20 @@ function DepartmentView({ people }: { people: Employee[] }) {
             ) : null}
             <div className="flex -space-x-2">
               {members.slice(0, 6).map((m) => (
-                <PersonAvatar key={m.id} name={m.fullName} hue={m.avatarHue} size={28} className="ring-2 ring-card" />
+                <PersonAvatar
+                  key={m.id}
+                  name={m.fullName}
+                  hue={m.avatarHue}
+                  size={28}
+                  className="ring-2 ring-card"
+                />
               ))}
             </div>
             <div className="w-24 text-right">
               <p className="text-lg font-bold tabular">{num(members.length)}</p>
-              <p className="text-[11px] text-muted-foreground">{total > members.length ? `${num(total)} incl. sub-units` : "people"}</p>
+              <p className="text-[11px] text-muted-foreground">
+                {total > members.length ? `${num(total)} incl. sub-units` : "people"}
+              </p>
             </div>
             {members.length ? (
               <Button size="sm" variant="ghost" onClick={() => setOpenId(open ? null : d.id)}>
@@ -222,7 +319,11 @@ function DepartmentView({ people }: { people: Employee[] }) {
             <ul className="grid gap-x-6 gap-y-2 border-t px-4 py-3 sm:grid-cols-2 lg:grid-cols-3">
               {members.map((m) => (
                 <li key={m.id}>
-                  <Link to="/employees/$employeeId" params={{ employeeId: m.id }} className="flex items-center gap-2 rounded-md p-1 hover:bg-muted/60">
+                  <Link
+                    to="/employees/$employeeId"
+                    params={{ employeeId: m.id }}
+                    className="flex items-center gap-2 rounded-md p-1 hover:bg-muted/60"
+                  >
                     <PersonAvatar name={m.fullName} hue={m.avatarHue} size={26} />
                     <span className="min-w-0 leading-tight">
                       <span className="block truncate text-sm font-medium">{m.fullName}</span>

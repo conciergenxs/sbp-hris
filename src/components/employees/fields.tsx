@@ -2,8 +2,21 @@ import { cloneElement, isValidElement, useId, useMemo, useState, type ReactNode 
 import { Check, ChevronsUpDown } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { PersonAvatar } from "@/components/app/person";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
@@ -40,7 +53,11 @@ export function Field({
         {required ? <span className="ml-0.5 text-danger">*</span> : null}
       </Label>
       {child && !child.props.id ? cloneElement(child, { id }) : children}
-      {error ? <p className="text-xs text-danger">{error}</p> : hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      {error ? (
+        <p className="text-xs text-danger">{error}</p>
+      ) : hint ? (
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      ) : null}
     </div>
   );
 }
@@ -105,7 +122,10 @@ export function EmployeePicker({
   const list = useMemo(
     () =>
       employees
-        .filter((e) => (includeInactive || e.active) && scope.visibleEmployee(e) && (!filter || filter(e)))
+        .filter(
+          (e) =>
+            (includeInactive || e.active) && scope.visibleEmployee(e) && (!filter || filter(e)),
+        )
         .sort((a, b) => a.fullName.localeCompare(b.fullName)),
     [scope, filter, includeInactive],
   );
@@ -119,7 +139,11 @@ export function EmployeePicker({
           variant="outline"
           role="combobox"
           disabled={disabled}
-          className={cn("h-9 w-full justify-between px-3 font-normal", invalid && "border-danger", !selected && "text-muted-foreground")}
+          className={cn(
+            "h-9 w-full justify-between px-3 font-normal",
+            invalid && "border-danger",
+            !selected && "text-muted-foreground",
+          )}
         >
           {selected ? (
             <span className="flex min-w-0 items-center gap-2">
@@ -133,7 +157,10 @@ export function EmployeePicker({
           <ChevronsUpDown className="opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[18rem] p-0" align="start">
+      <PopoverContent
+        className="w-[var(--radix-popover-trigger-width)] min-w-[18rem] p-0"
+        align="start"
+      >
         <Command>
           <CommandInput placeholder="Search name or employee ID" />
           <CommandList className="max-h-64">
@@ -182,7 +209,13 @@ export function MoneyInput({
 }) {
   const text = value === "" ? "" : new Intl.NumberFormat("id-ID").format(value);
   return (
-    <div className={cn("flex h-9 items-center rounded-md border border-input bg-background shadow-sm focus-within:ring-1 focus-within:ring-ring", invalid && "border-danger", disabled && "opacity-50")}>
+    <div
+      className={cn(
+        "flex h-9 items-center rounded-md border border-input bg-background shadow-sm focus-within:ring-1 focus-within:ring-ring",
+        invalid && "border-danger",
+        disabled && "opacity-50",
+      )}
+    >
       <span className="pl-3 pr-1 text-sm text-muted-foreground">Rp</span>
       <input
         id={id}

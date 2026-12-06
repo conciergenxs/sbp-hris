@@ -1,7 +1,11 @@
 import { toast } from "sonner";
 
 /** Downloads rows as CSV (for exports of a selection). */
-export function downloadCsv(name: string, header: string[], rows: (string | number | null | undefined)[][]) {
+export function downloadCsv(
+  name: string,
+  header: string[],
+  rows: (string | number | null | undefined)[][],
+) {
   const esc = (v: unknown) => {
     const s = v === null || v === undefined ? "" : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

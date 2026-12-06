@@ -3,7 +3,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Plus, SlidersHorizontal } from "lucide-react";
 import { PageHeader, Segmented } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
-import { BalancesView, LeaveRequestsView, PoliciesView, WhosOffView } from "@/components/time/time-off/views";
+import {
+  BalancesView,
+  LeaveRequestsView,
+  PoliciesView,
+  WhosOffView,
+} from "@/components/time/time-off/views";
 import { AdjustBalanceDialog, RequestTimeOffDialog } from "@/components/time/time-off/dialogs";
 import { useApi } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
@@ -13,7 +18,9 @@ type Tab = "requests" | "balances" | "whos-off" | "policies";
 
 export const Route = createFileRoute("/_app/time/time-off")({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab; id?: string } => ({
-    tab: ["requests", "balances", "whos-off", "policies"].includes(String(s.tab)) ? (s.tab as Tab) : undefined,
+    tab: ["requests", "balances", "whos-off", "policies"].includes(String(s.tab))
+      ? (s.tab as Tab)
+      : undefined,
     id: typeof s.id === "string" ? s.id : undefined,
   }),
   component: Page,

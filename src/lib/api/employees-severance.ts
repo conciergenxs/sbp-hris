@@ -22,21 +22,119 @@ export interface TerminationReason {
 }
 
 export const TERMINATION_REASONS: TerminationReason[] = [
-  { key: "voluntary", label: "Voluntary resignation", legal: "Mengundurkan diri atas kemauan sendiri", up: 0, upmk: 0, uph: true, separation: true },
-  { key: "pkwt-end", label: "End of fixed-term contract (PKWT)", legal: "Berakhirnya PKWT", up: 0, upmk: 0, uph: true, separation: false, pkwtCompensation: true },
-  { key: "probation-fail", label: "Did not pass probation", legal: "Tidak lulus masa percobaan", up: 0, upmk: 0, uph: false, separation: false },
-  { key: "violation", label: "Violation of company regulation after SP3", legal: "Pelanggaran PK/PP/PKB", up: 0.5, upmk: 1, uph: true, separation: false },
-  { key: "urgent-violation", label: "Gross misconduct", legal: "Pelanggaran bersifat mendesak", up: 0, upmk: 0, uph: true, separation: true },
-  { key: "absent", label: "Absent 5+ days without notice (deemed resigned)", legal: "Mangkir 5 hari berturut-turut", up: 0, upmk: 0, uph: true, separation: true },
-  { key: "efficiency-loss", label: "Efficiency due to losses", legal: "Efisiensi karena perusahaan mengalami kerugian", up: 0.5, upmk: 1, uph: true, separation: false },
-  { key: "efficiency-prevent", label: "Efficiency to prevent losses", legal: "Efisiensi untuk mencegah kerugian", up: 1, upmk: 1, uph: true, separation: false },
-  { key: "merger", label: "Merger or consolidation", legal: "Penggabungan / peleburan perusahaan", up: 1, upmk: 1, uph: true, separation: false },
-  { key: "retirement", label: "Retirement age", legal: "Memasuki usia pensiun", up: 1.75, upmk: 1, uph: true, separation: false },
-  { key: "long-illness", label: "Prolonged illness or work accident over 12 months", legal: "Sakit berkepanjangan > 12 bulan", up: 2, upmk: 1, uph: true, separation: false },
-  { key: "death", label: "Death of the employee", legal: "Pekerja meninggal dunia", up: 2, upmk: 1, uph: true, separation: false },
+  {
+    key: "voluntary",
+    label: "Voluntary resignation",
+    legal: "Mengundurkan diri atas kemauan sendiri",
+    up: 0,
+    upmk: 0,
+    uph: true,
+    separation: true,
+  },
+  {
+    key: "pkwt-end",
+    label: "End of fixed-term contract (PKWT)",
+    legal: "Berakhirnya PKWT",
+    up: 0,
+    upmk: 0,
+    uph: true,
+    separation: false,
+    pkwtCompensation: true,
+  },
+  {
+    key: "probation-fail",
+    label: "Did not pass probation",
+    legal: "Tidak lulus masa percobaan",
+    up: 0,
+    upmk: 0,
+    uph: false,
+    separation: false,
+  },
+  {
+    key: "violation",
+    label: "Violation of company regulation after SP3",
+    legal: "Pelanggaran PK/PP/PKB",
+    up: 0.5,
+    upmk: 1,
+    uph: true,
+    separation: false,
+  },
+  {
+    key: "urgent-violation",
+    label: "Gross misconduct",
+    legal: "Pelanggaran bersifat mendesak",
+    up: 0,
+    upmk: 0,
+    uph: true,
+    separation: true,
+  },
+  {
+    key: "absent",
+    label: "Absent 5+ days without notice (deemed resigned)",
+    legal: "Mangkir 5 hari berturut-turut",
+    up: 0,
+    upmk: 0,
+    uph: true,
+    separation: true,
+  },
+  {
+    key: "efficiency-loss",
+    label: "Efficiency due to losses",
+    legal: "Efisiensi karena perusahaan mengalami kerugian",
+    up: 0.5,
+    upmk: 1,
+    uph: true,
+    separation: false,
+  },
+  {
+    key: "efficiency-prevent",
+    label: "Efficiency to prevent losses",
+    legal: "Efisiensi untuk mencegah kerugian",
+    up: 1,
+    upmk: 1,
+    uph: true,
+    separation: false,
+  },
+  {
+    key: "merger",
+    label: "Merger or consolidation",
+    legal: "Penggabungan / peleburan perusahaan",
+    up: 1,
+    upmk: 1,
+    uph: true,
+    separation: false,
+  },
+  {
+    key: "retirement",
+    label: "Retirement age",
+    legal: "Memasuki usia pensiun",
+    up: 1.75,
+    upmk: 1,
+    uph: true,
+    separation: false,
+  },
+  {
+    key: "long-illness",
+    label: "Prolonged illness or work accident over 12 months",
+    legal: "Sakit berkepanjangan > 12 bulan",
+    up: 2,
+    upmk: 1,
+    uph: true,
+    separation: false,
+  },
+  {
+    key: "death",
+    label: "Death of the employee",
+    legal: "Pekerja meninggal dunia",
+    up: 2,
+    upmk: 1,
+    uph: true,
+    separation: false,
+  },
 ];
 
-export const reasonByKey = (key: string) => TERMINATION_REASONS.find((r) => r.key === key) ?? TERMINATION_REASONS[0]!;
+export const reasonByKey = (key: string) =>
+  TERMINATION_REASONS.find((r) => r.key === key) ?? TERMINATION_REASONS[0]!;
 
 /** UP months by completed years of service. */
 export function upMonths(years: number): number {
@@ -118,11 +216,22 @@ export function calculateSeverance(input: SeveranceInput): SeveranceResult {
 
   if (reason.up > 0) {
     const m = upMonths(years);
-    lines.push({ key: "up", label: "Severance pay (UP)", basis: `${m} months × ${reason.up} × Rp ${fmt(w)}`, amount: m * reason.up * w });
+    lines.push({
+      key: "up",
+      label: "Severance pay (UP)",
+      basis: `${m} months × ${reason.up} × Rp ${fmt(w)}`,
+      amount: m * reason.up * w,
+    });
   }
   if (reason.upmk > 0) {
     const m = upmkMonths(years);
-    if (m > 0) lines.push({ key: "upmk", label: "Long-service pay (UPMK)", basis: `${m} months × ${reason.upmk} × Rp ${fmt(w)}`, amount: m * reason.upmk * w });
+    if (m > 0)
+      lines.push({
+        key: "upmk",
+        label: "Long-service pay (UPMK)",
+        basis: `${m} months × ${reason.upmk} × Rp ${fmt(w)}`,
+        amount: m * reason.upmk * w,
+      });
   }
   if (reason.uph && input.leaveBalance > 0) {
     const daily = w / 25;
@@ -135,15 +244,27 @@ export function calculateSeverance(input: SeveranceInput): SeveranceResult {
   }
   if (reason.separation && years >= 3) {
     const m = years >= 10 ? 2 : 1;
-    lines.push({ key: "separation", label: "Separation pay (uang pisah)", basis: `${m} month${m > 1 ? "s" : ""} per company regulation`, amount: m * w });
+    lines.push({
+      key: "separation",
+      label: "Separation pay (uang pisah)",
+      basis: `${m} month${m > 1 ? "s" : ""} per company regulation`,
+      amount: m * w,
+    });
   }
   if (reason.pkwtCompensation) {
     const start = input.contractStart ?? input.joinDate;
     const cm = Math.min(12, Math.max(1, monthsBetween(start, input.lastDay)));
-    lines.push({ key: "pkwt", label: "PKWT compensation", basis: `${cm}/12 × Rp ${fmt(w)}`, amount: Math.round((cm / 12) * w) });
+    lines.push({
+      key: "pkwt",
+      label: "PKWT compensation",
+      basis: `${cm}/12 × Rp ${fmt(w)}`,
+      amount: Math.round((cm / 12) * w),
+    });
   }
   const gross = lines.reduce((s, l) => s + l.amount, 0);
-  const taxable = lines.filter((l) => l.key === "up" || l.key === "upmk" || l.key === "separation" || l.key === "pkwt").reduce((s, l) => s + l.amount, 0);
+  const taxable = lines
+    .filter((l) => l.key === "up" || l.key === "upmk" || l.key === "separation" || l.key === "pkwt")
+    .reduce((s, l) => s + l.amount, 0);
   const tax = severanceTax(taxable);
   return { reason, serviceYears: years, serviceLabel, lines, gross, tax, net: gross - tax };
 }

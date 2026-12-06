@@ -1,7 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Building2, LogIn, LogOut, MapPinOff, RefreshCw, ScanFace, ShieldAlert, ShieldCheck, Users } from "lucide-react";
+import {
+  AlertTriangle,
+  Building2,
+  LogIn,
+  LogOut,
+  MapPinOff,
+  RefreshCw,
+  ScanFace,
+  ShieldAlert,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader, Panel, Metric, EmptyState, LoadingBlock, Segmented } from "@/components/app/page";
+import {
+  PageHeader,
+  Panel,
+  Metric,
+  EmptyState,
+  LoadingBlock,
+  Segmented,
+} from "@/components/app/page";
 import { PersonAvatar } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
@@ -9,7 +27,11 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { GeofenceMap, type GeoDot } from "@/components/time/geo";
 import { Legend, ShiftChip, timeOf } from "@/components/time/shared";
-import { AdjustDialog, AttendanceSheet, MethodIcon } from "@/components/time/attendance/record-sheet";
+import {
+  AdjustDialog,
+  AttendanceSheet,
+  MethodIcon,
+} from "@/components/time/attendance/record-sheet";
 import { cn } from "@/lib/utils";
 import { fmtRelative, num } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
@@ -49,9 +71,18 @@ export function LiveAttendancePage() {
     const e = employeeById(id);
     return !!e && scope.visibleEmployee(e) && (siteId === "all" || e.branchId === siteId);
   };
-  const events = useMemo(() => (data?.events ?? []).filter((e) => visible(e.employeeId)), [data, scope, siteId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const records = useMemo(() => (data?.records ?? []).filter((r) => visible(r.employeeId)), [data, scope, siteId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lastNight = useMemo(() => (data?.lastNight ?? []).filter((r) => visible(r.employeeId)), [data, scope, siteId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const events = useMemo(
+    () => (data?.events ?? []).filter((e) => visible(e.employeeId)),
+    [data, scope, siteId],
+  ); // eslint-disable-line react-hooks/exhaustive-deps
+  const records = useMemo(
+    () => (data?.records ?? []).filter((r) => visible(r.employeeId)),
+    [data, scope, siteId],
+  ); // eslint-disable-line react-hooks/exhaustive-deps
+  const lastNight = useMemo(
+    () => (data?.lastNight ?? []).filter((r) => visible(r.employeeId)),
+    [data, scope, siteId],
+  ); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stats = useMemo(() => siteStats(records, lastNight, events), [records, lastNight, events]);
   const perSite = useMemo(() => {
@@ -76,7 +107,13 @@ export function LiveAttendancePage() {
   }, [data, sites, scope]);
 
   const feed = events.filter((ev) =>
-    filter === "outside" ? !ev.punch.insideGeofence : filter === "liveness" ? ev.punch.liveness === "Failed" : filter === "late" ? ev.kind === "Clock in" && ev.lateMinutes > 0 : true,
+    filter === "outside"
+      ? !ev.punch.insideGeofence
+      : filter === "liveness"
+        ? ev.punch.liveness === "Failed"
+        : filter === "late"
+          ? ev.kind === "Clock in" && ev.lateMinutes > 0
+          : true,
   );
 
   const allRecords = [...(data?.records ?? []), ...(data?.lastNight ?? [])];
@@ -108,19 +145,60 @@ export function LiveAttendancePage() {
           </>
         }
       />
-      {data ? <p className="-mt-4 mb-4 text-xs text-muted-foreground">Updated {fmtRelative(data.generatedAt).toLowerCase()}, at {timeOf(data.generatedAt)}</p> : null}
+      {data ? (
+        <p className="-mt-4 mb-4 text-xs text-muted-foreground">
+          Updated {fmtRelative(data.generatedAt).toLowerCase()}, at {timeOf(data.generatedAt)}
+        </p>
+      ) : null}
 
       <div className="mb-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
-        <Metric label="On site now" value={num(stats.onSite)} icon={Users} tone="brand" foot="Clocked in, not yet out" />
-        <Metric label="Clock-ins today" value={num(stats.clockIns)} icon={LogIn} foot={`of ${num(stats.scheduled)} scheduled`} />
-        <Metric label="Late today" value={num(stats.late)} icon={AlertTriangle} tone={stats.late ? "warning" : "default"} />
-        <Metric label="Not clocked in" value={num(stats.missing)} foot="Shift started, no punch" tone={stats.missing ? "warning" : "default"} />
-        <Metric label="Outside geofence" value={num(stats.outside)} icon={MapPinOff} tone={stats.outside ? "danger" : "default"} />
-        <Metric label="Liveness failed" value={num(stats.liveFail)} icon={ShieldAlert} tone={stats.liveFail ? "danger" : "default"} />
+        <Metric
+          label="On site now"
+          value={num(stats.onSite)}
+          icon={Users}
+          tone="brand"
+          foot="Clocked in, not yet out"
+        />
+        <Metric
+          label="Clock-ins today"
+          value={num(stats.clockIns)}
+          icon={LogIn}
+          foot={`of ${num(stats.scheduled)} scheduled`}
+        />
+        <Metric
+          label="Late today"
+          value={num(stats.late)}
+          icon={AlertTriangle}
+          tone={stats.late ? "warning" : "default"}
+        />
+        <Metric
+          label="Not clocked in"
+          value={num(stats.missing)}
+          foot="Shift started, no punch"
+          tone={stats.missing ? "warning" : "default"}
+        />
+        <Metric
+          label="Outside geofence"
+          value={num(stats.outside)}
+          icon={MapPinOff}
+          tone={stats.outside ? "danger" : "default"}
+        />
+        <Metric
+          label="Liveness failed"
+          value={num(stats.liveFail)}
+          icon={ShieldAlert}
+          tone={stats.liveFail ? "danger" : "default"}
+        />
       </div>
 
       <div className="mb-4 flex gap-3 overflow-x-auto pb-1">
-        <SiteTile active={siteId === "all"} onClick={() => setSiteId("all")} name="All sites" onSite={sumOnSite(perSite)} scheduled={sumScheduled(perSite)} />
+        <SiteTile
+          active={siteId === "all"}
+          onClick={() => setSiteId("all")}
+          name="All sites"
+          onSite={sumOnSite(perSite)}
+          scheduled={sumScheduled(perSite)}
+        />
         {sites.map((b) => (
           <SiteTile
             key={b.id}
@@ -136,21 +214,46 @@ export function LiveAttendancePage() {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <Panel
-          title={siteId === "all" ? "Sites and geofences" : branches.find((b) => b.id === siteId)?.name}
+          title={
+            siteId === "all" ? "Sites and geofences" : branches.find((b) => b.id === siteId)?.name
+          }
           description="Dots are mobile-app punches placed by GPS. Face terminals sit at the site gates."
-          actions={<Legend items={[{ color: "#12805C", label: "On site" }, { color: "#B9AAB4", label: "Clocked out" }, { color: "#C4320A", label: "Outside geofence" }]} />}
+          actions={
+            <Legend
+              items={[
+                { color: "#12805C", label: "On site" },
+                { color: "#B9AAB4", label: "Clocked out" },
+                { color: "#C4320A", label: "Outside geofence" },
+              ]}
+            />
+          }
         >
           {loading && !data ? (
             <LoadingBlock />
           ) : siteId === "all" ? (
             <div className="grid gap-4 sm:grid-cols-2">
               {sites.map((b) => (
-                <SiteMap key={b.id} branch={b} events={events} size={260} selected={selected} onSelect={setSelected} onOpen={() => setSiteId(b.id)} />
+                <SiteMap
+                  key={b.id}
+                  branch={b}
+                  events={events}
+                  size={260}
+                  selected={selected}
+                  onSelect={setSelected}
+                  onOpen={() => setSiteId(b.id)}
+                />
               ))}
             </div>
           ) : (
             <div className="flex justify-center">
-              <SiteMap branch={branches.find((b) => b.id === siteId)!} events={events} size={460} selected={selected} onSelect={setSelected} large />
+              <SiteMap
+                branch={branches.find((b) => b.id === siteId)!}
+                events={events}
+                size={460}
+                selected={selected}
+                onSelect={setSelected}
+                large
+              />
             </div>
           )}
         </Panel>
@@ -167,16 +270,32 @@ export function LiveAttendancePage() {
               onChange={setFilter}
               options={[
                 { value: "all", label: "All" },
-                { value: "late", label: "Late", count: events.filter((e) => e.kind === "Clock in" && e.lateMinutes > 0).length },
-                { value: "outside", label: "Outside geofence", count: events.filter((e) => !e.punch.insideGeofence).length },
-                { value: "liveness", label: "Liveness failed", count: events.filter((e) => e.punch.liveness === "Failed").length },
+                {
+                  value: "late",
+                  label: "Late",
+                  count: events.filter((e) => e.kind === "Clock in" && e.lateMinutes > 0).length,
+                },
+                {
+                  value: "outside",
+                  label: "Outside geofence",
+                  count: events.filter((e) => !e.punch.insideGeofence).length,
+                },
+                {
+                  value: "liveness",
+                  label: "Liveness failed",
+                  count: events.filter((e) => e.punch.liveness === "Failed").length,
+                },
               ]}
             />
           </div>
           {loading && !data ? (
             <LoadingBlock />
           ) : feed.length === 0 ? (
-            <EmptyState icon={ScanFace} title="No punches match" description="Nothing to show for this filter yet today." />
+            <EmptyState
+              icon={ScanFace}
+              title="No punches match"
+              description="Nothing to show for this filter yet today."
+            />
           ) : (
             <ul className="max-h-[620px] divide-y overflow-y-auto">
               {feed.slice(0, 150).map((ev) => (
@@ -195,13 +314,26 @@ export function LiveAttendancePage() {
         </Panel>
       </div>
 
-      <AttendanceSheet record={sheetRecord} open={!!sheetRecord} onOpenChange={(o) => !o && setSheetId(null)} onAdjust={(r) => setAdjustId(r.id)} />
-      <AdjustDialog record={adjustRecord} open={!!adjustRecord} onOpenChange={(o) => !o && setAdjustId(null)} />
+      <AttendanceSheet
+        record={sheetRecord}
+        open={!!sheetRecord}
+        onOpenChange={(o) => !o && setSheetId(null)}
+        onAdjust={(r) => setAdjustId(r.id)}
+      />
+      <AdjustDialog
+        record={adjustRecord}
+        open={!!adjustRecord}
+        onOpenChange={(o) => !o && setAdjustId(null)}
+      />
     </div>
   );
 }
 
-function siteStats(records: AttendanceRecord[], lastNight: AttendanceRecord[], events: LiveEvent[]) {
+function siteStats(
+  records: AttendanceRecord[],
+  lastNight: AttendanceRecord[],
+  events: LiveEvent[],
+) {
   let scheduled = 0;
   let clockIns = 0;
   let late = 0;
@@ -231,7 +363,21 @@ function sumScheduled(m: Map<string, { scheduled: number }>) {
   return n;
 }
 
-function SiteTile({ name, onSite, scheduled, active, onClick, alert }: { name: string; onSite: number; scheduled: number; active: boolean; onClick: () => void; alert?: boolean }) {
+function SiteTile({
+  name,
+  onSite,
+  scheduled,
+  active,
+  onClick,
+  alert,
+}: {
+  name: string;
+  onSite: number;
+  scheduled: number;
+  active: boolean;
+  onClick: () => void;
+  alert?: boolean;
+}) {
   return (
     <button
       type="button"
@@ -274,30 +420,60 @@ function SiteMap({
   const dots: GeoDot[] = useMemo(() => {
     // Latest mobile punch per employee at this site; green while they are still clocked in.
     const latestKind = new Map<string, LiveEvent["kind"]>();
-    for (const ev of events) if (!latestKind.has(ev.employeeId)) latestKind.set(ev.employeeId, ev.kind);
+    for (const ev of events)
+      if (!latestKind.has(ev.employeeId)) latestKind.set(ev.employeeId, ev.kind);
     const seen = new Set<string>();
     const out: GeoDot[] = [];
     for (const ev of events) {
       const e = employeeById(ev.employeeId);
-      if (!e || e.branchId !== branch.id || ev.punch.method !== "Mobile app" || ev.punch.lat === null) continue;
+      if (
+        !e ||
+        e.branchId !== branch.id ||
+        ev.punch.method !== "Mobile app" ||
+        ev.punch.lat === null
+      )
+        continue;
       if (seen.has(e.id)) continue;
       seen.add(e.id);
-      out.push({ id: ev.id, lat: ev.punch.lat, lng: ev.punch.lng!, inside: ev.punch.insideGeofence, label: `${e.fullName}, ${ev.kind.toLowerCase()} ${timeOf(ev.at)}`, active: latestKind.get(e.id) === "Clock in" });
+      out.push({
+        id: ev.id,
+        lat: ev.punch.lat,
+        lng: ev.punch.lng!,
+        inside: ev.punch.insideGeofence,
+        label: `${e.fullName}, ${ev.kind.toLowerCase()} ${timeOf(ev.at)}`,
+        active: latestKind.get(e.id) === "Clock in",
+      });
     }
     return out;
   }, [events, branch]);
-  const machine = events.filter((ev) => employeeById(ev.employeeId)?.branchId === branch.id && ev.punch.method === "Face recognition machine").length;
+  const machine = events.filter(
+    (ev) =>
+      employeeById(ev.employeeId)?.branchId === branch.id &&
+      ev.punch.method === "Face recognition machine",
+  ).length;
   return (
     <div className="min-w-0">
       {!large ? (
         <div className="mb-2 flex items-center justify-between gap-2">
-          <button type="button" onClick={onOpen} className="cursor-pointer truncate text-sm font-semibold hover:text-primary">
+          <button
+            type="button"
+            onClick={onOpen}
+            className="cursor-pointer truncate text-sm font-semibold hover:text-primary"
+          >
             {branch.name}
           </button>
           <span className="text-xs text-muted-foreground">{branch.radius} m radius</span>
         </div>
       ) : null}
-      <GeofenceMap branch={branch} dots={dots} size={size} selectedId={selected} onSelect={onSelect} compact={!large} className="mx-auto" />
+      <GeofenceMap
+        branch={branch}
+        dots={dots}
+        size={size}
+        selectedId={selected}
+        onSelect={onSelect}
+        compact={!large}
+        className="mx-auto"
+      />
       <div className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
         <span>{num(dots.length)} mobile punches</span>
         <span>{num(machine)} face terminal punches</span>
@@ -307,16 +483,40 @@ function SiteMap({
   );
 }
 
-function FeedItem({ ev, active, onClick }: { ev: LiveEvent; active: boolean; onClick: () => void }) {
+function FeedItem({
+  ev,
+  active,
+  onClick,
+}: {
+  ev: LiveEvent;
+  active: boolean;
+  onClick: () => void;
+}) {
   const e = employeeById(ev.employeeId)!;
   const site = branches.find((b) => b.id === e.branchId);
   return (
     <li>
-      <button type="button" onClick={onClick} className={cn("flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left hover:bg-muted/50", active && "bg-magenta-soft/40")}>
+      <button
+        type="button"
+        onClick={onClick}
+        className={cn(
+          "flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left hover:bg-muted/50",
+          active && "bg-magenta-soft/40",
+        )}
+      >
         <div className="relative">
           <PersonAvatar name={e.fullName} hue={e.avatarHue} size={36} />
-          <span className={cn("absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-card", ev.kind === "Clock in" ? "bg-success text-white" : "bg-muted-foreground text-white")}>
-            {ev.kind === "Clock in" ? <LogIn className="h-2.5 w-2.5" /> : <LogOut className="h-2.5 w-2.5" />}
+          <span
+            className={cn(
+              "absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-card",
+              ev.kind === "Clock in" ? "bg-success text-white" : "bg-muted-foreground text-white",
+            )}
+          >
+            {ev.kind === "Clock in" ? (
+              <LogIn className="h-2.5 w-2.5" />
+            ) : (
+              <LogOut className="h-2.5 w-2.5" />
+            )}
           </span>
         </div>
         <div className="min-w-0 flex-1">
@@ -333,8 +533,12 @@ function FeedItem({ ev, active, onClick }: { ev: LiveEvent; active: boolean; onC
               <MethodIcon method={ev.punch.method} />
               {ev.punch.method === "Face recognition machine" ? "Face terminal" : ev.punch.method}
             </span>
-            {ev.kind === "Clock in" && ev.lateMinutes > 0 ? <StatusBadge tone="warning">{`Late ${ev.lateMinutes} min`}</StatusBadge> : null}
-            {!ev.punch.insideGeofence ? <StatusBadge tone="danger">{`Outside geofence, ${ev.punch.distance} m`}</StatusBadge> : null}
+            {ev.kind === "Clock in" && ev.lateMinutes > 0 ? (
+              <StatusBadge tone="warning">{`Late ${ev.lateMinutes} min`}</StatusBadge>
+            ) : null}
+            {!ev.punch.insideGeofence ? (
+              <StatusBadge tone="danger">{`Outside geofence, ${ev.punch.distance} m`}</StatusBadge>
+            ) : null}
             {ev.punch.liveness === "Failed" ? (
               <StatusBadge tone="danger">{`Liveness failed, ${ev.punch.faceMatch}% match`}</StatusBadge>
             ) : ev.punch.faceMatch !== null ? (

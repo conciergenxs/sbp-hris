@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/employees/fields";
@@ -65,7 +72,11 @@ export function DecisionDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button variant={destructive ? "destructive" : "default"} onClick={submit} disabled={busy}>
+          <Button
+            variant={destructive ? "destructive" : "default"}
+            onClick={submit}
+            disabled={busy}
+          >
             {busy ? <Loader2 className="animate-spin" /> : null}
             {confirmLabel}
           </Button>

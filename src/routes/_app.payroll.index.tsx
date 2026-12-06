@@ -1,14 +1,34 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Banknote, Building2, CalendarDays, ClipboardCheck, Play, Wallet } from "lucide-react";
+import {
+  ArrowRight,
+  Banknote,
+  Building2,
+  CalendarDays,
+  ClipboardCheck,
+  Play,
+  Wallet,
+} from "lucide-react";
 import { PageHeader, Panel, Metric, LoadingBlock } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useApi } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
 import { fmtDate, fmtDateDay, fmtMonth, idr, idrShort, num, plural } from "@/lib/format";
-import { currentPayrollStatus, listRuns, nextPayday, runYears, type RunSummary } from "@/lib/api/payroll";
+import {
+  currentPayrollStatus,
+  listRuns,
+  nextPayday,
+  runYears,
+  type RunSummary,
+} from "@/lib/api/payroll";
 import { PayrollStatus, RUN_STAGES, entityCode } from "@/components/payroll/common";
 import { RunPayrollDialog } from "@/components/payroll/run-payroll-dialog";
 import { entities } from "@/mocks/data/company";
@@ -28,8 +48,17 @@ function Page() {
   const current = useApi(() => currentPayrollStatus(scope.entityIds), [scope.entityIds.join()]);
   const payday = useApi(() => nextPayday(), []);
 
-  const rows = useMemo(() => runs.data?.filter((r) => scope.entityIds.includes(r.entityId)), [runs.data, scope.entityIds]);
-  const ytd = useMemo(() => (rows ?? []).filter((r) => r.status === "Paid").reduce((s, r) => s + (r.totals?.employerCost ?? 0), 0), [rows]);
+  const rows = useMemo(
+    () => runs.data?.filter((r) => scope.entityIds.includes(r.entityId)),
+    [runs.data, scope.entityIds],
+  );
+  const ytd = useMemo(
+    () =>
+      (rows ?? [])
+        .filter((r) => r.status === "Paid")
+        .reduce((s, r) => s + (r.totals?.employerCost ?? 0), 0),
+    [rows],
+  );
   const waiting = (rows ?? []).filter((r) => r.status === "Waiting approval").length;
 
   const columns: Column<RunSummary>[] = [
@@ -39,7 +68,9 @@ function Page() {
       cell: (r) => (
         <div className="whitespace-nowrap">
           <p className="font-medium text-foreground">{fmtMonth(r.month)}</p>
-          <p className="text-xs text-muted-foreground">{r.status === "Paid" ? "Paid" : "Payday"} {fmtDate(r.paymentDate)}</p>
+          <p className="text-xs text-muted-foreground">
+            {r.status === "Paid" ? "Paid" : "Payday"} {fmtDate(r.paymentDate)}
+          </p>
         </div>
       ),
       sort: (r) => r.month,
@@ -57,12 +88,55 @@ function Page() {
       sort: (r) => entityCode(r.entityId),
       csv: (r) => entities.find((e) => e.id === r.entityId)?.legalName,
     },
-    { key: "headcount", header: "Employees", align: "right", className: "whitespace-nowrap", cell: (r) => num(r.totals?.headcount ?? 0), sort: (r) => r.totals?.headcount ?? 0 },
-    { key: "gross", header: "Gross earnings", align: "right", className: "whitespace-nowrap", cell: (r) => idr(r.totals?.earnings), sort: (r) => r.totals?.earnings ?? 0, hideOnMobile: true },
-    { key: "pph", header: "PPh 21", align: "right", className: "whitespace-nowrap", cell: (r) => idr(r.totals?.pph21), sort: (r) => r.totals?.pph21 ?? 0, hideOnMobile: true },
-    { key: "net", header: "Net pay", align: "right", className: "whitespace-nowrap", cell: (r) => <span className="font-medium text-foreground">{idr(r.totals?.net)}</span>, sort: (r) => r.totals?.net ?? 0 },
-    { key: "cost", header: "Employer cost", align: "right", className: "whitespace-nowrap", cell: (r) => idr(r.totals?.employerCost), sort: (r) => r.totals?.employerCost ?? 0, hideOnMobile: true },
-    { key: "status", header: "Status", cell: (r) => <PayrollStatus status={r.status} />, sort: (r) => r.status },
+    {
+      key: "headcount",
+      header: "Employees",
+      align: "right",
+      className: "whitespace-nowrap",
+      cell: (r) => num(r.totals?.headcount ?? 0),
+      sort: (r) => r.totals?.headcount ?? 0,
+    },
+    {
+      key: "gross",
+      header: "Gross earnings",
+      align: "right",
+      className: "whitespace-nowrap",
+      cell: (r) => idr(r.totals?.earnings),
+      sort: (r) => r.totals?.earnings ?? 0,
+      hideOnMobile: true,
+    },
+    {
+      key: "pph",
+      header: "PPh 21",
+      align: "right",
+      className: "whitespace-nowrap",
+      cell: (r) => idr(r.totals?.pph21),
+      sort: (r) => r.totals?.pph21 ?? 0,
+      hideOnMobile: true,
+    },
+    {
+      key: "net",
+      header: "Net pay",
+      align: "right",
+      className: "whitespace-nowrap",
+      cell: (r) => <span className="font-medium text-foreground">{idr(r.totals?.net)}</span>,
+      sort: (r) => r.totals?.net ?? 0,
+    },
+    {
+      key: "cost",
+      header: "Employer cost",
+      align: "right",
+      className: "whitespace-nowrap",
+      cell: (r) => idr(r.totals?.employerCost),
+      sort: (r) => r.totals?.employerCost ?? 0,
+      hideOnMobile: true,
+    },
+    {
+      key: "status",
+      header: "Status",
+      cell: (r) => <PayrollStatus status={r.status} />,
+      sort: (r) => r.status,
+    },
   ];
 
   return (
@@ -96,16 +170,42 @@ function Page() {
           label="Next payday"
           icon={CalendarDays}
           value={payday.data ? fmtDate(payday.data.date).replace(/ \d{4}$/, "") : "-"}
-          foot={payday.data ? (payday.data.daysUntil === 0 ? "Today" : `In ${plural(payday.data.daysUntil, "day")}, ${fmtDateDay(payday.data.date).split(",")[0]}`) : null}
+          foot={
+            payday.data
+              ? payday.data.daysUntil === 0
+                ? "Today"
+                : `In ${plural(payday.data.daysUntil, "day")}, ${fmtDateDay(payday.data.date).split(",")[0]}`
+              : null
+          }
         />
-        <Metric label={`Net pay, ${current.data?.label ?? ""}`} icon={Wallet} value={current.data ? idrShort(current.data.totals.net) : "-"} foot={current.data ? `${num(current.data.totals.headcount)} employees` : null} />
-        <Metric label="Waiting approval" icon={ClipboardCheck} tone={waiting ? "warning" : "default"} value={num(waiting)} foot="Runs this year" />
-        <Metric label={`Employer cost paid in ${year}`} icon={Banknote} value={idrShort(ytd)} foot="Earnings plus company BPJS" />
+        <Metric
+          label={`Net pay, ${current.data?.label ?? ""}`}
+          icon={Wallet}
+          value={current.data ? idrShort(current.data.totals.net) : "-"}
+          foot={current.data ? `${num(current.data.totals.headcount)} employees` : null}
+        />
+        <Metric
+          label="Waiting approval"
+          icon={ClipboardCheck}
+          tone={waiting ? "warning" : "default"}
+          value={num(waiting)}
+          foot="Runs this year"
+        />
+        <Metric
+          label={`Employer cost paid in ${year}`}
+          icon={Banknote}
+          value={idrShort(ytd)}
+          foot="Earnings plus company BPJS"
+        />
       </div>
 
       <Panel
         title={current.data ? `${current.data.label} payroll` : "This month"}
-        description={current.data ? `Payday ${fmtDateDay(current.data.paymentDate)}. Cut-off for attendance and overtime is the 20th.` : undefined}
+        description={
+          current.data
+            ? `Payday ${fmtDateDay(current.data.paymentDate)}. Cut-off for attendance and overtime is the 20th.`
+            : undefined
+        }
         className="mb-4"
       >
         {!current.data ? (
@@ -113,7 +213,10 @@ function Page() {
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {current.data.companies.map((c) => {
-              const idx = c.status === "Not started" ? -1 : RUN_STAGES.indexOf(c.status as (typeof RUN_STAGES)[number]);
+              const idx =
+                c.status === "Not started"
+                  ? -1
+                  : RUN_STAGES.indexOf(c.status as (typeof RUN_STAGES)[number]);
               return (
                 <div key={c.entityId} className="flex flex-col rounded-xl border p-4">
                   <div className="flex items-start justify-between gap-2">
@@ -121,7 +224,10 @@ function Page() {
                       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         <Building2 className="h-3.5 w-3.5" /> {entityCode(c.entityId)}
                       </p>
-                      <p className="mt-0.5 truncate text-sm font-semibold text-foreground" title={c.name}>
+                      <p
+                        className="mt-0.5 truncate text-sm font-semibold text-foreground"
+                        title={c.name}
+                      >
                         {c.name.replace(/^PT /, "")}
                       </p>
                     </div>
@@ -129,7 +235,17 @@ function Page() {
                   </div>
                   <div className="mt-3 flex gap-1" aria-hidden>
                     {RUN_STAGES.map((s, i) => (
-                      <span key={s} className={cn("h-1.5 flex-1 rounded-full", i <= idx ? (c.status === "Rejected" ? "bg-danger" : "bg-primary") : "bg-muted")} />
+                      <span
+                        key={s}
+                        className={cn(
+                          "h-1.5 flex-1 rounded-full",
+                          i <= idx
+                            ? c.status === "Rejected"
+                              ? "bg-danger"
+                              : "bg-primary"
+                            : "bg-muted",
+                        )}
+                      />
                     ))}
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
@@ -139,7 +255,9 @@ function Page() {
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Net pay</p>
-                      <p className="font-semibold tabular">{c.net === null ? "-" : idrShort(c.net)}</p>
+                      <p className="font-semibold tabular">
+                        {c.net === null ? "-" : idrShort(c.net)}
+                      </p>
                     </div>
                   </div>
                   <div className="mt-4 flex-1" />
@@ -172,13 +290,22 @@ function Page() {
             {
               key: "company",
               label: "Companies",
-              options: entities.filter((e) => scope.entityIds.includes(e.id)).map((e) => ({ value: e.id, label: e.legalName })),
+              options: entities
+                .filter((e) => scope.entityIds.includes(e.id))
+                .map((e) => ({ value: e.id, label: e.legalName })),
               match: (r, v) => r.entityId === v,
             },
             {
               key: "status",
               label: "Statuses",
-              options: ["Calculated", "Waiting approval", "Approved", "Locked", "Paid", "Rejected"].map((s) => ({ value: s, label: s })),
+              options: [
+                "Calculated",
+                "Waiting approval",
+                "Approved",
+                "Locked",
+                "Paid",
+                "Rejected",
+              ].map((s) => ({ value: s, label: s })),
               match: (r, v) => r.status === v,
             },
           ]}
@@ -189,7 +316,9 @@ function Page() {
         />
       </Panel>
 
-      {runOpen ? <RunPayrollDialog open={runOpen} onOpenChange={setRunOpen} runs={runs.data} /> : null}
+      {runOpen ? (
+        <RunPayrollDialog open={runOpen} onOpenChange={setRunOpen} runs={runs.data} />
+      ) : null}
     </>
   );
 }

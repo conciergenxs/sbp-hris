@@ -49,7 +49,9 @@ export function hrFor(e: Employee): Employee {
 
 /** GA / admin person who hands out assets at a site. */
 export function gaFor(e: Employee): Employee {
-  const ga = employees.find((x) => x.active && x.branchId === e.branchId && x.positionId === "pos-ga-staff");
+  const ga = employees.find(
+    (x) => x.active && x.branchId === e.branchId && x.positionId === "pos-ga-staff",
+  );
   return ga ?? employees.find((x) => x.positionId === "pos-ga-spv") ?? hrFor(e);
 }
 
@@ -101,8 +103,16 @@ export function placementOf(e: Employee): Placement {
   };
 }
 
-export type TransferType = "Promotion" | "Mutation" | "Rotation" | "Demotion" | "Status change" | "Entity transfer";
-export const TRANSFER_TYPES: TransferType[] = ["Promotion", "Mutation", "Rotation", "Demotion", "Status change", "Entity transfer"];
+export type TransferType =
+  "Promotion" | "Mutation" | "Rotation" | "Demotion" | "Status change" | "Entity transfer";
+export const TRANSFER_TYPES: TransferType[] = [
+  "Promotion",
+  "Mutation",
+  "Rotation",
+  "Demotion",
+  "Status change",
+  "Entity transfer",
+];
 
 export interface TransferRecord {
   id: string;
@@ -239,20 +249,57 @@ export function onboardingTasks(e: Employee): ChecklistTask[] {
   const office = rankOf(e) <= 7;
   const contractLabel = e.status === "Permanent" || e.status === "Probation" ? "PKWTT" : "PKWT";
   return [
-    { title: `Sign employment agreement (${contractLabel})`, category: "Documents", assigneeId: e.id, dueDate: d(0) },
-    { title: "Collect KTP, KK, NPWP and diploma copies", category: "Documents", assigneeId: hr.id, dueDate: d(3) },
-    { title: "Register BPJS Ketenagakerjaan", category: "BPJS", assigneeId: hr.id, dueDate: d(7) },
-    { title: "Register BPJS Kesehatan (with family members)", category: "BPJS", assigneeId: hr.id, dueDate: d(7) },
-    { title: "Create ESS account and send invitation", category: "Accounts", assigneeId: hr.id, dueDate: d(1) },
-    { title: "Enroll face and fingerprint for attendance", category: "Accounts", assigneeId: hr.id, dueDate: d(1) },
     {
-      title: office ? "Hand over laptop, ID card and access card" : "Hand over uniform, ID card and PPE",
+      title: `Sign employment agreement (${contractLabel})`,
+      category: "Documents",
+      assigneeId: e.id,
+      dueDate: d(0),
+    },
+    {
+      title: "Collect KTP, KK, NPWP and diploma copies",
+      category: "Documents",
+      assigneeId: hr.id,
+      dueDate: d(3),
+    },
+    { title: "Register BPJS Ketenagakerjaan", category: "BPJS", assigneeId: hr.id, dueDate: d(7) },
+    {
+      title: "Register BPJS Kesehatan (with family members)",
+      category: "BPJS",
+      assigneeId: hr.id,
+      dueDate: d(7),
+    },
+    {
+      title: "Create ESS account and send invitation",
+      category: "Accounts",
+      assigneeId: hr.id,
+      dueDate: d(1),
+    },
+    {
+      title: "Enroll face and fingerprint for attendance",
+      category: "Accounts",
+      assigneeId: hr.id,
+      dueDate: d(1),
+    },
+    {
+      title: office
+        ? "Hand over laptop, ID card and access card"
+        : "Hand over uniform, ID card and PPE",
       category: "Assets",
       assigneeId: ga.id,
       dueDate: d(2),
     },
-    { title: office ? "Company orientation" : "Company orientation and K3 safety induction", category: "Orientation", assigneeId: hr.id, dueDate: d(3) },
-    { title: "Team introduction and buddy assignment", category: "Orientation", assigneeId: mgr.id, dueDate: d(5) },
+    {
+      title: office ? "Company orientation" : "Company orientation and K3 safety induction",
+      category: "Orientation",
+      assigneeId: hr.id,
+      dueDate: d(3),
+    },
+    {
+      title: "Team introduction and buddy assignment",
+      category: "Orientation",
+      assigneeId: mgr.id,
+      dueDate: d(5),
+    },
     { title: "Set probation goals", category: "Orientation", assigneeId: mgr.id, dueDate: d(14) },
   ].map((t) => ({ ...t, id: tid(), status: "To do" as TaskStatus, doneAt: null }));
 }
@@ -286,23 +333,50 @@ export interface Resignation {
 
 export const resignations: Resignation[] = [];
 
-export function offboardingTasks(e: Employee, lastDay: string, resignationId: string): ChecklistTask[] {
+export function offboardingTasks(
+  e: Employee,
+  lastDay: string,
+  resignationId: string,
+): ChecklistTask[] {
   const hr = hrFor(e);
   const ga = gaFor(e);
   const mgr = managerOf(e) ?? hr;
   const d = (n: number) => ymd(addDays(parseYmd(lastDay), n));
   return [
     { title: "Exit interview", category: "Interview", assigneeId: hr.id, dueDate: d(-3) },
-    { title: "Handover of work and documents", category: "Handover", assigneeId: mgr.id, dueDate: d(-1) },
     {
-      title: rankOf(e) <= 7 ? "Return laptop, ID card and access card" : "Return uniform, ID card and PPE",
+      title: "Handover of work and documents",
+      category: "Handover",
+      assigneeId: mgr.id,
+      dueDate: d(-1),
+    },
+    {
+      title:
+        rankOf(e) <= 7
+          ? "Return laptop, ID card and access card"
+          : "Return uniform, ID card and PPE",
       category: "Assets",
       assigneeId: ga.id,
       dueDate: d(0),
     },
-    { title: "Revoke ESS and system access", category: "Accounts", assigneeId: hr.id, dueDate: d(0) },
-    { title: "Final payroll and severance settlement", category: "Payroll", assigneeId: people.payroll().id, dueDate: d(5) },
-    { title: "Deactivate BPJS Ketenagakerjaan and Kesehatan", category: "BPJS", assigneeId: hr.id, dueDate: d(7) },
+    {
+      title: "Revoke ESS and system access",
+      category: "Accounts",
+      assigneeId: hr.id,
+      dueDate: d(0),
+    },
+    {
+      title: "Final payroll and severance settlement",
+      category: "Payroll",
+      assigneeId: people.payroll().id,
+      dueDate: d(5),
+    },
+    {
+      title: "Deactivate BPJS Ketenagakerjaan and Kesehatan",
+      category: "BPJS",
+      assigneeId: hr.id,
+      dueDate: d(7),
+    },
     {
       title: "Issue work certificate (paklaring)",
       category: "Documents",
@@ -356,7 +430,8 @@ export const mppRequests: MppRequest[] = [];
 
 // ── Employee data change requests (ESS) ───────────────────────────────────
 
-export type DataChangeKind = "Bank account" | "Address" | "Marital status" | "Phone number" | "Emergency contact";
+export type DataChangeKind =
+  "Bank account" | "Address" | "Marital status" | "Phone number" | "Emergency contact";
 
 export interface DataChange {
   field: string;
@@ -430,7 +505,15 @@ export function applyDataChange(r: DataChangeRequest) {
 export interface EmployeeDocument {
   id: string;
   employeeId: string;
-  category: "Contract" | "Decree (SK)" | "Identity" | "Tax" | "Education" | "Reprimand" | "Certificate" | "Other";
+  category:
+    | "Contract"
+    | "Decree (SK)"
+    | "Identity"
+    | "Tax"
+    | "Education"
+    | "Reprimand"
+    | "Certificate"
+    | "Other";
   name: string;
   fileName: string;
   uploadedAt: string;
@@ -477,11 +560,52 @@ const familyStore = new Map<string, FamilyMember[]>();
 const educationStore = new Map<string, EducationRecord[]>();
 const experienceStore = new Map<string, WorkExperience[]>();
 
-const KID_M = ["Rafa", "Arka", "Kenzo", "Raffi", "Dafa", "Bima", "Alif", "Zidan", "Farel", "Gibran"];
-const KID_F = ["Aisyah", "Nayla", "Keisha", "Alya", "Zahra", "Kirana", "Salsabila", "Naura", "Shakila", "Aurel"];
-const SPOUSE_M = ["Andi", "Budi", "Dedi", "Fajar", "Hadi", "Rudi", "Yusuf", "Teguh", "Wahyu", "Indra"];
+const KID_M = [
+  "Rafa",
+  "Arka",
+  "Kenzo",
+  "Raffi",
+  "Dafa",
+  "Bima",
+  "Alif",
+  "Zidan",
+  "Farel",
+  "Gibran",
+];
+const KID_F = [
+  "Aisyah",
+  "Nayla",
+  "Keisha",
+  "Alya",
+  "Zahra",
+  "Kirana",
+  "Salsabila",
+  "Naura",
+  "Shakila",
+  "Aurel",
+];
+const SPOUSE_M = [
+  "Andi",
+  "Budi",
+  "Dedi",
+  "Fajar",
+  "Hadi",
+  "Rudi",
+  "Yusuf",
+  "Teguh",
+  "Wahyu",
+  "Indra",
+];
 const SPOUSE_F = ["Ani", "Dewi", "Fitri", "Lia", "Maya", "Novi", "Ratna", "Sari", "Wulan", "Yuni"];
-const JOBS = ["Private employee", "Entrepreneur", "Teacher", "Housewife", "Civil servant", "Nurse", "Self-employed"];
+const JOBS = [
+  "Private employee",
+  "Entrepreneur",
+  "Teacher",
+  "Housewife",
+  "Civil servant",
+  "Nurse",
+  "Self-employed",
+];
 
 export function familyOf(e: Employee): FamilyMember[] {
   const hit = familyStore.get(e.id);
@@ -510,7 +634,13 @@ export function familyOf(e: Employee): FamilyMember[] {
       name: `${rng.pick(g === "Male" ? KID_M : KID_F)} ${e.lastName || e.firstName}`,
       relation: "Child",
       gender: g,
-      birthDate: ymd(new Date(Math.min(today().getFullYear() - 1, birthY + 25 + i * rng.int(2, 4)), rng.int(0, 11), rng.int(1, 28))),
+      birthDate: ymd(
+        new Date(
+          Math.min(today().getFullYear() - 1, birthY + 25 + i * rng.int(2, 4)),
+          rng.int(0, 11),
+          rng.int(1, 28),
+        ),
+      ),
       nik: `3${rng.digits(15)}`,
       occupation: "Student",
       bpjsCovered: i < 3,
@@ -542,7 +672,14 @@ export function educationOf(e: Employee): EducationRecord[] {
   out.push({
     id: `edu-${e.id}-2`,
     level: lvl === "S2" ? "S1" : lvl,
-    institution: lvl === "S2" ? rng.pick(["Universitas Tarumanagara", "Universitas Trisakti", "Universitas Bina Nusantara"]) : e.education.institution,
+    institution:
+      lvl === "S2"
+        ? rng.pick([
+            "Universitas Tarumanagara",
+            "Universitas Trisakti",
+            "Universitas Bina Nusantara",
+          ])
+        : e.education.institution,
     major: e.education.major,
     startYear: higher ? birthY + 18 : birthY + 15,
     endYear: higher ? birthY + (lvl === "D3" ? 21 : 22) : birthY + 18,
@@ -553,7 +690,11 @@ export function educationOf(e: Employee): EducationRecord[] {
       id: `edu-${e.id}-3`,
       level: "S2",
       institution: e.education.institution,
-      major: rng.pick(["Master of Management", "Master of Business Administration", e.education.major]),
+      major: rng.pick([
+        "Master of Management",
+        "Master of Business Administration",
+        e.education.major,
+      ]),
       startYear: birthY + 27,
       endYear: birthY + 29,
       gpa: (rng.int(330, 395) / 100).toFixed(2),
@@ -563,7 +704,16 @@ export function educationOf(e: Employee): EducationRecord[] {
   return out;
 }
 
-const PRIOR = ["PT Mitra Busana Indah", "PT Cahaya Aksesori Mandiri", "PT Sinar Garmen Abadi", "CV Mutiara Kreasi", "PT Gemilang Retail Nusantara", "PT Logistik Prima Jaya", "PT Duta Plastik Utama", "Toko Makmur Jaya"];
+const PRIOR = [
+  "PT Mitra Busana Indah",
+  "PT Cahaya Aksesori Mandiri",
+  "PT Sinar Garmen Abadi",
+  "CV Mutiara Kreasi",
+  "PT Gemilang Retail Nusantara",
+  "PT Logistik Prima Jaya",
+  "PT Duta Plastik Utama",
+  "Toko Makmur Jaya",
+];
 
 export function experienceOf(e: Employee): WorkExperience[] {
   const hit = experienceStore.get(e.id);
@@ -578,7 +728,8 @@ export function experienceOf(e: Employee): WorkExperience[] {
     out.push({
       id: `exp-${e.id}-${i}`,
       company: rng.pick(PRIOR),
-      position: positionById(e.positionId)?.name.replace(/Manager|Director/, "Supervisor") ?? "Staff",
+      position:
+        positionById(e.positionId)?.name.replace(/Manager|Director/, "Supervisor") ?? "Staff",
       from: ymd(start).slice(0, 7),
       to: ymd(end).slice(0, 7),
     });
@@ -595,7 +746,15 @@ export function essOf(e: Employee): EssStatus {
   const hit = essStatus.get(e.id);
   if (hit) return hit;
   const r = rngFor(e.id, 14).next();
-  const v: EssStatus = !e.active ? "Not invited" : rankOf(e) <= 7 ? "Active" : r < 0.78 ? "Active" : r < 0.9 ? "Invited" : "Not invited";
+  const v: EssStatus = !e.active
+    ? "Not invited"
+    : rankOf(e) <= 7
+      ? "Active"
+      : r < 0.78
+        ? "Active"
+        : r < 0.9
+          ? "Invited"
+          : "Not invited";
   essStatus.set(e.id, v);
   return v;
 }
@@ -604,7 +763,11 @@ export function essOf(e: Employee): EssStatus {
 
 const rng = createRng(73_01_2026);
 
-function approvedSteps(ids: string[], daysAgo: number, notes: (string | undefined)[] = []): InboxStep[] {
+function approvedSteps(
+  ids: string[],
+  daysAgo: number,
+  notes: (string | undefined)[] = [],
+): InboxStep[] {
   return ids.map((approverId, i) => ({
     approverId,
     status: "approved" as const,
@@ -629,13 +792,25 @@ function chainFor(e: Employee): string[] {
 }
 
 const active = () => employees.filter((e) => e.active && !e.resignDate);
-const daysSinceJoin = (e: Employee) => Math.round((today().getTime() - parseYmd(e.joinDate).getTime()) / 86_400_000);
+const daysSinceJoin = (e: Employee) =>
+  Math.round((today().getTime() - parseYmd(e.joinDate).getTime()) / 86_400_000);
 
 function seedTransfers() {
   let n = 3;
-  const push = (t: Omit<TransferRecord, "id" | "number" | "createdById" | "createdAt"> & { createdAt?: string }) => {
+  const push = (
+    t: Omit<TransferRecord, "id" | "number" | "createdById" | "createdAt"> & { createdAt?: string },
+  ) => {
     n += 1;
-    const created = t.createdAt ?? at(-Math.max(1, Math.round((today().getTime() - parseYmd(t.effectiveDate).getTime()) / 86_400_000)) - 7, 10, 0);
+    const created =
+      t.createdAt ??
+      at(
+        -Math.max(
+          1,
+          Math.round((today().getTime() - parseYmd(t.effectiveDate).getTime()) / 86_400_000),
+        ) - 7,
+        10,
+        0,
+      );
     transfers.push({
       ...t,
       id: `trf-${String(n).padStart(4, "0")}`,
@@ -646,7 +821,9 @@ function seedTransfers() {
   };
   const used = new Set<string>();
   const take = (filter: (e: Employee) => boolean, count: number) => {
-    const pool = rng.shuffle(active().filter((e) => !used.has(e.id) && !isFixedPerson(e) && filter(e))).slice(0, count);
+    const pool = rng
+      .shuffle(active().filter((e) => !used.has(e.id) && !isFixedPerson(e) && filter(e)))
+      .slice(0, count);
     pool.forEach((e) => used.add(e.id));
     return pool;
   };
@@ -660,7 +837,9 @@ function seedTransfers() {
 
   // Historical promotions: previous position is a lower one in the same department.
   for (const e of take((x) => rankOf(x) >= 4 && rankOf(x) <= 7 && daysSinceJoin(x) > 900, 14)) {
-    const lower = jobPositions.filter((p) => p.departmentId === e.departmentId && (levelById(p.levelId)?.rank ?? 0) > rankOf(e));
+    const lower = jobPositions.filter(
+      (p) => p.departmentId === e.departmentId && (levelById(p.levelId)?.rank ?? 0) > rankOf(e),
+    );
     if (!lower.length) continue;
     const prev = rng.pick(lower);
     const eff = randomPast(e, 365, 40);
@@ -670,18 +849,39 @@ function seedTransfers() {
       employeeId: e.id,
       type: "Promotion",
       effectiveDate: eff,
-      from: { ...to, positionId: prev.id, levelId: prev.levelId, basicSalary: Math.round((e.basicSalary * 0.84) / 50_000) * 50_000, managerId: to.managerId },
+      from: {
+        ...to,
+        positionId: prev.id,
+        levelId: prev.levelId,
+        basicSalary: Math.round((e.basicSalary * 0.84) / 50_000) * 50_000,
+        managerId: to.managerId,
+      },
       to,
-      reason: rng.pick(["Annual performance review result A", "Filled vacant supervisor position", "Consistent performance above target", "Succession plan"]),
+      reason: rng.pick([
+        "Annual performance review result A",
+        "Filled vacant supervisor position",
+        "Consistent performance above target",
+        "Succession plan",
+      ]),
       status: "approved",
-      steps: approvedSteps(chainFor(e), Math.round((today().getTime() - parseYmd(eff).getTime()) / 86_400_000) + 10),
+      steps: approvedSteps(
+        chainFor(e),
+        Math.round((today().getTime() - parseYmd(eff).getTime()) / 86_400_000) + 10,
+      ),
       applied: true,
       appliedAt: `${eff}T01:00:00.000Z`,
     });
   }
 
   // Probation → Permanent for recent permanent hires.
-  for (const e of take((x) => x.status === "Permanent" && daysSinceJoin(x) > 100 && daysSinceJoin(x) < 800 && rankOf(x) >= 6, 12)) {
+  for (const e of take(
+    (x) =>
+      x.status === "Permanent" &&
+      daysSinceJoin(x) > 100 &&
+      daysSinceJoin(x) < 800 &&
+      rankOf(x) >= 6,
+    12,
+  )) {
     const eff = ymd(addDays(parseYmd(e.joinDate), 90));
     const to = placementOf(e);
     push({
@@ -699,26 +899,44 @@ function seedTransfers() {
   }
 
   // Contract → Permanent for long-serving operators.
-  for (const e of take((x) => x.status === "Permanent" && rankOf(x) >= 8 && daysSinceJoin(x) > 800, 12)) {
+  for (const e of take(
+    (x) => x.status === "Permanent" && rankOf(x) >= 8 && daysSinceJoin(x) > 800,
+    12,
+  )) {
     const eff = ymd(addDays(parseYmd(e.joinDate), 365 * rng.int(1, 2)));
     const to = placementOf(e);
     push({
       employeeId: e.id,
       type: "Status change",
       effectiveDate: eff,
-      from: { ...to, status: "Contract", contractEnd: eff, basicSalary: Math.round((e.basicSalary * 0.95) / 25_000) * 25_000 },
+      from: {
+        ...to,
+        status: "Contract",
+        contractEnd: eff,
+        basicSalary: Math.round((e.basicSalary * 0.95) / 25_000) * 25_000,
+      },
       to,
       reason: "Converted to PKWTT after contract evaluation",
       status: "approved",
-      steps: approvedSteps(chainFor(e), Math.round((today().getTime() - parseYmd(eff).getTime()) / 86_400_000) + 7),
+      steps: approvedSteps(
+        chainFor(e),
+        Math.round((today().getTime() - parseYmd(eff).getTime()) / 86_400_000) + 7,
+      ),
       applied: true,
       appliedAt: `${eff}T01:00:00.000Z`,
     });
   }
 
   // Rotations between production lines on the same site.
-  for (const e of take((x) => ["pos-operator", "pos-assembly", "pos-plating"].includes(x.positionId) && daysSinceJoin(x) > 400, 6)) {
-    const alt = rng.pick(["pos-operator", "pos-assembly", "pos-plating"].filter((p) => p !== e.positionId));
+  for (const e of take(
+    (x) =>
+      ["pos-operator", "pos-assembly", "pos-plating"].includes(x.positionId) &&
+      daysSinceJoin(x) > 400,
+    6,
+  )) {
+    const alt = rng.pick(
+      ["pos-operator", "pos-assembly", "pos-plating"].filter((p) => p !== e.positionId),
+    );
     const eff = randomPast(e, 180, 30);
     if (!eff) continue;
     const to = placementOf(e);
@@ -730,14 +948,23 @@ function seedTransfers() {
       to,
       reason: "Line balancing for new product run",
       status: "approved",
-      steps: approvedSteps(chainFor(e), Math.round((today().getTime() - parseYmd(eff).getTime()) / 86_400_000) + 5),
+      steps: approvedSteps(
+        chainFor(e),
+        Math.round((today().getTime() - parseYmd(eff).getTime()) / 86_400_000) + 5,
+      ),
       applied: true,
       appliedAt: `${eff}T01:00:00.000Z`,
     });
   }
 
   // Mutations between the two SBP sites.
-  for (const e of take((x) => x.entityId === "ent-sbp" && ["pos-hr-staff", "pos-ga-staff", "pos-driver", "pos-wh-admin"].includes(x.positionId) && daysSinceJoin(x) > 500, 4)) {
+  for (const e of take(
+    (x) =>
+      x.entityId === "ent-sbp" &&
+      ["pos-hr-staff", "pos-ga-staff", "pos-driver", "pos-wh-admin"].includes(x.positionId) &&
+      daysSinceJoin(x) > 500,
+    4,
+  )) {
     const other = e.branchId === "br-asemka" ? "br-kapuk" : "br-asemka";
     const eff = randomPast(e, 200, 30);
     if (!eff) continue;
@@ -750,14 +977,23 @@ function seedTransfers() {
       to,
       reason: "Site staffing need",
       status: "approved",
-      steps: approvedSteps(chainFor(e), Math.round((today().getTime() - parseYmd(eff).getTime()) / 86_400_000) + 6),
+      steps: approvedSteps(
+        chainFor(e),
+        Math.round((today().getTime() - parseYmd(eff).getTime()) / 86_400_000) + 6,
+      ),
       applied: true,
       appliedAt: `${eff}T01:00:00.000Z`,
     });
   }
 
   // Entity transfers inside the group.
-  for (const e of take((x) => x.entityId === "ent-bka" && ["pos-designer", "pos-merch", "pos-buyer", "pos-ap"].includes(x.positionId) && daysSinceJoin(x) > 500, 2)) {
+  for (const e of take(
+    (x) =>
+      x.entityId === "ent-bka" &&
+      ["pos-designer", "pos-merch", "pos-buyer", "pos-ap"].includes(x.positionId) &&
+      daysSinceJoin(x) > 500,
+    2,
+  )) {
     const eff = randomPast(e, 250, 60);
     if (!eff) continue;
     const to = placementOf(e);
@@ -770,7 +1006,10 @@ function seedTransfers() {
       to,
       reason: "Consolidating design and sourcing team at Cikupa",
       status: "approved",
-      steps: approvedSteps(chainFor(e), Math.round((today().getTime() - parseYmd(eff).getTime()) / 86_400_000) + 10),
+      steps: approvedSteps(
+        chainFor(e),
+        Math.round((today().getTime() - parseYmd(eff).getTime()) / 86_400_000) + 10,
+      ),
       applied: true,
       appliedAt: `${eff}T01:00:00.000Z`,
       previousEmployeeId: `${entityById(branchById(fromBranch)!.entityId)!.employeeIdPrefix}-0${rng.int(100, 180)}`,
@@ -786,11 +1025,19 @@ function seedTransfers() {
       employeeId: e.id,
       type: "Demotion",
       effectiveDate: eff,
-      from: { ...to, positionId: "pos-prod-spv", levelId: "lv-5", basicSalary: e.basicSalary + 2_500_000 },
+      from: {
+        ...to,
+        positionId: "pos-prod-spv",
+        levelId: "lv-5",
+        basicSalary: e.basicSalary + 2_500_000,
+      },
       to,
       reason: "Performance improvement plan not met; returned to line leader role at own request",
       status: "approved",
-      steps: approvedSteps(chainFor(e), Math.round((today().getTime() - parseYmd(eff).getTime()) / 86_400_000) + 10),
+      steps: approvedSteps(
+        chainFor(e),
+        Math.round((today().getTime() - parseYmd(eff).getTime()) / 86_400_000) + 10,
+      ),
       applied: true,
       appliedAt: `${eff}T01:00:00.000Z`,
     });
@@ -799,7 +1046,10 @@ function seedTransfers() {
   const nextMonth1 = dayOfMonth(monthKey(1), 1);
 
   // ── Pending and scheduled (not yet applied) ──
-  const lineLead = take((x) => x.positionId === "pos-line-lead" && x.branchId === "br-cikupa", 1)[0];
+  const lineLead = take(
+    (x) => x.positionId === "pos-line-lead" && x.branchId === "br-cikupa",
+    1,
+  )[0];
   if (lineLead) {
     const from = placementOf(lineLead);
     push({
@@ -807,7 +1057,13 @@ function seedTransfers() {
       type: "Promotion",
       effectiveDate: nextMonth1,
       from,
-      to: { ...from, positionId: "pos-prod-spv", levelId: "lv-5", basicSalary: 10_750_000, managerId: people.prodManagerCikupa().id },
+      to: {
+        ...from,
+        positionId: "pos-prod-spv",
+        levelId: "lv-5",
+        basicSalary: 10_750_000,
+        managerId: people.prodManagerCikupa().id,
+      },
       reason: "Replacing production supervisor for line 4 (plating) who resigned",
       status: "pending",
       steps: waitingSteps([people.prodManagerCikupa().id, people.hcManager().id], 1, 1),
@@ -816,7 +1072,15 @@ function seedTransfers() {
       createdAt: at(-2, 14, 5),
     });
   }
-  const contractOp = take((x) => x.status === "Contract" && x.branchId === "br-cikarang" && rankOf(x) >= 8 && !!x.contractEnd && x.contractEnd > day(40), 1)[0];
+  const contractOp = take(
+    (x) =>
+      x.status === "Contract" &&
+      x.branchId === "br-cikarang" &&
+      rankOf(x) >= 8 &&
+      !!x.contractEnd &&
+      x.contractEnd > day(40),
+    1,
+  )[0];
   if (contractOp) {
     const from = placementOf(contractOp);
     push({
@@ -824,7 +1088,12 @@ function seedTransfers() {
       type: "Status change",
       effectiveDate: day(10),
       from,
-      to: { ...from, status: "Permanent", contractEnd: null, basicSalary: from.basicSalary + 150_000 },
+      to: {
+        ...from,
+        status: "Permanent",
+        contractEnd: null,
+        basicSalary: from.basicSalary + 150_000,
+      },
       reason: "Second PKWT ending; strong attendance and output record",
       status: "pending",
       steps: waitingSteps(chainFor(contractOp)),
@@ -833,7 +1102,10 @@ function seedTransfers() {
       createdAt: at(0, 8, 40),
     });
   }
-  const gaKapuk = take((x) => x.branchId === "br-kapuk" && ["pos-ga-staff", "pos-hr-staff"].includes(x.positionId), 1)[0];
+  const gaKapuk = take(
+    (x) => x.branchId === "br-kapuk" && ["pos-ga-staff", "pos-hr-staff"].includes(x.positionId),
+    1,
+  )[0];
   if (gaKapuk) {
     const from = placementOf(gaKapuk);
     push({
@@ -850,7 +1122,10 @@ function seedTransfers() {
       createdAt: at(0, 9, 55),
     });
   }
-  const designer = take((x) => x.branchId === "br-kalideres" && ["pos-designer", "pos-merch"].includes(x.positionId), 1)[0];
+  const designer = take(
+    (x) => x.branchId === "br-kalideres" && ["pos-designer", "pos-merch"].includes(x.positionId),
+    1,
+  )[0];
   if (designer) {
     const from = placementOf(designer);
     const mdMgr = employees.find((x) => x.positionId === "pos-md-mgr");
@@ -859,7 +1134,12 @@ function seedTransfers() {
       type: "Entity transfer",
       effectiveDate: nextMonth1,
       from,
-      to: { ...from, entityId: "ent-sbp", branchId: "br-asemka", managerId: mdMgr?.id ?? from.managerId },
+      to: {
+        ...from,
+        entityId: "ent-sbp",
+        branchId: "br-asemka",
+        managerId: mdMgr?.id ?? from.managerId,
+      },
       reason: "Joining the head office merchandising team for the new collection",
       status: "pending",
       steps: waitingSteps(chainFor(designer)),
@@ -886,7 +1166,11 @@ function seedTransfers() {
     });
   }
   // Scheduled: approved, effective next month.
-  for (const e of take((x) => x.positionId === "pos-sales-exec" && x.branchId === "br-asemka" && daysSinceJoin(x) > 700, 1)) {
+  for (const e of take(
+    (x) =>
+      x.positionId === "pos-sales-exec" && x.branchId === "br-asemka" && daysSinceJoin(x) > 700,
+    1,
+  )) {
     const from = placementOf(e);
     push({
       employeeId: e.id,
@@ -902,7 +1186,15 @@ function seedTransfers() {
       createdAt: at(-9, 10, 30),
     });
   }
-  for (const e of take((x) => x.status === "Contract" && x.branchId === "br-cikupa" && rankOf(x) === 8 && !!x.contractEnd && x.contractEnd > day(40), 1)) {
+  for (const e of take(
+    (x) =>
+      x.status === "Contract" &&
+      x.branchId === "br-cikupa" &&
+      rankOf(x) === 8 &&
+      !!x.contractEnd &&
+      x.contractEnd > day(40),
+    1,
+  )) {
     const from = placementOf(e);
     push({
       employeeId: e.id,
@@ -934,7 +1226,10 @@ function seedTransfers() {
         approverId,
         status: i === 0 ? ("approved" as const) : ("rejected" as const),
         actedAt: at(-18 + i, 11, 0),
-        note: i === 0 ? undefined : "Hold until the mid-year review; the role is not in this year's manpower plan.",
+        note:
+          i === 0
+            ? undefined
+            : "Hold until the mid-year review; the role is not in this year's manpower plan.",
       })),
       applied: false,
       appliedAt: null,
@@ -948,10 +1243,20 @@ function seedTransfers() {
       type: "Mutation",
       effectiveDate: day(-12),
       from,
-      to: { ...from, branchId: "br-asemka", departmentId: "dep-ga", positionId: "pos-ga-staff", levelId: "lv-7" },
+      to: {
+        ...from,
+        branchId: "br-asemka",
+        departmentId: "dep-ga",
+        positionId: "pos-ga-staff",
+        levelId: "lv-7",
+      },
       reason: "Request to move closer to home",
       status: "cancelled",
-      steps: waitingSteps(chainFor(e)).map((s) => ({ ...s, status: "cancelled" as const, actedAt: at(-25, 15, 0) })),
+      steps: waitingSteps(chainFor(e)).map((s) => ({
+        ...s,
+        status: "cancelled" as const,
+        actedAt: at(-25, 15, 0),
+      })),
       applied: false,
       appliedAt: null,
       createdAt: at(-28, 13, 0),
@@ -971,10 +1276,20 @@ const SP_REASONS = [
 
 function seedReprimands() {
   const pool = rng.shuffle(
-    active().filter((e) => rankOf(e) >= 8 && ["br-cikupa", "br-cikarang", "br-kapuk", "br-kalideres"].includes(e.branchId) && daysSinceJoin(e) > 200),
+    active().filter(
+      (e) =>
+        rankOf(e) >= 8 &&
+        ["br-cikupa", "br-cikarang", "br-kapuk", "br-kalideres"].includes(e.branchId) &&
+        daysSinceJoin(e) > 200,
+    ),
   );
   let n = 0;
-  const add = (e: Employee, type: ReprimandType, startOffset: number, extra: Partial<Reprimand> = {}) => {
+  const add = (
+    e: Employee,
+    type: ReprimandType,
+    startOffset: number,
+    extra: Partial<Reprimand> = {},
+  ) => {
     n += 1;
     const months = REPRIMAND_TYPES.find((t) => t.type === type)!.months;
     const eff = day(startOffset);
@@ -986,7 +1301,8 @@ function seedReprimands() {
       employeeId: e.id,
       type,
       reason: rng.pick(SP_REASONS),
-      notes: "Discussed with the employee and their line supervisor. Further violations will be escalated.",
+      notes:
+        "Discussed with the employee and their line supervisor. Further violations will be escalated.",
       effectiveDate: eff,
       endDate: ymd(end),
       issuedById: hrFor(e).id,
@@ -1007,7 +1323,11 @@ function seedReprimands() {
   if (g) add(g, "SP1", -260);
   if (h) add(h, "SP2", -330);
   if (i) add(i, "Verbal warning", -200);
-  if (j) add(j, "SP1", -75, { cancelled: true, cancelledReason: "Attendance records corrected after machine sync issue" });
+  if (j)
+    add(j, "SP1", -75, {
+      cancelled: true,
+      cancelledReason: "Attendance records corrected after machine sync issue",
+    });
   if (k) add(k, "SP3", -30, { reason: "Falsified attendance by asking a colleague to clock in" });
 }
 
@@ -1062,7 +1382,9 @@ export const REASON_FOR_SEED: Record<string, string> = {
 
 function seedResignations() {
   let n = 0;
-  const leavers = employees.filter((e) => e.resignDate).sort((a, b) => a.resignDate!.localeCompare(b.resignDate!));
+  const leavers = employees
+    .filter((e) => e.resignDate)
+    .sort((a, b) => a.resignDate!.localeCompare(b.resignDate!));
   for (const e of leavers) {
     n += 1;
     const lastDay = e.resignDate!;
@@ -1092,7 +1414,10 @@ function seedResignations() {
       reasonKey,
       note: e.resignReason ?? "",
       status: "approved",
-      steps: approvedSteps([managerOf(e)?.id ?? people.hcManager().id, hrFor(e).id], -submittedOffset - 2),
+      steps: approvedSteps(
+        [managerOf(e)?.id ?? people.hcManager().id, hrFor(e).id],
+        -submittedOffset - 2,
+      ),
       source: reasonKey === "pkwt-end" ? "HR" : "ESS",
       payPeriod: "This period",
       leaveBalance: r.int(0, 9),
@@ -1107,7 +1432,15 @@ function seedResignations() {
 
   // Pending resignation requests submitted through ESS.
   const pending = rng
-    .shuffle(active().filter((e) => rankOf(e) >= 6 && !isFixedPerson(e) && daysSinceJoin(e) > 300 && !transfers.some((t) => t.employeeId === e.id && !t.applied)))
+    .shuffle(
+      active().filter(
+        (e) =>
+          rankOf(e) >= 6 &&
+          !isFixedPerson(e) &&
+          daysSinceJoin(e) > 300 &&
+          !transfers.some((t) => t.employeeId === e.id && !t.applied),
+      ),
+    )
     .slice(0, 4);
   const notes = [
     "Accepted an offer closer to home in Serang.",
@@ -1128,7 +1461,11 @@ function seedResignations() {
       reasonKey: "voluntary",
       note: notes[i]!,
       status: "pending",
-      steps: waitingSteps([managerOf(e)?.id ?? people.hcManager().id, hrFor(e).id], i === 3 ? 1 : 0, 0),
+      steps: waitingSteps(
+        [managerOf(e)?.id ?? people.hcManager().id, hrFor(e).id],
+        i === 3 ? 1 : 0,
+        0,
+      ),
       source: "ESS",
       payPeriod: "This period",
       leaveBalance: rngFor(e.id, 31).int(2, 10),
@@ -1137,7 +1474,9 @@ function seedResignations() {
   });
 
   // One withdrawn resignation.
-  const withdrawn = rng.shuffle(active().filter((e) => rankOf(e) === 7 && !pending.includes(e) && !isFixedPerson(e)))[0];
+  const withdrawn = rng.shuffle(
+    active().filter((e) => rankOf(e) === 7 && !pending.includes(e) && !isFixedPerson(e)),
+  )[0];
   if (withdrawn) {
     n += 1;
     resignations.push({
@@ -1149,11 +1488,19 @@ function seedResignations() {
       reasonKey: "voluntary",
       note: "Offer from another company.",
       status: "approved",
-      steps: approvedSteps([managerOf(withdrawn)?.id ?? people.hcManager().id, hrFor(withdrawn).id], 38),
+      steps: approvedSteps(
+        [managerOf(withdrawn)?.id ?? people.hcManager().id, hrFor(withdrawn).id],
+        38,
+      ),
       source: "ESS",
       payPeriod: "This period",
       leaveBalance: 6,
-      offboarding: { status: "Cancelled", startedAt: at(-35, 10, 0), completedAt: null, tasks: offboardingTasks(withdrawn, day(-10), "x") },
+      offboarding: {
+        status: "Cancelled",
+        startedAt: at(-35, 10, 0),
+        completedAt: null,
+        tasks: offboardingTasks(withdrawn, day(-10), "x"),
+      },
     });
   }
 }
@@ -1177,10 +1524,25 @@ function seedMpp() {
     }
   }
   for (const p of combos.values()) {
-    const members = employees.filter((x) => x.active && x.branchId === p.branchId && x.departmentId === p.departmentId);
+    const members = employees.filter(
+      (x) => x.active && x.branchId === p.branchId && x.departmentId === p.departmentId,
+    );
     const r = rngFor(p.id, 41);
     const big = members.length > 15;
-    const delta = big ? r.weighted([[0, 2], [2, 3], [4, 3], [6, 2], [-2, 1]] as const) : r.weighted([[0, 6], [1, 3], [2, 1], [-1, 1]] as const);
+    const delta = big
+      ? r.weighted([
+          [0, 2],
+          [2, 3],
+          [4, 3],
+          [6, 2],
+          [-2, 1],
+        ] as const)
+      : r.weighted([
+          [0, 6],
+          [1, 3],
+          [2, 1],
+          [-1, 1],
+        ] as const);
     p.planned = Math.max(1, members.length + delta);
     const avg = members.reduce((s, x) => s + x.basicSalary, 0) / Math.max(1, members.length);
     p.budget = Math.round((p.planned * avg * 13 * r.int(100, 108)) / 100 / 1_000_000) * 1_000_000;
@@ -1190,7 +1552,11 @@ function seedMpp() {
 
   const P = people;
   let n = 0;
-  const req = (r: Omit<MppRequest, "id" | "number" | "entityId" | "levelId" | "departmentId"> & { departmentId?: string }) => {
+  const req = (
+    r: Omit<MppRequest, "id" | "number" | "entityId" | "levelId" | "departmentId"> & {
+      departmentId?: string;
+    },
+  ) => {
     n += 1;
     const pos = positionById(r.positionId)!;
     mppRequests.push({
@@ -1202,34 +1568,215 @@ function seedMpp() {
       levelId: pos.levelId,
     });
   };
-  const chain = (requester: Employee) => [...new Set([P.hcManager().id, requester.entityId === "ent-sbp" ? P.ceo().id : P.dirOps().id])];
+  const chain = (requester: Employee) => [
+    ...new Set([P.hcManager().id, requester.entityId === "ent-sbp" ? P.ceo().id : P.dirOps().id]),
+  ];
   const m = (o: number) => monthKey(o);
   const hm = P.prodManagerCikupa();
-  const rh = employees.find((x) => x.positionId === "pos-prod-mgr" && x.branchId === "br-cikarang")!;
+  const rh = employees.find(
+    (x) => x.positionId === "pos-prod-mgr" && x.branchId === "br-cikarang",
+  )!;
   const wm = P.warehouseManager();
   const ec = employees.find((x) => x.positionId === "pos-ecom-mgr")!;
   const sm = employees.find((x) => x.positionId === "pos-sales-mgr")!;
 
-  req({ type: "New headcount", positionId: "pos-assembly", branchId: "br-cikupa", employmentStatus: "Contract", headcount: 8, startMonth: m(1), replacedEmployeeId: null, justification: "Lunar New Year and Ramadan orders for hair accessories; assembly capacity short by 2 lines.", requesterId: hm.id, submittedAt: at(0, 8, 20), status: "pending", steps: chain(hm).map((a) => ({ approverId: a, status: "waiting" as const })), hiringStatus: "Hiring not started", filled: 0 });
-  req({ type: "New headcount", positionId: "pos-sewing", branchId: "br-cikarang", employmentStatus: "Contract", headcount: 6, startMonth: m(1), replacedEmployeeId: null, justification: "New scrunchie and fabric headband line for export buyer.", requesterId: rh.id, submittedAt: at(-1, 13, 45), status: "pending", steps: chain(rh).map((a, i) => (i === 0 ? { approverId: a, status: "approved" as const, actedAt: at(0, 9, 5) } : { approverId: a, status: "waiting" as const })), hiringStatus: "Hiring not started", filled: 0 });
-  req({ type: "New headcount", positionId: "pos-live", branchId: "br-asemka", employmentStatus: "Contract", headcount: 2, startMonth: m(1), replacedEmployeeId: null, justification: "Adding evening live sessions on TikTok Shop and Shopee Live.", requesterId: ec.id, submittedAt: at(-2, 10, 0), status: "pending", steps: chain(ec).map((a) => ({ approverId: a, status: "waiting" as const })), hiringStatus: "Hiring not started", filled: 0 });
-  req({ type: "New headcount", positionId: "pos-picker", branchId: "br-kapuk", employmentStatus: "Contract", headcount: 6, startMonth: m(-2), replacedEmployeeId: null, justification: "Peak season (11.11 and 12.12) fulfilment volume.", requesterId: wm.id, submittedAt: at(-75, 9, 0), status: "approved", steps: approvedSteps(chain(wm), 72), hiringStatus: "Fulfilled", filled: 6 });
-  req({ type: "New headcount", positionId: "pos-qc", branchId: "br-cikupa", employmentStatus: "Contract", headcount: 3, startMonth: m(0), replacedEmployeeId: null, justification: "Buyer audit requires a QC inspector on every line.", requesterId: hm.id, submittedAt: at(-30, 11, 0), status: "approved", steps: approvedSteps(chain(hm), 27), hiringStatus: "Hiring", filled: 1 });
-  req({ type: "New headcount", positionId: "pos-ecom-spec", branchId: "br-asemka", employmentStatus: "Permanent", headcount: 1, startMonth: m(1), replacedEmployeeId: null, justification: "Dedicated specialist for Lazada and Blibli official stores.", requesterId: ec.id, submittedAt: at(-14, 14, 0), status: "approved", steps: approvedSteps(chain(ec), 11), hiringStatus: "Hiring not started", filled: 0 });
-  req({ type: "New headcount", positionId: "pos-sales-exec", branchId: "br-kalideres", employmentStatus: "Permanent", headcount: 1, startMonth: m(0), replacedEmployeeId: null, justification: "Covering the Jakarta Barat display shop accounts.", requesterId: sm.id, submittedAt: at(-45, 9, 30), status: "approved", steps: approvedSteps(chain(sm), 41), hiringStatus: "Hiring", filled: 0 });
-  req({ type: "New headcount", positionId: "pos-graphic", branchId: "br-asemka", employmentStatus: "Permanent", headcount: 1, startMonth: m(-1), replacedEmployeeId: null, justification: "In-house packaging design.", requesterId: employees.find((x) => x.positionId === "pos-mkt-mgr")!.id, submittedAt: at(-50, 10, 0), status: "rejected", steps: chain(sm).map((a, i) => ({ approverId: a, status: i === 0 ? ("approved" as const) : ("rejected" as const), actedAt: at(-47 + i, 10, 0), note: i === 0 ? undefined : "Use the agency retainer until Q2; not in this year's budget." })), hiringStatus: "Hiring not started", filled: 0 });
-  const leaver = employees.find((x) => !x.active && x.resignDate && ["pos-sewing", "pos-operator", "pos-assembly", "pos-picker", "pos-qc"].includes(x.positionId));
+  req({
+    type: "New headcount",
+    positionId: "pos-assembly",
+    branchId: "br-cikupa",
+    employmentStatus: "Contract",
+    headcount: 8,
+    startMonth: m(1),
+    replacedEmployeeId: null,
+    justification:
+      "Lunar New Year and Ramadan orders for hair accessories; assembly capacity short by 2 lines.",
+    requesterId: hm.id,
+    submittedAt: at(0, 8, 20),
+    status: "pending",
+    steps: chain(hm).map((a) => ({ approverId: a, status: "waiting" as const })),
+    hiringStatus: "Hiring not started",
+    filled: 0,
+  });
+  req({
+    type: "New headcount",
+    positionId: "pos-sewing",
+    branchId: "br-cikarang",
+    employmentStatus: "Contract",
+    headcount: 6,
+    startMonth: m(1),
+    replacedEmployeeId: null,
+    justification: "New scrunchie and fabric headband line for export buyer.",
+    requesterId: rh.id,
+    submittedAt: at(-1, 13, 45),
+    status: "pending",
+    steps: chain(rh).map((a, i) =>
+      i === 0
+        ? { approverId: a, status: "approved" as const, actedAt: at(0, 9, 5) }
+        : { approverId: a, status: "waiting" as const },
+    ),
+    hiringStatus: "Hiring not started",
+    filled: 0,
+  });
+  req({
+    type: "New headcount",
+    positionId: "pos-live",
+    branchId: "br-asemka",
+    employmentStatus: "Contract",
+    headcount: 2,
+    startMonth: m(1),
+    replacedEmployeeId: null,
+    justification: "Adding evening live sessions on TikTok Shop and Shopee Live.",
+    requesterId: ec.id,
+    submittedAt: at(-2, 10, 0),
+    status: "pending",
+    steps: chain(ec).map((a) => ({ approverId: a, status: "waiting" as const })),
+    hiringStatus: "Hiring not started",
+    filled: 0,
+  });
+  req({
+    type: "New headcount",
+    positionId: "pos-picker",
+    branchId: "br-kapuk",
+    employmentStatus: "Contract",
+    headcount: 6,
+    startMonth: m(-2),
+    replacedEmployeeId: null,
+    justification: "Peak season (11.11 and 12.12) fulfilment volume.",
+    requesterId: wm.id,
+    submittedAt: at(-75, 9, 0),
+    status: "approved",
+    steps: approvedSteps(chain(wm), 72),
+    hiringStatus: "Fulfilled",
+    filled: 6,
+  });
+  req({
+    type: "New headcount",
+    positionId: "pos-qc",
+    branchId: "br-cikupa",
+    employmentStatus: "Contract",
+    headcount: 3,
+    startMonth: m(0),
+    replacedEmployeeId: null,
+    justification: "Buyer audit requires a QC inspector on every line.",
+    requesterId: hm.id,
+    submittedAt: at(-30, 11, 0),
+    status: "approved",
+    steps: approvedSteps(chain(hm), 27),
+    hiringStatus: "Hiring",
+    filled: 1,
+  });
+  req({
+    type: "New headcount",
+    positionId: "pos-ecom-spec",
+    branchId: "br-asemka",
+    employmentStatus: "Permanent",
+    headcount: 1,
+    startMonth: m(1),
+    replacedEmployeeId: null,
+    justification: "Dedicated specialist for Lazada and Blibli official stores.",
+    requesterId: ec.id,
+    submittedAt: at(-14, 14, 0),
+    status: "approved",
+    steps: approvedSteps(chain(ec), 11),
+    hiringStatus: "Hiring not started",
+    filled: 0,
+  });
+  req({
+    type: "New headcount",
+    positionId: "pos-sales-exec",
+    branchId: "br-kalideres",
+    employmentStatus: "Permanent",
+    headcount: 1,
+    startMonth: m(0),
+    replacedEmployeeId: null,
+    justification: "Covering the Jakarta Barat display shop accounts.",
+    requesterId: sm.id,
+    submittedAt: at(-45, 9, 30),
+    status: "approved",
+    steps: approvedSteps(chain(sm), 41),
+    hiringStatus: "Hiring",
+    filled: 0,
+  });
+  req({
+    type: "New headcount",
+    positionId: "pos-graphic",
+    branchId: "br-asemka",
+    employmentStatus: "Permanent",
+    headcount: 1,
+    startMonth: m(-1),
+    replacedEmployeeId: null,
+    justification: "In-house packaging design.",
+    requesterId: employees.find((x) => x.positionId === "pos-mkt-mgr")!.id,
+    submittedAt: at(-50, 10, 0),
+    status: "rejected",
+    steps: chain(sm).map((a, i) => ({
+      approverId: a,
+      status: i === 0 ? ("approved" as const) : ("rejected" as const),
+      actedAt: at(-47 + i, 10, 0),
+      note: i === 0 ? undefined : "Use the agency retainer until Q2; not in this year's budget.",
+    })),
+    hiringStatus: "Hiring not started",
+    filled: 0,
+  });
+  const leaver = employees.find(
+    (x) =>
+      !x.active &&
+      x.resignDate &&
+      ["pos-sewing", "pos-operator", "pos-assembly", "pos-picker", "pos-qc"].includes(x.positionId),
+  );
   if (leaver) {
     const requester = managerOf(leaver) ?? hm;
-    req({ type: "Replacement", positionId: leaver.positionId, branchId: leaver.branchId, employmentStatus: "Contract", headcount: 1, startMonth: m(0), replacedEmployeeId: leaver.id, justification: `Replacement for ${leaver.fullName}, who left on ${leaver.resignDate}.`, requesterId: requester.id, submittedAt: at(-3, 15, 10), status: "pending", steps: chain(requester).map((a) => ({ approverId: a, status: "waiting" as const })), hiringStatus: "Hiring not started", filled: 0 });
+    req({
+      type: "Replacement",
+      positionId: leaver.positionId,
+      branchId: leaver.branchId,
+      employmentStatus: "Contract",
+      headcount: 1,
+      startMonth: m(0),
+      replacedEmployeeId: leaver.id,
+      justification: `Replacement for ${leaver.fullName}, who left on ${leaver.resignDate}.`,
+      requesterId: requester.id,
+      submittedAt: at(-3, 15, 10),
+      status: "pending",
+      steps: chain(requester).map((a) => ({ approverId: a, status: "waiting" as const })),
+      hiringStatus: "Hiring not started",
+      filled: 0,
+    });
   }
-  req({ type: "New headcount", positionId: "pos-forklift", branchId: "br-kapuk", employmentStatus: "Contract", headcount: 1, startMonth: m(-1), replacedEmployeeId: null, justification: "Second shift forklift coverage.", requesterId: wm.id, submittedAt: at(-35, 10, 0), status: "cancelled", steps: chain(wm).map((a) => ({ approverId: a, status: "cancelled" as const, actedAt: at(-33, 10, 0) })), hiringStatus: "Hiring not started", filled: 0 });
+  req({
+    type: "New headcount",
+    positionId: "pos-forklift",
+    branchId: "br-kapuk",
+    employmentStatus: "Contract",
+    headcount: 1,
+    startMonth: m(-1),
+    replacedEmployeeId: null,
+    justification: "Second shift forklift coverage.",
+    requesterId: wm.id,
+    submittedAt: at(-35, 10, 0),
+    status: "cancelled",
+    steps: chain(wm).map((a) => ({
+      approverId: a,
+      status: "cancelled" as const,
+      actedAt: at(-33, 10, 0),
+    })),
+    hiringStatus: "Hiring not started",
+    filled: 0,
+  });
 }
 
 function seedDataChanges() {
   const pool = rng.shuffle(active().filter((e) => !isFixedPerson(e) && essOf(e) === "Active"));
   let n = 0;
-  const add = (e: Employee | undefined, kind: DataChangeKind, changes: DataChange[], note: string, submittedAt: string, status: InboxStatus, stepNote?: string) => {
+  const add = (
+    e: Employee | undefined,
+    kind: DataChangeKind,
+    changes: DataChange[],
+    note: string,
+    submittedAt: string,
+    status: InboxStatus,
+    stepNote?: string,
+  ) => {
     if (!e) return;
     n += 1;
     const hr = hrFor(e).id;
@@ -1246,32 +1793,120 @@ function seedDataChanges() {
           ? { approverId: hr, status: "waiting" }
           : { approverId: hr, status, actedAt: addIso(submittedAt, 1), note: stepNote },
       ],
-      attachment: kind === "Bank account" ? `/docs/bank-book/${e.id}` : kind === "Marital status" ? `/docs/marriage-certificate/${e.id}` : null,
+      attachment:
+        kind === "Bank account"
+          ? `/docs/bank-book/${e.id}`
+          : kind === "Marital status"
+            ? `/docs/marriage-certificate/${e.id}`
+            : null,
     });
   };
   const [a, b, c, d, f, g] = pool;
-  if (a) add(a, "Bank account", [
-    { field: "bank.name", label: "Bank", from: a.bank.name, to: a.bank.name === "BCA" ? "Mandiri" : "BCA" },
-    { field: "bank.accountNumber", label: "Account number", from: a.bank.accountNumber, to: rng.digits(a.bank.name === "BCA" ? 13 : 10) },
-  ], "Moved my salary account; payroll account at the new bank.", at(0, 7, 35), "pending");
-  if (b) add(b, "Address", [
-    { field: "address", label: "Address", from: b.address, to: `Perumahan Griya Asri Blok C${rng.int(1, 20)} No. ${rng.int(1, 40)}, RT 03/RW 07, ${b.city}` },
-  ], "Moved house last month.", at(-1, 19, 20), "pending");
+  if (a)
+    add(
+      a,
+      "Bank account",
+      [
+        {
+          field: "bank.name",
+          label: "Bank",
+          from: a.bank.name,
+          to: a.bank.name === "BCA" ? "Mandiri" : "BCA",
+        },
+        {
+          field: "bank.accountNumber",
+          label: "Account number",
+          from: a.bank.accountNumber,
+          to: rng.digits(a.bank.name === "BCA" ? 13 : 10),
+        },
+      ],
+      "Moved my salary account; payroll account at the new bank.",
+      at(0, 7, 35),
+      "pending",
+    );
+  if (b)
+    add(
+      b,
+      "Address",
+      [
+        {
+          field: "address",
+          label: "Address",
+          from: b.address,
+          to: `Perumahan Griya Asri Blok C${rng.int(1, 20)} No. ${rng.int(1, 40)}, RT 03/RW 07, ${b.city}`,
+        },
+      ],
+      "Moved house last month.",
+      at(-1, 19, 20),
+      "pending",
+    );
   if (c) {
     const kids = c.children;
-    add(c, "Marital status", [
-      { field: "maritalStatus", label: "Marital status", from: c.maritalStatus, to: c.maritalStatus === "Married" ? "Married" : "Married" },
-      { field: "ptkp", label: "PTKP status", from: c.ptkp, to: `K/${Math.min(3, kids)}` },
-    ], "Got married in November. Marriage certificate attached.", at(0, 10, 2), "pending");
+    add(
+      c,
+      "Marital status",
+      [
+        {
+          field: "maritalStatus",
+          label: "Marital status",
+          from: c.maritalStatus,
+          to: c.maritalStatus === "Married" ? "Married" : "Married",
+        },
+        { field: "ptkp", label: "PTKP status", from: c.ptkp, to: `K/${Math.min(3, kids)}` },
+      ],
+      "Got married in November. Marriage certificate attached.",
+      at(0, 10, 2),
+      "pending",
+    );
   }
-  if (d) add(d, "Phone number", [{ field: "phone", label: "Mobile phone", from: d.phone, to: `0812${rng.digits(8)}` }], "Changed my number.", at(-6, 12, 0), "approved");
-  if (f) add(f, "Emergency contact", [
-    { field: "emergencyContact.name", label: "Contact name", from: f.emergencyContact.name, to: `${rng.pick(["Siti", "Ahmad", "Dewi"])} ${f.lastName || "Rahayu"}` },
-    { field: "emergencyContact.relation", label: "Relation", from: f.emergencyContact.relation, to: "Sibling" },
-  ], "", at(-12, 8, 0), "approved");
-  if (g) add(g, "Bank account", [
-    { field: "bank.accountNumber", label: "Account number", from: g.bank.accountNumber, to: rng.digits(10) },
-  ], "", at(-9, 21, 0), "rejected", "The account holder name on the bank book doesn't match your KTP. Submit a bank book in your own name.");
+  if (d)
+    add(
+      d,
+      "Phone number",
+      [{ field: "phone", label: "Mobile phone", from: d.phone, to: `0812${rng.digits(8)}` }],
+      "Changed my number.",
+      at(-6, 12, 0),
+      "approved",
+    );
+  if (f)
+    add(
+      f,
+      "Emergency contact",
+      [
+        {
+          field: "emergencyContact.name",
+          label: "Contact name",
+          from: f.emergencyContact.name,
+          to: `${rng.pick(["Siti", "Ahmad", "Dewi"])} ${f.lastName || "Rahayu"}`,
+        },
+        {
+          field: "emergencyContact.relation",
+          label: "Relation",
+          from: f.emergencyContact.relation,
+          to: "Sibling",
+        },
+      ],
+      "",
+      at(-12, 8, 0),
+      "approved",
+    );
+  if (g)
+    add(
+      g,
+      "Bank account",
+      [
+        {
+          field: "bank.accountNumber",
+          label: "Account number",
+          from: g.bank.accountNumber,
+          to: rng.digits(10),
+        },
+      ],
+      "",
+      at(-9, 21, 0),
+      "rejected",
+      "The account holder name on the bank book doesn't match your KTP. Submit a bank book in your own name.",
+    );
 }
 
 function addIso(iso: string, days: number) {

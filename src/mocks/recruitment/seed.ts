@@ -9,7 +9,13 @@ import { at, day, minutesAgo, weekday, parseYmd, addDays, ymd } from "@/mocks/da
 import { branchById, entityById } from "@/mocks/data/company";
 import { employees, people, type Employee } from "@/mocks/data/employees";
 import { AREAS, FAMILIES, JOBSTREET_LOCATIONS, benefitsFor, commuteMinutes } from "./library";
-import { assessmentOutcome, buildRequirements, draftOfferLetter, interviewSummary, scoreCandidate } from "./ai";
+import {
+  assessmentOutcome,
+  buildRequirements,
+  draftOfferLetter,
+  interviewSummary,
+  scoreCandidate,
+} from "./ai";
 import type {
   Activity,
   AdType,
@@ -34,7 +40,12 @@ import { ACTIVE_STAGES } from "./types";
 
 const rng = createRng(6_062_026);
 let tlSeq = 0;
-const tl = (atIso: string, text: string, actor: string): TimelineEntry => ({ id: `tl-${++tlSeq}`, at: atIso, text, actor });
+const tl = (atIso: string, text: string, actor: string): TimelineEntry => ({
+  id: `tl-${++tlSeq}`,
+  at: atIso,
+  text,
+  actor,
+});
 
 const find = (pos: string, branch?: string): Employee =>
   employees.find((e) => e.positionId === pos && (!branch || e.branchId === branch) && e.active) ??
@@ -55,9 +66,130 @@ export function hrFor(branchId: string): Employee {
 }
 
 // ── Names ─────────────────────────────────────────────────────────────────
-const M_FIRST = ["Rizky", "Dimas", "Fajar", "Andika", "Bagus", "Yohanes", "Hendrik", "Ilham", "Arya", "Rangga", "Taufik", "Ridwan", "Galih", "Fahmi", "Bima", "Daniel", "Michael", "Samuel", "Rafi", "Eko", "Adit", "Yusuf", "Zulkifli", "Agung", "Septian", "Firman", "Irwan", "Dodi", "Rahmat", "Krisna", "Ferdi", "Alvin", "Hafiz", "Ucok", "Asep", "Dede"];
-const F_FIRST = ["Fitri", "Nur", "Ayu", "Siti", "Dewi", "Rahma", "Anisa", "Putri", "Wulan", "Indah", "Nabila", "Salsabila", "Tiara", "Aulia", "Rini", "Lestari", "Yuni", "Meliana", "Sarah", "Grace", "Cindy", "Natasya", "Devi", "Novita", "Eva", "Intan", "Riska", "Febri", "Diah", "Neng", "Ratih", "Kartini", "Zahra", "Dinda"];
-const LASTS = ["Rahmawati", "Hidayat", "Saputri", "Simanjuntak", "Sitompul", "Pardede", "Nainggolan", "Siregar", "Lubis", "Chaniago", "Piliang", "Tanjung", "Maulana", "Prasetyo", "Wicaksono", "Setiadi", "Gunadi", "Firdaus", "Kusnadi", "Ramadhani", "Aprilia", "Handayani", "Fitriani", "Oktaviani", "Permana", "Sopian", "Kurnia", "Hutagalung", "Effendi", "Syahrial", "Nurjanah", "Sugianto", "Wijaya", "Halim", "Santoso", "Tanoto", "Hartono", "Marbun", "Rangkuti", "Daulay", "Hasibuan", "Muharram", "Iskandar", "Anggraeni", "Puspita", "Sukmana", "Nugraha", "Yulianti"];
+const M_FIRST = [
+  "Rizky",
+  "Dimas",
+  "Fajar",
+  "Andika",
+  "Bagus",
+  "Yohanes",
+  "Hendrik",
+  "Ilham",
+  "Arya",
+  "Rangga",
+  "Taufik",
+  "Ridwan",
+  "Galih",
+  "Fahmi",
+  "Bima",
+  "Daniel",
+  "Michael",
+  "Samuel",
+  "Rafi",
+  "Eko",
+  "Adit",
+  "Yusuf",
+  "Zulkifli",
+  "Agung",
+  "Septian",
+  "Firman",
+  "Irwan",
+  "Dodi",
+  "Rahmat",
+  "Krisna",
+  "Ferdi",
+  "Alvin",
+  "Hafiz",
+  "Ucok",
+  "Asep",
+  "Dede",
+];
+const F_FIRST = [
+  "Fitri",
+  "Nur",
+  "Ayu",
+  "Siti",
+  "Dewi",
+  "Rahma",
+  "Anisa",
+  "Putri",
+  "Wulan",
+  "Indah",
+  "Nabila",
+  "Salsabila",
+  "Tiara",
+  "Aulia",
+  "Rini",
+  "Lestari",
+  "Yuni",
+  "Meliana",
+  "Sarah",
+  "Grace",
+  "Cindy",
+  "Natasya",
+  "Devi",
+  "Novita",
+  "Eva",
+  "Intan",
+  "Riska",
+  "Febri",
+  "Diah",
+  "Neng",
+  "Ratih",
+  "Kartini",
+  "Zahra",
+  "Dinda",
+];
+const LASTS = [
+  "Rahmawati",
+  "Hidayat",
+  "Saputri",
+  "Simanjuntak",
+  "Sitompul",
+  "Pardede",
+  "Nainggolan",
+  "Siregar",
+  "Lubis",
+  "Chaniago",
+  "Piliang",
+  "Tanjung",
+  "Maulana",
+  "Prasetyo",
+  "Wicaksono",
+  "Setiadi",
+  "Gunadi",
+  "Firdaus",
+  "Kusnadi",
+  "Ramadhani",
+  "Aprilia",
+  "Handayani",
+  "Fitriani",
+  "Oktaviani",
+  "Permana",
+  "Sopian",
+  "Kurnia",
+  "Hutagalung",
+  "Effendi",
+  "Syahrial",
+  "Nurjanah",
+  "Sugianto",
+  "Wijaya",
+  "Halim",
+  "Santoso",
+  "Tanoto",
+  "Hartono",
+  "Marbun",
+  "Rangkuti",
+  "Daulay",
+  "Hasibuan",
+  "Muharram",
+  "Iskandar",
+  "Anggraeni",
+  "Puspita",
+  "Sukmana",
+  "Nugraha",
+  "Yulianti",
+];
 const usedNames = new Set(employees.map((e) => e.fullName));
 
 function makeName(femaleP: number): { name: string; gender: "Male" | "Female" } {
@@ -65,7 +197,9 @@ function makeName(femaleP: number): { name: string; gender: "Male" | "Female" } 
     const gender = rng.chance(femaleP) ? "Female" : "Male";
     const first = rng.pick(gender === "Female" ? F_FIRST : M_FIRST);
     const last = rng.pick(LASTS);
-    const twoPart = rng.chance(0.18) ? ` ${rng.pick(gender === "Female" ? ["Ayu", "Dwi", "Tri", "Nur", "Sri"] : ["Dwi", "Tri", "Adi", "Putra", "Eka"])}` : "";
+    const twoPart = rng.chance(0.18)
+      ? ` ${rng.pick(gender === "Female" ? ["Ayu", "Dwi", "Tri", "Nur", "Sri"] : ["Dwi", "Tri", "Adi", "Putra", "Eka"])}`
+      : "";
     const name = `${first}${twoPart} ${last}`;
     if (!usedNames.has(name)) {
       usedNames.add(name);
@@ -78,10 +212,14 @@ function makeName(femaleP: number): { name: string; gender: "Male" | "Female" } 
 }
 
 function emailFor(name: string): string {
-  const parts = name.toLowerCase().replace(/[^a-z ]/g, "").split(" ");
+  const parts = name
+    .toLowerCase()
+    .replace(/[^a-z ]/g, "")
+    .split(" ");
   return `${parts[0]}.${parts[parts.length - 1]}${rng.int(1, 99)}@${rng.pick(["gmail.com", "gmail.com", "gmail.com", "yahoo.co.id"])}`;
 }
-const phone = () => `+62 8${rng.pick(["12", "13", "21", "52", "57", "77", "78", "95", "96"])}-${rng.digits(4)}-${rng.digits(4)}`;
+const phone = () =>
+  `+62 8${rng.pick(["12", "13", "21", "52", "57", "77", "78", "95", "96"])}-${rng.digits(4)}-${rng.digits(4)}`;
 
 /** Lowercases a skill for use mid-sentence, leaving names like "Shopee Seller Center" or "5S" alone. */
 export function lowerFirst(s: string): string {
@@ -120,17 +258,265 @@ interface Spec {
 }
 
 const SPECS: Spec[] = [
-  { code: "JOB-2026-031", title: "Production Operator (Assembly)", positionId: "pos-assembly", family: "assembly", branchId: "br-cikupa", departmentId: "dep-prod", headcount: 10, salary: [5_550_000, 5_900_000], employmentType: "Contract (PKWT)", workplace: "On-site", status: "open", openedDaysAgo: 24, closingIn: 21, channels: ["jobstreet", "career-page", "referral"], adType: "StandOut", js: "live", n: 26, hm: people.prodManagerCikupa(), extraInterviewer: find("pos-prod-spv", "br-cikupa"), filled: 3, offers: 1, offerStatus: "sent", requisitionId: "REQ-2026-041", referralBonus: 500_000 },
-  { code: "JOB-2026-033", title: "QC Inspector", positionId: "pos-qc", family: "qc", branchId: "br-cikupa", departmentId: "dep-qc", headcount: 3, salary: [5_650_000, 6_400_000], employmentType: "Contract (PKWT)", workplace: "On-site", status: "open", openedDaysAgo: 18, closingIn: 26, channels: ["jobstreet"], adType: "Classic", js: "live", n: 16, hm: find("pos-qc-spv", "br-cikupa"), filled: 0, offers: 1, offerStatus: "draft", requisitionId: "REQ-2026-044" },
-  { code: "JOB-2026-029", title: "Picker Packer", positionId: "pos-picker", family: "warehouse", branchId: "br-kapuk", departmentId: "dep-wh", headcount: 6, salary: [5_750_000, 6_200_000], employmentType: "Contract (PKWT)", workplace: "On-site", status: "open", openedDaysAgo: 27, closingIn: 3, channels: ["jobstreet", "career-page"], adType: "Classic", js: "live", jsExpiresIn: 3, n: 19, hm: people.warehouseManager(), extraInterviewer: find("pos-wh-spv", "br-kapuk"), filled: 2, offers: 1, offerStatus: "signed" },
-  { code: "JOB-2026-035", title: "Merchandiser", positionId: "pos-merch", family: "merchandiser", branchId: "br-asemka", departmentId: "dep-md", headcount: 1, salary: [7_500_000, 9_500_000], employmentType: "Permanent", workplace: "On-site", status: "open", openedDaysAgo: 15, closingIn: 30, channels: ["jobstreet", "referral"], adType: "StandOut", js: "live", n: 11, hm: find("pos-md-mgr"), filled: 0, offers: 1, offerStatus: "pending-approval", referralBonus: 1_500_000 },
-  { code: "JOB-2026-036", title: "Marketplace Specialist", positionId: "pos-ecom-spec", family: "marketplace", branchId: "br-asemka", departmentId: "dep-ecom", headcount: 2, salary: [8_000_000, 11_000_000], employmentType: "Permanent", workplace: "Hybrid", status: "open", openedDaysAgo: 12, closingIn: 33, channels: ["jobstreet", "career-page"], adType: "Premium", js: "live", n: 15, hm: find("pos-ecom-mgr"), filled: 0, offers: 1, offerStatus: "pending-approval" },
-  { code: "JOB-2026-034", title: "AR & Billing Staff", positionId: "pos-ar", family: "finance", branchId: "br-asemka", departmentId: "dep-fin", headcount: 1, salary: [6_800_000, 8_500_000], employmentType: "Permanent", workplace: "On-site", status: "open", openedDaysAgo: 9, closingIn: 35, channels: ["jobstreet"], adType: "Classic", js: "live", n: 10, hm: people.financeManager(), filled: 0, offers: 0 },
-  { code: "JOB-2026-037", title: "Sewing Operator", positionId: "pos-sewing", family: "sewing", branchId: "br-cikarang", departmentId: "dep-prod", headcount: 8, salary: [6_000_000, 6_400_000], employmentType: "Contract (PKWT)", workplace: "On-site", status: "open", openedDaysAgo: 6, closingIn: 38, channels: ["jobstreet", "career-page", "referral"], adType: "Classic", js: "live", n: 13, hm: find("pos-prod-mgr", "br-cikarang"), filled: 0, offers: 0, requisitionId: "REQ-2026-047", referralBonus: 500_000 },
-  { code: "JOB-2026-038", title: "Inventory Admin", positionId: "pos-wh-admin", family: "inventory", branchId: "br-kapuk", departmentId: "dep-wh", headcount: 1, salary: [6_000_000, 7_000_000], employmentType: "Contract (PKWT)", workplace: "On-site", status: "draft", openedDaysAgo: 0, closingIn: null, channels: ["jobstreet"], adType: "Classic", js: null, n: 0, hm: people.warehouseManager(), filled: 0, offers: 0 },
-  { code: "JOB-2026-032", title: "Maintenance Technician", positionId: "pos-mnt", family: "maintenance", branchId: "br-cikupa", departmentId: "dep-mnt", headcount: 1, salary: [6_500_000, 7_800_000], employmentType: "Permanent", workplace: "On-site", status: "on-hold", openedDaysAgo: 20, closingIn: 10, channels: ["jobstreet"], adType: "Classic", js: "removed", n: 5, hm: people.plantGm(), filled: 0, offers: 0 },
-  { code: "JOB-2026-022", title: "Graphic Designer (Packaging)", positionId: "pos-graphic", family: "design", branchId: "br-asemka", departmentId: "dep-mkt", headcount: 1, salary: [7_000_000, 10_000_000], employmentType: "Permanent", workplace: "Hybrid", status: "closed", openedDaysAgo: 64, closedDaysAgo: 22, closingIn: null, channels: ["jobstreet"], adType: "Classic", js: "expired", n: 9, hm: find("pos-mkt-mgr"), filled: 1, offers: 0 },
-  { code: "JOB-2026-019", title: "Plating Operator", positionId: "pos-plating", family: "assembly", branchId: "br-cikupa", departmentId: "dep-prod", headcount: 4, salary: [5_550_000, 5_850_000], employmentType: "Contract (PKWT)", workplace: "On-site", status: "closed", openedDaysAgo: 58, closedDaysAgo: 30, closingIn: null, channels: ["jobstreet", "career-page", "referral"], adType: "Classic", js: "expired", n: 11, hm: people.prodManagerCikupa(), filled: 4, offers: 0, referralBonus: 500_000 },
+  {
+    code: "JOB-2026-031",
+    title: "Production Operator (Assembly)",
+    positionId: "pos-assembly",
+    family: "assembly",
+    branchId: "br-cikupa",
+    departmentId: "dep-prod",
+    headcount: 10,
+    salary: [5_550_000, 5_900_000],
+    employmentType: "Contract (PKWT)",
+    workplace: "On-site",
+    status: "open",
+    openedDaysAgo: 24,
+    closingIn: 21,
+    channels: ["jobstreet", "career-page", "referral"],
+    adType: "StandOut",
+    js: "live",
+    n: 26,
+    hm: people.prodManagerCikupa(),
+    extraInterviewer: find("pos-prod-spv", "br-cikupa"),
+    filled: 3,
+    offers: 1,
+    offerStatus: "sent",
+    requisitionId: "REQ-2026-041",
+    referralBonus: 500_000,
+  },
+  {
+    code: "JOB-2026-033",
+    title: "QC Inspector",
+    positionId: "pos-qc",
+    family: "qc",
+    branchId: "br-cikupa",
+    departmentId: "dep-qc",
+    headcount: 3,
+    salary: [5_650_000, 6_400_000],
+    employmentType: "Contract (PKWT)",
+    workplace: "On-site",
+    status: "open",
+    openedDaysAgo: 18,
+    closingIn: 26,
+    channels: ["jobstreet"],
+    adType: "Classic",
+    js: "live",
+    n: 16,
+    hm: find("pos-qc-spv", "br-cikupa"),
+    filled: 0,
+    offers: 1,
+    offerStatus: "draft",
+    requisitionId: "REQ-2026-044",
+  },
+  {
+    code: "JOB-2026-029",
+    title: "Picker Packer",
+    positionId: "pos-picker",
+    family: "warehouse",
+    branchId: "br-kapuk",
+    departmentId: "dep-wh",
+    headcount: 6,
+    salary: [5_750_000, 6_200_000],
+    employmentType: "Contract (PKWT)",
+    workplace: "On-site",
+    status: "open",
+    openedDaysAgo: 27,
+    closingIn: 3,
+    channels: ["jobstreet", "career-page"],
+    adType: "Classic",
+    js: "live",
+    jsExpiresIn: 3,
+    n: 19,
+    hm: people.warehouseManager(),
+    extraInterviewer: find("pos-wh-spv", "br-kapuk"),
+    filled: 2,
+    offers: 1,
+    offerStatus: "signed",
+  },
+  {
+    code: "JOB-2026-035",
+    title: "Merchandiser",
+    positionId: "pos-merch",
+    family: "merchandiser",
+    branchId: "br-asemka",
+    departmentId: "dep-md",
+    headcount: 1,
+    salary: [7_500_000, 9_500_000],
+    employmentType: "Permanent",
+    workplace: "On-site",
+    status: "open",
+    openedDaysAgo: 15,
+    closingIn: 30,
+    channels: ["jobstreet", "referral"],
+    adType: "StandOut",
+    js: "live",
+    n: 11,
+    hm: find("pos-md-mgr"),
+    filled: 0,
+    offers: 1,
+    offerStatus: "pending-approval",
+    referralBonus: 1_500_000,
+  },
+  {
+    code: "JOB-2026-036",
+    title: "Marketplace Specialist",
+    positionId: "pos-ecom-spec",
+    family: "marketplace",
+    branchId: "br-asemka",
+    departmentId: "dep-ecom",
+    headcount: 2,
+    salary: [8_000_000, 11_000_000],
+    employmentType: "Permanent",
+    workplace: "Hybrid",
+    status: "open",
+    openedDaysAgo: 12,
+    closingIn: 33,
+    channels: ["jobstreet", "career-page"],
+    adType: "Premium",
+    js: "live",
+    n: 15,
+    hm: find("pos-ecom-mgr"),
+    filled: 0,
+    offers: 1,
+    offerStatus: "pending-approval",
+  },
+  {
+    code: "JOB-2026-034",
+    title: "AR & Billing Staff",
+    positionId: "pos-ar",
+    family: "finance",
+    branchId: "br-asemka",
+    departmentId: "dep-fin",
+    headcount: 1,
+    salary: [6_800_000, 8_500_000],
+    employmentType: "Permanent",
+    workplace: "On-site",
+    status: "open",
+    openedDaysAgo: 9,
+    closingIn: 35,
+    channels: ["jobstreet"],
+    adType: "Classic",
+    js: "live",
+    n: 10,
+    hm: people.financeManager(),
+    filled: 0,
+    offers: 0,
+  },
+  {
+    code: "JOB-2026-037",
+    title: "Sewing Operator",
+    positionId: "pos-sewing",
+    family: "sewing",
+    branchId: "br-cikarang",
+    departmentId: "dep-prod",
+    headcount: 8,
+    salary: [6_000_000, 6_400_000],
+    employmentType: "Contract (PKWT)",
+    workplace: "On-site",
+    status: "open",
+    openedDaysAgo: 6,
+    closingIn: 38,
+    channels: ["jobstreet", "career-page", "referral"],
+    adType: "Classic",
+    js: "live",
+    n: 13,
+    hm: find("pos-prod-mgr", "br-cikarang"),
+    filled: 0,
+    offers: 0,
+    requisitionId: "REQ-2026-047",
+    referralBonus: 500_000,
+  },
+  {
+    code: "JOB-2026-038",
+    title: "Inventory Admin",
+    positionId: "pos-wh-admin",
+    family: "inventory",
+    branchId: "br-kapuk",
+    departmentId: "dep-wh",
+    headcount: 1,
+    salary: [6_000_000, 7_000_000],
+    employmentType: "Contract (PKWT)",
+    workplace: "On-site",
+    status: "draft",
+    openedDaysAgo: 0,
+    closingIn: null,
+    channels: ["jobstreet"],
+    adType: "Classic",
+    js: null,
+    n: 0,
+    hm: people.warehouseManager(),
+    filled: 0,
+    offers: 0,
+  },
+  {
+    code: "JOB-2026-032",
+    title: "Maintenance Technician",
+    positionId: "pos-mnt",
+    family: "maintenance",
+    branchId: "br-cikupa",
+    departmentId: "dep-mnt",
+    headcount: 1,
+    salary: [6_500_000, 7_800_000],
+    employmentType: "Permanent",
+    workplace: "On-site",
+    status: "on-hold",
+    openedDaysAgo: 20,
+    closingIn: 10,
+    channels: ["jobstreet"],
+    adType: "Classic",
+    js: "removed",
+    n: 5,
+    hm: people.plantGm(),
+    filled: 0,
+    offers: 0,
+  },
+  {
+    code: "JOB-2026-022",
+    title: "Graphic Designer (Packaging)",
+    positionId: "pos-graphic",
+    family: "design",
+    branchId: "br-asemka",
+    departmentId: "dep-mkt",
+    headcount: 1,
+    salary: [7_000_000, 10_000_000],
+    employmentType: "Permanent",
+    workplace: "Hybrid",
+    status: "closed",
+    openedDaysAgo: 64,
+    closedDaysAgo: 22,
+    closingIn: null,
+    channels: ["jobstreet"],
+    adType: "Classic",
+    js: "expired",
+    n: 9,
+    hm: find("pos-mkt-mgr"),
+    filled: 1,
+    offers: 0,
+  },
+  {
+    code: "JOB-2026-019",
+    title: "Plating Operator",
+    positionId: "pos-plating",
+    family: "assembly",
+    branchId: "br-cikupa",
+    departmentId: "dep-prod",
+    headcount: 4,
+    salary: [5_550_000, 5_850_000],
+    employmentType: "Contract (PKWT)",
+    workplace: "On-site",
+    status: "closed",
+    openedDaysAgo: 58,
+    closedDaysAgo: 30,
+    closingIn: null,
+    channels: ["jobstreet", "career-page", "referral"],
+    adType: "Classic",
+    js: "expired",
+    n: 11,
+    hm: people.prodManagerCikupa(),
+    filled: 4,
+    offers: 0,
+    referralBonus: 500_000,
+  },
 ];
 
 function makeJob(s: Spec, idx: number): Job {
@@ -179,11 +565,16 @@ function makeJob(s: Spec, idx: number): Job {
     createdAt: at(-posted - 2, 10, 15),
     openedAt: s.status === "draft" ? null : at(-posted, 9, 0),
     closedAt: s.closedDaysAgo ? at(-s.closedDaysAgo, 16, 0) : null,
-    closingDate: s.closingIn === null ? (s.closedDaysAgo ? day(-s.closedDaysAgo) : null) : day(s.closingIn),
+    closingDate:
+      s.closingIn === null ? (s.closedDaysAgo ? day(-s.closedDaysAgo) : null) : day(s.closingIn),
     createdById: recruiter.id,
     recruiterId: recruiter.id,
     hiringManagerId: s.hm.id,
-    interviewerIds: [hrFor(s.branchId).id, s.hm.id, ...(s.extraInterviewer ? [s.extraInterviewer.id] : [])],
+    interviewerIds: [
+      hrFor(s.branchId).id,
+      s.hm.id,
+      ...(s.extraInterviewer ? [s.extraInterviewer.id] : []),
+    ],
     template: fam.template,
     assessment: { ...fam.assessment, questions: [...fam.assessment.questions] },
     screeningQuestions: fam.screening.map((q, i) => ({ ...q, id: `sq-${idx}-${i}` })),
@@ -241,7 +632,12 @@ const FEMALE_P: Record<RoleFamily, number> = {
 function nearbyArea(branchId: string, spread: "near" | "mid" | "far") {
   const b = branchById(branchId)!;
   const sorted = [...AREAS].sort((x, y) => commuteMinutes(x, b) - commuteMinutes(y, b));
-  const slice = spread === "near" ? sorted.slice(0, 4) : spread === "mid" ? sorted.slice(3, 10) : sorted.slice(10, 22);
+  const slice =
+    spread === "near"
+      ? sorted.slice(0, 4)
+      : spread === "mid"
+        ? sorted.slice(3, 10)
+        : sorted.slice(10, 22);
   const a = rng.pick(slice);
   return { area: a.name, city: a.city, commuteMin: commuteMinutes(a, b) };
 }
@@ -258,25 +654,66 @@ function sourceFor(job: Job): CandidateSource {
 const AVAIL = ["Immediately", "Immediately", "2 weeks notice", "1 month notice"];
 
 /** A fresh applicant for a job, tier 0 (weak) to 2 (strong). */
-export function makeApplicant(job: Job, id: string, tier: 0 | 1 | 2, appliedAt: string, source?: CandidateSource): Candidate {
+export function makeApplicant(
+  job: Job,
+  id: string,
+  tier: 0 | 1 | 2,
+  appliedAt: string,
+  source?: CandidateSource,
+): Candidate {
   const fam = FAMILIES[job.family];
   const { name, gender } = makeName(FEMALE_P[job.family]);
   const prod = job.template === "production";
   const age = prod ? rng.int(19, tier === 2 ? 33 : 30) : rng.int(22, 34);
   const birth = new Date(new Date().getFullYear() - age, rng.int(0, 11), rng.int(1, 28));
-  const loc = nearbyArea(job.branchId, tier === 2 ? rng.pick(["near", "near", "mid"] as const) : tier === 1 ? rng.pick(["near", "mid", "mid"] as const) : rng.pick(["mid", "far", "far"] as const));
+  const loc = nearbyArea(
+    job.branchId,
+    tier === 2
+      ? rng.pick(["near", "near", "mid"] as const)
+      : tier === 1
+        ? rng.pick(["near", "mid", "mid"] as const)
+        : rng.pick(["mid", "far", "far"] as const),
+  );
   const years =
-    tier === 2 ? job.minExperience + rng.int(1, 4) : tier === 1 ? Math.max(0, job.minExperience + rng.int(-1, 2)) : rng.int(0, Math.max(0, job.minExperience));
+    tier === 2
+      ? job.minExperience + rng.int(1, 4)
+      : tier === 1
+        ? Math.max(0, job.minExperience + rng.int(-1, 2))
+        : rng.int(0, Math.max(0, job.minExperience));
   const eduLevel: EducationLevel = prod
-    ? tier === 0 ? "SMA/SMK" : rng.weighted([["SMA/SMK", 85], ["D3", 15]] as const)
+    ? tier === 0
+      ? "SMA/SMK"
+      : rng.weighted([
+          ["SMA/SMK", 85],
+          ["D3", 15],
+        ] as const)
     : job.education === "D3"
-      ? rng.weighted([["D3", 55], ["S1", 45]] as const)
-      : tier === 0 ? rng.weighted([["D3", 60], ["S1", 40]] as const) : rng.weighted([["S1", 90], ["S2", 4], ["D3", 6]] as const);
-  const gradYear = birth.getFullYear() + (eduLevel === "SMA/SMK" ? 18 : eduLevel === "D3" ? 21 : eduLevel === "S1" ? 22 : 25);
+      ? rng.weighted([
+          ["D3", 55],
+          ["S1", 45],
+        ] as const)
+      : tier === 0
+        ? rng.weighted([
+            ["D3", 60],
+            ["S1", 40],
+          ] as const)
+        : rng.weighted([
+            ["S1", 90],
+            ["S2", 4],
+            ["D3", 6],
+          ] as const);
+  const gradYear =
+    birth.getFullYear() +
+    (eduLevel === "SMA/SMK" ? 18 : eduLevel === "D3" ? 21 : eduLevel === "S1" ? 22 : 25);
   const skillCount = tier === 2 ? rng.int(3, 5) : tier === 1 ? rng.int(2, 3) : rng.int(0, 1);
   const pool = rng.shuffle(fam.skills);
   const core = job.skills.length ? job.skills : fam.skills.slice(0, 4);
-  const skills = tier === 2 ? Array.from(new Set([...rng.shuffle(core).slice(0, Math.min(4, skillCount)), ...pool])).slice(0, skillCount) : pool.slice(0, skillCount);
+  const skills =
+    tier === 2
+      ? Array.from(
+          new Set([...rng.shuffle(core).slice(0, Math.min(4, skillCount)), ...pool]),
+        ).slice(0, skillCount)
+      : pool.slice(0, skillCount);
 
   const history: WorkHistory[] = [];
   let remaining = years;
@@ -284,7 +721,10 @@ export function makeApplicant(job: Job, id: string, tier: 0 | 1 | 2, appliedAt: 
   const relevant = tier > 0 || rng.chance(0.4);
   while (remaining > 0 && history.length < 3) {
     const span = Math.min(remaining, rng.int(1, 3));
-    const [role, company] = relevant && (history.length === 0 || rng.chance(0.7)) ? [rng.pick(fam.priorRoles), rng.pick(fam.priorCompanies)] : rng.pick(UNRELATED);
+    const [role, company] =
+      relevant && (history.length === 0 || rng.chance(0.7))
+        ? [rng.pick(fam.priorRoles), rng.pick(fam.priorCompanies)]
+        : rng.pick(UNRELATED);
     const end = endOffset === 0 && history.length === 0 && rng.chance(0.5) ? null : day(-endOffset);
     const start = day(-(endOffset + span * 365));
     const used = skills.slice(history.length, history.length + 2);
@@ -293,7 +733,9 @@ export function makeApplicant(job: Job, id: string, tier: 0 | 1 | 2, appliedAt: 
       role,
       start,
       end,
-      summary: used.length ? `Day to day: ${used.map(lowerFirst).join(" and ")}.` : "General duties in a small team.",
+      summary: used.length
+        ? `Day to day: ${used.map(lowerFirst).join(" and ")}.`
+        : "General duties in a small team.",
     });
     remaining -= span;
     endOffset += span * 365 + rng.int(0, 3) * 30;
@@ -307,7 +749,14 @@ export function makeApplicant(job: Job, id: string, tier: 0 | 1 | 2, appliedAt: 
         ? rng.step(job.salaryMin, job.salaryMax * 1.05, 50_000)
         : rng.step(mid, job.salaryMax * 1.3, 50_000);
   const src = source ?? sourceFor(job);
-  const referrer = src === "referral" ? rng.pick(employees.filter((e) => e.entityId === job.entityId && e.active && e.id !== job.hiringManagerId)) : null;
+  const referrer =
+    src === "referral"
+      ? rng.pick(
+          employees.filter(
+            (e) => e.entityId === job.entityId && e.active && e.id !== job.hiringManagerId,
+          ),
+        )
+      : null;
 
   const c: Candidate = {
     id,
@@ -320,13 +769,22 @@ export function makeApplicant(job: Job, id: string, tier: 0 | 1 | 2, appliedAt: 
     area: loc.area,
     city: loc.city,
     commuteMin: loc.commuteMin,
-    education: { level: eduLevel, institution: rng.pick(fam.institutions), major: rng.pick(fam.majors), year: gradYear },
+    education: {
+      level: eduLevel,
+      institution: rng.pick(fam.institutions),
+      major: rng.pick(fam.majors),
+      year: gradYear,
+    },
     history,
     yearsExperience: years,
     skills,
-    currentSalary: history.length && history[0]!.end === null ? Math.round((expected * rng.int(82, 95)) / 100 / 50_000) * 50_000 : null,
+    currentSalary:
+      history.length && history[0]!.end === null
+        ? Math.round((expected * rng.int(82, 95)) / 100 / 50_000) * 50_000
+        : null,
     expectedSalary: expected,
-    availability: history[0]?.end === null ? rng.pick(["2 weeks notice", "1 month notice"]) : rng.pick(AVAIL),
+    availability:
+      history[0]?.end === null ? rng.pick(["2 weeks notice", "1 month notice"]) : rng.pick(AVAIL),
     source: src,
     referredById: referrer?.id ?? null,
     appliedAt,
@@ -334,7 +792,16 @@ export function makeApplicant(job: Job, id: string, tier: 0 | 1 | 2, appliedAt: 
     furthestStage: "applied",
     stageChangedAt: appliedAt,
     opened: true,
-    ai: { status: "done", score: 0, summary: "", strengths: [], gaps: [], factors: [], checks: [], analyzedAt: null },
+    ai: {
+      status: "done",
+      score: 0,
+      summary: "",
+      strengths: [],
+      gaps: [],
+      factors: [],
+      checks: [],
+      analyzedAt: null,
+    },
     screeningAnswers: [],
     assessment: null,
     offer: null,
@@ -352,10 +819,25 @@ export function makeApplicant(job: Job, id: string, tier: 0 | 1 | 2, appliedAt: 
     let answer: string;
     if (q.type === "yes-no") {
       const bad = q.knockout ?? (rng.chance(0.5) ? "No" : "Yes");
-      answer = tier === 0 && q.knockout && rng.chance(0.35) ? bad : q.knockout ? (q.knockout === "Yes" ? "No" : "Yes") : rng.chance(0.7) ? "Yes" : "No";
-    } else if (q.type === "number") answer = q.question.includes("GMV") ? String(rng.step(150_000_000, 1_500_000_000, 50_000_000)) : String(Math.max(0, years + (q.question.includes("1–5") ? 1 : 0)));
+      answer =
+        tier === 0 && q.knockout && rng.chance(0.35)
+          ? bad
+          : q.knockout
+            ? q.knockout === "Yes"
+              ? "No"
+              : "Yes"
+            : rng.chance(0.7)
+              ? "Yes"
+              : "No";
+    } else if (q.type === "number")
+      answer = q.question.includes("GMV")
+        ? String(rng.step(150_000_000, 1_500_000_000, 50_000_000))
+        : String(Math.max(0, years + (q.question.includes("1–5") ? 1 : 0)));
     else if (q.type === "choice") answer = rng.pick(q.options ?? ["-"]);
-    else answer = q.question.includes("Portfolio") ? `behance.net/${name.split(" ")[0]!.toLowerCase()}design` : rng.pick(["Accurate", "Jurnal", "Excel only", "SAP Business One"]);
+    else
+      answer = q.question.includes("Portfolio")
+        ? `behance.net/${name.split(" ")[0]!.toLowerCase()}design`
+        : rng.pick(["Accurate", "Jurnal", "Excel only", "SAP Business One"]);
     return { question: q.question, answer, flagged: !!q.knockout && answer === q.knockout };
   });
   if (c.ai.score >= 88) c.tags.push("Top match");
@@ -384,7 +866,8 @@ export const nextCandidateId = () => `cand-${String(++candSeq).padStart(3, "0")}
 export const nextInterviewId = () => `iv-${String(++ivSeq).padStart(3, "0")}`;
 export const nextOfferId = () => `off-${String(++offerSeq).padStart(3, "0")}`;
 
-const MEET = () => `https://meet.google.com/${rng.pick(["sbp", "hrd", "rec"])}-${rng.digits(4)}-${String.fromCharCode(97 + rng.int(0, 25))}${String.fromCharCode(97 + rng.int(0, 25))}${String.fromCharCode(97 + rng.int(0, 25))}`;
+const MEET = () =>
+  `https://meet.google.com/${rng.pick(["sbp", "hrd", "rec"])}-${rng.digits(4)}-${String.fromCharCode(97 + rng.int(0, 25))}${String.fromCharCode(97 + rng.int(0, 25))}${String.fromCharCode(97 + rng.int(0, 25))}`;
 
 export function interviewLocation(job: Job, mode: "onsite" | "online"): string {
   const b = branchById(job.branchId)!;
@@ -394,12 +877,16 @@ export function interviewLocation(job: Job, mode: "onsite" | "online"): string {
 
 function scorecard(job: Job, interviewerId: string, strength: number, atIso: string): Scorecard {
   const crits = FAMILIES[job.family].interviewCriteria;
-  const ratings = crits.map((criterion) => ({ criterion, score: Math.max(2, Math.min(5, strength + rng.int(-1, 1))) }));
+  const ratings = crits.map((criterion) => ({
+    criterion,
+    score: Math.max(2, Math.min(5, strength + rng.int(-1, 1))),
+  }));
   const mean = ratings.reduce((s, r) => s + r.score, 0) / ratings.length;
   return {
     interviewerId,
     ratings,
-    recommendation: mean >= 4.4 ? "Strong hire" : mean >= 3.6 ? "Hire" : mean >= 3 ? "Hold" : "No hire",
+    recommendation:
+      mean >= 4.4 ? "Strong hire" : mean >= 3.6 ? "Hire" : mean >= 3 ? "Hold" : "No hire",
     notes:
       mean >= 4
         ? "Clear, confident answers with real examples. Comfortable with the schedule and the site."
@@ -410,11 +897,24 @@ function scorecard(job: Job, interviewerId: string, strength: number, atIso: str
   };
 }
 
-function addInterview(job: Job, c: Candidate, stage: "interview-hr" | "interview-user", status: Interview["status"], startsAt: string | null, strength: number): Interview {
-  const mode: "onsite" | "online" = job.template === "office" && (stage === "interview-hr" || rng.chance(0.4)) ? "online" : "onsite";
+function addInterview(
+  job: Job,
+  c: Candidate,
+  stage: "interview-hr" | "interview-user",
+  status: Interview["status"],
+  startsAt: string | null,
+  strength: number,
+): Interview {
+  const mode: "onsite" | "online" =
+    job.template === "office" && (stage === "interview-hr" || rng.chance(0.4))
+      ? "online"
+      : "onsite";
   const hr = hrFor(job.branchId);
-  const interviewerIds = stage === "interview-hr" ? [hr.id] : [job.hiringManagerId, ...job.interviewerIds.slice(2, 3)];
-  const invited = startsAt ? new Date(new Date(startsAt).getTime() - 3 * 86_400_000).toISOString() : at(-1, 11, 0);
+  const interviewerIds =
+    stage === "interview-hr" ? [hr.id] : [job.hiringManagerId, ...job.interviewerIds.slice(2, 3)];
+  const invited = startsAt
+    ? new Date(new Date(startsAt).getTime() - 3 * 86_400_000).toISOString()
+    : at(-1, 11, 0);
   const iv: Interview = {
     id: nextInterviewId(),
     candidateId: c.id,
@@ -430,7 +930,10 @@ function addInterview(job: Job, c: Candidate, stage: "interview-hr" | "interview
     proposedSlots: [],
     invitedAt: invited,
     bookedAt: startsAt ? new Date(new Date(invited).getTime() + 3 * 3_600_000).toISOString() : null,
-    note: mode === "onsite" ? "Bring your KTP, latest CV and a pen. Report to security on arrival." : "Join 5 minutes early from a quiet place with a stable connection.",
+    note:
+      mode === "onsite"
+        ? "Bring your KTP, latest CV and a pen. Report to security on arrival."
+        : "Join 5 minutes early from a quiet place with a stable connection.",
     scorecards: [],
     aiSummary: null,
   };
@@ -447,10 +950,33 @@ function addInterview(job: Job, c: Candidate, stage: "interview-hr" | "interview
     iv.aiSummary = interviewSummary(iv, c);
   }
   interviews.push(iv);
-  const who = interviewerIds.map((id) => employees.find((e) => e.id === id)?.fullName).filter(Boolean).join(", ");
-  c.timeline.push(tl(invited, `${stage === "interview-hr" ? "HR" : "User"} interview invitation sent (${mode === "online" ? "online" : "on-site"}) with ${who}`, job.recruiterId));
-  if (startsAt) c.timeline.push(tl(iv.bookedAt!, `Booked ${stage === "interview-hr" ? "HR" : "user"} interview for ${new Date(startsAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`, "candidate"));
-  if (status === "completed") c.timeline.push(tl(iv.scorecards[0]!.at, `${stage === "interview-hr" ? "HR" : "User"} interview completed: ${iv.scorecards.map((s) => s.recommendation).join(", ")}`, interviewerIds[0]!));
+  const who = interviewerIds
+    .map((id) => employees.find((e) => e.id === id)?.fullName)
+    .filter(Boolean)
+    .join(", ");
+  c.timeline.push(
+    tl(
+      invited,
+      `${stage === "interview-hr" ? "HR" : "User"} interview invitation sent (${mode === "online" ? "online" : "on-site"}) with ${who}`,
+      job.recruiterId,
+    ),
+  );
+  if (startsAt)
+    c.timeline.push(
+      tl(
+        iv.bookedAt!,
+        `Booked ${stage === "interview-hr" ? "HR" : "user"} interview for ${new Date(startsAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`,
+        "candidate",
+      ),
+    );
+  if (status === "completed")
+    c.timeline.push(
+      tl(
+        iv.scorecards[0]!.at,
+        `${stage === "interview-hr" ? "HR" : "User"} interview completed: ${iv.scorecards.map((s) => s.recommendation).join(", ")}`,
+        interviewerIds[0]!,
+      ),
+    );
   return iv;
 }
 
@@ -478,8 +1004,17 @@ function wdPast(offset: number, h: number, m = 0): string {
 }
 
 function makeOffer(job: Job, c: Candidate, status: Offer["status"], createdDaysAgo: number): Offer {
-  const base = Math.min(job.salaryMax, Math.max(job.salaryMin, Math.round(c.expectedSalary / 50_000) * 50_000));
-  const allowances = job.template === "production" ? [{ label: "Meal allowance", amount: 330_000 }, { label: "Transport allowance", amount: 250_000 }] : [{ label: "Meal and transport allowance", amount: 750_000 }];
+  const base = Math.min(
+    job.salaryMax,
+    Math.max(job.salaryMin, Math.round(c.expectedSalary / 50_000) * 50_000),
+  );
+  const allowances =
+    job.template === "production"
+      ? [
+          { label: "Meal allowance", amount: 330_000 },
+          { label: "Transport allowance", amount: 250_000 },
+        ]
+      : [{ label: "Meal and transport allowance", amount: 750_000 }];
   const o: Offer = {
     id: nextOfferId(),
     status,
@@ -506,27 +1041,50 @@ function makeOffer(job: Job, c: Candidate, status: Offer["status"], createdDaysA
   const submitted = dt(-createdDaysAgo, 11, 5);
   if (status !== "draft") o.submittedAt = submitted;
   const approve = (i: number, hoursAfter: number, note?: string) => {
-    o.steps[i] = { ...o.steps[i]!, status: "approved", actedAt: new Date(new Date(submitted).getTime() + hoursAfter * 3_600_000).toISOString(), note };
+    o.steps[i] = {
+      ...o.steps[i]!,
+      status: "approved",
+      actedAt: new Date(new Date(submitted).getTime() + hoursAfter * 3_600_000).toISOString(),
+      note,
+    };
   };
-  if (status === "pending-approval" && createdDaysAgo >= 1) approve(0, 3, "Good fit for the team. Approved.");
+  if (status === "pending-approval" && createdDaysAgo >= 1)
+    approve(0, 3, "Good fit for the team. Approved.");
   if (["approved", "sent", "viewed", "signed", "declined"].includes(status)) {
     approve(0, 2, "Approved.");
     approve(1, 5, "Within band. Approved.");
   }
   if (status === "rejected") {
     approve(0, 2);
-    o.steps[1] = { ...o.steps[1]!, status: "rejected", actedAt: new Date(new Date(submitted).getTime() + 6 * 3_600_000).toISOString(), note: "Base salary is above the band for this level. Revise to the midpoint." };
+    o.steps[1] = {
+      ...o.steps[1]!,
+      status: "rejected",
+      actedAt: new Date(new Date(submitted).getTime() + 6 * 3_600_000).toISOString(),
+      note: "Base salary is above the band for this level. Revise to the midpoint.",
+    };
   }
-  if (["sent", "viewed", "signed", "declined"].includes(status)) o.sentAt = new Date(new Date(submitted).getTime() + 8 * 3_600_000).toISOString();
-  if (["viewed", "signed", "declined"].includes(status)) o.viewedAt = new Date(new Date(o.sentAt!).getTime() + 2 * 3_600_000).toISOString();
-  if (status === "signed") o.signedAt = new Date(new Date(o.viewedAt!).getTime() + 20 * 3_600_000).toISOString();
+  if (["sent", "viewed", "signed", "declined"].includes(status))
+    o.sentAt = new Date(new Date(submitted).getTime() + 8 * 3_600_000).toISOString();
+  if (["viewed", "signed", "declined"].includes(status))
+    o.viewedAt = new Date(new Date(o.sentAt!).getTime() + 2 * 3_600_000).toISOString();
+  if (status === "signed")
+    o.signedAt = new Date(new Date(o.viewedAt!).getTime() + 20 * 3_600_000).toISOString();
   if (status === "declined") o.declinedReason = "Accepted another offer closer to home.";
   c.timeline.push(tl(o.createdAt, "AI drafted the offer letter", "ai"));
-  if (o.submittedAt) c.timeline.push(tl(o.submittedAt, "Offer submitted for approval", job.recruiterId));
-  if (o.steps[1]!.status === "approved") c.timeline.push(tl(o.steps[1]!.actedAt!, "Offer approved by Human Capital", KEY.hc.id));
+  if (o.submittedAt)
+    c.timeline.push(tl(o.submittedAt, "Offer submitted for approval", job.recruiterId));
+  if (o.steps[1]!.status === "approved")
+    c.timeline.push(tl(o.steps[1]!.actedAt!, "Offer approved by Human Capital", KEY.hc.id));
   if (o.sentAt) c.timeline.push(tl(o.sentAt, "Offer sent for e-signature", job.recruiterId));
   if (o.signedAt) c.timeline.push(tl(o.signedAt, "Offer signed", "candidate"));
-  if (o.declinedReason) c.timeline.push(tl(new Date(new Date(o.viewedAt!).getTime() + 30 * 3_600_000).toISOString(), `Offer declined: ${o.declinedReason}`, "candidate"));
+  if (o.declinedReason)
+    c.timeline.push(
+      tl(
+        new Date(new Date(o.viewedAt!).getTime() + 30 * 3_600_000).toISOString(),
+        `Offer declined: ${o.declinedReason}`,
+        "candidate",
+      ),
+    );
   return o;
 }
 
@@ -536,7 +1094,13 @@ interface AdvanceOpts {
   assessmentState?: "invited" | "in-progress" | "completed";
 }
 
-function advance(job: Job, c: Candidate, target: Stage, appliedDaysAgo: number, opts: AdvanceOpts = {}) {
+function advance(
+  job: Job,
+  c: Candidate,
+  target: Stage,
+  appliedDaysAgo: number,
+  opts: AdvanceOpts = {},
+) {
   const order = ACTIVE_STAGES;
   const tIdx = order.indexOf(target);
   const strength = c.ai.score >= 85 ? 5 : c.ai.score >= 72 ? 4 : 3;
@@ -545,7 +1109,13 @@ function advance(job: Job, c: Candidate, target: Stage, appliedDaysAgo: number, 
   // AI screening
   if (tIdx >= 1) {
     const autoAdv = c.ai.score >= (job.rules.autoAdvance ?? 101);
-    c.timeline.push(tl(new Date(new Date(c.ai.analyzedAt!).getTime() + 60_000).toISOString(), autoAdv ? "Auto-advanced to AI screening (score above 75)" : "Moved to AI screening", autoAdv ? "ai" : job.recruiterId));
+    c.timeline.push(
+      tl(
+        new Date(new Date(c.ai.analyzedAt!).getTime() + 60_000).toISOString(),
+        autoAdv ? "Auto-advanced to AI screening (score above 75)" : "Moved to AI screening",
+        autoAdv ? "ai" : job.recruiterId,
+      ),
+    );
     c.furthestStage = "screening";
     step(1);
   }
@@ -566,10 +1136,20 @@ function advance(job: Job, c: Candidate, target: Stage, appliedDaysAgo: number, 
       breakdown: done ? out.breakdown : [],
       videoAnswers: done ? out.videoAnswers : [],
       recommendation: done ? out.recommendation : null,
-      location: job.assessment.kind === "practical" ? `${branchById(job.branchId)!.name}, training room` : null,
+      location:
+        job.assessment.kind === "practical"
+          ? `${branchById(job.branchId)!.name}, training room`
+          : null,
     };
     c.timeline.push(tl(sentAt, `${job.assessment.name} invitation sent`, job.recruiterId));
-    if (done) c.timeline.push(tl(c.assessment.completedAt!, `Completed ${job.assessment.name}: ${out.score}/100`, "candidate"));
+    if (done)
+      c.timeline.push(
+        tl(
+          c.assessment.completedAt!,
+          `Completed ${job.assessment.name}: ${out.score}/100`,
+          "candidate",
+        ),
+      );
     c.furthestStage = "assessment";
   }
   if (tIdx >= 3) {
@@ -577,9 +1157,26 @@ function advance(job: Job, c: Candidate, target: Stage, appliedDaysAgo: number, 
     const isCurrent = target === "interview-hr";
     if (isCurrent) {
       const off = opts.scheduledOffset;
-      if (off === undefined) addInterview(job, c, "interview-hr", "awaiting-booking", null, strength);
-      else addInterview(job, c, "interview-hr", "scheduled", wdAt(off, rng.pick([9, 10, 13, 14, 15]), rng.pick([0, 30])), strength);
-    } else addInterview(job, c, "interview-hr", "completed", wdPast(cursor, rng.pick([9, 10, 13, 14]), 0), strength);
+      if (off === undefined)
+        addInterview(job, c, "interview-hr", "awaiting-booking", null, strength);
+      else
+        addInterview(
+          job,
+          c,
+          "interview-hr",
+          "scheduled",
+          wdAt(off, rng.pick([9, 10, 13, 14, 15]), rng.pick([0, 30])),
+          strength,
+        );
+    } else
+      addInterview(
+        job,
+        c,
+        "interview-hr",
+        "completed",
+        wdPast(cursor, rng.pick([9, 10, 13, 14]), 0),
+        strength,
+      );
     c.furthestStage = "interview-hr";
   }
   if (tIdx >= 4) {
@@ -587,20 +1184,47 @@ function advance(job: Job, c: Candidate, target: Stage, appliedDaysAgo: number, 
     const isCurrent = target === "interview-user";
     if (isCurrent) {
       const off = opts.scheduledOffset;
-      if (off === undefined) addInterview(job, c, "interview-user", "awaiting-booking", null, strength);
-      else addInterview(job, c, "interview-user", "scheduled", wdAt(off, rng.pick([10, 11, 14, 15]), rng.pick([0, 30])), strength);
-    } else addInterview(job, c, "interview-user", "completed", wdPast(cursor, rng.pick([10, 11, 14]), 0), Math.max(4, strength));
+      if (off === undefined)
+        addInterview(job, c, "interview-user", "awaiting-booking", null, strength);
+      else
+        addInterview(
+          job,
+          c,
+          "interview-user",
+          "scheduled",
+          wdAt(off, rng.pick([10, 11, 14, 15]), rng.pick([0, 30])),
+          strength,
+        );
+    } else
+      addInterview(
+        job,
+        c,
+        "interview-user",
+        "completed",
+        wdPast(cursor, rng.pick([10, 11, 14]), 0),
+        Math.max(4, strength),
+      );
     c.furthestStage = "interview-user";
   }
   if (tIdx >= 5) {
     step(1);
-    c.offer = makeOffer(job, c, target === "offer" ? (opts.offerStatus ?? "draft") : "signed", cursor);
+    c.offer = makeOffer(
+      job,
+      c,
+      target === "offer" ? (opts.offerStatus ?? "draft") : "signed",
+      cursor,
+    );
     c.furthestStage = "offer";
   }
   if (tIdx >= 6) {
     step(2);
     const at0 = dt(-cursor, 16, 0);
-    c.hired = { joinDate: day(Math.max(-cursor + 7, -cursor)), at: at0, welcomeEmail: true, newJoinerForm: true };
+    c.hired = {
+      joinDate: day(Math.max(-cursor + 7, -cursor)),
+      at: at0,
+      welcomeEmail: true,
+      newJoinerForm: true,
+    };
     c.timeline.push(tl(at0, "Marked as hired and handed over to onboarding", job.recruiterId));
     c.furthestStage = "hired";
   }
@@ -619,13 +1243,23 @@ function reject(job: Job, c: Candidate, at0: string, byAi: boolean, stageReached
   c.stage = "rejected";
   c.stageChangedAt = at0;
   c.rejection = {
-    reason: byAi ? `AI match score below ${job.rules.autoReject}` : (REJECT_REASONS[stageReached] ?? "Profile does not match the requirements"),
+    reason: byAi
+      ? `AI match score below ${job.rules.autoReject}`
+      : (REJECT_REASONS[stageReached] ?? "Profile does not match the requirements"),
     note: "",
     emailSent: true,
     at: at0,
     byAi,
   };
-  c.timeline.push(tl(at0, byAi ? `Auto-rejected by AI screening (score ${c.ai.score}). Rejection email sent.` : `Rejected: ${c.rejection.reason}. Rejection email sent.`, byAi ? "ai" : job.recruiterId));
+  c.timeline.push(
+    tl(
+      at0,
+      byAi
+        ? `Auto-rejected by AI screening (score ${c.ai.score}). Rejection email sent.`
+        : `Rejected: ${c.rejection.reason}. Rejection email sent.`,
+      byAi ? "ai" : job.recruiterId,
+    ),
+  );
 }
 
 function seedJob(job: Job, spec: Spec) {
@@ -634,9 +1268,15 @@ function seedJob(job: Job, spec: Spec) {
   const closed = job.status === "closed";
   const list: Candidate[] = [];
   for (let i = 0; i < spec.n; i++) {
-    const tier = rng.weighted([[2, 26], [1, 44], [0, 30]] as const) as 0 | 1 | 2;
+    const tier = rng.weighted([
+      [2, 26],
+      [1, 44],
+      [0, 30],
+    ] as const) as 0 | 1 | 2;
     const daysAgo = rng.int(0, Math.max(1, opened - 1));
-    list.push(makeApplicant(job, nextCandidateId(), tier, dt(-daysAgo, rng.int(6, 22), rng.int(0, 59))));
+    list.push(
+      makeApplicant(job, nextCandidateId(), tier, dt(-daysAgo, rng.int(6, 22), rng.int(0, 59))),
+    );
   }
   list.sort((a, b) => b.ai.score - a.ai.score);
 
@@ -656,9 +1296,18 @@ function seedJob(job: Job, spec: Spec) {
         c.withdrawnReason = "Declined the offer";
         c.timeline.push(tl(c.offer!.viewedAt!, "Withdrawn: declined the offer", job.recruiterId));
       } else {
-        const reach: Stage = c.ai.score < job.rules.autoReject! ? "applied" : rng.pick(["screening", "assessment", "interview-hr", "interview-user"] as const);
+        const reach: Stage =
+          c.ai.score < job.rules.autoReject!
+            ? "applied"
+            : rng.pick(["screening", "assessment", "interview-hr", "interview-user"] as const);
         if (reach !== "applied") advance(job, c, reach, appliedDays);
-        reject(job, c, dt(-(spec.closedDaysAgo! + rng.int(0, 5)), 15, 0), reach === "applied", reach);
+        reject(
+          job,
+          c,
+          dt(-(spec.closedDaysAgo! + rng.int(0, 5)), 15, 0),
+          reach === "applied",
+          reach,
+        );
       }
     });
     candidates.push(...list);
@@ -695,23 +1344,35 @@ function seedJob(job: Job, spec: Spec) {
       const opts: AdvanceOpts = {};
       if (target === "interview-hr" || target === "interview-user") {
         // Most are booked (some today), a few still waiting for the candidate to pick a slot.
-        opts.scheduledOffset = scheduledCount % 4 === 3 ? undefined : [1, 2, 0, 3, 4, 1, 2, 5, 3, 0, 4][scheduledCount % 11];
+        opts.scheduledOffset =
+          scheduledCount % 4 === 3
+            ? undefined
+            : [1, 2, 0, 3, 4, 1, 2, 5, 3, 0, 4][scheduledCount % 11];
         scheduledCount += 1;
       }
       if (target === "offer") opts.offerStatus = spec.offerStatus;
       if (target === "assessment") {
-        opts.assessmentState = (["completed", "invited", "in-progress", "completed"] as const)[asCount % 4];
+        opts.assessmentState = (["completed", "invited", "in-progress", "completed"] as const)[
+          asCount % 4
+        ];
         asCount += 1;
       }
       advance(job, c, target, appliedDays, opts);
     } else if (c.ai.score < (job.rules.autoReject ?? 0)) {
-      reject(job, c, new Date(new Date(c.ai.analyzedAt).getTime() + 60_000).toISOString(), true, "applied");
+      reject(
+        job,
+        c,
+        new Date(new Date(c.ai.analyzedAt).getTime() + 60_000).toISOString(),
+        true,
+        "applied",
+      );
     } else {
       const flagged = c.screeningAnswers.some((a) => a.flagged);
       if (flagged && rng.chance(0.6)) {
         reject(job, c, dt(-Math.max(0, appliedDays - 1), 10, 0), false, "screening");
         c.rejection!.reason = "Knockout answer on screening questions";
-        c.timeline[c.timeline.length - 1]!.text = "Rejected: knockout answer on screening questions. Rejection email sent.";
+        c.timeline[c.timeline.length - 1]!.text =
+          "Rejected: knockout answer on screening questions. Rejection email sent.";
       } else if (c.ai.score < 62 && appliedDays > 3 && rng.chance(0.6)) {
         reject(job, c, dt(-Math.max(0, appliedDays - 2), 11, 0), false, "screening");
       } else {
@@ -760,14 +1421,26 @@ const byJob = (code: string) => {
   if (ecomOffer?.offer) {
     ecomOffer.offer.status = "pending-approval";
     ecomOffer.offer.submittedAt = wdPast(1, 10, 5);
-    ecomOffer.offer.steps[0] = { approverId: ecom.job.hiringManagerId, status: "approved", actedAt: wdPast(1, 16, 40), note: "Strong on Shopee campaigns. Approved." };
+    ecomOffer.offer.steps[0] = {
+      approverId: ecom.job.hiringManagerId,
+      status: "approved",
+      actedAt: wdPast(1, 16, 40),
+      note: "Strong on Shopee campaigns. Approved.",
+    };
     ecomOffer.offer.steps[1] = { approverId: KEY.hc.id, status: "waiting" };
   }
-  const ecomAsm = ecom.list.find((c) => c.stage === "assessment" && c.assessment?.status === "completed");
+  const ecomAsm = ecom.list.find(
+    (c) => c.stage === "assessment" && c.assessment?.status === "completed",
+  );
   rename(ecomAsm, "Salsabila Nur Chaniago", "Female");
   if (ecomAsm) {
     const out = assessmentOutcome(ecom.job, ecomAsm);
-    Object.assign(ecomAsm.assessment!, { score: out.score, breakdown: out.breakdown, videoAnswers: out.videoAnswers, recommendation: out.recommendation });
+    Object.assign(ecomAsm.assessment!, {
+      score: out.score,
+      breakdown: out.breakdown,
+      videoAnswers: out.videoAnswers,
+      recommendation: out.recommendation,
+    });
     ecomAsm.opened = false;
   }
 
@@ -809,7 +1482,11 @@ const byJob = (code: string) => {
         c.source = "jobstreet";
         c.appliedAt = minutesAgo(40 + i * 95);
         c.stageChangedAt = c.appliedAt;
-        c.timeline[0] = { ...c.timeline[0]!, at: c.appliedAt, text: `Applied ${SOURCE_VIA.jobstreet}` };
+        c.timeline[0] = {
+          ...c.timeline[0]!,
+          at: c.appliedAt,
+          text: `Applied ${SOURCE_VIA.jobstreet}`,
+        };
         c.ai.analyzedAt = minutesAgo(36 + i * 95);
         c.timeline[1] = { ...c.timeline[1]!, at: c.ai.analyzedAt };
       });
@@ -819,7 +1496,17 @@ const byJob = (code: string) => {
   const notable = [ecomOffer, opOffer, merchOffer].filter(Boolean) as Candidate[];
   notable.forEach((c, i) => {
     const job = jobs.find((j) => j.id === c.jobId)!;
-    c.notes.push({ id: `note-${i}`, authorId: job.hiringManagerId, text: i === 0 ? "Her 12.12 plan was the most concrete of all candidates. Let's move fast before she takes another offer." : i === 1 ? "Ready to start on the next intake. Can join the shuttle from Balaraja." : "Good eye for trends. Check whether he can start before the Lebaran range kick-off.", at: minutesAgo((i + 1) * 300) });
+    c.notes.push({
+      id: `note-${i}`,
+      authorId: job.hiringManagerId,
+      text:
+        i === 0
+          ? "Her 12.12 plan was the most concrete of all candidates. Let's move fast before she takes another offer."
+          : i === 1
+            ? "Ready to start on the next intake. Can join the shuttle from Balaraja."
+            : "Good eye for trends. Check whether he can start before the Lebaran range kick-off.",
+      at: minutesAgo((i + 1) * 300),
+    });
   });
 })();
 
@@ -843,7 +1530,8 @@ for (const j of jobs) {
   }
   j.jobstreet.daily = daily;
   const apps = fromJs.length;
-  const mult = j.jobstreet.adType === "Premium" ? 140 : j.jobstreet.adType === "StandOut" ? 110 : 85;
+  const mult =
+    j.jobstreet.adType === "Premium" ? 140 : j.jobstreet.adType === "StandOut" ? 110 : 85;
   j.jobstreet.views = apps * mult + rng.int(40, 260);
   j.jobstreet.applyStarts = Math.round(apps * (4.2 + rng.next() * 1.2));
 }
@@ -857,19 +1545,47 @@ const POOL_REASONS = [
   "Referral from an employee, no matching opening",
   "Strong assessment, salary above budget at the time",
 ];
-const POOL_TAGS = ["Runner-up", "Kept for future roles", "Available immediately", "Strong communicator", "Referral", "Previous applicant", "Shift-ready", "Has motorcycle"];
+const POOL_TAGS = [
+  "Runner-up",
+  "Kept for future roles",
+  "Available immediately",
+  "Strong communicator",
+  "Referral",
+  "Previous applicant",
+  "Shift-ready",
+  "Has motorcycle",
+];
 
 export const talentPool: TalentProfile[] = [];
 (function seedPool() {
-  const fams: RoleFamily[] = ["assembly", "assembly", "qc", "warehouse", "warehouse", "warehouse", "sewing", "merchandiser", "marketplace", "marketplace", "finance", "design", "inventory", "maintenance"];
+  const fams: RoleFamily[] = [
+    "assembly",
+    "assembly",
+    "qc",
+    "warehouse",
+    "warehouse",
+    "warehouse",
+    "sewing",
+    "merchandiser",
+    "marketplace",
+    "marketplace",
+    "finance",
+    "design",
+    "inventory",
+    "maintenance",
+  ];
   const jobByFam = (f: RoleFamily) => jobs.find((j) => j.family === f)!;
   for (let i = 0; i < 26; i++) {
     const fam = fams[i % fams.length]!;
     const job = jobByFam(fam);
-    const tier = rng.weighted([[2, 55], [1, 45]] as const) as 1 | 2;
+    const tier = rng.weighted([
+      [2, 55],
+      [1, 45],
+    ] as const) as 1 | 2;
     const tmp = makeApplicant(job, `tmp-${i}`, tier, dt(-rng.int(40, 220), 10, 0));
     const tags = rng.shuffle(POOL_TAGS).slice(0, rng.int(1, 3));
-    if (FAMILIES[fam].template === "production" && !tags.includes("Shift-ready")) tags.push("Shift-ready");
+    if (FAMILIES[fam].template === "production" && !tags.includes("Shift-ready"))
+      tags.push("Shift-ready");
     talentPool.push({
       id: `tp-${String(i + 1).padStart(3, "0")}`,
       name: tmp.name,
@@ -887,7 +1603,13 @@ export const talentPool: TalentProfile[] = [];
       tags,
       family: fam,
       previousJobTitle: job.title,
-      previousStage: rng.pick(["interview-user", "interview-hr", "assessment", "offer", "screening"] as const),
+      previousStage: rng.pick([
+        "interview-user",
+        "interview-hr",
+        "assessment",
+        "offer",
+        "screening",
+      ] as const),
       pooledAt: day(-rng.int(20, 200)),
       reason: rng.pick(POOL_REASONS),
       entityId: job.entityId,
@@ -911,7 +1633,13 @@ export const jobstreetAccount: JobStreetAccount = {
   autoScreen: true,
   syncLog: [3, 18, 33, 48, 63, 78, 93, 108].map((m, i) => {
     const j = liveJobs[i % liveJobs.length]!;
-    return { id: `sync-${i}`, at: minutesAgo(m + i * 40), jobId: j.id, imported: i % 3 === 2 ? 0 : rng.int(1, 4), duplicates: rng.int(0, 2) };
+    return {
+      id: `sync-${i}`,
+      at: minutesAgo(m + i * 40),
+      jobId: j.id,
+      imported: i % 3 === 2 ? 0 : rng.int(1, 4),
+      duplicates: rng.int(0, 2),
+    };
   }),
 };
 
@@ -920,25 +1648,110 @@ export const activity: Activity[] = [];
 let actSeq = 0;
 export const nextActivityId = () => `act-${++actSeq}`;
 (function seedActivity() {
-  const push = (mins: number, kind: Activity["kind"], text: string, jobId: string | null = null, candidateId: string | null = null) =>
+  const push = (
+    mins: number,
+    kind: Activity["kind"],
+    text: string,
+    jobId: string | null = null,
+    candidateId: string | null = null,
+  ) =>
     activity.push({ id: nextActivityId(), at: minutesAgo(mins), kind, text, jobId, candidateId });
   const j = (code: string) => jobs.find((x) => x.code === code)!;
   const named = (n: string) => candidates.find((c) => c.name === n);
-  push(3, "jobstreet", `JobStreet sync: 3 applicants imported for ${j("JOB-2026-031").title}, 1 duplicate skipped`, j("JOB-2026-031").id);
-  push(4, "ai", `AI screened 3 new applicants for ${j("JOB-2026-031").title}; 1 auto-advanced`, j("JOB-2026-031").id);
-  push(38, "ai", `AI auto-rejected 2 applicants below score 45 for ${j("JOB-2026-033").title}`, j("JOB-2026-033").id);
-  push(95, "offer", `Offer for Kevin Wijaya submitted for approval`, j("JOB-2026-035").id, named("Kevin Wijaya")?.id ?? null);
-  push(140, "interview", `Interview scheduled: ${candidates.find((c) => c.stage === "interview-hr")?.name ?? "candidate"}, HR interview`);
-  push(210, "pipeline", `Salsabila Nur Chaniago completed the AI video screening`, j("JOB-2026-036").id, named("Salsabila Nur Chaniago")?.id ?? null);
-  push(260, "jobstreet", `JobStreet ad for ${j("JOB-2026-029").title} expires in 3 days`, j("JOB-2026-029").id);
-  push(420, "ai", `AI generated the job description for ${j("JOB-2026-038").title}`, j("JOB-2026-038").id);
-  push(600, "offer", `Offer sent to Nur Aini Lubis for e-signature`, j("JOB-2026-031").id, named("Nur Aini Lubis")?.id ?? null);
-  push(1200, "offer", `Clarissa Wibowo approved the offer for Fitri Rahmawati`, j("JOB-2026-036").id, named("Fitri Rahmawati")?.id ?? null);
-  push(1500, "jobstreet", `JobStreet ad for ${j("JOB-2026-037").title} is live (StandOut placement not used)`, j("JOB-2026-037").id);
-  push(2900, "pipeline", `Yohanes Simanjuntak signed the offer`, j("JOB-2026-029").id, named("Yohanes Simanjuntak")?.id ?? null);
-  push(4300, "job", `${j("JOB-2026-032").title} put on hold by ${people.plantGm().fullName}: budget review`, j("JOB-2026-032").id);
-  push(8600, "job", `${j("JOB-2026-037").title} published to JobStreet, career page and employee referral`, j("JOB-2026-037").id);
-  push(12900, "job", `${j("JOB-2026-036").title} published to JobStreet (Premium) and career page`, j("JOB-2026-036").id);
+  push(
+    3,
+    "jobstreet",
+    `JobStreet sync: 3 applicants imported for ${j("JOB-2026-031").title}, 1 duplicate skipped`,
+    j("JOB-2026-031").id,
+  );
+  push(
+    4,
+    "ai",
+    `AI screened 3 new applicants for ${j("JOB-2026-031").title}; 1 auto-advanced`,
+    j("JOB-2026-031").id,
+  );
+  push(
+    38,
+    "ai",
+    `AI auto-rejected 2 applicants below score 45 for ${j("JOB-2026-033").title}`,
+    j("JOB-2026-033").id,
+  );
+  push(
+    95,
+    "offer",
+    `Offer for Kevin Wijaya submitted for approval`,
+    j("JOB-2026-035").id,
+    named("Kevin Wijaya")?.id ?? null,
+  );
+  push(
+    140,
+    "interview",
+    `Interview scheduled: ${candidates.find((c) => c.stage === "interview-hr")?.name ?? "candidate"}, HR interview`,
+  );
+  push(
+    210,
+    "pipeline",
+    `Salsabila Nur Chaniago completed the AI video screening`,
+    j("JOB-2026-036").id,
+    named("Salsabila Nur Chaniago")?.id ?? null,
+  );
+  push(
+    260,
+    "jobstreet",
+    `JobStreet ad for ${j("JOB-2026-029").title} expires in 3 days`,
+    j("JOB-2026-029").id,
+  );
+  push(
+    420,
+    "ai",
+    `AI generated the job description for ${j("JOB-2026-038").title}`,
+    j("JOB-2026-038").id,
+  );
+  push(
+    600,
+    "offer",
+    `Offer sent to Nur Aini Lubis for e-signature`,
+    j("JOB-2026-031").id,
+    named("Nur Aini Lubis")?.id ?? null,
+  );
+  push(
+    1200,
+    "offer",
+    `Clarissa Wibowo approved the offer for Fitri Rahmawati`,
+    j("JOB-2026-036").id,
+    named("Fitri Rahmawati")?.id ?? null,
+  );
+  push(
+    1500,
+    "jobstreet",
+    `JobStreet ad for ${j("JOB-2026-037").title} is live (StandOut placement not used)`,
+    j("JOB-2026-037").id,
+  );
+  push(
+    2900,
+    "pipeline",
+    `Yohanes Simanjuntak signed the offer`,
+    j("JOB-2026-029").id,
+    named("Yohanes Simanjuntak")?.id ?? null,
+  );
+  push(
+    4300,
+    "job",
+    `${j("JOB-2026-032").title} put on hold by ${people.plantGm().fullName}: budget review`,
+    j("JOB-2026-032").id,
+  );
+  push(
+    8600,
+    "job",
+    `${j("JOB-2026-037").title} published to JobStreet, career page and employee referral`,
+    j("JOB-2026-037").id,
+  );
+  push(
+    12900,
+    "job",
+    `${j("JOB-2026-036").title} published to JobStreet (Premium) and career page`,
+    j("JOB-2026-036").id,
+  );
   push(31700, "job", `${j("JOB-2026-022").title} closed: 1 of 1 hired`, j("JOB-2026-022").id);
   push(43200, "job", `${j("JOB-2026-019").title} closed: 4 of 4 hired`, j("JOB-2026-019").id);
   activity.sort((a, b) => b.at.localeCompare(a.at));

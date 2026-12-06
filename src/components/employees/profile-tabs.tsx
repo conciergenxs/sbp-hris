@@ -21,7 +21,11 @@ import { PayrollTab } from "@/components/employees/tab-payroll";
 import { BackgroundTab } from "@/components/employees/tab-background";
 import { DocumentsTab } from "@/components/employees/tab-documents";
 import { HistoryTab } from "@/components/employees/tab-history";
-import { EmployeeTimeTab, EmployeePayslipsTab, EmployeePerformanceTab } from "@/components/employees/tab-crossmodule";
+import {
+  EmployeeTimeTab,
+  EmployeePayslipsTab,
+  EmployeePerformanceTab,
+} from "@/components/employees/tab-crossmodule";
 
 export type { ProfileTabContext } from "@/components/employees/profile-shared";
 
@@ -43,7 +47,11 @@ export const employeeProfileTabs: EmployeeProfileTab[] = [
     visible: (ctx) => ctx.session.role.key !== "manager",
     render: (ctx) => <PayrollTab {...ctx} />,
   },
-  { key: "family-education", label: "Family and education", render: (ctx) => <BackgroundTab {...ctx} /> },
+  {
+    key: "family-education",
+    label: "Family and education",
+    render: (ctx) => <BackgroundTab {...ctx} />,
+  },
   {
     key: "time",
     label: "Attendance and leave",

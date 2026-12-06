@@ -50,7 +50,11 @@ const rina = people.hcManager();
 const kevin = employees.find((e) => e.positionId === "pos-it-mgr") ?? rina;
 
 export const policy: SecurityPolicy = {
-  twoFactor: { enforcement: "admins", methods: { authenticator: true, sms: true, email: false }, rememberDeviceDays: 14 },
+  twoFactor: {
+    enforcement: "admins",
+    methods: { authenticator: true, sms: true, email: false },
+    rememberDeviceDays: 14,
+  },
   password: {
     minLength: 12,
     requireUppercase: true,
@@ -61,16 +65,57 @@ export const policy: SecurityPolicy = {
     lockoutAttempts: 5,
     lockoutMinutes: 30,
   },
-  session: { idleTimeoutMinutes: 30, maxSessionHours: 12, singleSession: false, newDeviceAlert: true },
+  session: {
+    idleTimeoutMinutes: 30,
+    maxSessionHours: 12,
+    singleSession: false,
+    newDeviceAlert: true,
+  },
   ipAllowlist: {
     enabled: true,
     rules: [
-      { id: "ip-1", cidr: "103.28.52.0/24", label: "Head Office Asemka", addedById: kevin.id, addedAt: at(-180, 10) },
-      { id: "ip-2", cidr: "103.28.53.0/24", label: "Distribution Center Kapuk", addedById: kevin.id, addedAt: at(-180, 10, 5) },
-      { id: "ip-3", cidr: "103.28.54.0/24", label: "Workshop Kalideres", addedById: kevin.id, addedAt: at(-120, 14) },
-      { id: "ip-4", cidr: "180.252.118.0/24", label: "Factory Cikupa", addedById: rina.id, addedAt: at(-21, 9) },
-      { id: "ip-5", cidr: "36.89.214.0/24", label: "Plant Cikarang", addedById: rina.id, addedAt: at(-21, 9, 4) },
-      { id: "ip-6", cidr: "114.124.128.0/17", label: "Admin mobile (Telkomsel) with 2FA", addedById: kevin.id, addedAt: at(-60, 16) },
+      {
+        id: "ip-1",
+        cidr: "103.28.52.0/24",
+        label: "Head Office Asemka",
+        addedById: kevin.id,
+        addedAt: at(-180, 10),
+      },
+      {
+        id: "ip-2",
+        cidr: "103.28.53.0/24",
+        label: "Distribution Center Kapuk",
+        addedById: kevin.id,
+        addedAt: at(-180, 10, 5),
+      },
+      {
+        id: "ip-3",
+        cidr: "103.28.54.0/24",
+        label: "Workshop Kalideres",
+        addedById: kevin.id,
+        addedAt: at(-120, 14),
+      },
+      {
+        id: "ip-4",
+        cidr: "180.252.118.0/24",
+        label: "Factory Cikupa",
+        addedById: rina.id,
+        addedAt: at(-21, 9),
+      },
+      {
+        id: "ip-5",
+        cidr: "36.89.214.0/24",
+        label: "Plant Cikarang",
+        addedById: rina.id,
+        addedAt: at(-21, 9, 4),
+      },
+      {
+        id: "ip-6",
+        cidr: "114.124.128.0/17",
+        label: "Admin mobile (Telkomsel) with 2FA",
+        addedById: kevin.id,
+        addedAt: at(-60, 16),
+      },
     ],
   },
   sso: { google: true, domain: "sbpgroup.co.id", enforce: false, autoProvision: false },
@@ -98,10 +143,26 @@ export const platform = {
     nextDue: day(-74 + 182),
   },
   compliance: [
-    { label: "UU PDP (Law No. 27 of 2022)", status: "Aligned", note: "Data processing records, consent and data subject requests" },
-    { label: "PP 71/2019 data localisation", status: "Aligned", note: "Personal data stored and processed in Indonesia" },
-    { label: "ISO/IEC 27001 controls", status: "Aligned", note: "Annual external audit of the hosting provider" },
-    { label: "Breach notification", status: "Ready", note: "Data subjects and regulator notified within 3 x 24 hours" },
+    {
+      label: "UU PDP (Law No. 27 of 2022)",
+      status: "Aligned",
+      note: "Data processing records, consent and data subject requests",
+    },
+    {
+      label: "PP 71/2019 data localisation",
+      status: "Aligned",
+      note: "Personal data stored and processed in Indonesia",
+    },
+    {
+      label: "ISO/IEC 27001 controls",
+      status: "Aligned",
+      note: "Annual external audit of the hosting provider",
+    },
+    {
+      label: "Breach notification",
+      status: "Ready",
+      note: "Data subjects and regulator notified within 3 x 24 hours",
+    },
   ],
   dpo: rina.id,
 };
@@ -180,7 +241,8 @@ function buildLogins(): LoginEvent[] {
       const e = rng.pick(admins);
       const o = originFor(e.id);
       const roll = rng.next();
-      const result: LoginEvent["result"] = roll < 0.88 ? "Success" : roll < 0.97 ? "Failed" : "Blocked";
+      const result: LoginEvent["result"] =
+        roll < 0.88 ? "Success" : roll < 0.97 ? "Failed" : "Blocked";
       n += 1;
       out.push({
         id: `lg-${n}`,
@@ -192,12 +254,22 @@ function buildLogins(): LoginEvent[] {
           result === "Success"
             ? "Signed in"
             : result === "Failed"
-              ? rng.pick(["Incorrect password", "Incorrect authenticator code", "Authenticator code expired"])
+              ? rng.pick([
+                  "Incorrect password",
+                  "Incorrect authenticator code",
+                  "Authenticator code expired",
+                ])
               : "IP address not on the allowlist",
         method: rng.chance(0.5) ? "Google Workspace SSO" : "Password + authenticator",
-        ip: result === "Blocked" ? `${rng.int(36, 182)}.${rng.int(1, 254)}.${rng.int(1, 254)}.${rng.int(1, 254)}` : o.ip,
+        ip:
+          result === "Blocked"
+            ? `${rng.int(36, 182)}.${rng.int(1, 254)}.${rng.int(1, 254)}.${rng.int(1, 254)}`
+            : o.ip,
         device: o.device,
-        location: result === "Blocked" ? rng.pick(["Surabaya, ID", "Singapore, SG", "Medan, ID"]) : o.location,
+        location:
+          result === "Blocked"
+            ? rng.pick(["Surabaya, ID", "Singapore, SG", "Medan, ID"])
+            : o.location,
       });
     }
   }
@@ -211,14 +283,17 @@ function buildLogins(): LoginEvent[] {
       employeeId: target.id,
       email: target.email,
       result: k < 4 ? "Failed" : "Locked",
-      reason: k < 4 ? "Incorrect password" : "Account locked for 30 minutes after 5 failed attempts",
+      reason:
+        k < 4 ? "Incorrect password" : "Account locked for 30 minutes after 5 failed attempts",
       method: "Password",
       ip: "45.148.10.77",
       device: "Unknown browser on Linux",
       location: "Amsterdam, NL",
     });
   }
-  return out.filter((e) => new Date(e.at).getTime() <= Date.now()).sort((a, b) => b.at.localeCompare(a.at));
+  return out
+    .filter((e) => new Date(e.at).getTime() <= Date.now())
+    .sort((a, b) => b.at.localeCompare(a.at));
 }
 
 export const loginHistory: LoginEvent[] = buildLogins();

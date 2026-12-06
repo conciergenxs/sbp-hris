@@ -84,18 +84,26 @@ registerInboxSource({
   list: () => {
     const recent = monthKey(-3);
     return runs
-      .filter((r) => r.approval && (r.month >= recent || r.status === "Waiting approval" || r.status === "Rejected"))
+      .filter(
+        (r) =>
+          r.approval &&
+          (r.month >= recent || r.status === "Waiting approval" || r.status === "Rejected"),
+      )
       .map(runItem)
       .filter((x): x is InboxItem => !!x);
   },
-  approve: (id, approverId, note) => decideRun(must(runById(id), "Payroll run"), approverId, "approved", note),
-  reject: (id, approverId, note) => decideRun(must(runById(id), "Payroll run"), approverId, "rejected", note),
+  approve: (id, approverId, note) =>
+    decideRun(must(runById(id), "Payroll run"), approverId, "approved", note),
+  reject: (id, approverId, note) =>
+    decideRun(must(runById(id), "Payroll run"), approverId, "rejected", note),
 });
 
 registerInboxSource({
   key: "payroll-thr",
   category: "Payroll",
   list: () => thrRuns.map(thrItem).filter((x): x is InboxItem => !!x),
-  approve: (id, approverId, note) => decideThr(must(thrRunById(id), "THR run"), approverId, "approved", note),
-  reject: (id, approverId, note) => decideThr(must(thrRunById(id), "THR run"), approverId, "rejected", note),
+  approve: (id, approverId, note) =>
+    decideThr(must(thrRunById(id), "THR run"), approverId, "approved", note),
+  reject: (id, approverId, note) =>
+    decideThr(must(thrRunById(id), "THR run"), approverId, "rejected", note),
 });

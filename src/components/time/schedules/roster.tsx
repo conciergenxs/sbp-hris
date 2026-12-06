@@ -8,8 +8,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { DateField, FilterSelect, ShiftChip } from "@/components/time/shared";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtDayMonth, num } from "@/lib/format";
@@ -28,7 +41,9 @@ export function RosterView() {
   const session = useSession();
   const scope = useScope();
   const sites = branches.filter((b) => scope.entityIds.includes(b.entityId));
-  const [site, setSite] = useState(sites.find((b) => b.id === "br-cikupa")?.id ?? sites[0]?.id ?? "br-asemka");
+  const [site, setSite] = useState(
+    sites.find((b) => b.id === "br-cikupa")?.id ?? sites[0]?.id ?? "br-asemka",
+  );
   const [from, setFrom] = useState(ymd(weekStart()));
   const [dept, setDept] = useState("all");
   const [pattern, setPattern] = useState("all");
@@ -86,21 +101,45 @@ export function RosterView() {
   };
 
   const weekLabel = `${fmtDayMonth(from)} to ${fmtDate(ymd(addDays(parseYmd(from), 6)))}`;
-  const holidayFor = (d: string) => calendarEvents.find((e) => e.kind !== "event" && d >= e.date && d <= e.endDate && (!e.branchIds || e.branchIds.includes(site)));
+  const holidayFor = (d: string) =>
+    calendarEvents.find(
+      (e) =>
+        e.kind !== "event" &&
+        d >= e.date &&
+        d <= e.endDate &&
+        (!e.branchIds || e.branchIds.includes(site)),
+    );
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <FilterSelect value={site} onChange={(v) => v !== "all" && setSite(v)} allLabel="Pick a site" options={sites.map((b) => ({ value: b.id, label: b.name }))} />
+        <FilterSelect
+          value={site}
+          onChange={(v) => v !== "all" && setSite(v)}
+          allLabel="Pick a site"
+          options={sites.map((b) => ({ value: b.id, label: b.name }))}
+        />
         <div className="inline-flex items-center rounded-md border bg-card shadow-sm">
-          <Button variant="ghost" size="icon" className="h-9 w-9 rounded-r-none" onClick={() => setFrom(ymd(addDays(parseYmd(from), -7)))} aria-label="Previous week">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 rounded-r-none"
+            onClick={() => setFrom(ymd(addDays(parseYmd(from), -7)))}
+            aria-label="Previous week"
+          >
             <ChevronLeft />
           </Button>
           <span className="inline-flex h-9 items-center gap-2 border-x px-3 text-sm font-medium">
             <CalendarRange className="h-4 w-4 text-muted-foreground" />
             {weekLabel}
           </span>
-          <Button variant="ghost" size="icon" className="h-9 w-9 rounded-l-none" onClick={() => setFrom(ymd(addDays(parseYmd(from), 7)))} aria-label="Next week">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 rounded-l-none"
+            onClick={() => setFrom(ymd(addDays(parseYmd(from), 7)))}
+            aria-label="Next week"
+          >
             <ChevronRight />
           </Button>
         </div>
@@ -109,11 +148,26 @@ export function RosterView() {
             This week
           </Button>
         ) : null}
-        <FilterSelect value={dept} onChange={setDept} allLabel="All departments" options={departments.map((d) => ({ value: d.id, label: d.name }))} />
-        <FilterSelect value={pattern} onChange={setPattern} allLabel="All schedules" options={SCHEDULES.map((s) => ({ value: s.id, label: s.name }))} />
+        <FilterSelect
+          value={dept}
+          onChange={setDept}
+          allLabel="All departments"
+          options={departments.map((d) => ({ value: d.id, label: d.name }))}
+        />
+        <FilterSelect
+          value={pattern}
+          onChange={setPattern}
+          allLabel="All schedules"
+          options={SCHEDULES.map((s) => ({ value: s.id, label: s.name }))}
+        />
         <div className="relative w-full sm:w-56">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search employee" className="h-9 pl-8" />
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search employee"
+            className="h-9 pl-8"
+          />
         </div>
         <Button className="ml-auto" onClick={() => setAssignOpen(true)}>
           Assign shift
@@ -124,21 +178,42 @@ export function RosterView() {
         {loading && !data ? (
           <LoadingBlock />
         ) : rows.length === 0 ? (
-          <EmptyState icon={Search} title="No employees match" description="Try another site, department or schedule." />
+          <EmptyState
+            icon={Search}
+            title="No employees match"
+            description="Try another site, department or schedule."
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[920px] border-collapse text-sm">
               <thead>
                 <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
-                  <th className="sticky left-0 z-10 w-64 bg-[#f8f4f7] px-4 py-2.5 text-left font-medium">Employee</th>
+                  <th className="sticky left-0 z-10 w-64 bg-[#f8f4f7] px-4 py-2.5 text-left font-medium">
+                    Employee
+                  </th>
                   {data!.dates.map((d) => {
                     const dt = parseYmd(d);
                     const hol = holidayFor(d);
                     return (
-                      <th key={d} className={cn("px-2 py-2.5 text-left font-medium", d === day(0) && "bg-magenta-soft/60 text-primary")}>
+                      <th
+                        key={d}
+                        className={cn(
+                          "px-2 py-2.5 text-left font-medium",
+                          d === day(0) && "bg-magenta-soft/60 text-primary",
+                        )}
+                      >
                         <span className="block">{DOW[dt.getDay()]}</span>
-                        <span className="block text-sm font-semibold text-foreground">{dt.getDate()}</span>
-                        {hol ? <span className="block truncate text-[10px] font-medium text-danger" title={hol.name}>{hol.name}</span> : null}
+                        <span className="block text-sm font-semibold text-foreground">
+                          {dt.getDate()}
+                        </span>
+                        {hol ? (
+                          <span
+                            className="block truncate text-[10px] font-medium text-danger"
+                            title={hol.name}
+                          >
+                            {hol.name}
+                          </span>
+                        ) : null}
                       </th>
                     );
                   })}
@@ -146,7 +221,13 @@ export function RosterView() {
               </thead>
               <tbody>
                 {pageRows.map((r) => (
-                  <RosterLine key={r.employeeId} row={r} shifts={activeShifts} onSet={setCell} busy={assign.pending} />
+                  <RosterLine
+                    key={r.employeeId}
+                    row={r}
+                    shifts={activeShifts}
+                    onSet={setCell}
+                    busy={assign.pending}
+                  />
                 ))}
               </tbody>
               <tfoot>
@@ -157,7 +238,11 @@ export function RosterView() {
                     </td>
                     {coverage.map((c) => (
                       <td key={c.date} className="px-2 py-1.5 tabular text-muted-foreground">
-                        {c.counts[code] ? <span className="font-semibold text-foreground">{c.counts[code]}</span> : "-"}
+                        {c.counts[code] ? (
+                          <span className="font-semibold text-foreground">{c.counts[code]}</span>
+                        ) : (
+                          "-"
+                        )}
                       </td>
                     ))}
                   </tr>
@@ -168,17 +253,32 @@ export function RosterView() {
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-2.5 text-xs text-muted-foreground">
           <span>
-            {num(rows.length)} employees. Click a cell from today onward to change the shift. Totals per shift exclude time off.
+            {num(rows.length)} employees. Click a cell from today onward to change the shift. Totals
+            per shift exclude time off.
           </span>
           {pages > 1 ? (
             <div className="flex items-center gap-1">
-              <Button variant="outline" size="icon" className="h-7 w-7" disabled={page === 0} onClick={() => setPage((p) => p - 1)} aria-label="Previous page">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7"
+                disabled={page === 0}
+                onClick={() => setPage((p) => p - 1)}
+                aria-label="Previous page"
+              >
                 <ChevronLeft />
               </Button>
               <span className="px-2 tabular">
                 Page {page + 1} of {pages}
               </span>
-              <Button variant="outline" size="icon" className="h-7 w-7" disabled={page >= pages - 1} onClick={() => setPage((p) => p + 1)} aria-label="Next page">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7"
+                disabled={page >= pages - 1}
+                onClick={() => setPage((p) => p + 1)}
+                aria-label="Next page"
+              >
                 <ChevronRight />
               </Button>
             </div>
@@ -186,12 +286,28 @@ export function RosterView() {
         </div>
       </Panel>
 
-      <AssignDialog open={assignOpen} onOpenChange={setAssignOpen} site={site} rows={rows} shifts={activeShifts} />
+      <AssignDialog
+        open={assignOpen}
+        onOpenChange={setAssignOpen}
+        site={site}
+        rows={rows}
+        shifts={activeShifts}
+      />
     </div>
   );
 }
 
-function RosterLine({ row, shifts, onSet, busy }: { row: RosterRow; shifts: Shift[]; onSet: (emp: string, date: string, code: string) => void; busy: boolean }) {
+function RosterLine({
+  row,
+  shifts,
+  onSet,
+  busy,
+}: {
+  row: RosterRow;
+  shifts: Shift[];
+  onSet: (emp: string, date: string, code: string) => void;
+  busy: boolean;
+}) {
   const e = employeeById(row.employeeId)!;
   return (
     <tr className="border-b last:border-b-0 hover:bg-muted/20">
@@ -200,30 +316,59 @@ function RosterLine({ row, shifts, onSet, busy }: { row: RosterRow; shifts: Shif
           <PersonAvatar name={e.fullName} hue={e.avatarHue} size={28} />
           <div className="min-w-0 leading-tight">
             <p className="truncate font-medium">{e.fullName}</p>
-            <p className="truncate text-xs text-muted-foreground">{SCHEDULES.find((s) => s.id === e.scheduleId)?.name}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {SCHEDULES.find((s) => s.id === e.scheduleId)?.name}
+            </p>
           </div>
         </div>
       </td>
       {row.cells.map((c) => (
-        <RosterCell key={c.date} employeeId={row.employeeId} cell={c} shifts={shifts} onSet={onSet} busy={busy} />
+        <RosterCell
+          key={c.date}
+          employeeId={row.employeeId}
+          cell={c}
+          shifts={shifts}
+          onSet={onSet}
+          busy={busy}
+        />
       ))}
     </tr>
   );
 }
 
-function RosterCell({ employeeId, cell, shifts, onSet, busy }: { employeeId: string; cell: RosterRow["cells"][number]; shifts: Shift[]; onSet: (emp: string, date: string, code: string) => void; busy: boolean }) {
+function RosterCell({
+  employeeId,
+  cell,
+  shifts,
+  onSet,
+  busy,
+}: {
+  employeeId: string;
+  cell: RosterRow["cells"][number];
+  shifts: Shift[];
+  onSet: (emp: string, date: string, code: string) => void;
+  busy: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const past = cell.date < day(0);
   const content = (
     <span className="relative inline-flex">
       {cell.timeOff ? (
-        <span className="inline-flex items-center rounded-md border border-info/30 bg-info-soft px-1.5 py-0 text-[11px] font-semibold text-info" title="Approved time off">
+        <span
+          className="inline-flex items-center rounded-md border border-info/30 bg-info-soft px-1.5 py-0 text-[11px] font-semibold text-info"
+          title="Approved time off"
+        >
           Time off {cell.timeOff}
         </span>
       ) : (
         <ShiftChip code={cell.code} small />
       )}
-      {cell.overridden ? <span className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-primary" title="Changed from the pattern" /> : null}
+      {cell.overridden ? (
+        <span
+          className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-primary"
+          title="Changed from the pattern"
+        />
+      ) : null}
     </span>
   );
   if (past) return <td className={cn("px-2 py-2 opacity-60")}>{content}</td>;
@@ -231,12 +376,18 @@ function RosterCell({ employeeId, cell, shifts, onSet, busy }: { employeeId: str
     <td className={cn("px-2 py-2", cell.date === day(0) && "bg-magenta-soft/20")}>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button type="button" className="cursor-pointer rounded-md p-0.5 hover:ring-1 hover:ring-primary/40" aria-label="Change shift">
+          <button
+            type="button"
+            className="cursor-pointer rounded-md p-0.5 hover:ring-1 hover:ring-primary/40"
+            aria-label="Change shift"
+          >
             {content}
           </button>
         </PopoverTrigger>
         <PopoverContent className="w-60 p-1.5" align="start">
-          <p className="px-2 pb-1.5 pt-1 text-xs font-medium text-muted-foreground">Shift on {fmtDate(cell.date)}</p>
+          <p className="px-2 pb-1.5 pt-1 text-xs font-medium text-muted-foreground">
+            Shift on {fmtDate(cell.date)}
+          </p>
           {shifts.map((s) => (
             <button
               key={s.code}
@@ -246,7 +397,10 @@ function RosterCell({ employeeId, cell, shifts, onSet, busy }: { employeeId: str
                 setOpen(false);
                 if (s.code !== cell.code) onSet(employeeId, cell.date, s.code);
               }}
-              className={cn("flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent", s.code === cell.code && "bg-accent")}
+              className={cn(
+                "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent",
+                s.code === cell.code && "bg-accent",
+              )}
             >
               <span className="truncate">{s.name}</span>
               <ShiftChip code={s.code} small showTime={s.kind === "work"} />
@@ -258,7 +412,19 @@ function RosterCell({ employeeId, cell, shifts, onSet, busy }: { employeeId: str
   );
 }
 
-function AssignDialog({ open, onOpenChange, site, rows, shifts }: { open: boolean; onOpenChange: (o: boolean) => void; site: string; rows: RosterRow[]; shifts: Shift[] }) {
+function AssignDialog({
+  open,
+  onOpenChange,
+  site,
+  rows,
+  shifts,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  site: string;
+  rows: RosterRow[];
+  shifts: Shift[];
+}) {
   const session = useSession();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [from, setFrom] = useState(day(1));
@@ -277,7 +443,9 @@ function AssignDialog({ open, onOpenChange, site, rows, shifts }: { open: boolea
       setFilter("");
     }
   }, [open]);
-  const list = rows.filter((r) => (employeeById(r.employeeId)?.fullName ?? "").toLowerCase().includes(filter.toLowerCase()));
+  const list = rows.filter((r) =>
+    (employeeById(r.employeeId)?.fullName ?? "").toLowerCase().includes(filter.toLowerCase()),
+  );
   const submit = async () => {
     if (!selected.size) return setError("Pick at least one employee.");
     if (!code) return setError("Pick a shift.");
@@ -297,7 +465,10 @@ function AssignDialog({ open, onOpenChange, site, rows, shifts }: { open: boolea
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Assign shift</DialogTitle>
-          <DialogDescription>Overrides the schedule pattern for the chosen days at {branches.find((b) => b.id === site)?.name}. Days already worked keep their shift.</DialogDescription>
+          <DialogDescription>
+            Overrides the schedule pattern for the chosen days at{" "}
+            {branches.find((b) => b.id === site)?.name}. Days already worked keep their shift.
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
@@ -329,16 +500,28 @@ function AssignDialog({ open, onOpenChange, site, rows, shifts }: { open: boolea
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <Label>Employees ({selected.size} selected)</Label>
-              <button type="button" className="cursor-pointer text-xs text-primary hover:underline" onClick={() => setSelected(new Set(list.map((r) => r.employeeId)))}>
+              <button
+                type="button"
+                className="cursor-pointer text-xs text-primary hover:underline"
+                onClick={() => setSelected(new Set(list.map((r) => r.employeeId)))}
+              >
                 Select all shown
               </button>
             </div>
-            <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter by name" className="h-8" />
+            <Input
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder="Filter by name"
+              className="h-8"
+            />
             <div className="max-h-52 overflow-y-auto rounded-md border">
               {list.map((r) => {
                 const e = employeeById(r.employeeId)!;
                 return (
-                  <label key={r.employeeId} className="flex cursor-pointer items-center gap-2.5 border-b px-3 py-1.5 text-sm last:border-b-0 hover:bg-muted/40">
+                  <label
+                    key={r.employeeId}
+                    className="flex cursor-pointer items-center gap-2.5 border-b px-3 py-1.5 text-sm last:border-b-0 hover:bg-muted/40"
+                  >
                     <Checkbox
                       checked={selected.has(r.employeeId)}
                       onCheckedChange={(v) =>

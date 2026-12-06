@@ -17,10 +17,24 @@ export const CHART = {
   axis: "#8C7D88",
 };
 
-export const CATEGORICAL = [CHART.plum, CHART.magenta, CHART.amber, CHART.blue, CHART.green, CHART.teal, CHART.rose, CHART.slate];
+export const CATEGORICAL = [
+  CHART.plum,
+  CHART.magenta,
+  CHART.amber,
+  CHART.blue,
+  CHART.green,
+  CHART.teal,
+  CHART.rose,
+  CHART.slate,
+];
 
 /** Status colours for good / watch / bad series. */
-export const STATUS_COLORS = { good: "#12805C", watch: "#E0A100", bad: "#C4320A", neutral: "#B9AAB4" };
+export const STATUS_COLORS = {
+  good: "#12805C",
+  watch: "#E0A100",
+  bad: "#C4320A",
+  neutral: "#B9AAB4",
+};
 
 export const axisProps = {
   tick: { fill: CHART.axis, fontSize: 12 },

@@ -5,7 +5,13 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmptyState, Segmented } from "@/components/app/page";
 import { PersonAvatar } from "@/components/app/person";
@@ -13,15 +19,39 @@ import { useMutation } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { fmtRelative } from "@/lib/format";
-import { moveCandidates, STAGE_LABEL, type CandidateRow, type Job, type Stage } from "@/lib/api/recruitment";
+import {
+  moveCandidates,
+  STAGE_LABEL,
+  type CandidateRow,
+  type Job,
+  type Stage,
+} from "@/lib/api/recruitment";
 import { ScoreBadge, SOURCE_LABEL, SourceBadge, StageBadge, fmtSlot, relLower } from "./shared";
 import { RejectDialog } from "./candidate-dialogs";
 
-const LANES: Stage[] = ["applied", "screening", "assessment", "interview-hr", "interview-user", "offer", "hired"];
-const MOVE_TARGETS: Stage[] = ["applied", "screening", "assessment", "interview-hr", "interview-user", "offer"];
+const LANES: Stage[] = [
+  "applied",
+  "screening",
+  "assessment",
+  "interview-hr",
+  "interview-user",
+  "offer",
+  "hired",
+];
+const MOVE_TARGETS: Stage[] = [
+  "applied",
+  "screening",
+  "assessment",
+  "interview-hr",
+  "interview-user",
+  "offer",
+];
 
-export function statusLine(c: CandidateRow): { text: string; spin?: boolean; tone?: string } | null {
-  if (c.ai.status === "pending") return { text: "AI screening in progress", spin: true, tone: "text-plum" };
+export function statusLine(
+  c: CandidateRow,
+): { text: string; spin?: boolean; tone?: string } | null {
+  if (c.ai.status === "pending")
+    return { text: "AI screening in progress", spin: true, tone: "text-plum" };
   switch (c.stage) {
     case "applied":
       return { text: `Applied ${relLower(c.appliedAt)}` };
@@ -30,16 +60,24 @@ export function statusLine(c: CandidateRow): { text: string; spin?: boolean; ton
     case "assessment": {
       const a = c.assessment;
       if (!a) return { text: "Assessment not sent", tone: "text-warning" };
-      if (a.status === "invited") return { text: `Invited, due ${fmtRelative(a.dueAt) === "Just now" ? "now" : new Date(a.dueAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` };
+      if (a.status === "invited")
+        return {
+          text: `Invited, due ${fmtRelative(a.dueAt) === "Just now" ? "now" : new Date(a.dueAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`,
+        };
       if (a.status === "in-progress") return { text: "Taking the assessment", spin: true };
-      if (a.status === "completed") return { text: `Scored ${a.score}/100, ready for review`, tone: (a.score ?? 0) >= 65 ? "text-success" : "text-danger" };
+      if (a.status === "completed")
+        return {
+          text: `Scored ${a.score}/100, ready for review`,
+          tone: (a.score ?? 0) >= 65 ? "text-success" : "text-danger",
+        };
       return { text: "Assessment expired", tone: "text-danger" };
     }
     case "interview-hr":
     case "interview-user": {
       const iv = c.nextInterview;
       if (!iv) return { text: "Interview done, decide next step", tone: "text-success" };
-      if (iv.status === "awaiting-booking") return { text: "Waiting for the candidate to pick a slot", spin: true };
+      if (iv.status === "awaiting-booking")
+        return { text: "Waiting for the candidate to pick a slot", spin: true };
       return { text: fmtSlot(iv.startsAt!), tone: "text-info" };
     }
     case "offer": {
@@ -59,15 +97,33 @@ export function statusLine(c: CandidateRow): { text: string; spin?: boolean; ton
       return m[o.status] ?? null;
     }
     case "hired":
-      return { text: c.hired ? `Joins ${new Date(c.hired.joinDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : "Hired", tone: "text-success" };
+      return {
+        text: c.hired
+          ? `Joins ${new Date(c.hired.joinDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
+          : "Hired",
+        tone: "text-success",
+      };
     case "rejected":
-      return { text: c.rejection?.byAi ? `Auto-rejected, score ${c.ai.score}` : (c.rejection?.reason ?? "Rejected"), tone: "text-danger" };
+      return {
+        text: c.rejection?.byAi
+          ? `Auto-rejected, score ${c.ai.score}`
+          : (c.rejection?.reason ?? "Rejected"),
+        tone: "text-danger",
+      };
     case "withdrawn":
       return { text: c.withdrawnReason ?? "Withdrawn" };
   }
 }
 
-export function PipelineBoard({ job, candidates, onOpen }: { job: Job; candidates: CandidateRow[]; onOpen: (id: string) => void }) {
+export function PipelineBoard({
+  job,
+  candidates,
+  onOpen,
+}: {
+  job: Job;
+  candidates: CandidateRow[];
+  onOpen: (id: string) => void;
+}) {
   const session = useSession();
   const [view, setView] = useState<"board" | "table">("board");
   const [q, setQ] = useState("");
@@ -85,19 +141,23 @@ export function PipelineBoard({ job, candidates, onOpen }: { job: Job; candidate
     const needle = q.trim().toLowerCase();
     return candidates.filter(
       (c) =>
-        (!needle || `${c.name} ${c.email} ${c.area} ${c.history[0]?.company ?? ""}`.toLowerCase().includes(needle)) &&
+        (!needle ||
+          `${c.name} ${c.email} ${c.area} ${c.history[0]?.company ?? ""}`
+            .toLowerCase()
+            .includes(needle)) &&
         (source === "all" || c.source === source) &&
         (c.ai.status === "pending" || c.ai.score >= Number(minScore)),
     );
   }, [candidates, q, source, minScore]);
 
-  const lanes = showClosed ? [...LANES, "rejected", "withdrawn"] as Stage[] : LANES;
+  const lanes = showClosed ? ([...LANES, "rejected", "withdrawn"] as Stage[]) : LANES;
   const byLane = (s: Stage) =>
     filtered
       .filter((c) => c.stage === s)
       .sort((a, b) =>
         s === "applied" || s === "screening"
-          ? Number(b.ai.status === "pending") - Number(a.ai.status === "pending") || b.ai.score - a.ai.score
+          ? Number(b.ai.status === "pending") - Number(a.ai.status === "pending") ||
+            b.ai.score - a.ai.score
           : b.stageChangedAt.localeCompare(a.stageChangedAt),
       );
 
@@ -113,7 +173,11 @@ export function PipelineBoard({ job, candidates, onOpen }: { job: Job; candidate
   const doMove = async (ids: string[], stage: Stage) => {
     try {
       const n = await move.run(ids, stage, session.employee.id);
-      toast.success(n > 1 ? `${n} candidates moved to ${STAGE_LABEL[stage]}` : `${candidates.find((c) => c.id === ids[0])?.name ?? "Candidate"} moved to ${STAGE_LABEL[stage]}`);
+      toast.success(
+        n > 1
+          ? `${n} candidates moved to ${STAGE_LABEL[stage]}`
+          : `${candidates.find((c) => c.id === ids[0])?.name ?? "Candidate"} moved to ${STAGE_LABEL[stage]}`,
+      );
       setSelected(new Set());
       setBulkTarget("");
     } catch (e) {
@@ -129,7 +193,8 @@ export function PipelineBoard({ job, candidates, onOpen }: { job: Job; candidate
     const c = candidates.find((x) => x.id === id);
     if (!c || c.stage === stage) return;
     if (stage === "rejected") return setRejecting([c]);
-    if (stage === "withdrawn") return toast.error("Open the candidate to mark them as withdrawn with a reason.");
+    if (stage === "withdrawn")
+      return toast.error("Open the candidate to mark them as withdrawn with a reason.");
     void doMove([id], stage);
   };
 
@@ -144,25 +209,65 @@ export function PipelineBoard({ job, candidates, onOpen }: { job: Job; candidate
           <div className="min-w-0 leading-tight">
             <p className="flex items-center gap-1.5 truncate font-medium">
               {r.name}
-              {!r.opened ? <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="New" /> : null}
+              {!r.opened ? (
+                <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="New" />
+              ) : null}
             </p>
-            <p className="truncate text-xs text-muted-foreground">{r.history[0] ? `${r.history[0].role}, ${r.history[0].company}` : "Fresh graduate"}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {r.history[0] ? `${r.history[0].role}, ${r.history[0].company}` : "Fresh graduate"}
+            </p>
           </div>
         </div>
       ),
     },
-    { key: "score", header: "AI match", sort: (r) => r.ai.score, cell: (r) => <ScoreBadge score={r.ai.score} pending={r.ai.status === "pending"} /> },
-    { key: "stage", header: "Stage", sort: (r) => LANES.indexOf(r.stage), csv: (r) => STAGE_LABEL[r.stage], cell: (r) => <StageBadge stage={r.stage} /> },
-    { key: "source", header: "Source", hideOnMobile: true, sort: (r) => SOURCE_LABEL[r.source], cell: (r) => <SourceBadge source={r.source} /> },
-    { key: "area", header: "Domicile", hideOnMobile: true, sort: (r) => r.commuteMin, cell: (r) => <span className="text-sm">{r.area} <span className="text-xs text-muted-foreground">({r.commuteMin} min)</span></span> },
-    { key: "applied", header: "Applied", sort: (r) => r.appliedAt, cell: (r) => <span className="text-sm text-muted-foreground">{fmtRelative(r.appliedAt)}</span> },
+    {
+      key: "score",
+      header: "AI match",
+      sort: (r) => r.ai.score,
+      cell: (r) => <ScoreBadge score={r.ai.score} pending={r.ai.status === "pending"} />,
+    },
+    {
+      key: "stage",
+      header: "Stage",
+      sort: (r) => LANES.indexOf(r.stage),
+      csv: (r) => STAGE_LABEL[r.stage],
+      cell: (r) => <StageBadge stage={r.stage} />,
+    },
+    {
+      key: "source",
+      header: "Source",
+      hideOnMobile: true,
+      sort: (r) => SOURCE_LABEL[r.source],
+      cell: (r) => <SourceBadge source={r.source} />,
+    },
+    {
+      key: "area",
+      header: "Domicile",
+      hideOnMobile: true,
+      sort: (r) => r.commuteMin,
+      cell: (r) => (
+        <span className="text-sm">
+          {r.area} <span className="text-xs text-muted-foreground">({r.commuteMin} min)</span>
+        </span>
+      ),
+    },
+    {
+      key: "applied",
+      header: "Applied",
+      sort: (r) => r.appliedAt,
+      cell: (r) => (
+        <span className="text-sm text-muted-foreground">{fmtRelative(r.appliedAt)}</span>
+      ),
+    },
     {
       key: "status",
       header: "Status",
       hideOnMobile: true,
       cell: (r) => {
         const s = statusLine(r);
-        return s ? <span className={cn("text-xs", s.tone ?? "text-muted-foreground")}>{s.text}</span> : null;
+        return s ? (
+          <span className={cn("text-xs", s.tone ?? "text-muted-foreground")}>{s.text}</span>
+        ) : null;
       },
     },
   ];
@@ -172,7 +277,12 @@ export function PipelineBoard({ job, candidates, onOpen }: { job: Job; candidate
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="relative w-full sm:w-60">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search candidates" className="h-9 pl-8" />
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search candidates"
+            className="h-9 pl-8"
+          />
         </div>
         <Select value={source} onValueChange={setSource}>
           <SelectTrigger className="h-9 w-40">
@@ -209,8 +319,24 @@ export function PipelineBoard({ job, candidates, onOpen }: { job: Job; candidate
             value={view}
             onChange={setView}
             options={[
-              { value: "board", label: <span className="inline-flex items-center gap-1.5"><Columns3 className="h-4 w-4" />Board</span> },
-              { value: "table", label: <span className="inline-flex items-center gap-1.5"><List className="h-4 w-4" />Table</span> },
+              {
+                value: "board",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Columns3 className="h-4 w-4" />
+                    Board
+                  </span>
+                ),
+              },
+              {
+                value: "table",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <List className="h-4 w-4" />
+                    Table
+                  </span>
+                ),
+              },
             ]}
           />
         </div>
@@ -221,7 +347,15 @@ export function PipelineBoard({ job, candidates, onOpen }: { job: Job; candidate
           {selectedRows.length ? (
             <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-primary/20 bg-magenta-soft/50 px-3 py-2 text-sm">
               <span className="font-medium text-primary">{selectedRows.length} selected</span>
-              <Select value={bulkTarget} onValueChange={(v) => void doMove(selectedRows.map((c) => c.id), v as Stage)}>
+              <Select
+                value={bulkTarget}
+                onValueChange={(v) =>
+                  void doMove(
+                    selectedRows.map((c) => c.id),
+                    v as Stage,
+                  )
+                }
+              >
                 <SelectTrigger className="h-8 w-44 bg-card">
                   <SelectValue placeholder="Move to stage" />
                 </SelectTrigger>
@@ -233,18 +367,36 @@ export function PipelineBoard({ job, candidates, onOpen }: { job: Job; candidate
                   ))}
                 </SelectContent>
               </Select>
-              <Button size="sm" variant="outline" className="bg-card text-danger hover:text-danger" onClick={() => setRejecting(selectedRows)}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="bg-card text-danger hover:text-danger"
+                onClick={() => setRejecting(selectedRows)}
+              >
                 <XCircle /> Reject
               </Button>
               {move.pending ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : null}
-              <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setSelected(new Set())}>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="ml-auto"
+                onClick={() => setSelected(new Set())}
+              >
                 <X /> Clear
               </Button>
             </div>
           ) : null}
           {candidates.length === 0 ? (
             <div className="rounded-xl border bg-card">
-              <EmptyState icon={Search} title="No applicants yet" description={job.status === "draft" ? "Publish the job to start receiving applicants." : "Applicants from JobStreet, the career page and referrals land here and are screened by AI."} />
+              <EmptyState
+                icon={Search}
+                title="No applicants yet"
+                description={
+                  job.status === "draft"
+                    ? "Publish the job to start receiving applicants."
+                    : "Applicants from JobStreet, the career page and referrals land here and are screened by AI."
+                }
+              />
             </div>
           ) : (
             <div className="scrollbar-thin -mx-1 flex gap-3 overflow-x-auto px-1 pb-3">
@@ -269,14 +421,26 @@ export function PipelineBoard({ job, candidates, onOpen }: { job: Job; candidate
                       <div className="min-w-0">
                         <p className="flex items-center gap-1.5 text-sm font-semibold">
                           {STAGE_LABEL[stage]}
-                          <span className="rounded-full bg-card px-1.5 text-xs font-medium text-muted-foreground tabular">{items.length}</span>
+                          <span className="rounded-full bg-card px-1.5 text-xs font-medium text-muted-foreground tabular">
+                            {items.length}
+                          </span>
                         </p>
-                        {stage === "assessment" ? <p className="truncate text-[11px] text-muted-foreground">{job.assessment.name}</p> : null}
+                        {stage === "assessment" ? (
+                          <p className="truncate text-[11px] text-muted-foreground">
+                            {job.assessment.name}
+                          </p>
+                        ) : null}
                       </div>
                       {items.length && stage !== "hired" ? (
                         <Checkbox
                           aria-label={`Select all in ${STAGE_LABEL[stage]}`}
-                          checked={items.every((c) => selected.has(c.id)) ? true : items.some((c) => selected.has(c.id)) ? "indeterminate" : false}
+                          checked={
+                            items.every((c) => selected.has(c.id))
+                              ? true
+                              : items.some((c) => selected.has(c.id))
+                                ? "indeterminate"
+                                : false
+                          }
                           onCheckedChange={(v) => items.forEach((c) => toggle(c.id, !!v))}
                         />
                       ) : null}
@@ -307,35 +471,74 @@ export function PipelineBoard({ job, candidates, onOpen }: { job: Job; candidate
                             )}
                           >
                             <div className="flex items-start gap-2">
-                              <div onClick={(e) => e.stopPropagation()} className={cn("pt-0.5", !sel && !selected.size && "hidden group-hover:block")}>
-                                <Checkbox checked={sel} onCheckedChange={(v) => toggle(c.id, !!v)} aria-label={`Select ${c.name}`} />
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className={cn(
+                                  "pt-0.5",
+                                  !sel && !selected.size && "hidden group-hover:block",
+                                )}
+                              >
+                                <Checkbox
+                                  checked={sel}
+                                  onCheckedChange={(v) => toggle(c.id, !!v)}
+                                  aria-label={`Select ${c.name}`}
+                                />
                               </div>
-                              <PersonAvatar name={c.name} hue={c.hue} size={28} className={cn(!sel && !selected.size && "group-hover:hidden")} />
+                              <PersonAvatar
+                                name={c.name}
+                                hue={c.hue}
+                                size={28}
+                                className={cn(!sel && !selected.size && "group-hover:hidden")}
+                              />
                               <div className="min-w-0 flex-1">
                                 <p className="flex items-center gap-1.5 truncate text-sm font-semibold leading-tight">
                                   <span className="truncate">{c.name}</span>
-                                  {!c.opened ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="New" /> : null}
+                                  {!c.opened ? (
+                                    <span
+                                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                                      aria-label="New"
+                                    />
+                                  ) : null}
                                 </p>
                                 <p className="truncate text-xs text-muted-foreground">
-                                  {c.history[0] ? `${c.yearsExperience} yr${c.yearsExperience === 1 ? "" : "s"}, ${c.history[0].role}` : "Fresh graduate"}
+                                  {c.history[0]
+                                    ? `${c.yearsExperience} yr${c.yearsExperience === 1 ? "" : "s"}, ${c.history[0].role}`
+                                    : "Fresh graduate"}
                                 </p>
                               </div>
-                              <ScoreBadge score={c.ai.score} pending={c.ai.status === "pending"} className="shrink-0" />
+                              <ScoreBadge
+                                score={c.ai.score}
+                                pending={c.ai.status === "pending"}
+                                className="shrink-0"
+                              />
                             </div>
                             <div className="mt-2 flex items-center justify-between gap-2">
                               <SourceBadge source={c.source} compact />
-                              <span className="truncate text-[11px] text-muted-foreground">{c.area}</span>
+                              <span className="truncate text-[11px] text-muted-foreground">
+                                {c.area}
+                              </span>
                             </div>
                             {s ? (
-                              <p className={cn("mt-1.5 flex items-center gap-1 truncate border-t pt-1.5 text-[11px]", s.tone ?? "text-muted-foreground")}>
-                                {s.spin ? <Loader2 className="h-3 w-3 shrink-0 animate-spin" /> : null}
+                              <p
+                                className={cn(
+                                  "mt-1.5 flex items-center gap-1 truncate border-t pt-1.5 text-[11px]",
+                                  s.tone ?? "text-muted-foreground",
+                                )}
+                              >
+                                {s.spin ? (
+                                  <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
+                                ) : null}
                                 <span className="truncate">{s.text}</span>
                               </p>
                             ) : null}
                           </article>
                         );
                       })}
-                      {!items.length ? <p className="px-2 py-6 text-center text-xs text-muted-foreground">{dragId ? "Drop here" : "No candidates"}</p> : null}
+                      {!items.length ? (
+                        <p className="px-2 py-6 text-center text-xs text-muted-foreground">
+                          {dragId ? "Drop here" : "No candidates"}
+                        </p>
+                      ) : null}
                     </div>
                   </section>
                 );
@@ -359,7 +562,10 @@ export function PipelineBoard({ job, candidates, onOpen }: { job: Job; candidate
                 <Select
                   value=""
                   onValueChange={async (v) => {
-                    await doMove(rows.map((r) => r.id), v as Stage);
+                    await doMove(
+                      rows.map((r) => r.id),
+                      v as Stage,
+                    );
                     clear();
                   }}
                 >
@@ -374,7 +580,12 @@ export function PipelineBoard({ job, candidates, onOpen }: { job: Job; candidate
                     ))}
                   </SelectContent>
                 </Select>
-                <Button size="sm" variant="outline" className="bg-card text-danger hover:text-danger" onClick={() => setRejecting(rows)}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="bg-card text-danger hover:text-danger"
+                  onClick={() => setRejecting(rows)}
+                >
                   <XCircle /> Reject
                 </Button>
               </>

@@ -29,17 +29,32 @@ import {
 } from "@/mocks/settings/org";
 import { recordAudit } from "@/mocks/settings/audit";
 
-export type { EntityProfile, BranchMeta, EmploymentStatusSetting, DepartmentMeta } from "@/mocks/settings/org";
+export type {
+  EntityProfile,
+  BranchMeta,
+  EmploymentStatusSetting,
+  DepartmentMeta,
+} from "@/mocks/settings/org";
 
 const active = () => employees.filter((e) => e.active);
-const countBy = (key: "entityId" | "branchId" | "departmentId" | "levelId" | "positionId", id: string) =>
-  active().filter((e) => e[key] === id).length;
+const countBy = (
+  key: "entityId" | "branchId" | "departmentId" | "levelId" | "positionId",
+  id: string,
+) => active().filter((e) => e[key] === id).length;
 
-function diff<T extends object>(before: T, after: Partial<T>, labels: Partial<Record<keyof T, string>>) {
+function diff<T extends object>(
+  before: T,
+  after: Partial<T>,
+  labels: Partial<Record<keyof T, string>>,
+) {
   const out: { field: string; before: string; after: string }[] = [];
   for (const k of Object.keys(labels) as (keyof T)[]) {
     if (k in after && String(before[k] ?? "") !== String(after[k] ?? "")) {
-      out.push({ field: labels[k]!, before: String(before[k] ?? "-"), after: String(after[k] ?? "-") });
+      out.push({
+        field: labels[k]!,
+        before: String(before[k] ?? "-"),
+        after: String(after[k] ?? "-"),
+      });
     }
   }
   return out;
@@ -64,21 +79,35 @@ export function listCompanies() {
   );
 }
 
-export type CompanyInput = Pick<Entity, "legalName" | "shortName" | "description" | "npwp" | "address" | "npp" | "jkkRate" | "payrollDate"> &
+export type CompanyInput = Pick<
+  Entity,
+  "legalName" | "shortName" | "description" | "npwp" | "address" | "npp" | "jkkRate" | "payrollDate"
+> &
   Omit<EntityProfile, "logoUrl" | "logoHue">;
 
 const NPWP_RE = /^\d{2}\.\d{3}\.\d{3}\.\d-\d{3}\.\d{3}$/;
 
 export function updateCompany(id: string, input: CompanyInput) {
   return mockRequest(() => {
-    const e = must(entities.find((x) => x.id === id), "Company");
-    if (!input.legalName.trim().startsWith("PT ")) fail("The legal name must start with \"PT \".");
+    const e = must(
+      entities.find((x) => x.id === id),
+      "Company",
+    );
+    if (!input.legalName.trim().startsWith("PT ")) fail('The legal name must start with "PT ".');
     if (!NPWP_RE.test(input.npwp.trim())) fail("Enter the NPWP as 00.000.000.0-000.000.");
     if (!/^\d{8}$/.test(input.npp.trim())) fail("The NPP BPJS Ketenagakerjaan has 8 digits.");
-    if (input.payrollDate < 1 || input.payrollDate > 28) fail("Choose a payroll date between the 1st and the 28th.");
+    if (input.payrollDate < 1 || input.payrollDate > 28)
+      fail("Choose a payroll date between the 1st and the 28th.");
     if (![0.24, 0.54, 0.89, 1.27, 1.74].includes(input.jkkRate)) fail("Choose a valid JKK rate.");
     if (input.email && !/^\S+@\S+\.\S+$/.test(input.email)) fail("Enter a valid email address.");
-    const changes = diff(e, input, { legalName: "Legal name", npwp: "NPWP", npp: "NPP", payrollDate: "Payroll date", address: "Address", jkkRate: "JKK rate" });
+    const changes = diff(e, input, {
+      legalName: "Legal name",
+      npwp: "NPWP",
+      npp: "NPP",
+      payrollDate: "Payroll date",
+      address: "Address",
+      jkkRate: "JKK rate",
+    });
     Object.assign(e, {
       legalName: input.legalName.trim(),
       shortName: input.shortName.trim() || input.legalName.replace(/^PT\s+/, ""),
@@ -104,16 +133,34 @@ export function updateCompany(id: string, input: CompanyInput) {
       established: input.established,
       timezone: input.timezone,
     });
-    recordAudit({ module: "Settings", action: "Company profile updated", target: e.legalName, summary: changes.length ? `${changes.length} field${changes.length > 1 ? "s" : ""} changed` : "Profile details saved", changes, severity: "Notice" });
+    recordAudit({
+      module: "Settings",
+      action: "Company profile updated",
+      target: e.legalName,
+      summary: changes.length
+        ? `${changes.length} field${changes.length > 1 ? "s" : ""} changed`
+        : "Profile details saved",
+      changes,
+      severity: "Notice",
+    });
     return e;
   });
 }
 
 export function setCompanyLogo(id: string, logoUrl: string | null) {
   return mockRequest(() => {
-    const e = must(entities.find((x) => x.id === id), "Company");
+    const e = must(
+      entities.find((x) => x.id === id),
+      "Company",
+    );
     entityProfiles[id]!.logoUrl = logoUrl;
-    recordAudit({ module: "Settings", action: logoUrl ? "Company logo uploaded" : "Company logo removed", target: e.legalName, summary: "Used on payslips, letters and the employee app", severity: "Info" });
+    recordAudit({
+      module: "Settings",
+      action: logoUrl ? "Company logo uploaded" : "Company logo removed",
+      target: e.legalName,
+      summary: "Used on payslips, letters and the employee app",
+      severity: "Info",
+    });
     return true;
   });
 }
@@ -156,7 +203,11 @@ function descendants(id: string): string[] {
 export function getOrganization() {
   return mockRequest(() => {
     const depRows: DepartmentRow[] = departments.map((d) => {
-      const meta = departmentMeta[d.id] ?? { headId: null, active: true, costType: "Indirect" as const };
+      const meta = departmentMeta[d.id] ?? {
+        headId: null,
+        active: true,
+        costType: "Indirect" as const,
+      };
       return {
         ...d,
         ...meta,
@@ -180,11 +231,17 @@ export function getOrganization() {
           aboveBand: salaries.filter((s) => s > l.salaryMax).length,
         };
       });
-    const positions: PositionRow[] = jobPositions.map((p) => ({ ...p, headcount: countBy("positionId", p.id) }));
+    const positions: PositionRow[] = jobPositions.map((p) => ({
+      ...p,
+      headcount: countBy("positionId", p.id),
+    }));
     const statuses: StatusRow[] = employmentStatuses.map((s) => ({
       ...s,
       headcount:
-        s.id === "es-permanent" || s.id === "es-probation" || s.id === "es-internship" || s.id === "es-contract-12"
+        s.id === "es-permanent" ||
+        s.id === "es-probation" ||
+        s.id === "es-internship" ||
+        s.id === "es-contract-12"
           ? active().filter((e) => e.status === s.base).length
           : 0,
     }));
@@ -208,47 +265,110 @@ export function saveDepartment(input: DepartmentInput) {
     if (name.length < 2) fail("Enter the department name.");
     if (!/^CC-\d{3}$/.test(input.costCenter.trim())) fail("Use a cost center code like CC-410.");
     if (!input.entityIds.length) fail("Choose at least one company.");
-    if (departments.some((d) => d.name.toLowerCase() === name.toLowerCase() && d.id !== input.id)) fail("A department with this name already exists.");
-    if (departments.some((d) => d.costCenter === input.costCenter.trim() && d.id !== input.id)) fail("This cost center is already used by another department.");
-    if (input.id && input.parentId && descendants(input.id).includes(input.parentId)) fail("A department can't sit under one of its own sub-departments.");
+    if (departments.some((d) => d.name.toLowerCase() === name.toLowerCase() && d.id !== input.id))
+      fail("A department with this name already exists.");
+    if (departments.some((d) => d.costCenter === input.costCenter.trim() && d.id !== input.id))
+      fail("This cost center is already used by another department.");
+    if (input.id && input.parentId && descendants(input.id).includes(input.parentId))
+      fail("A department can't sit under one of its own sub-departments.");
     if (input.id) {
-      const d = must(departments.find((x) => x.id === input.id), "Department");
-      const changes = diff(d, { ...input, costCenter: input.costCenter.trim() }, { name: "Name", costCenter: "Cost center", parentId: "Parent" });
-      Object.assign(d, { name, parentId: input.parentId, entityIds: input.entityIds, costCenter: input.costCenter.trim() });
-      departmentMeta[d.id] = { ...(departmentMeta[d.id] ?? { active: true }), headId: input.headId, costType: input.costType, active: departmentMeta[d.id]?.active ?? true };
-      recordAudit({ module: "Settings", action: "Department updated", target: name, summary: `Cost center ${d.costCenter}`, changes, severity: "Info" });
+      const d = must(
+        departments.find((x) => x.id === input.id),
+        "Department",
+      );
+      const changes = diff(
+        d,
+        { ...input, costCenter: input.costCenter.trim() },
+        { name: "Name", costCenter: "Cost center", parentId: "Parent" },
+      );
+      Object.assign(d, {
+        name,
+        parentId: input.parentId,
+        entityIds: input.entityIds,
+        costCenter: input.costCenter.trim(),
+      });
+      departmentMeta[d.id] = {
+        ...(departmentMeta[d.id] ?? { active: true }),
+        headId: input.headId,
+        costType: input.costType,
+        active: departmentMeta[d.id]?.active ?? true,
+      };
+      recordAudit({
+        module: "Settings",
+        action: "Department updated",
+        target: name,
+        summary: `Cost center ${d.costCenter}`,
+        changes,
+        severity: "Info",
+      });
       return d;
     }
-    const d: Department = { id: newId("dep"), name, parentId: input.parentId, entityIds: input.entityIds, costCenter: input.costCenter.trim() };
+    const d: Department = {
+      id: newId("dep"),
+      name,
+      parentId: input.parentId,
+      entityIds: input.entityIds,
+      costCenter: input.costCenter.trim(),
+    };
     departments.push(d);
     departmentMeta[d.id] = { headId: input.headId, active: true, costType: input.costType };
-    recordAudit({ module: "Settings", action: "Department added", target: name, summary: `Cost center ${d.costCenter}`, severity: "Info" });
+    recordAudit({
+      module: "Settings",
+      action: "Department added",
+      target: name,
+      summary: `Cost center ${d.costCenter}`,
+      severity: "Info",
+    });
     return d;
   });
 }
 
 export function setDepartmentActive(id: string, isActive: boolean) {
   return mockRequest(() => {
-    const d = must(departments.find((x) => x.id === id), "Department");
+    const d = must(
+      departments.find((x) => x.id === id),
+      "Department",
+    );
     if (!isActive) {
       const n = descendants(id).reduce((s, x) => s + countBy("departmentId", x), 0);
       if (n) fail(`${n} active employees are in ${d.name}. Transfer them before deactivating it.`);
     }
-    departmentMeta[id] = { ...(departmentMeta[id] ?? { headId: null, costType: "Indirect" }), active: isActive };
-    recordAudit({ module: "Settings", action: isActive ? "Department activated" : "Department deactivated", target: d.name, summary: d.costCenter, severity: "Notice" });
+    departmentMeta[id] = {
+      ...(departmentMeta[id] ?? { headId: null, costType: "Indirect" }),
+      active: isActive,
+    };
+    recordAudit({
+      module: "Settings",
+      action: isActive ? "Department activated" : "Department deactivated",
+      target: d.name,
+      summary: d.costCenter,
+      severity: "Notice",
+    });
     return true;
   });
 }
 
 export function deleteDepartment(id: string) {
   return mockRequest(() => {
-    const d = must(departments.find((x) => x.id === id), "Department");
-    if (departments.some((x) => x.parentId === id)) fail("Move or delete its sub-departments first.");
-    if (countBy("departmentId", id) || employees.some((e) => e.departmentId === id)) fail(`Employees are linked to ${d.name}. Deactivate it instead.`);
-    if (jobPositions.some((p) => p.departmentId === id)) fail("Job positions belong to this department. Move them first.");
+    const d = must(
+      departments.find((x) => x.id === id),
+      "Department",
+    );
+    if (departments.some((x) => x.parentId === id))
+      fail("Move or delete its sub-departments first.");
+    if (countBy("departmentId", id) || employees.some((e) => e.departmentId === id))
+      fail(`Employees are linked to ${d.name}. Deactivate it instead.`);
+    if (jobPositions.some((p) => p.departmentId === id))
+      fail("Job positions belong to this department. Move them first.");
     departments.splice(departments.indexOf(d), 1);
     delete departmentMeta[id];
-    recordAudit({ module: "Settings", action: "Department deleted", target: d.name, summary: d.costCenter, severity: "Notice" });
+    recordAudit({
+      module: "Settings",
+      action: "Department deleted",
+      target: d.name,
+      summary: d.costCenter,
+      severity: "Notice",
+    });
     return true;
   });
 }
@@ -270,31 +390,78 @@ export function saveLevel(input: LevelInput) {
     if (input.salaryMax <= input.salaryMin) fail("The maximum must be higher than the minimum.");
     const umk = Math.min(...branches.map((b) => b.umk));
     if (input.salaryMin < umk) fail(`The minimum can't be below the lowest UMK (${idr(umk)}).`);
-    if (jobLevels.some((l) => l.grade === input.grade.trim() && l.id !== input.id)) fail("This grade is already used by another level.");
+    if (jobLevels.some((l) => l.grade === input.grade.trim() && l.id !== input.id))
+      fail("This grade is already used by another level.");
     if (input.id) {
-      const l = must(jobLevels.find((x) => x.id === input.id), "Job level");
-      const changes = diff(l, input, { name: "Name", grade: "Grade", salaryMin: "Band minimum", salaryMax: "Band maximum" }).map((c) =>
-        c.field.startsWith("Band") ? { ...c, before: idr(Number(c.before)), after: idr(Number(c.after)) } : c,
+      const l = must(
+        jobLevels.find((x) => x.id === input.id),
+        "Job level",
       );
-      Object.assign(l, { name, grade: input.grade.trim(), salaryMin: input.salaryMin, salaryMax: input.salaryMax });
-      recordAudit({ module: "Settings", action: "Salary band updated", target: `${l.name} (${l.grade})`, summary: `${idr(l.salaryMin)} to ${idr(l.salaryMax)}`, changes, severity: "Notice" });
+      const changes = diff(l, input, {
+        name: "Name",
+        grade: "Grade",
+        salaryMin: "Band minimum",
+        salaryMax: "Band maximum",
+      }).map((c) =>
+        c.field.startsWith("Band")
+          ? { ...c, before: idr(Number(c.before)), after: idr(Number(c.after)) }
+          : c,
+      );
+      Object.assign(l, {
+        name,
+        grade: input.grade.trim(),
+        salaryMin: input.salaryMin,
+        salaryMax: input.salaryMax,
+      });
+      recordAudit({
+        module: "Settings",
+        action: "Salary band updated",
+        target: `${l.name} (${l.grade})`,
+        summary: `${idr(l.salaryMin)} to ${idr(l.salaryMax)}`,
+        changes,
+        severity: "Notice",
+      });
       return l;
     }
     const rank = Math.max(0, ...jobLevels.map((l) => l.rank)) + 1;
-    const l: JobLevel = { id: newId("lv"), rank, name, grade: input.grade.trim(), salaryMin: input.salaryMin, salaryMax: input.salaryMax };
+    const l: JobLevel = {
+      id: newId("lv"),
+      rank,
+      name,
+      grade: input.grade.trim(),
+      salaryMin: input.salaryMin,
+      salaryMax: input.salaryMax,
+    };
     jobLevels.push(l);
-    recordAudit({ module: "Settings", action: "Job level added", target: `${name} (${l.grade})`, summary: `${idr(l.salaryMin)} to ${idr(l.salaryMax)}`, severity: "Notice" });
+    recordAudit({
+      module: "Settings",
+      action: "Job level added",
+      target: `${name} (${l.grade})`,
+      summary: `${idr(l.salaryMin)} to ${idr(l.salaryMax)}`,
+      severity: "Notice",
+    });
     return l;
   });
 }
 
 export function deleteLevel(id: string) {
   return mockRequest(() => {
-    const l = must(jobLevels.find((x) => x.id === id), "Job level");
-    if (employees.some((e) => e.levelId === id)) fail(`Employees are at ${l.name}. It can't be deleted.`);
-    if (jobPositions.some((p) => p.levelId === id)) fail("Job positions use this level. Change them first.");
+    const l = must(
+      jobLevels.find((x) => x.id === id),
+      "Job level",
+    );
+    if (employees.some((e) => e.levelId === id))
+      fail(`Employees are at ${l.name}. It can't be deleted.`);
+    if (jobPositions.some((p) => p.levelId === id))
+      fail("Job positions use this level. Change them first.");
     jobLevels.splice(jobLevels.indexOf(l), 1);
-    recordAudit({ module: "Settings", action: "Job level deleted", target: l.name, summary: l.grade, severity: "Notice" });
+    recordAudit({
+      module: "Settings",
+      action: "Job level deleted",
+      target: l.name,
+      summary: l.grade,
+      severity: "Notice",
+    });
     return true;
   });
 }
@@ -310,66 +477,160 @@ export function savePosition(input: PositionInput) {
   return mockRequest(() => {
     const name = input.name.trim();
     if (name.length < 2) fail("Enter the position name.");
-    must(departments.find((d) => d.id === input.departmentId), "Department");
-    must(jobLevels.find((l) => l.id === input.levelId), "Job level");
-    if (jobPositions.some((p) => p.name.toLowerCase() === name.toLowerCase() && p.departmentId === input.departmentId && p.id !== input.id)) {
+    must(
+      departments.find((d) => d.id === input.departmentId),
+      "Department",
+    );
+    must(
+      jobLevels.find((l) => l.id === input.levelId),
+      "Job level",
+    );
+    if (
+      jobPositions.some(
+        (p) =>
+          p.name.toLowerCase() === name.toLowerCase() &&
+          p.departmentId === input.departmentId &&
+          p.id !== input.id,
+      )
+    ) {
       fail("This position already exists in the department.");
     }
     if (input.id) {
-      const p = must(jobPositions.find((x) => x.id === input.id), "Position");
+      const p = must(
+        jobPositions.find((x) => x.id === input.id),
+        "Position",
+      );
       Object.assign(p, { name, departmentId: input.departmentId, levelId: input.levelId });
-      recordAudit({ module: "Settings", action: "Job position updated", target: name, summary: "Position details saved", severity: "Info" });
+      recordAudit({
+        module: "Settings",
+        action: "Job position updated",
+        target: name,
+        summary: "Position details saved",
+        severity: "Info",
+      });
       return p;
     }
-    const p: JobPosition = { id: newId("pos"), name, departmentId: input.departmentId, levelId: input.levelId };
+    const p: JobPosition = {
+      id: newId("pos"),
+      name,
+      departmentId: input.departmentId,
+      levelId: input.levelId,
+    };
     jobPositions.push(p);
-    recordAudit({ module: "Settings", action: "Job position added", target: name, summary: departments.find((d) => d.id === p.departmentId)?.name ?? "", severity: "Info" });
+    recordAudit({
+      module: "Settings",
+      action: "Job position added",
+      target: name,
+      summary: departments.find((d) => d.id === p.departmentId)?.name ?? "",
+      severity: "Info",
+    });
     return p;
   });
 }
 
 export function deletePosition(id: string) {
   return mockRequest(() => {
-    const p = must(jobPositions.find((x) => x.id === id), "Position");
+    const p = must(
+      jobPositions.find((x) => x.id === id),
+      "Position",
+    );
     const n = employees.filter((e) => e.positionId === id).length;
     if (n) fail(`${n} employees hold this position. It can't be deleted.`);
     jobPositions.splice(jobPositions.indexOf(p), 1);
-    recordAudit({ module: "Settings", action: "Job position deleted", target: p.name, summary: "Removed", severity: "Notice" });
+    recordAudit({
+      module: "Settings",
+      action: "Job position deleted",
+      target: p.name,
+      summary: "Removed",
+      severity: "Notice",
+    });
     return true;
   });
 }
 
-export type StatusInput = Omit<EmploymentStatusSetting, "id" | "system" | "active"> & { id?: string };
+export type StatusInput = Omit<EmploymentStatusSetting, "id" | "system" | "active"> & {
+  id?: string;
+};
 
 export function saveEmploymentStatus(input: StatusInput) {
   return mockRequest(() => {
     const name = input.name.trim();
     if (!name) fail("Enter the status name.");
-    if (input.hasEndDate && !(input.defaultMonths && input.defaultMonths > 0)) fail("Enter the default length in months.");
-    if (input.agreement === "PKWT" && (input.defaultMonths ?? 0) > 60) fail("A PKWT can't exceed 5 years in total (PP 35/2021).");
-    if (input.agreement === "Probation" && (input.defaultMonths ?? 0) > 3) fail("Probation can't exceed 3 months (UU Cipta Kerja).");
-    if (input.reminderDays.some((d) => !(d > 0 && d <= 180))) fail("Reminder days must be between 1 and 180.");
-    if (employmentStatuses.some((s) => s.name.toLowerCase() === name.toLowerCase() && s.id !== input.id)) fail("A status with this name already exists.");
+    if (input.hasEndDate && !(input.defaultMonths && input.defaultMonths > 0))
+      fail("Enter the default length in months.");
+    if (input.agreement === "PKWT" && (input.defaultMonths ?? 0) > 60)
+      fail("A PKWT can't exceed 5 years in total (PP 35/2021).");
+    if (input.agreement === "Probation" && (input.defaultMonths ?? 0) > 3)
+      fail("Probation can't exceed 3 months (UU Cipta Kerja).");
+    if (input.reminderDays.some((d) => !(d > 0 && d <= 180)))
+      fail("Reminder days must be between 1 and 180.");
+    if (
+      employmentStatuses.some(
+        (s) => s.name.toLowerCase() === name.toLowerCase() && s.id !== input.id,
+      )
+    )
+      fail("A status with this name already exists.");
     const reminderDays = [...new Set(input.reminderDays)].sort((a, b) => b - a);
     if (input.id) {
-      const s = must(employmentStatuses.find((x) => x.id === input.id), "Employment status");
-      Object.assign(s, { ...input, name, reminderDays, defaultMonths: input.hasEndDate ? input.defaultMonths : null, base: s.system ? s.base : input.base, agreement: s.system ? s.agreement : input.agreement });
-      recordAudit({ module: "Settings", action: "Employment status updated", target: name, summary: s.hasEndDate ? `${s.defaultMonths} months, reminders ${reminderDays.join(", ")} days before` : "No end date", severity: "Info" });
+      const s = must(
+        employmentStatuses.find((x) => x.id === input.id),
+        "Employment status",
+      );
+      Object.assign(s, {
+        ...input,
+        name,
+        reminderDays,
+        defaultMonths: input.hasEndDate ? input.defaultMonths : null,
+        base: s.system ? s.base : input.base,
+        agreement: s.system ? s.agreement : input.agreement,
+      });
+      recordAudit({
+        module: "Settings",
+        action: "Employment status updated",
+        target: name,
+        summary: s.hasEndDate
+          ? `${s.defaultMonths} months, reminders ${reminderDays.join(", ")} days before`
+          : "No end date",
+        severity: "Info",
+      });
       return s;
     }
-    const s: EmploymentStatusSetting = { ...input, id: newId("es"), name, reminderDays, defaultMonths: input.hasEndDate ? input.defaultMonths : null, system: false, active: true };
+    const s: EmploymentStatusSetting = {
+      ...input,
+      id: newId("es"),
+      name,
+      reminderDays,
+      defaultMonths: input.hasEndDate ? input.defaultMonths : null,
+      system: false,
+      active: true,
+    };
     employmentStatuses.push(s);
-    recordAudit({ module: "Settings", action: "Employment status added", target: name, summary: s.agreement, severity: "Info" });
+    recordAudit({
+      module: "Settings",
+      action: "Employment status added",
+      target: name,
+      summary: s.agreement,
+      severity: "Info",
+    });
     return s;
   });
 }
 
 export function deleteEmploymentStatus(id: string) {
   return mockRequest(() => {
-    const s = must(employmentStatuses.find((x) => x.id === id), "Employment status");
+    const s = must(
+      employmentStatuses.find((x) => x.id === id),
+      "Employment status",
+    );
     if (s.system) fail("Default statuses can be edited but not deleted.");
     employmentStatuses.splice(employmentStatuses.indexOf(s), 1);
-    recordAudit({ module: "Settings", action: "Employment status deleted", target: s.name, summary: "Removed", severity: "Notice" });
+    recordAudit({
+      module: "Settings",
+      action: "Employment status deleted",
+      target: s.name,
+      summary: "Removed",
+      severity: "Notice",
+    });
     return true;
   });
 }
@@ -383,7 +644,16 @@ export interface LocationRow extends Branch {
 
 export function listLocations() {
   return mockRequest((): LocationRow[] =>
-    branches.map((b) => ({ ...b, meta: branchMeta[b.id] ?? { code: b.id.toUpperCase(), phone: "", attendance: "GPS", active: true }, headcount: countBy("branchId", b.id) })),
+    branches.map((b) => ({
+      ...b,
+      meta: branchMeta[b.id] ?? {
+        code: b.id.toUpperCase(),
+        phone: "",
+        attendance: "GPS",
+        active: true,
+      },
+      headcount: countBy("branchId", b.id),
+    })),
   );
 }
 
@@ -408,35 +678,102 @@ export function saveLocation(input: LocationInput) {
     const name = input.name.trim();
     if (name.length < 3) fail("Enter the location name.");
     if (!/^[A-Z]{2}-[A-Z]{3}$/.test(input.code.trim())) fail("Use a site code like FC-CKP.");
-    must(entities.find((e) => e.id === input.entityId), "Company");
+    must(
+      entities.find((e) => e.id === input.entityId),
+      "Company",
+    );
     if (!input.address.trim()) fail("Enter the address.");
-    if (!(input.lat >= -11 && input.lat <= 6 && input.lng >= 95 && input.lng <= 141)) fail("The coordinates must be inside Indonesia.");
-    if (input.radius < 25 || input.radius > 1000) fail("The geofence radius must be between 25 and 1.000 metres.");
+    if (!(input.lat >= -11 && input.lat <= 6 && input.lng >= 95 && input.lng <= 141))
+      fail("The coordinates must be inside Indonesia.");
+    if (input.radius < 25 || input.radius > 1000)
+      fail("The geofence radius must be between 25 and 1.000 metres.");
     if (input.umk < 2_000_000) fail("Enter the UMK of the regency or city.");
-    if (Object.entries(branchMeta).some(([id, m]) => m.code === input.code.trim() && id !== input.id)) fail("This site code is already in use.");
-    const meta: BranchMeta = { code: input.code.trim(), phone: input.phone.trim(), attendance: input.attendance, active: branchMeta[input.id ?? ""]?.active ?? true };
+    if (
+      Object.entries(branchMeta).some(([id, m]) => m.code === input.code.trim() && id !== input.id)
+    )
+      fail("This site code is already in use.");
+    const meta: BranchMeta = {
+      code: input.code.trim(),
+      phone: input.phone.trim(),
+      attendance: input.attendance,
+      active: branchMeta[input.id ?? ""]?.active ?? true,
+    };
     if (input.id) {
-      const b = must(branches.find((x) => x.id === input.id), "Location");
-      const changes = diff(b, input, { name: "Name", address: "Address", radius: "Geofence radius (m)", umk: "UMK", lat: "Latitude", lng: "Longitude" });
-      Object.assign(b, { name, entityId: input.entityId, kind: input.kind, address: input.address.trim(), city: input.city.trim(), lat: input.lat, lng: input.lng, radius: input.radius, umk: input.umk });
+      const b = must(
+        branches.find((x) => x.id === input.id),
+        "Location",
+      );
+      const changes = diff(b, input, {
+        name: "Name",
+        address: "Address",
+        radius: "Geofence radius (m)",
+        umk: "UMK",
+        lat: "Latitude",
+        lng: "Longitude",
+      });
+      Object.assign(b, {
+        name,
+        entityId: input.entityId,
+        kind: input.kind,
+        address: input.address.trim(),
+        city: input.city.trim(),
+        lat: input.lat,
+        lng: input.lng,
+        radius: input.radius,
+        umk: input.umk,
+      });
       branchMeta[b.id] = meta;
-      recordAudit({ module: "Settings", action: "Location updated", target: name, summary: `Geofence ${b.radius} m, UMK ${idr(b.umk)}`, changes, severity: "Notice" });
+      recordAudit({
+        module: "Settings",
+        action: "Location updated",
+        target: name,
+        summary: `Geofence ${b.radius} m, UMK ${idr(b.umk)}`,
+        changes,
+        severity: "Notice",
+      });
       return b;
     }
-    const b: Branch = { id: newId("br"), entityId: input.entityId, name, kind: input.kind, address: input.address.trim(), city: input.city.trim(), lat: input.lat, lng: input.lng, radius: input.radius, umk: input.umk };
+    const b: Branch = {
+      id: newId("br"),
+      entityId: input.entityId,
+      name,
+      kind: input.kind,
+      address: input.address.trim(),
+      city: input.city.trim(),
+      lat: input.lat,
+      lng: input.lng,
+      radius: input.radius,
+      umk: input.umk,
+    };
     branches.push(b);
     branchMeta[b.id] = meta;
-    recordAudit({ module: "Settings", action: "Location added", target: name, summary: `${input.city}, geofence ${b.radius} m`, severity: "Notice" });
+    recordAudit({
+      module: "Settings",
+      action: "Location added",
+      target: name,
+      summary: `${input.city}, geofence ${b.radius} m`,
+      severity: "Notice",
+    });
     return b;
   });
 }
 
 export function setLocationActive(id: string, isActive: boolean) {
   return mockRequest(() => {
-    const b = must(branches.find((x) => x.id === id), "Location");
-    if (!isActive && countBy("branchId", id)) fail(`${countBy("branchId", id)} active employees work at ${b.name}. Transfer them first.`);
+    const b = must(
+      branches.find((x) => x.id === id),
+      "Location",
+    );
+    if (!isActive && countBy("branchId", id))
+      fail(`${countBy("branchId", id)} active employees work at ${b.name}. Transfer them first.`);
     branchMeta[id] = { ...branchMeta[id]!, active: isActive };
-    recordAudit({ module: "Settings", action: isActive ? "Location activated" : "Location deactivated", target: b.name, summary: b.city, severity: "Notice" });
+    recordAudit({
+      module: "Settings",
+      action: isActive ? "Location activated" : "Location deactivated",
+      target: b.name,
+      summary: b.city,
+      severity: "Notice",
+    });
     return true;
   });
 }

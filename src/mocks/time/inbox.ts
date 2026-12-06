@@ -23,6 +23,8 @@ import {
 } from "@/mocks/time/requests";
 import { shiftByCode } from "@/mocks/time/shifts";
 import { bumpVersion } from "@/mocks/time/util";
+import { day } from "@/mocks/dates";
+import { bumpInputs } from "@/mocks/payroll/period";
 
 function range(a: string, b: string) {
   return a === b ? fmtDate(a) : `${fmtDate(a)} to ${fmtDate(b)}`;
@@ -82,37 +84,44 @@ function registerAll() {
   registerInboxSource({
     key: "overtime",
     category: "Overtime",
+    // Waiting requests, plus the last ten days of decisions; older
+    // settled overtime lives on the Overtime page.
     list: () =>
-      overtimeRequests.map((r): InboxItem => {
-        const e = employeeById(r.employeeId)!;
-        const calc = calcOvertime(e, r.date, r.minutes, r.dayType);
-        return {
-          id: `overtime:${r.id}`,
-          sourceKey: "overtime",
-          recordId: r.id,
-          category: "Overtime",
-          employeeId: r.employeeId,
-          title: `Overtime, ${r.dayType.toLowerCase()}`,
-          summary: `${fmtDate(r.date)}, ${r.startTime}–${r.endTime} (${fmtDuration(r.minutes)})`,
-          submittedAt: r.submittedAt,
-          status: r.status,
-          amount: calc.total,
-          details: [
-            { label: "Date", value: fmtDate(r.date) },
-            {
-              label: "Time",
-              value: `${r.startTime}–${r.endTime}${r.breakMinutes ? `, ${r.breakMinutes} min break` : ""}`,
-            },
-            { label: "Duration", value: fmtDuration(r.minutes) },
-            { label: "Day type", value: r.dayType },
-            { label: "Reason", value: r.reason },
-            { label: "Estimated pay (PP 35/2021)", value: idr(calc.total) },
-          ],
-          steps: r.steps,
-          href: `/time/overtime?id=${r.id}`,
-        };
-      }),
-    approve: (id, approverId, note) => decide(overtimeRequests, id, approverId, "approved", note),
+      overtimeRequests
+        .filter((r) => r.status === "pending" || r.date >= day(-10))
+        .map((r): InboxItem => {
+          const e = employeeById(r.employeeId)!;
+          const calc = calcOvertime(e, r.date, r.minutes, r.dayType);
+          return {
+            id: `overtime:${r.id}`,
+            sourceKey: "overtime",
+            recordId: r.id,
+            category: "Overtime",
+            employeeId: r.employeeId,
+            title: `Overtime, ${r.dayType.toLowerCase()}`,
+            summary: `${fmtDate(r.date)}, ${r.startTime}–${r.endTime} (${fmtDuration(r.minutes)})`,
+            submittedAt: r.submittedAt,
+            status: r.status,
+            amount: calc.total,
+            details: [
+              { label: "Date", value: fmtDate(r.date) },
+              {
+                label: "Time",
+                value: `${r.startTime}–${r.endTime}${r.breakMinutes ? `, ${r.breakMinutes} min break` : ""}`,
+              },
+              { label: "Duration", value: fmtDuration(r.minutes) },
+              { label: "Day type", value: r.dayType },
+              { label: "Reason", value: r.reason },
+              { label: "Estimated pay (PP 35/2021)", value: idr(calc.total) },
+            ],
+            steps: r.steps,
+            href: `/time/overtime?id=${r.id}`,
+          };
+        }),
+    approve: (id, approverId, note) =>
+      decide(overtimeRequests, id, approverId, "approved", note, (r) =>
+        bumpInputs(employeeById(r.employeeId)!.entityId),
+      ),
     reject: (id, approverId, note) => decide(overtimeRequests, id, approverId, "rejected", note),
   });
 
