@@ -1,0 +1,162 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Brand */
+  --color-plum: var(--plum);
+  --color-plum-900: var(--plum-900);
+  --color-plum-700: var(--plum-700);
+  --color-magenta: var(--magenta);
+  --color-magenta-soft: var(--magenta-soft);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-canvas: var(--canvas);
+
+  /* Status */
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+:root {
+  --radius: 0.625rem;
+
+  --canvas: #faf7f9;
+  --background: #faf7f9;
+  --foreground: #241a22;
+  --card: #ffffff;
+  --card-foreground: #241a22;
+  --popover: #ffffff;
+  --popover-foreground: #241a22;
+
+  --plum: #652761;
+  --plum-900: #2e0f2b;
+  --plum-700: #4a1a46;
+  --magenta: #c4007a;
+  --magenta-soft: #fde8f3;
+  --amber: #f3b719;
+  --amber-soft: #fef6dc;
+
+  --primary: #c4007a;
+  --primary-foreground: #ffffff;
+  --secondary: #f4edf2;
+  --secondary-foreground: #3a1236;
+  --muted: #f4eff3;
+  --muted-foreground: #74656f;
+  --accent: #f6eef4;
+  --accent-foreground: #3a1236;
+  --destructive: #d92d20;
+  --destructive-foreground: #ffffff;
+  --border: #ebe2e8;
+  --input: #e2d6de;
+  --ring: #c4007a;
+
+  --success: #12805c;
+  --success-soft: #e3f5ee;
+  --warning: #a15c07;
+  --warning-soft: #fef3dc;
+  --danger: #c4320a;
+  --danger-soft: #fdeceb;
+  --info: #2a5db0;
+  --info-soft: #e8f0fc;
+
+  --sidebar: #3a1236;
+  --sidebar-foreground: #f6e9f2;
+  --sidebar-muted: #c2a6bb;
+  --sidebar-accent: #521b4d;
+  --sidebar-border: #4c1b47;
+
+  --brand-gradient: linear-gradient(90deg, #f3b719 0%, #ec008b 55%, #652761 100%);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "cv11";
+  }
+  ::selection {
+    background: #fbd3e9;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .brand-gradient {
+    background-image: var(--brand-gradient);
+  }
+  .brand-hairline {
+    height: 3px;
+    background-image: var(--brand-gradient);
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: #d9c8d4 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

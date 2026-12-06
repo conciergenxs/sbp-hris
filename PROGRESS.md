@@ -1,0 +1,47 @@
+# SBP People: build progress
+
+This file is the hand-off point for a new session. Read it first, then read `CONVENTIONS.md`. The research notes are in `../sbp-hris-research/`.
+
+- **Run:** `npm run dev`, which serves on http://localhost:8090. Sign in as `rina.kartika@sbpgroup.id`; any password of 6 or more characters works.
+- **Other accounts:**
+
+  | Email | Role |
+  | --- | --- |
+  | dewi.lestari@sbpgroup.id | Payroll Admin |
+  | agus.setiawan@sbpgroup.id | HR Admin, Cikupa |
+  | hendra.saputra@sbpgroup.id | Manager |
+  | nabila.putri@sbpgroup.id | Recruiter |
+
+  You can also switch accounts from the profile menu.
+
+## Done
+
+- [x] Foundation:
+  - Repo, brand (SBP logo and colours), design tokens, Plus Jakarta Sans.
+  - Shell: sidebar, top bar with company switcher, ⌘K search, Create menu, inbox bell and profile menu with switch account.
+  - Sign-in page.
+  - Seed data for org and employees, accounts and roles.
+  - Inbox registry, shared components (`DataTable`, `Panel`, `Metric`, `StatusBadge`, `EmployeeCell`…).
+  - Placeholder routes for every sidebar page.
+
+## Wave 1: modules, built in parallel
+
+- [ ] Employees (directory, profile, add wizard, org chart, transfers, onboarding, offboarding, MPP)
+- [ ] Time (attendance, live attendance, schedules, overtime, time off, calendar)
+- [ ] Payroll and Finance (runs, components, THR, Tax & BPJS, reports, reimbursement, cash advance, loans)
+- [ ] Recruitment (adapted from the nxsync hiring module, plus Talenta references and JobStreet)
+- [ ] Performance (goals and KPI, 360 review cycles, calibration, 9-box, reports)
+- [ ] Company and Settings
+
+## Wave 2: cross-module
+
+- [ ] Home dashboard widgets
+- [ ] Inbox page
+- [ ] Insights
+- [ ] Cross-module tabs on the employee profile: attendance, time off, payslips, performance
+- [ ] Polish pass, full smoke test, README, production build
+
+## Open questions for SBP
+
+- Real names of the 3 subsidiaries. The current ones are placeholders in `src/mocks/data/company.ts`.
+- Statutory numbers to verify before the pitch: PTKP, TER, BPJS caps, UMK 2026, the 2026 public holidays.

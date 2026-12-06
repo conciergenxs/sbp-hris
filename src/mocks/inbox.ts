@@ -1,0 +1,91 @@
+/**
+ * The Inbox (approval center) aggregates requests owned by each module.
+ * A module exposes its requests by calling `registerInboxSource` from a
+ * file named `src/mocks/<module>/inbox.ts`; every such file is loaded
+ * automatically below, so modules never edit a shared list.
+ */
+
+export type InboxStatus = "pending" | "approved" | "rejected" | "cancelled";
+
+export type InboxCategory =
+  | "Time off"
+  | "Overtime"
+  | "Attendance"
+  | "Change shift"
+  | "Reimbursement"
+  | "Cash advance"
+  | "Loan"
+  | "Employee data"
+  | "Transfer"
+  | "Resignation"
+  | "Manpower planning"
+  | "Payroll"
+  | "Goals"
+  | "Recruitment";
+
+export interface InboxStep {
+  approverId: string;
+  status: InboxStatus | "waiting";
+  actedAt?: string;
+  note?: string;
+}
+
+export interface InboxItem {
+  /** Unique across sources: `${sourceKey}:${recordId}`. */
+  id: string;
+  sourceKey: string;
+  recordId: string;
+  category: InboxCategory;
+  /** Employee the request is about (requester). */
+  employeeId: string;
+  title: string;
+  /** One-line context, e.g. "15–17 Dec 2026 · 3 days". */
+  summary: string;
+  submittedAt: string;
+  status: InboxStatus;
+  amount?: number;
+  details: { label: string; value: string }[];
+  steps: InboxStep[];
+  /** Optional in-app route with more detail. */
+  href?: string;
+  attachmentPath?: string;
+}
+
+export interface InboxSource {
+  key: string;
+  category: InboxCategory;
+  list: () => InboxItem[];
+  approve: (recordId: string, approverId: string, note?: string) => void;
+  reject: (recordId: string, approverId: string, note: string) => void;
+}
+
+const sources = new Map<string, InboxSource>();
+
+export function registerInboxSource(source: InboxSource) {
+  sources.set(source.key, source);
+}
+
+export function inboxSources(): InboxSource[] {
+  ensureLoaded();
+  return [...sources.values()];
+}
+
+let loaded = false;
+function ensureLoaded() {
+  if (loaded) return;
+  loaded = true;
+  import.meta.glob("./*/inbox.ts", { eager: true });
+}
+
+/**
+ * Helper for sources: applies one approval step to a request with a
+ * multi-layer chain. Returns the new overall status.
+ */
+export function applyStep(steps: InboxStep[], approverId: string, decision: "approved" | "rejected", note?: string): InboxStatus {
+  const now = new Date().toISOString();
+  const idx = steps.findIndex((s) => s.status === "waiting");
+  const i = idx === -1 ? steps.length - 1 : idx;
+  steps[i] = { ...steps[i]!, approverId: steps[i]?.approverId ?? approverId, status: decision, actedAt: now, note };
+  if (decision === "rejected") return "rejected";
+  return steps.every((s) => s.status === "approved") ? "approved" : "pending";
+}
