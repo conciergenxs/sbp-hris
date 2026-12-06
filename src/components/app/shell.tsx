@@ -205,7 +205,6 @@ function QuickActions() {
     { label: "Run payroll", to: "/payroll", module: "payroll" },
     { label: "Submit reimbursement", to: "/finance/reimbursement", module: "finance" },
     { label: "Open a job", to: "/recruitment", module: "recruitment" },
-    { label: "Post announcement", to: "/company/announcements", module: "company" },
   ];
   const visible = items.filter((i) => s.can(i.module));
   if (!visible.length) return null;

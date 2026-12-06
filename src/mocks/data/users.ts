@@ -9,8 +9,6 @@ export type ModuleKey =
   | "finance"
   | "recruitment"
   | "performance"
-  | "company"
-  | "insights"
   | "settings";
 
 export type RoleKey = "super-admin" | "hr-admin" | "payroll-admin" | "manager";
@@ -27,19 +25,19 @@ export const ROLES: Role[] = [
     key: "super-admin",
     name: "Super Admin",
     description: "Full access to every module and every company in the group.",
-    modules: ["home", "inbox", "employees", "time", "payroll", "finance", "recruitment", "performance", "company", "insights", "settings"],
+    modules: ["home", "inbox", "employees", "time", "payroll", "finance", "recruitment", "performance", "settings"],
   },
   {
     key: "payroll-admin",
     name: "Payroll Admin",
     description: "Runs payroll, manages compensation, reimbursements and loans.",
-    modules: ["home", "inbox", "employees", "time", "payroll", "finance", "insights"],
+    modules: ["home", "inbox", "employees", "time", "payroll", "finance"],
   },
   {
     key: "hr-admin",
     name: "HR Admin",
     description: "Manages employees, attendance, hiring and reviews for assigned companies.",
-    modules: ["home", "inbox", "employees", "time", "recruitment", "performance", "company", "insights"],
+    modules: ["home", "inbox", "employees", "time", "recruitment", "performance"],
   },
   {
     key: "manager",

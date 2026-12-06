@@ -31,13 +31,13 @@ This file is the hand-off point for a new session. Read it first, then read `CON
 - [ ] Payroll and Finance (runs, components, THR, Tax & BPJS, reports, reimbursement, cash advance, loans)
 - [ ] Recruitment (adapted from the nxsync hiring module, plus Talenta references and JobStreet)
 - [ ] Performance (goals and KPI, 360 review cycles, calibration, 9-box, reports)
-- [ ] Company and Settings
+- [ ] Settings (Company module dropped: out of scope)
 
 ## Wave 2: cross-module
 
 - [ ] Home dashboard widgets
-- [ ] Inbox page
-- [ ] Insights
+- [x] Inbox page
+- [x] Insights dropped (out of scope)
 - [ ] Cross-module tabs on the employee profile: attendance, time off, payslips, performance
 - [ ] Polish pass, full smoke test, README, production build
 

@@ -2,6 +2,17 @@
 
 SBP People is the HRIS admin dashboard for SBP Group: a holding company and 3 subsidiaries, with about 400 staff across 5 sites. The pitch is to replace Mekari Talenta with a custom system, so every feature mirrors what Talenta does. The app is frontend-only and runs on in-memory mock data, but **it must read as a finished, real product**.
 
+## Scope
+
+The pitch scope is SBP's 4 phases:
+
+1. Core HR, Attendance and Payroll
+2. AI Recruitment with the JobStreet API
+3. 360 KPI Performance
+4. LMS, which is **on hold**
+
+The sidebar has these modules: Home, Inbox, Employees, Time, Payroll, Finance (supports payroll), Recruitment, Performance and Settings. There is **no** Company module and **no** Insights module, so don't link to them.
+
 ## Non-negotiables
 
 - **No prototype language anywhere in the UI.** That means no "demo", "mock", "sample", "placeholder", "coming soon", "prototype" or "lorem". Empty states and copy speak like production software.

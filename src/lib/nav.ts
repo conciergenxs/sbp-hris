@@ -7,8 +7,6 @@ import {
   Receipt,
   BriefcaseBusiness,
   Target,
-  Building2,
-  ChartColumn,
   Settings,
   type LucideIcon,
 } from "lucide-react";
@@ -104,17 +102,6 @@ export const NAV: NavGroup[] = [
       { label: "Reports", to: "/performance/reports" },
     ],
   },
-  {
-    key: "company",
-    label: "Company",
-    icon: Building2,
-    children: [
-      { label: "Announcements", to: "/company/announcements" },
-      { label: "Assets", to: "/company/assets" },
-      { label: "Files", to: "/company/files" },
-    ],
-  },
-  { key: "insights", label: "Insights", icon: ChartColumn, to: "/insights" },
   { key: "settings", label: "Settings", icon: Settings, to: "/settings" },
 ];
 

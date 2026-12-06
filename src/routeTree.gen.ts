@@ -13,11 +13,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppInboxRouteImport } from './routes/_app.inbox'
-import { Route as AppInsightsRouteImport } from './routes/_app.insights'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
-import { Route as AppCompanyAnnouncementsRouteImport } from './routes/_app.company.announcements'
-import { Route as AppCompanyAssetsRouteImport } from './routes/_app.company.assets'
-import { Route as AppCompanyFilesRouteImport } from './routes/_app.company.files'
 import { Route as AppEmployeesIndexRouteImport } from './routes/_app.employees.index'
 import { Route as AppEmployeesEmployeeIdRouteImport } from './routes/_app.employees.$employeeId'
 import { Route as AppEmployeesManpowerPlanningRouteImport } from './routes/_app.employees.manpower-planning'
@@ -73,29 +69,9 @@ const AppInboxRoute = AppInboxRouteImport.update({
   path: '/inbox',
   getParentRoute: () => AppRoute,
 } as any)
-const AppInsightsRoute = AppInsightsRouteImport.update({
-  id: '/insights',
-  path: '/insights',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppCompanyAnnouncementsRoute = AppCompanyAnnouncementsRouteImport.update({
-  id: '/company/announcements',
-  path: '/company/announcements',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppCompanyAssetsRoute = AppCompanyAssetsRouteImport.update({
-  id: '/company/assets',
-  path: '/company/assets',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppCompanyFilesRoute = AppCompanyFilesRouteImport.update({
-  id: '/company/files',
-  path: '/company/files',
   getParentRoute: () => AppRoute,
 } as any)
 const AppEmployeesIndexRoute = AppEmployeesIndexRouteImport.update({
@@ -284,11 +260,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/sign-in': typeof SignInRoute
   '/inbox': typeof AppInboxRoute
-  '/insights': typeof AppInsightsRoute
   '/settings': typeof AppSettingsRoute
-  '/company/announcements': typeof AppCompanyAnnouncementsRoute
-  '/company/assets': typeof AppCompanyAssetsRoute
-  '/company/files': typeof AppCompanyFilesRoute
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/employees/manpower-planning': typeof AppEmployeesManpowerPlanningRoute
   '/employees/new': typeof AppEmployeesNewRoute
@@ -328,12 +300,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/inbox': typeof AppInboxRoute
-  '/insights': typeof AppInsightsRoute
   '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
-  '/company/announcements': typeof AppCompanyAnnouncementsRoute
-  '/company/assets': typeof AppCompanyAssetsRoute
-  '/company/files': typeof AppCompanyFilesRoute
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/employees/manpower-planning': typeof AppEmployeesManpowerPlanningRoute
   '/employees/new': typeof AppEmployeesNewRoute
@@ -375,12 +343,8 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/_app/inbox': typeof AppInboxRoute
-  '/_app/insights': typeof AppInsightsRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/': typeof AppIndexRoute
-  '/_app/company/announcements': typeof AppCompanyAnnouncementsRoute
-  '/_app/company/assets': typeof AppCompanyAssetsRoute
-  '/_app/company/files': typeof AppCompanyFilesRoute
   '/_app/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/_app/employees/manpower-planning': typeof AppEmployeesManpowerPlanningRoute
   '/_app/employees/new': typeof AppEmployeesNewRoute
@@ -423,11 +387,7 @@ export interface FileRouteTypes {
     | '/'
     | '/sign-in'
     | '/inbox'
-    | '/insights'
     | '/settings'
-    | '/company/announcements'
-    | '/company/assets'
-    | '/company/files'
     | '/employees/$employeeId'
     | '/employees/manpower-planning'
     | '/employees/new'
@@ -467,12 +427,8 @@ export interface FileRouteTypes {
   to:
     | '/sign-in'
     | '/inbox'
-    | '/insights'
     | '/settings'
     | '/'
-    | '/company/announcements'
-    | '/company/assets'
-    | '/company/files'
     | '/employees/$employeeId'
     | '/employees/manpower-planning'
     | '/employees/new'
@@ -513,12 +469,8 @@ export interface FileRouteTypes {
     | '/_app'
     | '/sign-in'
     | '/_app/inbox'
-    | '/_app/insights'
     | '/_app/settings'
     | '/_app/'
-    | '/_app/company/announcements'
-    | '/_app/company/assets'
-    | '/_app/company/files'
     | '/_app/employees/$employeeId'
     | '/_app/employees/manpower-planning'
     | '/_app/employees/new'
@@ -591,39 +543,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppInboxRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/insights': {
-      id: '/_app/insights'
-      path: '/insights'
-      fullPath: '/insights'
-      preLoaderRoute: typeof AppInsightsRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/settings': {
       id: '/_app/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/company/announcements': {
-      id: '/_app/company/announcements'
-      path: '/company/announcements'
-      fullPath: '/company/announcements'
-      preLoaderRoute: typeof AppCompanyAnnouncementsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/company/assets': {
-      id: '/_app/company/assets'
-      path: '/company/assets'
-      fullPath: '/company/assets'
-      preLoaderRoute: typeof AppCompanyAssetsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/company/files': {
-      id: '/_app/company/files'
-      path: '/company/files'
-      fullPath: '/company/files'
-      preLoaderRoute: typeof AppCompanyFilesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/employees/': {
@@ -876,12 +800,8 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppInboxRoute: typeof AppInboxRoute
-  AppInsightsRoute: typeof AppInsightsRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
-  AppCompanyAnnouncementsRoute: typeof AppCompanyAnnouncementsRoute
-  AppCompanyAssetsRoute: typeof AppCompanyAssetsRoute
-  AppCompanyFilesRoute: typeof AppCompanyFilesRoute
   AppEmployeesEmployeeIdRoute: typeof AppEmployeesEmployeeIdRoute
   AppEmployeesManpowerPlanningRoute: typeof AppEmployeesManpowerPlanningRoute
   AppEmployeesNewRoute: typeof AppEmployeesNewRoute
@@ -921,12 +841,8 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppInboxRoute: AppInboxRoute,
-  AppInsightsRoute: AppInsightsRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
-  AppCompanyAnnouncementsRoute: AppCompanyAnnouncementsRoute,
-  AppCompanyAssetsRoute: AppCompanyAssetsRoute,
-  AppCompanyFilesRoute: AppCompanyFilesRoute,
   AppEmployeesEmployeeIdRoute: AppEmployeesEmployeeIdRoute,
   AppEmployeesManpowerPlanningRoute: AppEmployeesManpowerPlanningRoute,
   AppEmployeesNewRoute: AppEmployeesNewRoute,
