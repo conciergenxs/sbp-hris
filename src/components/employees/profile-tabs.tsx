@@ -21,6 +21,7 @@ import { PayrollTab } from "@/components/employees/tab-payroll";
 import { BackgroundTab } from "@/components/employees/tab-background";
 import { DocumentsTab } from "@/components/employees/tab-documents";
 import { HistoryTab } from "@/components/employees/tab-history";
+import { EmployeeTimeTab, EmployeePayslipsTab, EmployeePerformanceTab } from "@/components/employees/tab-crossmodule";
 
 export type { ProfileTabContext } from "@/components/employees/profile-shared";
 
@@ -43,6 +44,24 @@ export const employeeProfileTabs: EmployeeProfileTab[] = [
     render: (ctx) => <PayrollTab {...ctx} />,
   },
   { key: "family-education", label: "Family and education", render: (ctx) => <BackgroundTab {...ctx} /> },
+  {
+    key: "time",
+    label: "Attendance and leave",
+    visible: (ctx) => ctx.session.can("time"),
+    render: (ctx) => <EmployeeTimeTab {...ctx} />,
+  },
+  {
+    key: "payslips",
+    label: "Payslips",
+    visible: (ctx) => ctx.canSeePayroll,
+    render: (ctx) => <EmployeePayslipsTab {...ctx} />,
+  },
+  {
+    key: "performance",
+    label: "Performance",
+    visible: (ctx) => ctx.session.can("performance"),
+    render: (ctx) => <EmployeePerformanceTab {...ctx} />,
+  },
   { key: "documents", label: "Documents", render: (ctx) => <DocumentsTab {...ctx} /> },
   { key: "history", label: "History", render: (ctx) => <HistoryTab {...ctx} /> },
 ];
