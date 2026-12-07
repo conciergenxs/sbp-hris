@@ -9,7 +9,8 @@ import { at } from "@/mocks/dates";
 import { branches, branchById } from "@/mocks/data/company";
 import { people } from "@/mocks/data/employees";
 import { addMockFileDescriber, registerMockFile } from "@/mocks/files";
-import { referenceSvg, type SceneKind, type SceneSpec } from "@/mocks/time/scenes";
+import { type SceneKind, type SceneSpec } from "@/mocks/time/scenes";
+import { fetchPhoto, placePhoto } from "@/mocks/time/photos";
 import { buildPosterPdf } from "@/mocks/time/poster";
 import { hash, rngFor } from "@/mocks/time/util";
 
@@ -252,6 +253,6 @@ addMockFileDescriber((path) => {
   if (!m) return null;
   const s = stationById(m[1]);
   if (!s) return null;
-  const svg = referenceSvg(sceneOf(s), Number(m[2]));
-  return { kind: "custom", build: () => new Blob([svg], { type: "image/svg+xml" }) };
+  const url = placePhoto(s.scene, Number(m[2]));
+  return { kind: "custom", build: () => fetchPhoto(url) };
 });

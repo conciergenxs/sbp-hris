@@ -27,7 +27,8 @@ import {
 } from "@/mocks/time/util";
 import { addMockFileDescriber } from "@/mocks/files";
 import { sceneOf, seededStations, stationById } from "@/mocks/time/stations";
-import { selfieSvg, type SceneSpec } from "@/mocks/time/scenes";
+import { type SceneSpec } from "@/mocks/time/scenes";
+import { fetchPhoto, selfiePhoto } from "@/mocks/time/photos";
 
 export type AttStatus =
   | "On time"
@@ -786,12 +787,6 @@ export function rejectedClockIns(from: string, to: string): AttendanceRecord[] {
 }
 
 // Selfies are drawn on demand from the same stable stream as the punch.
-const SHIRTS: Record<Branch["kind"], string[]> = {
-  office: ["#3d4f7a", "#f1f1f1", "#7a8fa6", "#2f3640"],
-  warehouse: ["#1f5c99", "#e07b2a"],
-  factory: ["#2b6e5a", "#3a5a8c"],
-  workshop: ["#4a4f57", "#8a3b2e"],
-};
 addMockFileDescriber((path) => {
   const m = /^\/files\/selfies\/([^/]+)\/(\d{4}-\d{2}-\d{2})\/(in|out)$/.exec(path);
   if (!m) return null;
@@ -800,20 +795,7 @@ addMockFileDescriber((path) => {
   const date = m[2]!;
   const kind = m[3] as "in" | "out";
   const raw = rawFor(e, date);
-  const st = stationById(kind === "in" ? raw.inStation : raw.outStation);
-  const branch = branchById(e.branchId)!;
   const flag = kind === "in" ? raw.inFlag : null;
-  const bgFail = flag === "background" || flag === "both";
-  const scene: SceneSpec = bgFail
-    ? { kind: raw.away, hue: 30, label: "", seed: `${e.id}|${date}|away` }
-    : st
-      ? sceneOf(st)
-      : { kind: "office", hue: 220, label: branch.name, seed: branch.id };
-  const shirts = SHIRTS[branch.kind];
-  const svg = selfieSvg(
-    scene,
-    { seed: e.id, shirt: shirts[e.avatarHue % shirts.length]!, female: e.gender === "Female" },
-    { view: 1 + (raw.jitA % 3), dim: flag === "face" || flag === "both" },
-  );
-  return { kind: "custom", build: () => new Blob([svg], { type: "image/svg+xml" }) };
+  const url = selfiePhoto(e.id, e.gender, flag, `${e.id}|${date}|${kind}`);
+  return { kind: "custom", build: () => fetchPhoto(url) };
 });
