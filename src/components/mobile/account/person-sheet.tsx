@@ -21,7 +21,7 @@ export function PersonSheet({
 }) {
   const { t } = useT();
   return (
-    <BottomSheet open={!!person} onOpenChange={(o) => !o && onClose()}>
+    <BottomSheet open={!!person} onOpenChange={(o) => !o && onClose()} label={person?.fullName}>
       {person && (
         <div className="flex flex-col items-center pb-2 text-center">
           <Avatar

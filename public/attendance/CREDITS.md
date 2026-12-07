@@ -26,6 +26,35 @@ Photos from Unsplash (unsplash.com/license), resized for the dashboard.
 | faces/m-11.jpg | Vrunda Nabira | https://unsplash.com/photos/a-man-in-a-factory-tyzxIiPOXmU |
 | faces/m-12.jpg | Ahsanization ッ | https://unsplash.com/photos/man-grinding-metal-tool-in-industrial-machinery-wpvEMgFV4w0 |
 | faces/m-13.jpg | Badar ul islam Majid | https://unsplash.com/photos/a-man-wearing-a-green-hat-and-holding-a-microphone-zmMq0n25fYU |
+| faces/f-10.jpg | Dev Asangbam | https://unsplash.com/photos/smiling-woman-in-white-button-up-shirt-3NSCIipl-EQ |
+| faces/f-11.jpg | Rizky Sabriansyah | https://unsplash.com/photos/a-person-wearing-glasses-8kdPuByGs9g |
+| faces/f-12.jpg | Muhammad Fajarruzaman | https://unsplash.com/photos/womans-face-Dj29rwAI55w |
+| faces/f-13.jpg | Permana Puspito | https://unsplash.com/photos/woman-in-white-hijab-and-black-dress-EiUiKG-vfDk |
+| faces/f-14.jpg | oktavianus mulyadi | https://unsplash.com/photos/a-person-with-dark-hair-N6Pfi3d8duc |
+| faces/f-15.jpg | IvanBE pratama | https://unsplash.com/photos/woman-in-white-hijab-and-black-framed-eyeglasses-NAsmdV6dbao |
+| faces/f-16.jpg | panitan punpuang | https://unsplash.com/photos/woman-in-black-shirt-smiling-OuxJHYeUYpk |
+| faces/f-17.jpg | Annika Palmari | https://unsplash.com/photos/woman-in-black-blazer-smiling-RIt88XBR3G0 |
+| faces/f-18.jpg | oktavianus mulyadi | https://unsplash.com/photos/a-woman-in-a-white-shirt-holding-a-cell-phone-RoF9r2ZZftI |
+| faces/f-19.jpg | Asep S.Pd | https://unsplash.com/photos/a-woman-wearing-a-white-shirt-and-black-hijab-ThUHgl1g1P0 |
+| faces/f-20.jpg | Yeremia Krisnamurti | https://unsplash.com/photos/woman-in-black-hijab-and-pink-long-sleeve-shirt-V_kHZleK2Cg |
+| faces/f-21.jpg | Nguyen Phuc Hau | https://unsplash.com/photos/smiling-woman-in-white-striped-shirt-_HQKuU5qxA4 |
+| faces/f-22.jpg | Ashley Nicole | https://unsplash.com/photos/a-woman-standing-in-front-of-a-black-wall-fiHSvhURhKY |
+| faces/f-23.jpg | Rinaldi Akbar | https://unsplash.com/photos/a-woman-wearing-a-headscarf-standing-in-front-of-a-white-wall-hH5VEFjcBJc |
+| faces/f-24.jpg | Tai Ngo | https://unsplash.com/photos/woman-in-white-crew-neck-shirt-wearing-eyeglasses-vVIq9vb7RvI |
+| faces/m-14.jpg | Thi Nguyen Duc | https://unsplash.com/photos/a-close-up-of-a-person-wearing-a-black-shirt-3dqHTSPcvI4 |
+| faces/m-15.jpg | Hazwan Hashim | https://unsplash.com/photos/a-man-in-a-black-shirt-smiling-at-the-camera-9dGkDtsXHi8 |
+| faces/m-16.jpg | Dimas Rizki Pratama | https://unsplash.com/photos/a-man-in-a-green-shirt-is-staring-at-something-DKaElb0YlQ8 |
+| faces/m-17.jpg | Le Thanh Son | https://unsplash.com/photos/a-man-with-a-tie-and-glasses-is-posing-for-a-picture-Gu_YcFSAulI |
+| faces/m-18.jpg | Hà Nguyễn | https://unsplash.com/photos/smiling-man-in-white-shirt-OFSQ6bHjFjs |
+| faces/m-19.jpg | Imansyah Muhamad Putera | https://unsplash.com/photos/man-wearing-yellow-crew-neck-top-near-white-wall-Ob19pmoYWkI |
+| faces/m-20.jpg | JC Daily | https://unsplash.com/photos/a-man-in-a-black-shirt-is-posing-for-a-picture-R6w1i8xgmbk |
+| faces/m-21.jpg | Arjunsyah | https://unsplash.com/photos/shallow-focus-photography-of-man-in-yellow-crew-neck-shirt-TBUA5KHJn6k |
+| faces/m-22.jpg | Long Vlogger | https://unsplash.com/photos/a-man-sitting-on-a-stool-with-his-arms-crossed-UEPaL8Nyi0Y |
+| faces/m-23.jpg | Lanh Bondol | https://unsplash.com/photos/a-man-in-a-black-shirt-and-tie-posing-for-a-picture-WXoCpasOPuo |
+| faces/m-24.jpg | Conikal | https://unsplash.com/photos/man-in-white-shirt-and-black-pants-standing-indoors-ZXqA0lrNEgk |
+| faces/m-25.jpg | Russell Barrientos | https://unsplash.com/photos/a-man-standing-in-front-of-a-window-with-his-hands-in-his-pockets-_xafs4FqUlo |
+| faces/m-26.jpg | Jacinto | https://unsplash.com/photos/man-in-white-crew-neck-shirt-and-blue-jacket-pLbIWWymBD0 |
+| faces/m-27.jpg | Rendy Novantino | https://unsplash.com/photos/a-man-smiling-for-the-camera-r35b5agjeso |
 | away/f-01.jpg | Nicholas Ng | https://unsplash.com/photos/woman-sitting-and-smiling-beside-table-0l-kglJoy0E |
 | away/f-02.jpg | Nicholas Ng | https://unsplash.com/photos/a-woman-sitting-at-a-table-with-a-cell-phone-8lbUuvSzYGI |
 | away/f-03.jpg | Sam | https://unsplash.com/photos/a-beautiful-woman-posing-with-a-slight-smile-9PZ-BCeQrW0 |

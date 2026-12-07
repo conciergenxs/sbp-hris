@@ -14,6 +14,8 @@ import { IconTile, type TileTone } from "@/components/mobile/icon-tile";
  *   description), as in a subscription-detail sheet.
  * - Without `icon` the title sits left with a close button.
  * - `footer` is pinned to the bottom (put the one PillButton there).
+ * - A sheet with its own header in `children` (no `title`) passes `label`,
+ *   the name screen readers announce for it.
  */
 export function BottomSheet({
   open,
@@ -26,10 +28,13 @@ export function BottomSheet({
   children,
   className,
   bodyClassName,
+  label,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title?: ReactNode;
+  /** Accessible name when the sheet draws its own header (no `title`). */
+  label?: string;
   description?: ReactNode;
   icon?: LucideIcon;
   tone?: TileTone;
@@ -154,7 +159,7 @@ export function BottomSheet({
               </Dialog.Close>
             </div>
           ) : (
-            <Dialog.Title className="sr-only">{t("common.options")}</Dialog.Title>
+            <Dialog.Title className="sr-only">{label ?? t("common.options")}</Dialog.Title>
           )}
 
           <div

@@ -3,7 +3,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { CircleUserRound, Clock3, House, Inbox, Plus, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
-import { useInboxBadge } from "@/lib/app/badges";
+import { useAttendanceDot, useInboxBadge } from "@/lib/app/badges";
 import { AppLink } from "@/components/mobile/app-link";
 import { RequestSheet } from "@/components/mobile/request-sheet";
 import { haptic } from "@/components/mobile/haptics";
@@ -22,19 +22,26 @@ function Tab({
   label,
   active,
   badge,
+  dot,
+  dotLabel,
 }: {
   to: string;
   icon: LucideIcon;
   label: string;
   active: boolean;
   badge?: number;
+  /** A small attention dot (no count), e.g. a flagged clock-in. */
+  dot?: boolean;
+  /** Spoken with the label when the dot shows. */
+  dotLabel?: string;
 }) {
   return (
     <AppLink
       to={to}
       onClick={() => haptic()}
       aria-current={active ? "page" : undefined}
-      className="app-press relative flex flex-1 flex-col items-center gap-1 pt-2.5 outline-none"
+      aria-label={dot && dotLabel ? `${label}, ${dotLabel}` : undefined}
+      className="app-press relative flex min-w-0 flex-1 flex-col items-center gap-1 pt-2.5 outline-none"
     >
       <span className="relative">
         <Icon
@@ -50,10 +57,13 @@ function Tab({
             {badge > 99 ? "99+" : badge}
           </span>
         )}
+        {dot && !badge && (
+          <span className="absolute -top-0.5 -right-1 h-2.5 w-2.5 rounded-full bg-app-warning ring-2 ring-app-surface" />
+        )}
       </span>
       <span
         className={cn(
-          "text-[12px] leading-4 tracking-[-0.005em] transition-colors",
+          "max-w-full truncate px-0.5 text-[12px] leading-4 tracking-[-0.005em] whitespace-nowrap transition-colors",
           active ? "font-bold text-app-plum" : "font-semibold text-app-ink-3",
         )}
       >
@@ -68,10 +78,11 @@ export function TabBar({ employeeId }: { employeeId: string }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname }).replace(/\/+$/, "");
   const [open, setOpen] = useState(false);
   const badge = useInboxBadge(employeeId);
+  const flagged = useAttendanceDot(employeeId);
   return (
     <>
       <nav
-        aria-label="Navigasi utama"
+        aria-label={t("tab.nav")}
         className="absolute inset-x-0 bottom-0 z-40 animate-app-fade border-t border-app-line/70 bg-app-surface/88 pb-[calc(var(--app-sab)+2px)] backdrop-blur-xl backdrop-saturate-150"
       >
         <div className="flex h-[62px] items-start px-1.5">
@@ -81,8 +92,10 @@ export function TabBar({ employeeId }: { employeeId: string }) {
             icon={Clock3}
             label={t("tab.attendance")}
             active={pathname === "/app/kehadiran"}
+            dot={flagged}
+            dotLabel={t("tab.attendanceFlagged")}
           />
-          <div className="flex flex-1 flex-col items-center">
+          <div className="flex min-w-0 flex-1 flex-col items-center">
             <button
               type="button"
               aria-label={t("tab.request")}
@@ -102,7 +115,7 @@ export function TabBar({ employeeId }: { employeeId: string }) {
                 )}
               />
             </button>
-            <span className="mt-1 text-[12px] leading-4 font-semibold text-app-ink-3">
+            <span className="mt-1 max-w-full truncate px-0.5 text-[12px] leading-4 font-semibold whitespace-nowrap text-app-ink-3">
               {t("tab.request")}
             </span>
           </div>

@@ -62,7 +62,7 @@ export function ApprovalTimeline({ item, me }: { item: InboxItem; me: string }) 
                 : n.state === "waiting"
                   ? t("req.waiting")
                   : n.state === "cancelled"
-                    ? t("req.cancelled")
+                    ? t("inbox.step.cancelled")
                     : t("req.next");
         return (
           <li key={n.key} className="relative flex gap-3.5 pb-5 last:pb-0">

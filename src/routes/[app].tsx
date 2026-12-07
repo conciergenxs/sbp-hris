@@ -6,11 +6,13 @@ import { DeviceFrame } from "@/components/mobile/device";
 import { TabBarContext } from "@/components/mobile/screen";
 import { TabBar, isTabRoot } from "@/components/mobile/tab-bar";
 import { AppToaster } from "@/components/mobile/toast";
+import { DocViewerProvider } from "@/components/mobile/doc-viewer";
 
 /**
  * Layout for the employee app (/app/*): phone frame on desktop, full screen
- * on phones, session and PIN gate, tab bar on the four tab roots, and the
- * screen transition (push / pop slide for the stack, fade between tabs).
+ * on phones, session and PIN gate, tab bar on the four tab roots, the
+ * document viewer (`useDocViewer()`), and the screen transition (push / pop
+ * slide for the stack, fade between tabs).
  */
 export const Route = createFileRoute("/app")({
   head: () => ({
@@ -33,7 +35,9 @@ function AppLayout() {
     <I18nProvider>
       <AppSessionProvider>
         <DeviceFrame>
-          <Gate />
+          <DocViewerProvider>
+            <Gate />
+          </DocViewerProvider>
           <AppToaster />
         </DeviceFrame>
       </AppSessionProvider>

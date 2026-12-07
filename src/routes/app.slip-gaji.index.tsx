@@ -24,16 +24,13 @@ import {
   pillButtonClass,
 } from "@/components/mobile";
 import { PayslipGate } from "@/components/mobile/account/payslip-lock";
-import { DocViewerProvider } from "@/components/mobile/account/doc-viewer";
-import { useDocViewer } from "@/components/mobile/account/doc-context";
+import { useDocViewer } from "@/components/mobile/doc-context";
 import { LoadError } from "@/components/mobile/account/bits";
 
 export const Route = createFileRoute("/app/slip-gaji/")({
   component: () => (
     <PayslipGate backTo="/app">
-      <DocViewerProvider>
-        <PayslipList />
-      </DocViewerProvider>
+      <PayslipList />
     </PayslipGate>
   ),
 });

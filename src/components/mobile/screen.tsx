@@ -14,12 +14,13 @@ import {
   createContext,
   useCallback,
   useContext,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
   type UIEvent,
 } from "react";
-import { useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
+import { useCanGoBack, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { ChevronLeft, Loader2 } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
@@ -61,11 +62,17 @@ export function Screen({
   const [scroll, setScroll] = useState<ScrollState>({ scrolled: false, pastTitle: false });
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const onScroll = useCallback((e: UIEvent<HTMLDivElement>) => {
-    const y = e.currentTarget.scrollTop;
-    const next = { scrolled: y > 4, pastTitle: y > 46 };
-    setScroll((s) => (s.scrolled === next.scrolled && s.pastTitle === next.pastTitle ? s : next));
-  }, []);
+  const remember = useScrollMemory(scrollRef);
+
+  const onScroll = useCallback(
+    (e: UIEvent<HTMLDivElement>) => {
+      const y = e.currentTarget.scrollTop;
+      remember(y);
+      const next = { scrolled: y > 4, pastTitle: y > 46 };
+      setScroll((s) => (s.scrolled === next.scrolled && s.pastTitle === next.pastTitle ? s : next));
+    },
+    [remember],
+  );
 
   const pull = usePullToRefresh(scrollRef, onRefresh);
 
@@ -124,6 +131,86 @@ export function Screen({
   );
 }
 
+// ── Scroll memory ─────────────────────────────────────────────────────────
+
+/** Scroll position of each history entry (by its key), for the session. */
+const positions = new Map<string, number>();
+
+interface EntryState {
+  __TSR_key?: string;
+  key?: string;
+  __TSR_index?: number;
+}
+
+/**
+ * Each screen has its own scroller (remounted per route), so the router's
+ * scroll restoration alone can't tell one screen's scroller from the next. A pushed screen (a new history entry) starts at the top; a
+ * popped one (Back) returns to where the person left it, waiting for the
+ * content to load if the saved position is further down than it is tall
+ * yet. A `replace` (same index) keeps the current position.
+ */
+function useScrollMemory(ref: React.RefObject<HTMLDivElement | null>) {
+  const state = useRouterState({ select: (s) => s.location.state as EntryState | undefined });
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const key = state?.__TSR_key ?? state?.key ?? "";
+  const index = state?.__TSR_index ?? 0;
+  // The route this screen belongs to: while it is being replaced by another
+  // route it still renders once with the new location, which must not move it.
+  const own = useRef(path);
+  const current = useRef<{ key: string; index: number } | null>(null);
+
+  // Still following late content towards the saved offset.
+  const pending = useRef(false);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || path !== own.current) return;
+    // Tag the scroller with its history entry, so the router's own scroll
+    // restoration (which matches elements by selector) never carries one
+    // screen's offset over to the next.
+    el.setAttribute("data-scroll-restoration-id", `app-${key}`);
+    const before = current.current;
+    current.current = { key, index };
+    const same = before?.key === key;
+    // A `replace` (same index) keeps the position; so does a re-run for the
+    // same entry, unless a restore is still under way.
+    if (before && !same && before.index === index) return;
+    if (same && !pending.current) return;
+    const target = positions.get(key) ?? 0;
+    if (!same) el.scrollTop = target;
+    if (target <= 0 || Math.abs(el.scrollTop - target) < 2) {
+      pending.current = false;
+      return;
+    }
+    // Content often arrives a moment later: follow it until we get there.
+    pending.current = true;
+    const content = el.lastElementChild ?? el;
+    const ro = new ResizeObserver(() => {
+      el.scrollTop = target;
+      if (Math.abs(el.scrollTop - target) < 2) pending.current = false;
+      if (!pending.current) ro.disconnect();
+    });
+    const quit = () => {
+      pending.current = false;
+      ro.disconnect();
+    };
+    const timer = window.setTimeout(quit, 2500);
+    ro.observe(content);
+    el.addEventListener("touchstart", quit, { passive: true });
+    el.addEventListener("wheel", quit, { passive: true });
+    return () => {
+      ro.disconnect();
+      window.clearTimeout(timer);
+      el.removeEventListener("touchstart", quit);
+      el.removeEventListener("wheel", quit);
+    };
+  }, [key, index, path, ref]);
+
+  return useCallback((y: number) => {
+    if (current.current) positions.set(current.current.key, y);
+  }, []);
+}
+
 /** Standard content column: 20px gutters and 28px between sections. */
 export function ScreenBody({ className, children }: { className?: string; children: ReactNode }) {
   return <div className={cn("flex flex-col gap-7 px-5 pt-2", className)}>{children}</div>;
@@ -167,6 +254,7 @@ export function Header({
   action,
   large = false,
   tone = "default",
+  onBack,
 }: {
   title?: ReactNode;
   subtitle?: ReactNode;
@@ -174,6 +262,11 @@ export function Header({
   back?: boolean;
   /** Where back goes when there is no history (deep link). */
   backTo?: string;
+  /**
+   * Overrides the back button, e.g. a multi-step form going to its previous
+   * step instead of leaving the screen.
+   */
+  onBack?: () => void;
   action?: ReactNode;
   large?: boolean;
   /** "light" for headers over a dark (night/hero) background. */
@@ -199,7 +292,7 @@ export function Header({
               <IconButton
                 icon={ChevronLeft}
                 label={t("common.back")}
-                onClick={goBack}
+                onClick={onBack ?? goBack}
                 tone={tone === "light" ? "glass" : "surface"}
               />
             )}

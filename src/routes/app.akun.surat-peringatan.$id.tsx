@@ -22,17 +22,12 @@ import {
   SkeletonList,
   appToast,
 } from "@/components/mobile";
-import { DocViewerProvider } from "@/components/mobile/account/doc-viewer";
-import { useDocViewer } from "@/components/mobile/account/doc-context";
+import { useDocViewer } from "@/components/mobile/doc-context";
 import { LoadError, Note, SpStatus } from "@/components/mobile/account/bits";
 import { tOr } from "@/components/mobile/account/text";
 
 export const Route = createFileRoute("/app/akun/surat-peringatan/$id")({
-  component: () => (
-    <DocViewerProvider>
-      <ReprimandDetail />
-    </DocViewerProvider>
-  ),
+  component: () => <ReprimandDetail />,
 });
 
 function ReprimandDetail() {

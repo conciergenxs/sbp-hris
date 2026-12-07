@@ -138,8 +138,8 @@ function PinLock({ backTo, onUnlock }: { backTo: string; onUnlock: () => void })
       header={<Header tone="light" backTo={backTo} />}
       className="flex min-h-full flex-col"
     >
-      <div className="flex min-h-[calc(100dvh-var(--app-sat)-var(--app-sab)-120px)] flex-col items-center px-8 pb-2 [@media(min-width:501px)]:min-h-[640px]">
-        <div className="relative mt-2 flex h-[76px] w-[76px] shrink-0 items-center [@media(max-height:720px)]:h-16 [@media(max-height:720px)]:w-16 justify-center rounded-[26px] bg-white/10 ring-1 ring-white/15 backdrop-blur">
+      <div className="flex min-h-[calc(100cqh-var(--app-sat)-var(--app-sab)-120px)] flex-col items-center px-8 pb-2">
+        <div className="relative mt-2 flex size-[min(76px,10cqh)] shrink-0 items-center justify-center rounded-[26px] bg-white/10 ring-1 ring-white/15 backdrop-blur">
           <LockKeyhole size={34} strokeWidth={1.8} className="text-white" />
           <span className="absolute -right-1 -bottom-1 h-4 w-4 rounded-full bg-app-amber ring-4 ring-[#2a0d27]" />
         </div>
@@ -159,7 +159,7 @@ function PinLock({ backTo, onUnlock }: { backTo: string; onUnlock: () => void })
         >
           {error}
         </p>
-        <div className="mt-auto origin-bottom pt-4 [@media(max-height:720px)]:-mt-10 [@media(max-height:720px)]:scale-[0.82]">
+        <div className="mt-auto pt-4">
           <PinPad
             onDigit={onDigit}
             onDelete={() => setValue((v) => v.slice(0, -1))}

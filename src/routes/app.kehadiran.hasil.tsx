@@ -49,7 +49,7 @@ function Result() {
     ? null
     : isIn
       ? result.lateMinutes > 0
-        ? { tone: "warn", text: t("result.late", { dur: f.duration(result.lateMinutes) }) }
+        ? { tone: "warn", text: t("result.late", { dur: f.durationLong(result.lateMinutes) }) }
         : { tone: "ok", text: t("result.onTime") }
       : result.earlyMinutes > 0
         ? { tone: "warn", text: t("result.early", { dur: f.duration(result.earlyMinutes) }) }

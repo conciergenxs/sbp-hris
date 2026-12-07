@@ -1,6 +1,6 @@
 /** Non-component helpers for the Ajukan screens. */
 import { useEffect, useRef, useState } from "react";
-import { resolveMockFileUrl } from "@/mocks/files";
+import { useCanGoBack } from "@tanstack/react-router";
 import type { InboxStatus } from "@/mocks/inbox";
 
 /** Tracks the step direction for StepPane. */
@@ -14,19 +14,26 @@ export function useStepDirection(step: number): 1 | -1 {
   return dir;
 }
 
-/** Opens a generated document (receipt, agreement, letter) in a new tab. */
-export function openDoc(path: string) {
-  const tab = window.open("about:blank", "_blank");
-  void resolveMockFileUrl(path).then((url) => {
-    if (tab) tab.location.href = url;
-    else window.location.href = url;
-  });
-}
-
 /** Maps a finance status to the Inbox status (for timelines). */
 export function inboxStatusOf(s: string): InboxStatus {
   if (s === "Pending") return "pending";
   if (s === "Rejected") return "rejected";
   if (s === "Cancelled" || s === "Terminated") return "cancelled";
   return "approved";
+}
+
+/**
+ * Back for a guided form (`?step=`). With history, Back pops to the previous
+ * step (each step is a history entry), so the Header's own back is right.
+ * Opened from a deep link part-way through, it goes to the previous step
+ * instead of leaving the form.
+ */
+export function useStepBack(
+  step: number,
+  first: number,
+  go: (step: number, replace?: boolean) => void,
+): (() => void) | undefined {
+  const canGoBack = useCanGoBack();
+  if (canGoBack || step <= first) return undefined;
+  return () => go(step - 1, true);
 }

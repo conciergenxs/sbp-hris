@@ -56,10 +56,11 @@ This file is the hand-off point for a new session. Read it first, then read `CON
 ## Employee app (/app)
 
 - [x] Foundation, committed 09fcfb4. The design language and route map are in `APP-GUIDELINES.md`. Route files are `src/routes/[app].*.tsx`; never create `app.tsx`.
-- [ ] Attendance: QR then selfie clock-in, history, corrections, schedule, change shift.
-- [ ] Requests: time off, overtime, reimbursement, cash advance with settlement, loan view, resignation.
-- [ ] Money and profile: payslip with PIN, 1721-A1, account, data change, documents, calendar, announcements, org chart, onboarding.
-- [ ] Inbox and manager: notifications, my requests, approvals, team.
+- [x] Attendance: QR then selfie clock-in, history, corrections, schedule, change shift.
+- [x] Requests: time off, overtime, reimbursement, cash advance with settlement, loan view, resignation.
+- [x] Money and profile: payslip with PIN, 1721-A1, account, data change, documents, calendar, announcements, org chart, onboarding.
+- [x] Inbox and manager: notifications, my requests, approvals, team. Sections committed 54b4c42.
+- [x] Integration and QA: shared seeds, localised request titles, scroll restore, 360px fixes, 29 more faces (unique within teams and for the personas), approved profile photos, one document viewer. Crawled every route as each persona at 390, 360 and in the desktop frame, in both languages.
 
 ## Reminders for the user
 
@@ -67,13 +68,12 @@ This file is the hand-off point for a new session. Read it first, then read `CON
 
 ## Open decisions
 
-- #5 HR reports: one central Reports menu, reports kept per module, or none.
-- The Inbox badge shows 99+ (46 pending overtime items after the Time–Payroll sync). Consider trimming it to 20–30.
+- None right now. (Reports went central; the opening inbox queue is trimmed to about 30.)
 
 ## Next ideas
 
-- Employee mobile app (the second platform).
-- LMS (phase 4), once scope is agreed.
+- Demo script covering the dashboard and the app.
+- 360 KPI (phase 3) and LMS (phase 4) are offer-only; build them only if SBP asks.
 - Final copy and data review with real SBP names.
 
 ## Open questions for SBP

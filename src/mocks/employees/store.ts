@@ -8,6 +8,7 @@
  * for the session.
  */
 import { createRng, type Rng } from "@/mocks/rng";
+import { applyProfilePhoto } from "@/mocks/time/photos";
 import { addDays, at, day, dayOfMonth, monthKey, parseYmd, today, ymd } from "@/mocks/dates";
 import {
   branchById,
@@ -431,7 +432,12 @@ export const mppRequests: MppRequest[] = [];
 // ── Employee data change requests (ESS) ───────────────────────────────────
 
 export type DataChangeKind =
-  "Bank account" | "Address" | "Marital status" | "Phone number" | "Emergency contact";
+  | "Bank account"
+  | "Address"
+  | "Marital status"
+  | "Phone number"
+  | "Emergency contact"
+  | "Profile photo";
 
 export interface DataChange {
   field: string;
@@ -495,6 +501,9 @@ export function applyDataChange(r: DataChangeRequest) {
         break;
       case "emergencyContact.phone":
         e.emergencyContact.phone = c.to;
+        break;
+      case "photo":
+        applyProfilePhoto(e.id, r.id);
         break;
     }
   }

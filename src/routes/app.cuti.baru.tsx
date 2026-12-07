@@ -53,6 +53,7 @@ import {
   StepPane,
   StepProgress,
   useStepDirection,
+  useStepBack,
 } from "@/components/mobile/requests";
 
 type Step = 1 | 2 | 3 | 4;
@@ -97,6 +98,7 @@ function LeaveForm() {
 
   const go = (s: Step, replace = false) =>
     navigate({ to: "/app/cuti/baru", search: { policy: policyId ?? undefined, step: s }, replace });
+  const stepBack = useStepBack(step, 1, (s, replace) => go(s as Step, replace));
 
   const marks = useMemo(
     () => leaveCalendarSync(me.id, addDaysYmd(today, -45), addDaysYmd(today, 400)),
@@ -211,7 +213,7 @@ function LeaveForm() {
 
   return (
     <Screen
-      header={<Header title={t("screen.cuti.baru")} backTo="/app/cuti" />}
+      header={<Header title={t("screen.cuti.baru")} backTo="/app/cuti" onBack={stepBack} />}
       footer={
         step > 1 || policy ? (
           <PillButton

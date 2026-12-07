@@ -37,8 +37,7 @@ import {
   haptic,
   type Attachment,
 } from "@/components/mobile";
-import { DocViewerProvider } from "@/components/mobile/account/doc-viewer";
-import { useDocViewer } from "@/components/mobile/account/doc-context";
+import { useDocViewer } from "@/components/mobile/doc-context";
 import { LoadError, Note } from "@/components/mobile/account/bits";
 import {
   CONTRACT_ICON,
@@ -48,11 +47,7 @@ import {
 } from "@/components/mobile/account/onboarding";
 
 export const Route = createFileRoute("/app/onboarding/$taskId")({
-  component: () => (
-    <DocViewerProvider>
-      <TaskScreen />
-    </DocViewerProvider>
-  ),
+  component: () => <TaskScreen />,
 });
 
 function TaskScreen() {

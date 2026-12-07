@@ -1,89 +1,30 @@
 /**
  * Localised wording for Inbox items in Kotak masuk, Persetujuan and the
- * request detail. Builds on `describeRequest` (shared) and covers the types
- * it leaves to the English dashboard summary.
+ * request detail. Row titles come from the shared `describeRequest`.
  */
 import type { InboxItem } from "@/mocks/inbox";
-import { describeRequest, type RequestLine } from "@/lib/app/describe";
+import { describeRequest, tr, type RequestLine } from "@/lib/app/describe";
 import type { TFn } from "@/lib/app/i18n";
 import type { Fmt } from "@/lib/app/format";
 import { appNow } from "@/lib/app/clock";
-import { CATEGORY_META } from "@/lib/app/requests";
 import { shiftChangeRequests } from "@/mocks/time/requests";
-import { shiftByCode } from "@/mocks/time/shifts";
-import { dataChanges, mppRequests, resignations } from "@/mocks/employees/store";
-import { loans, reimbursements } from "@/mocks/finance/store";
-import { overtimePlans } from "@/mocks/time/overtime";
+import { reimbursements } from "@/mocks/finance/store";
 import { leaveRequests } from "@/mocks/time/leave";
 import { overtimeRequests } from "@/mocks/time/overtime";
 import { correctionRequests } from "@/mocks/time/requests";
 import { cashAdvances } from "@/mocks/finance/store";
 
-const times = (code: string) => {
-  const s = shiftByCode(code);
-  return s && s.kind === "work" ? `${s.start}–${s.end}` : code;
-};
-
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
-/** Translated value, or the raw value when the dictionary has no entry. */
-export function tr(t: TFn, key: string, fallback: string): string {
-  const v = t(key);
-  return v === key ? fallback : v;
-}
+export { tr };
 
 export function shiftName(t: TFn, code: string): string {
   return tr(t, `shift.${code}`, code);
 }
 
-/** Title and subtitle for list rows, in the app's language. */
+/** Title and subtitle for list rows, in the app's language (see `describeRequest`). */
 export function describeItem(item: InboxItem, t: TFn, f: Fmt): RequestLine {
-  switch (item.sourceKey) {
-    case "change-shift": {
-      const r = shiftChangeRequests.find((x) => x.id === item.recordId);
-      if (!r) break;
-      return {
-        title: t("request.shift"),
-        subtitle: `${f.weekdayShort(r.date)} ${f.dayMonth(r.date)}, ${times(r.fromShift)} → ${times(r.toShift)}`,
-      };
-    }
-    case "emp-data": {
-      const d = dataChanges.find((x) => x.id === item.recordId);
-      if (!d) break;
-      return {
-        title: t("request.dataChange"),
-        subtitle: tr(t, `data.${d.kind}`, d.kind),
-      };
-    }
-    case "emp-mpp": {
-      const r = mppRequests.find((x) => x.id === item.recordId);
-      if (!r) break;
-      return { title: t("request.mpp"), subtitle: `${r.headcount} × ${f.month(r.startMonth)}` };
-    }
-    case "loan": {
-      const l = loans.find((x) => x.id === item.recordId);
-      if (!l) break;
-      return { title: t(`policy.${l.policyId}`), subtitle: `${f.money(l.principal)}, ${l.tenor}×` };
-    }
-    case "emp-resign": {
-      const r = resignations.find((x) => x.id === item.recordId);
-      if (!r) break;
-      return { title: t("request.resign"), subtitle: f.date(r.lastDay) };
-    }
-    case "overtime-plan": {
-      const p = overtimePlans.find((x) => x.id === item.recordId);
-      if (!p) break;
-      return {
-        title: t("request.overtime"),
-        subtitle: `${f.dayMonth(p.date)}, ${p.employeeIds.length} × ${f.duration(p.minutes)}`,
-      };
-    }
-  }
-  const line = describeRequest(item, t, f);
-  // describeRequest falls back to the English dashboard summary.
-  if (line.subtitle === item.summary && item.sourceKey !== "cash-advance")
-    return { title: line.title, subtitle: f.date(item.submittedAt) };
-  return line;
+  return describeRequest(item, t, f);
 }
 
 /** Short noun phrase for sentences: "Cuti tahunan 17–18 Des", "Lembur 4 Des". */
@@ -119,13 +60,8 @@ export function shortWhat(item: InboxItem, t: TFn, f: Fmt): string {
       if (c) return `${t("request.cashAdvance")} ${f.moneyShort(c.amount)}`;
       break;
     }
-    case "emp-data": {
-      const d = dataChanges.find((x) => x.id === item.recordId);
-      if (d) return `${t("request.dataChange")} ${lowerFirst(tr(t, `data.${d.kind}`, d.kind))}`;
-      break;
-    }
   }
-  return t(CATEGORY_META[item.category].labelKey);
+  return describeRequest(item, t, f).title;
 }
 
 /** Same phrase, lower-cased for the middle of a sentence ("… mengajukan cuti tahunan"). */

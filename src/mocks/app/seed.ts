@@ -5,8 +5,13 @@
  * modules' stores (time off, overtime, reimbursement) exactly as their
  * create functions would write them, so the dashboard Inbox shows them too.
  *
- * Runs once, after the Inbox has trimmed its opening queue (see
- * `src/mocks/inbox-sources.ts`), so these stay pending.
+ * `seedAppState()` is the one entry point for every app seed: this file's
+ * pending requests, then the Ajukan screens' records (`seedRequestsState`)
+ * and the Kotak masuk queue (`seedInboxState`). It runs once per page load,
+ * after the Inbox has trimmed its opening queue (see
+ * `src/mocks/inbox-sources.ts`), so these stay pending. The root route calls
+ * it, so the dashboard has the same records from its first screen; the app's
+ * API modules call it too, and every call after the first is a no-op.
  */
 import "@/mocks/inbox-sources";
 import { addDays, day, parseYmd, today, ymd } from "@/mocks/dates";
@@ -16,6 +21,8 @@ import { overtimeRequests, type OvertimeRequest } from "@/mocks/time/overtime";
 import { approvalLine, bumpVersion } from "@/mocks/time/util";
 import { createReimbursement } from "@/mocks/finance/store";
 import { previewOvertime } from "@/lib/api/time";
+import { seedRequestsState } from "@/mocks/app/requests";
+import { seedInboxState } from "@/mocks/app/seed-inbox";
 
 let done = false;
 
@@ -200,4 +207,7 @@ export function seedAppState() {
   if (sri) reimburse(sri, "rp-optical", 5, 650_000, "Optik Melawai", "Kacamata baru", 30);
 
   bumpVersion();
+
+  seedRequestsState();
+  seedInboxState();
 }

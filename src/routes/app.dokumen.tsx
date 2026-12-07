@@ -45,8 +45,7 @@ import {
   type Attachment,
   type TileTone,
 } from "@/components/mobile";
-import { DocViewerProvider } from "@/components/mobile/account/doc-viewer";
-import { useDocViewer } from "@/components/mobile/account/doc-context";
+import { useDocViewer } from "@/components/mobile/doc-context";
 import { LoadError } from "@/components/mobile/account/bits";
 import { tOr } from "@/components/mobile/account/text";
 
@@ -54,11 +53,7 @@ export const Route = createFileRoute("/app/dokumen")({
   validateSearch: (s: Record<string, unknown>): { tab?: "saya" | "perusahaan" } => ({
     tab: s.tab === "perusahaan" ? "perusahaan" : undefined,
   }),
-  component: () => (
-    <DocViewerProvider>
-      <Documents />
-    </DocViewerProvider>
-  ),
+  component: () => <Documents />,
 });
 
 type Cat = EmployeeDocument["category"];

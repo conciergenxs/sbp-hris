@@ -86,9 +86,9 @@ import {
   type Resignation,
 } from "@/mocks/employees/store";
 import { cancelResignation } from "@/lib/api/employees";
-import { seedRequestsState } from "@/mocks/app/requests";
+import { seedAppState } from "@/mocks/app/seed";
 
-seedRequestsState();
+seedAppState();
 
 export type {
   LeavePolicy,

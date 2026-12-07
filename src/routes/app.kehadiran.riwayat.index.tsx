@@ -314,7 +314,7 @@ function DayRow({ r }: { r: AttendanceRecord }) {
         problem ? (
           <StatusPill tone={tone === "bad" ? "danger" : "pending"} className="h-6 px-2">
             {r.status === "Late"
-              ? t("att.lateBy", { dur: f.duration(r.lateMinutes) })
+              ? t("att.lateBy", { dur: f.durationLong(r.lateMinutes) })
               : r.status === "Early out"
                 ? t("att.earlyBy", { dur: f.duration(r.earlyMinutes) })
                 : statusLabel(t, r.status)}

@@ -16,12 +16,11 @@ import {
 import { cn } from "@/lib/app/cn";
 import { useT, type TFn } from "@/lib/app/i18n";
 import { useFmt, type Fmt } from "@/lib/app/format";
-import { holidayName } from "@/lib/app/describe";
+import { describeRequest, holidayName } from "@/lib/app/describe";
 import { CATEGORY_META } from "@/lib/app/requests";
 import type { RequestContext } from "@/lib/api/app-inbox";
 import type { InboxItem } from "@/mocks/inbox";
 import { employeeById } from "@/mocks/data/employees";
-import { resolveMockFileUrl } from "@/mocks/files";
 import {
   Avatar,
   Card,
@@ -29,7 +28,7 @@ import {
   IconTile,
   ListGroup,
   StatusPill,
-  appToast,
+  useDocViewer,
 } from "@/components/mobile";
 import { shiftName, tr } from "@/components/mobile/inbox/describe";
 
@@ -93,6 +92,12 @@ export function headlineOf(
       return {
         value: tr(t, `data.${c.dataKind}`, c.dataKind),
         line: c.changes.map((x) => tr(t, `data.field.${x.field}`, x.label)).join(", "),
+        long: true,
+      };
+    case "facts":
+      return {
+        value: item.amount ? f.money(item.amount) : describeRequest(item, t, f).title,
+        line: describeRequest(item, t, f).subtitle,
         long: true,
       };
     default:
@@ -447,17 +452,9 @@ function ShiftContext({ c }: { c: Extract<RequestContext, { kind: "shift" }> }) 
   }
 }
 
-async function openFile(path: string, t: TFn) {
-  try {
-    const url = await resolveMockFileUrl(path);
-    window.open(url, "_blank", "noopener");
-  } catch {
-    appToast.error(t("common.loadFailed"));
-  }
-}
-
 function ReimburseContext({ c }: { c: Extract<RequestContext, { kind: "reimburse" }> }) {
   const { t } = useT();
+  const openDoc = useDocViewer();
   const f = useFmt();
   const over = c.after !== null && c.after < 0;
   const used = c.limit ? Math.min(100, (c.used / c.limit) * 100) : 0;
@@ -512,7 +509,7 @@ function ReimburseContext({ c }: { c: Extract<RequestContext, { kind: "reimburse
             <button
               key={r.path}
               type="button"
-              onClick={() => openFile(r.path, t)}
+              onClick={() => openDoc({ path: r.path, title: r.name })}
               className="app-press-row relative flex min-h-[64px] w-full items-center gap-3.5 px-4 py-2.5 text-left"
             >
               <IconTile icon={FileText} tone="green" />
@@ -566,27 +563,44 @@ function CashContext({ c }: { c: Extract<RequestContext, { kind: "cash" }> }) {
 
 function DataContext({ c }: { c: Extract<RequestContext, { kind: "data" }> }) {
   const { t } = useT();
+  const openDoc = useDocViewer();
   return (
     <section>
       <BlockTitle>{t("ctx.dataChange")}</BlockTitle>
       <ListGroup>
-        {c.changes.map((x) => (
-          <div key={x.field} className="relative px-4 py-3.5">
-            <p className="text-app-footnote font-semibold text-app-ink-2">
-              {tr(t, `data.field.${x.field}`, x.label)}
-            </p>
-            <p className="mt-1 text-app-callout text-app-ink-3 line-through decoration-app-ink-3/60">
-              {x.from || t("ctx.dataEmpty")}
-            </p>
-            <p className="mt-0.5 text-[17px] leading-6 font-bold text-app-plum">{x.to}</p>
-          </div>
-        ))}
+        {c.changes.map((x) =>
+          x.field === "photo" ? (
+            <div key={x.field} className="relative flex items-center gap-4 px-4 py-3.5">
+              {c.photo ? (
+                <img src={c.photo} alt="" className="h-16 w-16 rounded-[18px] object-cover" />
+              ) : null}
+              <div className="min-w-0">
+                <p className="text-app-footnote font-semibold text-app-ink-2">
+                  {t("request.dataChange.photo")}
+                </p>
+                <p className="mt-0.5 truncate text-[17px] leading-6 font-bold text-app-plum">
+                  {x.to}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div key={x.field} className="relative px-4 py-3.5">
+              <p className="text-app-footnote font-semibold text-app-ink-2">
+                {tr(t, `data.field.${x.field}`, x.label)}
+              </p>
+              <p className="mt-1 text-app-callout text-app-ink-3 line-through decoration-app-ink-3/60">
+                {x.from || t("ctx.dataEmpty")}
+              </p>
+              <p className="mt-0.5 text-[17px] leading-6 font-bold text-app-plum">{x.to}</p>
+            </div>
+          ),
+        )}
       </ListGroup>
       {c.attachment && (
         <ListGroup className="mt-3">
           <button
             type="button"
-            onClick={() => openFile(c.attachment!, t)}
+            onClick={() => openDoc({ path: c.attachment!, title: t("lbl.attachment") })}
             className="app-press-row relative flex min-h-[60px] w-full items-center gap-3.5 px-4 py-2.5 text-left"
           >
             <IconTile icon={Paperclip} tone="slate" />
@@ -652,6 +666,24 @@ export function RequestDetailRows({ item, c }: { item: InboxItem; c: RequestCont
       rows.push([t("lbl.category"), tr(t, `ca.${c.category}`, c.category)]);
       rows.push([t("lbl.destination"), c.destination]);
       rows.push([t("lbl.useDate"), f.weekdayDate(c.useDate)]);
+      break;
+    case "facts":
+      for (const r of c.rows) {
+        const v = r.value;
+        const value =
+          "text" in v
+            ? v.text
+            : "money" in v
+              ? f.money(v.money)
+              : "month" in v
+                ? f.month(v.month)
+                : "date" in v
+                  ? f.date(v.date)
+                  : "count" in v
+                    ? t(`gen.unit.${v.unit}`, { n: v.count })
+                    : tr(t, v.key, v.fallback);
+        if (value) rows.push([t(`gen.f.${r.label}`), value]);
+      }
       break;
     case "generic":
       for (const d of c.details) {

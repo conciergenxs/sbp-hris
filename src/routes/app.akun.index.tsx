@@ -276,7 +276,7 @@ function IdCard({ onQr }: { onQr: () => void }) {
           <p className="truncate text-[14px] text-white/55">{siteOf(me)}</p>
         </div>
       </div>
-      <div className="mt-5 grid grid-cols-[1.3fr_1fr_1fr] rounded-[20px] bg-white/[0.08] py-3 backdrop-blur-sm">
+      <div className="mt-5 grid grid-cols-[1.15fr_1fr_1.2fr] rounded-[20px] bg-white/[0.08] py-3 backdrop-blur-sm">
         <Cell label={t("account.id")} value={me.employeeId} />
         <Cell
           label={t("account.joined")}
@@ -302,8 +302,8 @@ function Cell({ label, value, divider }: { label: string; value: string; divider
     <div
       className={
         divider
-          ? "relative min-w-0 px-2 text-center before:absolute before:top-1 before:bottom-1 before:left-0 before:w-px before:bg-white/15"
-          : "min-w-0 px-2 text-center"
+          ? "relative min-w-0 px-1.5 text-center before:absolute before:top-1 before:bottom-1 before:left-0 before:w-px before:bg-white/15"
+          : "min-w-0 px-1.5 text-center"
       }
     >
       <p className="truncate text-[12px] leading-4 font-semibold text-white/55">{label}</p>

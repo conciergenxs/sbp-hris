@@ -16,6 +16,7 @@ import {
   SectionTitle,
   Skeleton,
   SkeletonCard,
+  useDocViewer,
 } from "@/components/mobile";
 import {
   FinanceStatusPill,
@@ -23,12 +24,12 @@ import {
   LoadError,
   Meter,
   SummaryCard,
-  openDoc,
 } from "@/components/mobile/requests";
 
 export const Route = createFileRoute("/app/pinjaman/$id")({ component: LoanDetail });
 
 function LoanDetail() {
+  const openDoc = useDocViewer();
   const { id } = Route.useParams();
   const { t } = useT();
   const f = useFmt();
@@ -187,7 +188,7 @@ function LoanDetail() {
               tone="slate"
               title={t("ln.agreement")}
               subtitle={t("ln.agreementSub")}
-              onClick={() => openDoc(l.agreementPath)}
+              onClick={() => openDoc({ path: l.agreementPath, title: t("ln.agreement") })}
             />
           </ListGroup>
         )}

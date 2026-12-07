@@ -9,6 +9,7 @@ import {
   MapPin,
   PartyPopper,
   QrCode,
+  Rocket,
   ScrollText,
   ShieldCheck,
 } from "lucide-react";
@@ -17,7 +18,7 @@ import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
 import { useApi } from "@/lib/use-api";
-import { myDocuments, myOnboarding, type MyOnboarding } from "@/lib/api/app-account";
+import { isNewJoiner, myDocuments, myOnboarding, type MyOnboarding } from "@/lib/api/app-account";
 import { employeeById } from "@/mocks/data/employees";
 import { day, parseYmd, today } from "@/mocks/dates";
 import {
@@ -35,31 +36,41 @@ import {
   Skeleton,
   SkeletonList,
   LiveStatus,
+  EmptyState,
+  pillButtonClass,
 } from "@/components/mobile";
-import { DocViewerProvider } from "@/components/mobile/account/doc-viewer";
-import { useDocViewer } from "@/components/mobile/account/doc-context";
+import { useDocViewer } from "@/components/mobile/doc-context";
 import { LoadError } from "@/components/mobile/account/bits";
 import { JOINER_TASK, taskTitle } from "@/components/mobile/account/onboarding";
 
 export const Route = createFileRoute("/app/onboarding/")({
-  component: () => (
-    <DocViewerProvider>
-      <Onboarding />
-    </DocViewerProvider>
-  ),
+  component: () => <Onboarding />,
 });
 
 function Onboarding() {
   const me = useMe();
   const { t } = useT();
+  const f = useFmt();
   const q = useApi(() => myOnboarding(me.id), [me.id]);
+  const joiner = useMemo(() => isNewJoiner(me), [me]);
   return (
     <Screen
       onRefresh={q.reload}
       header={<Header title={t("screen.onboarding")} backTo="/app/akun" />}
     >
       <ScreenBody className="pt-2">
-        {q.error ? (
+        {!joiner ? (
+          <EmptyState
+            icon={Rocket}
+            title={t("onb.pastTitle")}
+            body={t("onb.pastBody", { date: f.dateLong(me.joinDate) })}
+            action={
+              <AppLink to="/app/akun" className={pillButtonClass({ variant: "secondary" })}>
+                {t("onb.pastAction")}
+              </AppLink>
+            }
+          />
+        ) : q.error ? (
           <LoadError onRetry={q.reload} />
         ) : !q.data ? (
           <>

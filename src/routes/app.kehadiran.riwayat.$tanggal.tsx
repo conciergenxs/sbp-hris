@@ -165,7 +165,7 @@ function Summary({ r }: { r: AttendanceRecord }) {
   const s = shiftByCode(r.shiftCode);
   const label =
     r.status === "Late"
-      ? t("att.lateBy", { dur: f.duration(r.lateMinutes) })
+      ? t("att.lateBy", { dur: f.durationLong(r.lateMinutes) })
       : r.status === "Early out"
         ? t("att.earlyBy", { dur: f.duration(r.earlyMinutes) })
         : statusLabel(t, r.status);
@@ -295,7 +295,7 @@ function PunchCard({
           )}
         >
           {late
-            ? t(kind === "in" ? "att.lateBy" : "att.earlyBy", { dur: f.duration(late) })
+            ? t(kind === "in" ? "att.lateBy" : "att.earlyBy", { dur: f.durationLong(late) })
             : t("att.status.On time")}
         </p>
         <p className="mt-2 flex items-start gap-1.5 text-app-footnote text-app-ink-2">

@@ -9,7 +9,7 @@ import {
   downloadDoc,
   useLightStatusBar,
   type DocToOpen,
-} from "@/components/mobile/account/doc-context";
+} from "@/components/mobile/doc-context";
 import { createPortal } from "react-dom";
 import { Download, FileText, X } from "lucide-react";
 import { cn } from "@/lib/app/cn";

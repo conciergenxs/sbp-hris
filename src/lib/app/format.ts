@@ -145,6 +145,15 @@ export function makeFmt(lang: Lang) {
       if (!h) return `${m}${Mi}`;
       return m ? `${h}${H} ${m}${Mi}` : `${h}${H}`;
     },
+    /** "3 jam", "1 jam 20 menit", "45 menit" (for sentences, e.g. lateness). */
+    durationLong(minutes: number) {
+      const h = Math.floor(Math.abs(minutes) / 60);
+      const m = Math.abs(minutes) % 60;
+      const hours = lang === "id" ? `${h} jam` : `${h} hr`;
+      const mins = lang === "id" ? `${m} menit` : `${m} min`;
+      if (!h) return mins;
+      return m ? `${hours} ${mins}` : hours;
+    },
     /** "baru saja", "5 menit lalu", "2 jam lalu", "kemarin", else the date. */
     relative(v: DateInput) {
       const d = toDate(v);

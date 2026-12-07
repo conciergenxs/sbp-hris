@@ -46,7 +46,8 @@ export function PinDots({
 }
 
 /**
- * Custom numeric keypad (no system keyboard). Also listens to the physical
+ * Custom numeric keypad (no system keyboard). Keys are 76px on a normal
+ * phone and shrink with the screen height (cqh) on short ones (360×640). Also listens to the physical
  * keyboard so the presenter can type on a laptop.
  */
 export function PinPad({
@@ -76,13 +77,13 @@ export function PinPad({
   }, [onDigit, onDelete, disabled]);
 
   const key = cn(
-    "app-press flex h-[76px] w-[76px] items-center justify-center justify-self-center rounded-full text-[30px] font-semibold tabular-nums outline-none",
+    "app-press flex size-[min(76px,10.4cqh)] items-center justify-center justify-self-center rounded-full text-[min(30px,4.1cqh)] font-semibold tabular-nums outline-none",
     tone === "light"
       ? "bg-white/10 text-white active:bg-white/25 focus-visible:ring-2 focus-visible:ring-white/50"
       : "bg-app-surface text-app-ink shadow-app-card active:bg-app-sunken",
   );
   const plain = cn(
-    "app-press flex h-[76px] w-[76px] items-center justify-center justify-self-center rounded-full outline-none",
+    "app-press flex size-[min(76px,10.4cqh)] items-center justify-center justify-self-center rounded-full outline-none",
     tone === "light" ? "text-white active:bg-white/10" : "text-app-ink active:bg-app-sunken",
   );
   const press = (d: string) => {
@@ -90,7 +91,10 @@ export function PinPad({
     onDigit(d);
   };
   return (
-    <div className="grid grid-cols-3 gap-x-6 gap-y-4" aria-disabled={disabled}>
+    <div
+      className="grid grid-cols-3 gap-x-[min(24px,6cqw)] gap-y-[min(16px,1.6cqh)]"
+      aria-disabled={disabled}
+    >
       {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
         <button key={d} type="button" className={key} disabled={disabled} onClick={() => press(d)}>
           {d}

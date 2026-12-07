@@ -104,7 +104,9 @@ export function DeviceFrame({ children }: { children: ReactNode }) {
   const screen = (
     <div
       ref={setContainer}
-      style={screenVars}
+      // A size container: kit parts that must fit short phones (the PIN pad)
+      // scale with cqh, the screen's own height, full screen or in the frame.
+      style={{ ...screenVars, containerType: "size" }}
       className={cn(
         "sbp-app relative isolate overflow-hidden bg-app-canvas",
         // A transform makes this the containing block for fixed children.

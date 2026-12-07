@@ -15,16 +15,13 @@ import {
   SkeletonCard,
 } from "@/components/mobile";
 import { PayslipGate } from "@/components/mobile/account/payslip-lock";
-import { DocViewerProvider } from "@/components/mobile/account/doc-viewer";
-import { useDocViewer } from "@/components/mobile/account/doc-context";
+import { useDocViewer } from "@/components/mobile/doc-context";
 import { LoadError, Note } from "@/components/mobile/account/bits";
 
 export const Route = createFileRoute("/app/slip-gaji/pajak")({
   component: () => (
     <PayslipGate backTo="/app/slip-gaji">
-      <DocViewerProvider>
-        <TaxSlips />
-      </DocViewerProvider>
+      <TaxSlips />
     </PayslipGate>
   ),
 });

@@ -60,7 +60,7 @@ export function TodayCard({ card, className }: { card: TodayCardData; className?
           text: t("today.state.in", { time: f.time(card.clockIn!.at) }),
           sub:
             card.lateMinutes > 0
-              ? t("today.late", { min: card.lateMinutes })
+              ? t("today.late", { time: f.durationLong(card.lateMinutes) })
               : card.clockIn!.station
                 ? t("today.at", { station: card.clockIn!.station })
                 : undefined,
@@ -113,10 +113,16 @@ export function TodayCard({ card, className }: { card: TodayCardData; className?
 
   return (
     <HeroCard className={cn("pt-5 pb-5", className)}>
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-[15px] font-semibold text-white/72">{f.weekdayDate(card.date)}</p>
+      <div className="@container flex items-center justify-between gap-3">
+        <p className="min-w-0 truncate text-[15px] font-semibold text-white/72">
+          {/* Narrow phones get "Sel, 8 Des" so the shift chip keeps its line. */}
+          <span className="hidden @[18.5rem]:inline">{f.weekdayDate(card.date)}</span>
+          <span className="@[18.5rem]:hidden">
+            {f.weekdayShort(card.date)}, {f.dayMonth(card.date)}
+          </span>
+        </p>
         {isWork && (
-          <span className="flex h-7 items-center gap-1.5 rounded-full bg-white/10 pr-2.5 pl-1 text-[13px] font-semibold text-white/85">
+          <span className="flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-white/10 pr-2.5 pl-1 text-[13px] font-semibold whitespace-nowrap text-white/85 tabular-nums">
             <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-white">
               {card.shift.code}
             </span>

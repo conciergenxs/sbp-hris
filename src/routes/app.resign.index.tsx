@@ -51,6 +51,7 @@ import {
   StepPane,
   StepProgress,
   useStepDirection,
+  useStepBack,
 } from "@/components/mobile/requests";
 
 type Step = 0 | 1 | 2 | 3;
@@ -84,7 +85,9 @@ function ResignForm() {
   const wanted: Step = search.step ?? 0;
   const step: Step = wanted >= 2 && !lastDay ? 1 : wanted === 3 && !reason ? 2 : wanted;
   const dir = useStepDirection(step);
-  const go = (s: Step) => navigate({ to: "/app/resign", search: { step: s } });
+  const go = (s: Step, replace = false) =>
+    navigate({ to: "/app/resign", search: { step: s }, replace });
+  const stepBack = useStepBack(step, 0, (s, replace) => go(s as Step, replace));
 
   // Someone with a request in progress sees its status instead.
   useEffect(() => {
@@ -121,7 +124,7 @@ function ResignForm() {
     ];
   }, [earliest, info.data?.noticeDays, f.monthsLong, t]);
 
-  const header = <Header title={t("screen.resign")} backTo="/app/akun" />;
+  const header = <Header title={t("screen.resign")} backTo="/app/akun" onBack={stepBack} />;
   if (info.error && !info.data)
     return (
       <Screen header={header}>

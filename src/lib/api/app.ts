@@ -14,7 +14,7 @@ import { attendanceForDate, attendanceRecord } from "@/mocks/time/attendance";
 import { shiftFor, type Shift } from "@/mocks/time/shifts";
 import { stationById } from "@/mocks/time/stations";
 import { nextHolidays, type CalendarEvent } from "@/mocks/time/holidays";
-import { facePhoto } from "@/mocks/time/photos";
+import { profilePhoto } from "@/mocks/time/photos";
 import { registerMockFile } from "@/mocks/files";
 import { FEATURED_ACCOUNTS, findEmployeeLogin } from "@/mocks/app/accounts";
 import { announcements, type Announcement } from "@/mocks/app/announcements";
@@ -40,7 +40,7 @@ for (const a of announcements) {
 
 /** The employee's face photo (used as the app avatar). */
 export function photoOf(e: Pick<Employee, "id" | "gender">): string {
-  return facePhoto(e.id, e.gender);
+  return profilePhoto(e.id, e.gender);
 }
 
 export function siteOf(e: Pick<Employee, "branchId">): string {

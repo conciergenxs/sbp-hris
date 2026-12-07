@@ -195,30 +195,147 @@ export function TextAreaField({
   );
 }
 
-/** 24-hour time, "HH:MM". Uses the phone's native time wheel. */
+/**
+ * 24-hour time, "HH:MM" with a colon (the app's format everywhere; the
+ * native time input follows the phone's locale and shows "07.30" in
+ * Indonesian). Opens a sheet with an hour and a minute column.
+ */
 export function TimeField({
   label,
   value,
   onChange,
   error,
   hint,
+  step = 5,
 }: {
   label?: ReactNode;
   value: string;
   onChange: (v: string) => void;
   error?: string | null;
   hint?: ReactNode;
+  /** Minute step in the picker (the current value is always offered). */
+  step?: number;
 }) {
+  const { t } = useT();
+  const fid = useId();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value || "08:00");
+  const [h, m] = (draft || "08:00").split(":");
+  const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+  const minutes = useMemo(() => {
+    const list = Array.from({ length: Math.ceil(60 / step) }, (_, i) =>
+      String(i * step).padStart(2, "0"),
+    );
+    const cur = (value || "").split(":")[1];
+    if (cur && !list.includes(cur)) list.push(cur);
+    return list.sort();
+  }, [step, value]);
+
   return (
-    <TextField
-      label={label}
-      hint={hint}
-      error={error}
-      type="time"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="[&_input]:text-[18px] [&_input]:font-semibold [&_input]:tabular-nums"
-    />
+    <Field label={label} hint={hint} error={error} htmlFor={fid}>
+      <PickerButton
+        id={fid}
+        placeholder="--:--"
+        display={
+          value ? <span className="text-[18px] font-semibold tabular-nums">{value}</span> : null
+        }
+        error={!!error}
+        onClick={() => {
+          setDraft(value || "08:00");
+          setOpen(true);
+        }}
+      />
+      <BottomSheet
+        open={open}
+        onOpenChange={setOpen}
+        title={typeof label === "string" ? label : t("fields.pickTime")}
+        footer={
+          <PillButton
+            block
+            onClick={() => {
+              haptic();
+              onChange(draft);
+              setOpen(false);
+            }}
+          >
+            {t("common.apply")}
+          </PillButton>
+        }
+      >
+        <p className="mb-3 text-center text-app-display tracking-[-0.04em] text-app-ink tabular-nums">
+          {h}:{m}
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          <TimeColumn
+            label={t("fields.hour")}
+            items={hours}
+            value={h!}
+            onPick={(x) => setDraft(`${x}:${m}`)}
+          />
+          <TimeColumn
+            label={t("fields.minute")}
+            items={minutes}
+            value={m!}
+            onPick={(x) => setDraft(`${h}:${x}`)}
+          />
+        </div>
+      </BottomSheet>
+    </Field>
+  );
+}
+
+function TimeColumn({
+  label,
+  items,
+  value,
+  onPick,
+}: {
+  label: string;
+  items: string[];
+  value: string;
+  onPick: (v: string) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Bring the chosen value to the middle when the sheet opens.
+  const centred = useRef(false);
+  const setRef = (el: HTMLDivElement | null) => {
+    ref.current = el;
+    if (!el || centred.current) return;
+    centred.current = true;
+    requestAnimationFrame(() => {
+      const sel = el.querySelector<HTMLElement>("[aria-pressed=true]");
+      if (sel) el.scrollTop = sel.offsetTop - el.clientHeight / 2 + sel.offsetHeight / 2;
+    });
+  };
+  return (
+    <div>
+      <p className="mb-1.5 text-center text-app-footnote font-semibold text-app-ink-2">{label}</p>
+      <div
+        ref={setRef}
+        role="group"
+        aria-label={label}
+        data-no-drag
+        className="app-no-scrollbar relative h-[220px] overflow-y-auto overscroll-contain rounded-[18px] bg-app-sunken p-1.5"
+      >
+        {items.map((x) => (
+          <button
+            key={x}
+            type="button"
+            aria-pressed={x === value}
+            onClick={() => {
+              haptic();
+              onPick(x);
+            }}
+            className={cn(
+              "app-press flex h-11 w-full items-center justify-center rounded-[14px] text-[18px] font-semibold tabular-nums outline-none",
+              x === value ? "bg-app-surface text-app-plum shadow-app-card" : "text-app-ink-2",
+            )}
+          >
+            {x}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

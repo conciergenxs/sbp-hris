@@ -4,14 +4,6 @@ import { defineDict } from "@/lib/app/i18n";
 export default defineDict({
   id: {
     // ── Shift names (the dashboard stores English). Same values as inbox.ts.
-    "shift.OFC": "Kantor",
-    "shift.OFCF": "Kantor Jumat",
-    "shift.OF6": "Kantor 6 hari",
-    "shift.OSAT": "Sabtu setengah hari",
-    "shift.FD": "Pabrik reguler",
-    "shift.FDS": "Pabrik setengah hari",
-    "shift.OFF": "Libur",
-    "shift.HOL": "Libur nasional",
 
     // ── Kehadiran tab
     "att.month": "Bulan ini",
@@ -320,15 +312,6 @@ export default defineDict({
     "swap.sameShift": "Sudah shift Anda",
   },
   en: {
-    "shift.OFC": "Office",
-    "shift.OFCF": "Office Friday",
-    "shift.OF6": "Office 6-day",
-    "shift.OSAT": "Saturday half day",
-    "shift.FD": "Factory regular",
-    "shift.FDS": "Factory half day",
-    "shift.OFF": "Day off",
-    "shift.HOL": "Public holiday",
-
     "att.month": "This month",
     "att.monthLink": "History",
     "att.rate": "attendance",

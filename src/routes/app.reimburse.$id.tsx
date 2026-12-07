@@ -18,6 +18,7 @@ import {
   Skeleton,
   SkeletonCard,
   appToast,
+  useDocViewer,
 } from "@/components/mobile";
 import {
   ApprovalTimeline,
@@ -28,13 +29,13 @@ import {
   PhotoSheet,
   SummaryCard,
   inboxStatusOf,
-  openDoc,
   type TimelineExtra,
 } from "@/components/mobile/requests";
 
 export const Route = createFileRoute("/app/reimburse/$id")({ component: ReimburseDetail });
 
 function ReimburseDetail() {
+  const openDoc = useDocViewer();
   const { id } = Route.useParams();
   const me = useMe();
   const { t, lang } = useT();
@@ -158,7 +159,7 @@ function ReimburseDetail() {
                   tone="green"
                   title={t("re.receiptN", { n: i + 1 })}
                   subtitle={`${rc.merchant}, ${f.money(rc.amount)}`}
-                  onClick={() => openDoc(rc.path)}
+                  onClick={() => openDoc({ path: rc.path, title: t("re.receiptN", { n: i + 1 }) })}
                 />
               ))}
         </ListGroup>

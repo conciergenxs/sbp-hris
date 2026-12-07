@@ -37,6 +37,7 @@ import {
   Skeleton,
   SkeletonCard,
   appToast,
+  useDocViewer,
 } from "@/components/mobile";
 import {
   ApprovalTimeline,
@@ -49,7 +50,6 @@ import {
   PhotoSheet,
   SummaryCard,
   inboxStatusOf,
-  openDoc,
   slug,
   type TimelineExtra,
 } from "@/components/mobile/requests";
@@ -58,6 +58,7 @@ import { IconTile } from "@/components/mobile";
 export const Route = createFileRoute("/app/kasbon/$id/")({ component: CashAdvanceDetail });
 
 function CashAdvanceDetail() {
+  const openDoc = useDocViewer();
   const { id } = Route.useParams();
   const me = useMe();
   const { t, lang } = useT();
@@ -255,7 +256,7 @@ function CashAdvanceDetail() {
               tone="amber"
               title={t("ca.settlementDoc")}
               subtitle={t("ca.settlementDocSub")}
-              onClick={() => openDoc(s.receiptPath)}
+              onClick={() => openDoc({ path: s.receiptPath, title: t("ca.settlementDoc") })}
             />
           </ListGroup>
         )}

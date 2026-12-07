@@ -159,6 +159,7 @@ export function TeamMemberSheet({
     <BottomSheet
       open={!!employeeId}
       onOpenChange={onOpenChange}
+      label={p?.employee.fullName ?? t("team.month")}
       footer={
         shown ? (
           <PillButton

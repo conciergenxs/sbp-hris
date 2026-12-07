@@ -11,13 +11,14 @@
  *   through the same source functions the dashboard uses
  *   (`approveInboxItem`, `rejectInboxItem`, `bulkApprove`).
  */
+import { photoUploads } from "@/mocks/time/photos";
 import { fail, mockRequest, must } from "@/mocks/runtime";
 import "@/mocks/inbox-sources";
 import { inboxSources, type InboxItem } from "@/mocks/inbox";
 import { approveInboxItem, bulkApprove, rejectInboxItem } from "@/lib/api/inbox";
 import { myApprovalsSync } from "@/lib/api/app";
-import { seedInboxState } from "@/mocks/app/seed-inbox";
-import { addDays, at, day, parseYmd, today, ymd } from "@/mocks/dates";
+import { seedAppState } from "@/mocks/app/seed";
+import { addDays, at, day, monthKey, parseYmd, today, ymd } from "@/mocks/dates";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import { attendanceRecord } from "@/mocks/time/attendance";
 import { annualBalance, leaveRequests, policyById, policyUsage } from "@/mocks/time/leave";
@@ -27,13 +28,20 @@ import { correctionRequests, shiftChangeRequests } from "@/mocks/time/requests";
 import { shiftByCode, shiftFor } from "@/mocks/time/shifts";
 import { stationById } from "@/mocks/time/stations";
 import { eventsBetween } from "@/mocks/time/holidays";
-import { balancesFor as reimbBalances, cashAdvances, reimbursements } from "@/mocks/finance/store";
-import { dataChanges } from "@/mocks/employees/store";
+import {
+  balancesFor as reimbBalances,
+  cashAdvances,
+  loans,
+  reimbursements,
+  scheduleFor,
+} from "@/mocks/finance/store";
+import { dataChanges, mppRequests, resignations, transfers } from "@/mocks/employees/store";
+import { departmentById, positionById } from "@/mocks/data/company";
 import { runs } from "@/mocks/payroll/store";
 import { announcements } from "@/mocks/app/announcements";
 import { appNow } from "@/lib/app/clock";
 
-seedInboxState();
+seedAppState();
 
 // ── Shared helpers ───────────────────────────────────────────────────────
 
@@ -251,8 +259,27 @@ export type RequestContext =
       changes: { field: string; label: string; from: string; to: string }[];
       note: string;
       attachment: string | null;
+      /** For a profile photo change: the new photo, while the session has it. */
+      photo: string | null;
     }
+  | { kind: "facts"; rows: Fact[] }
   | { kind: "generic"; details: { label: string; value: string }[] };
+
+/**
+ * One detail row built from the record (not the dashboard's English
+ * strings): `label` is an i18n key under `gen.`; the value is formatted by
+ * the screen in the app's language.
+ */
+export interface Fact {
+  label: string;
+  value:
+    | { text: string }
+    | { money: number }
+    | { month: string }
+    | { date: string }
+    | { count: number; unit: "months" | "days" | "people" }
+    | { key: string; fallback: string };
+}
 
 function shiftTimes(code: string) {
   const s = shiftByCode(code);
@@ -422,6 +449,65 @@ export function requestContextSync(item: InboxItem): RequestContext {
         changes: d.changes.map((c) => ({ ...c })),
         note: d.note,
         attachment: d.attachment,
+        photo: photoUploads.get(d.id) ?? null,
+      };
+    }
+    case "loan": {
+      const l = loans.find((x) => x.id === item.recordId);
+      if (!l) break;
+      const first = scheduleFor(l, l.startMonth ?? monthKey(1))[0];
+      const rows: Fact[] = [
+        { label: "number", value: { text: l.code } },
+        { label: "type", value: { key: `policy.${l.policyId}`, fallback: l.policyId } },
+        { label: "amount", value: { money: l.principal } },
+        { label: "tenor", value: { count: l.tenor, unit: "months" } },
+        { label: "installment", value: { money: first?.total ?? 0 } },
+        { label: "purpose", value: { text: l.purpose } },
+      ];
+      if (l.startMonth) rows.push({ label: "firstDeduction", value: { month: l.startMonth } });
+      return { kind: "facts", rows };
+    }
+    case "emp-resign": {
+      const r = resignations.find((x) => x.id === item.recordId);
+      if (!r) break;
+      return {
+        kind: "facts",
+        rows: [
+          { label: "number", value: { text: r.number } },
+          { label: "lastDay", value: { date: r.lastDay } },
+          { label: "leaveLeft", value: { count: r.leaveBalance, unit: "days" } },
+        ],
+      };
+    }
+    case "emp-mpp": {
+      const r = mppRequests.find((x) => x.id === item.recordId);
+      if (!r) break;
+      return {
+        kind: "facts",
+        rows: [
+          { label: "number", value: { text: r.number } },
+          { label: "type", value: { key: `gen.v.${r.type}`, fallback: r.type } },
+          { label: "position", value: { text: positionById(r.positionId)?.name ?? "" } },
+          { label: "department", value: { text: departmentById(r.departmentId)?.name ?? "" } },
+          { label: "headcount", value: { count: r.headcount, unit: "people" } },
+          {
+            label: "employment",
+            value: { key: `gen.v.${r.employmentStatus}`, fallback: r.employmentStatus },
+          },
+          { label: "startMonth", value: { month: r.startMonth } },
+        ],
+      };
+    }
+    case "emp-transfer": {
+      const r = transfers.find((x) => x.id === item.recordId);
+      if (!r) break;
+      return {
+        kind: "facts",
+        rows: [
+          { label: "number", value: { text: r.number } },
+          { label: "type", value: { key: `gen.v.${r.type}`, fallback: r.type } },
+          { label: "effective", value: { date: r.effectiveDate } },
+        ],
       };
     }
   }

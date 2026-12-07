@@ -37,7 +37,7 @@ import { a1Path, payslipPath } from "@/mocks/payroll/docs";
 import { leaveRequests } from "@/mocks/time/leave";
 import { eventsBetween, type CalendarEvent } from "@/mocks/time/holidays";
 import { seededStations, type Station } from "@/mocks/time/stations";
-import { placePhoto } from "@/mocks/time/photos";
+import { photoUploads, placePhoto } from "@/mocks/time/photos";
 import {
   companyFiles,
   extraContacts,
@@ -216,7 +216,7 @@ export const CHANGE_KIND: Record<ChangeKind, DataChangeKind> = {
 };
 
 /** Stored as an Employee data change; HR sees "Profile photo change". */
-const PHOTO_KIND = "Profile photo" as DataChangeKind;
+const PHOTO_KIND: DataChangeKind = "Profile photo";
 
 export function kindOf(r: Pick<DataChangeRequest, "kind">): ChangeKind | "photo" | "emergency" {
   if (r.kind === PHOTO_KIND) return "photo";
@@ -309,6 +309,7 @@ export function submitPhotoChange(input: {
       steps: [{ approverId: hr.id, status: "waiting" }],
       attachment: storeUpload(e.id, input.photo),
     };
+    photoUploads.set(r.id, input.photo.url);
     dataChanges.push(r);
     return { request: r, reviewer: hr };
   }, 600);

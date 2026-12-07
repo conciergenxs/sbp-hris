@@ -59,7 +59,8 @@ function LeaveForm() {
 ```
 
 - **`Screen`** owns scrolling. Content scrolls under a sticky header that is transparent at the top and frosted once scrolled. It reserves room for the tab bar on tab roots and for the `footer`. `onRefresh` gives pull to refresh. `statusBar="light"` on dark screens. `background="surface" | "night"` when needed.
-- **`Header`**: a round back button, a centred title and an optional `action` (an `IconButton` or a short text link). Use `large` on tab roots and on list or overview screens: a big title that collapses into the bar on scroll. Use the plain header on forms and details. Set `backTo` to the parent route, which is used when the screen was deep-linked.
+- **`Header`**: a round back button, a centred title and an optional `action` (an `IconButton` or a short text link). Use `large` on tab roots and on list or overview screens: a big title that collapses into the bar on scroll. Use the plain header on forms and details. Set `backTo` to the parent route, which is used when the screen was deep-linked. `onBack` overrides the button (a multi-step form going back a step).
+- **Scroll:** a pushed screen starts at the top; Back returns to where the person left it (the `Screen` remembers each history entry's position).
 - **`ScreenBody`**: a single column with 20px gutters and 28px between sections. Nothing sits side by side except bento pairs and stat strips.
 - **The footer** pins the screen's **one** primary action above the home indicator, over a fade. A secondary action goes under it as `variant="ghost"`.
 - Tab roots (`/app`, `/app/kehadiran`, `/app/kotak-masuk`, `/app/akun`) show the tab bar automatically. Every other route is a stack screen without it.
@@ -147,8 +148,8 @@ Numbers are `tabular-nums`. Big numbers get tight tracking (`tracking-[-0.04em]`
 | `QuickActionGrid`, `QuickActionTile`                             | Shortcut tiles, 4 per row, with optional badge                                                                                                                                                                                                       |
 | `IconTile`, `TILE_TONES`                                         | Tinted icon squares (sizes sm, md, lg, xl)                                                                                                                                                                                                           |
 | `PillButton`, `pillButtonClass`, `IconButton`                    | Buttons. Variants: `primary` (magenta, one per screen), `secondary` (plum tint), `ghost`, `destructive`, `light` and `glass` (on dark). Sizes: `lg` 56px (default, footers), `md` 48px, `sm` 36px. `loading` shows a spinner and disables the button |
-| `SegmentedPills`                                                 | 2–4 views of one screen (tabs). Never for navigation                                                                                                                                                                                                 |
-| `BottomSheet`, `SheetOption`                                     | Sheets with a grabber, drag-to-dismiss and a focus trap. `icon` gives the centred detail header; `footer` pins the action                                                                                                                            |
+| `SegmentedPills`                                                 | 2–4 views of one screen (tabs). Never for navigation. Tightens, then scrolls sideways, when the labels don't fit                                                                                                                                     |
+| `BottomSheet`, `SheetOption`                                     | Sheets with a grabber, drag-to-dismiss and a focus trap. `icon` gives the centred detail header; `footer` pins the action. A sheet that draws its own header passes `label` (its accessible name)                                                    |
 | `RequestSheet`                                                   | The Ajukan (+) sheet, driven by `REQUEST_TYPES`                                                                                                                                                                                                      |
 | `StatusPill`, `RequestStatusPill`, `LiveStatus`                  | Status chips. `RequestStatusPill status="pending"` gives "Menunggu" with a live dot. `LiveStatus` is the inline row version ("Menunggu Wawan Rahayu")                                                                                                |
 | `EmptyState`                                                     | Icon art, a title, one sentence and the action that fills it                                                                                                                                                                                         |
@@ -160,9 +161,10 @@ Numbers are `tabular-nums`. Big numbers get tight tracking (`tracking-[-0.04em]`
 | `AttachField`                                                    | Camera, gallery or file, with thumbnails and count and size checks. Returns `Attachment[]` (name, size, type, blob URL)                                                                                                                              |
 | `NumberStepper`, `Toggle`                                        | Steppers ("30 menit") and the iOS switch (plum when on)                                                                                                                                                                                              |
 | `SuccessScreen`                                                  | The full-screen celebration after every submit, approve or settle                                                                                                                                                                                    |
-| `PinDots`, `PinPad`                                              | The PIN UI (sign-in, payslip unlock)                                                                                                                                                                                                                 |
+| `PinDots`, `PinPad`                                              | The PIN UI (sign-in, payslip unlock). Keys scale with the screen height, so no local workarounds                                                                                                                                                     |
 | `Avatar`, `AvatarStack`                                          | The employee's face (`facePhoto`), falling back to initials                                                                                                                                                                                          |
 | `AppLink`                                                        | `<Link>` for string routes ("/app/cuti/lv-123")                                                                                                                                                                                                      |
+| `useDocViewer`                                                   | Opens a document (payslip, contract, receipt, attachment) in the full-screen viewer: `useDocViewer()({ path, title })`. The provider is in the app layout                                                                                            |
 | `useAppViewport`, `useStatusBar`                                 | Portal container (sheets and overlays must render inside the phone) and the status bar tone                                                                                                                                                          |
 | `haptic`                                                         | A short vibration on Android                                                                                                                                                                                                                         |
 
@@ -205,8 +207,8 @@ export default defineDict({
 ```
 
 - Files are picked up automatically; `defineDict` makes TypeScript check that `en` has every key `id` has.
-- Namespace keys by area (`attendance.*`, `leave.*`, `payslip.*`, `inbox.*`). Shared words are already in `common.ts`: `common.*`, `status.*`, `request.*`, `fields.*`. Screen titles are in `screens.ts`: `screen.cuti.baru`. Policy names are in `policies.ts`: `policy.lp-annual`. Holidays use `holidayName()`.
-- Use `{var}` placeholders, or a function value for plurals. Format with `useFmt()`: `time` "07:24", `dayMonth` "8 Des", `weekdayDate` "Selasa, 8 Desember", `range` "21–22 Des", `money`, `days` "3 hari", `duration` "2 j 30 m", `relative` "2 jam lalu".
+- Namespace keys by area (`attendance.*`, `leave.*`, `payslip.*`, `inbox.*`). Shared words are already in `common.ts`: `common.*`, `status.*`, `request.*`, `fields.*`, `shift.*` (shift names by code). A key must live in one file only: a duplicate silently overrides the other. Screen titles are in `screens.ts`: `screen.cuti.baru`. Policy names are in `policies.ts`: `policy.lp-annual`. Holidays use `holidayName()`.
+- Use `{var}` placeholders, or a function value for plurals. Format with `useFmt()`: `time` "07:24", `dayMonth` "8 Des", `weekdayDate` "Selasa, 8 Desember", `range` "21–22 Des", `money`, `days` "3 hari", `duration` "2 j 30 m" (compact, in stats), `durationLong` "3 jam" / "1 jam 20 menit" (in sentences: "Terlambat 3 jam"), `relative` "2 jam lalu". Times always use a colon ("07:30"); `TimeField` is a picker sheet, not the native input, for that reason.
 - Data the dashboard stores in English (policy names, holidays, reasons typed by admins) must be mapped through a dictionary, or shown as data, never as UI copy.
 
 **Tone in Bahasa Indonesia:** friendly and plain, as in Gojek or Tokopedia. Use "Anda" (not "kamu") and short sentences. Use the active voice and say exactly what happens: "Ajukan cuti", "Kirim koreksi", "Setujui 3 pengajuan", "Cuti diajukan", "Gagal memuat. Coba lagi.". Use the spec's vocabulary (section 6.3 of `08-mobile-app.md`): clock in / clock out, cuti, lembur, kasbon, slip gaji, Menunggu persetujuan, Perlu persetujuan. Keep HR terms as they are: BPJS, PPh 21, THR, SP, 1721-A1.
@@ -249,7 +251,7 @@ export default defineDict({
 - The CSS variables `--app-sat` and `--app-sab` are the top and bottom insets; the kit already uses them.
 - **Gate:** no session sends you to `/app/masuk`; a session that is still locked goes to `/app/pin?next=…`; once unlocked, the auth routes redirect to `/app`.
 - **Session:** `sbp.app.session` (localStorage) holds `{ employeeId, pin, biometric, signedInAt }`. The unlock flag is `sbp.app.unlocked` (sessionStorage), and the language is `sbp.app.lang`. It is separate from the dashboard's `sbp.session`.
-- **Tab bar:** Beranda, Kehadiran, (+) Ajukan (opens `RequestSheet`), Kotak masuk (badge from `useInboxBadge`, which the inbox agent should repoint to the notification feed), Akun.
+- **Tab bar:** Beranda, Kehadiran (a dot while today's clock-in is flagged, `useAttendanceDot`), (+) Ajukan (opens `RequestSheet`), Inbox (unread notifications, `useInboxBadge`), Akun. The Inbox tab opens Kotak masuk.
 - **Sign-in:** any active employee, by email or Employee ID, with any password of 6+ characters. **Long-press the logo**, or tap the small "Pilih akun" link, to open the account picker.
 - **PIN:** created on the first sign-in (entered twice), followed by an opt-in sheet for Face ID or fingerprint. Unlock offers the simulated Face ID straight away when it is on. Five wrong PINs sign the person out.
 
@@ -257,14 +259,38 @@ export default defineDict({
 
 All of them are real employees from `src/mocks/data/employees.ts`. Password: anything of 6+ characters (the picker uses `sbp2026`). The first sign-in on a device creates the PIN.
 
-| Person                         | Login                                   | Role                                                      | Why                                                                                                                                        |
-| ------------------------------ | --------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Dewi Nugroho** (`emp-161`)   | `BKA-0045` / dewinugroho48@gmail.com    | Production operator, Factory Cikupa, FD shift 07:30–15:30 | The factory worker story. Her requests go to line leader Wawan Rahayu, then site HR (Agus Setiawan). Has pending annual leave and overtime |
-| **Doni Pratama** (`emp-076`)   | `SBP-0076` / donipratama90@gmail.com    | Picker packer, Distribution Center Kapuk                  | The warehouse story. Pending overtime and a medical reimbursement                                                                          |
-| **Wulan Santoso** (`emp-007`)  | `SBP-0007` / wulan.santoso@sbpgroup.id  | AR and billing staff, Head Office Asemka, OFC 08:30–17:30 | The office story. Pending annual leave and a transport reimbursement                                                                       |
-| **Hendra Saputra** (`emp-118`) | `BKA-0002` / hendra.saputra@sbpgroup.id | Production manager, Factory Cikupa, 19 direct reports     | The manager story. Five pending team requests (leave, overtime and an optical reimbursement), plus Tim hari ini                            |
+| Person                         | Login                                   | Role                                                      | Why                                                                                                                                                                                                  |
+| ------------------------------ | --------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Dewi Nugroho** (`emp-161`)   | `BKA-0045` / dewinugroho48@gmail.com    | Production operator, Factory Cikupa, FD shift 07:30–15:30 | The factory worker story. Her requests go to line leader Wawan Rahayu, then site HR (Agus Setiawan). Has pending annual leave and overtime                                                           |
+| **Doni Pratama** (`emp-076`)   | `SBP-0076` / donipratama90@gmail.com    | Picker packer, Distribution Center Kapuk                  | The warehouse story. Pending overtime and a medical reimbursement                                                                                                                                    |
+| **Wulan Santoso** (`emp-007`)  | `SBP-0007` / wulan.santoso@sbpgroup.id  | AR and billing staff, Head Office Asemka, OFC 08:30–17:30 | The office story. Pending annual leave and a transport reimbursement                                                                                                                                 |
+| **Hendra Saputra** (`emp-118`) | `BKA-0002` / hendra.saputra@sbpgroup.id | Production manager, Factory Cikupa, 19 direct reports     | The manager story. Nine team requests waiting on him (leave, overtime, an optical reimbursement, a forgotten clock-out, a shift change, a cash advance and a bank-account change), plus Tim hari ini |
 
-The seeds are in `src/mocks/app/seed.ts` (added to the time and finance stores once the Inbox has trimmed its opening queue). Add your area's opening state there, or in a `seed-<area>.ts` called from it.
+Each persona has a face of their own that no colleague shares (`RESERVED` in `src/mocks/time/photos.ts`); faces are dealt so that nobody shares one with their manager or direct teammates.
+
+The seeds start at `seedAppState()` in `src/mocks/app/seed.ts`, which also runs `seedRequestsState()` (`src/mocks/app/requests.ts`) and `seedInboxState()` (`src/mocks/app/seed-inbox.ts`). The root route calls it once on load (after the Inbox has trimmed its opening queue), so the dashboard and the app see the same records from the first screen; every later call is a no-op. Add a new area's opening state as a `seed-<area>.ts` called from `seedAppState()`.
+
+### Presenter script
+
+1. **Sign in.** Open `/app` (laptop: the phone frame). Type `BKA-0045` and any password of 6+ characters, or long-press the logo and pick Dewi. Create a PIN (any 6 digits, twice), then skip or turn on Face ID.
+2. **QR clock-in.** Beranda shows "Belum clock in". Tap **Clock in**. Point the camera at a station poster, or tap **Ketik kode** and enter `CKP-01` (Dewi's factory gate). Take the selfie, check it, tap **Kirim clock in**. The result screen shows the time and any lateness (for example "Terlambat 3 jam"); Beranda, Kehadiran, and the dashboard's Time › Attendance and Live attendance update in the same tab.
+3. **The flagged path.** Cover the front camera with a finger when you take the selfie. The dark photo fails the face check: the result says "Sedang ditinjau HR", the Today card shows "Menunggu pemeriksaan HR", and the Kehadiran tab gets a small dot. Clock-out still works as normal. In the dashboard, Time › Live attendance › Needs review lists it with the selfie; accept it there and the dot clears.
+4. **Errors (spec T6).** The station-code errors show under the code field; the rest open an error sheet. Copy is in `err.<code>.*` (`src/lib/app/dict/attendance.ts`):
+
+| Try                                        | Error                                            |
+| ------------------------------------------ | ------------------------------------------------ |
+| Any QR that isn't an SBP poster            | E1 `notSbp`: "Ini bukan QR absen"                |
+| An old poster (token rotated)              | E2 `expired`: "QR sudah tidak berlaku"           |
+| `CKP-99`                                   | E3 `inactive`: "Pos tidak dikenal"               |
+| `KPK-01` (Kapuk) as Dewi                   | E5 `otherSite`: "Pos di lokasi lain"             |
+| Before 06:30 (Dewi's shift starts 07:30)   | E8 `tooEarly`: "Belum waktunya clock in"         |
+| After the window, or a second clock-out    | E9 `tooLate`, E10 `outClosed`, E14 `alreadyDone` |
+| Weekend or leave day                       | E11 `dayOff`, E12 `onLeave`                      |
+| Camera blocked, or 2 minutes on the selfie | `camera`, `timeout`                              |
+
+5. **Requests.** Tap (+), pick Cuti, choose dates, submit: the success screen names Wawan Rahayu as the next approver, and the request appears in the dashboard Inbox.
+6. **Manager.** Sign out (Akun › Pengaturan), sign in as `BKA-0002` (Hendra). Beranda shows "Perlu persetujuan" with nine requests and Tim hari ini; approve one, or select several in Persetujuan and approve them together.
+7. **Profile photo.** As any persona, Akun › Foto profil › choose a photo and send it. Approve it in the dashboard Inbox (Employee data); the new photo shows in the app for the rest of the session.
 
 ---
 

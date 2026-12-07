@@ -29,17 +29,14 @@ import {
   haptic,
 } from "@/components/mobile";
 import { PayslipGate } from "@/components/mobile/account/payslip-lock";
-import { DocViewerProvider } from "@/components/mobile/account/doc-viewer";
-import { useDocViewer } from "@/components/mobile/account/doc-context";
+import { useDocViewer } from "@/components/mobile/doc-context";
 import { AmountLine, Collapsible, LoadError, Stat } from "@/components/mobile/account/bits";
 import { maskTail, tOr } from "@/components/mobile/account/text";
 
 export const Route = createFileRoute("/app/slip-gaji/$runId")({
   component: () => (
     <PayslipGate backTo="/app/slip-gaji">
-      <DocViewerProvider>
-        <PayslipScreen />
-      </DocViewerProvider>
+      <PayslipScreen />
     </PayslipGate>
   ),
 });

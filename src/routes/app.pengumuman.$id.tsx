@@ -17,17 +17,12 @@ import {
   Skeleton,
   useGoBack,
 } from "@/components/mobile";
-import { DocViewerProvider } from "@/components/mobile/account/doc-viewer";
-import { useDocViewer } from "@/components/mobile/account/doc-context";
+import { useDocViewer } from "@/components/mobile/doc-context";
 import { useReadAnnouncements } from "@/components/mobile/account/prefs";
 import { ANN_TONE, annImage } from "@/components/mobile/account/announcement";
 
 export const Route = createFileRoute("/app/pengumuman/$id")({
-  component: () => (
-    <DocViewerProvider>
-      <AnnouncementDetail />
-    </DocViewerProvider>
-  ),
+  component: () => <AnnouncementDetail />,
 });
 
 function AnnouncementDetail() {

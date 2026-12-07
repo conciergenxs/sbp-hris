@@ -4,6 +4,8 @@ export * from "@/components/mobile/avatar";
 export * from "@/components/mobile/bottom-sheet";
 export * from "@/components/mobile/card";
 export * from "@/components/mobile/device";
+export * from "@/components/mobile/doc-context";
+export * from "@/components/mobile/doc-viewer";
 export * from "@/components/mobile/empty-state";
 export * from "@/components/mobile/fields";
 export * from "@/components/mobile/haptics";

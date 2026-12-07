@@ -28,8 +28,9 @@ import {
   Skeleton,
   SkeletonList,
   StatusPill,
+  useDocViewer,
 } from "@/components/mobile";
-import { LoadError, Meter, Note, openDoc } from "@/components/mobile/requests";
+import { LoadError, Meter, Note } from "@/components/mobile/requests";
 
 export const Route = createFileRoute("/app/resign/offboarding")({ component: Offboarding });
 
@@ -39,6 +40,7 @@ function taskKey(category: string, title: string) {
 }
 
 function Offboarding() {
+  const openDoc = useDocViewer();
   const me = useMe();
   const { t } = useT();
   const f = useFmt();
@@ -197,7 +199,9 @@ function Offboarding() {
               tone="rose"
               title={t("rs.off.paklaring")}
               subtitle={t("rs.off.paklaringSub")}
-              onClick={() => openDoc(paklaring.documentPath!)}
+              onClick={() =>
+                openDoc({ path: paklaring.documentPath!, title: t("rs.off.paklaring") })
+              }
             />
           </ListGroup>
         )}
