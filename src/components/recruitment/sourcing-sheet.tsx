@@ -88,9 +88,9 @@ function AdCard({ rec }: { rec: RecruitmentRow }) {
   };
 
   return (
-    <div className="space-y-3 rounded-lg border bg-card p-4">
+    <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-sm font-semibold">JobStreet ad</div>
+        <h3 className="text-[15px] font-semibold">JobStreet ad</h3>
         <AdStatusBadge ad={ad} />
       </div>
 
@@ -101,24 +101,15 @@ function AdCard({ rec }: { rec: RecruitmentRow }) {
       ) : (
         <>
           {!compact ? <AdPoster rec={rec} /> : null}
-          <pre
-            className={
-              compact
-                ? "line-clamp-3 whitespace-pre-wrap rounded-lg border bg-muted/30 p-3 font-sans text-sm leading-relaxed text-foreground/85"
-                : "max-h-64 overflow-y-auto whitespace-pre-wrap rounded-lg border bg-muted/30 p-3 font-sans text-sm leading-relaxed text-foreground/85"
-            }
-          >
-            {ad.content}
-          </pre>
-          {ad.status === "live" ? (
-            <button
-              type="button"
-              onClick={() => setExpanded((v) => !v)}
-              className="text-xs font-medium text-primary hover:underline"
-            >
-              {expanded ? "Show less" : "Show full ad"}
-            </button>
-          ) : null}
+          {compact ? (
+            <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">
+              {ad.content.split("\n").find((l) => l.trim()) ?? ""}
+            </p>
+          ) : (
+            <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-lg bg-muted/50 p-3 font-sans text-sm leading-relaxed">
+              {ad.content}
+            </pre>
+          )}
         </>
       )}
 
@@ -140,55 +131,72 @@ function AdCard({ rec }: { rec: RecruitmentRow }) {
         </p>
       ) : null}
 
-      {ad.status === "live" && ad.url ? (
-        <a
-          href={ad.url}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
-        >
-          View live ad <ExternalLink className="h-3 w-3" />
-        </a>
+      {ad.status === "live" ? (
+        <div className="flex flex-wrap items-center gap-4 text-sm font-medium">
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            className="text-primary hover:underline"
+          >
+            {expanded ? "Show less" : "Show the full ad"}
+          </button>
+          {ad.url ? (
+            <a
+              href={ad.url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-primary hover:underline"
+            >
+              View on JobStreet <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          ) : null}
+        </div>
       ) : null}
 
       {ad.status === "awaiting-approval" && !feedbackOpen ? (
-        <div className="flex gap-2">
-          <Button variant="outline" className="flex-1" onClick={() => setFeedbackOpen(true)}>
-            <RotateCcw /> Feedback
-          </Button>
-          <Button
-            className="flex-1"
-            disabled={approve.pending}
-            onClick={async () => {
-              try {
-                await approve.run(rec.id);
-                toast.success("JobStreet ad approved", {
-                  description: "Submitting to JobStreet. It goes live after SEEK review.",
-                });
-              } catch (e) {
-                toast.error((e as Error).message);
-              }
-            }}
-          >
-            {approve.pending ? <Loader2 className="animate-spin" /> : <Check />} Approve & post
-          </Button>
+        <div className="space-y-3 rounded-lg bg-magenta-soft/60 p-3">
+          <p className="text-sm font-medium text-primary">
+            Approve the draft to post it on JobStreet.
+          </p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" className="bg-card" onClick={() => setFeedbackOpen(true)}>
+              <RotateCcw /> Ask AI to revise
+            </Button>
+            <Button
+              disabled={approve.pending}
+              onClick={async () => {
+                try {
+                  await approve.run(rec.id);
+                  toast.success("JobStreet ad approved", {
+                    description: "Submitting to JobStreet. It goes live after SEEK review.",
+                  });
+                } catch (e) {
+                  toast.error((e as Error).message);
+                }
+              }}
+            >
+              {approve.pending ? <Loader2 className="animate-spin" /> : <Check />} Approve and post
+            </Button>
+          </div>
         </div>
       ) : null}
 
       {ad.status === "awaiting-approval" && feedbackOpen ? (
         <div className="space-y-2">
+          <label htmlFor="ad-feedback" className="text-sm font-medium">
+            What should AI change about this draft?
+          </label>
           <Textarea
+            id="ad-feedback"
             autoFocus
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="What should AI change about this draft?"
-            aria-label="Feedback for AI"
+            placeholder="For example mention night shift allowance"
             className="min-h-[80px] text-sm"
           />
-          <div className="flex gap-2">
+          <div className="flex justify-end gap-2">
             <Button
               variant="ghost"
-              className="flex-1"
               onClick={() => {
                 setFeedbackOpen(false);
                 setText("");
@@ -196,23 +204,23 @@ function AdCard({ rec }: { rec: RecruitmentRow }) {
             >
               Cancel
             </Button>
-            <Button className="flex-1" disabled={!text.trim() || feedback.pending} onClick={submit}>
+            <Button disabled={!text.trim() || feedback.pending} onClick={submit}>
               {feedback.pending ? <Loader2 className="animate-spin" /> : null}
               Send feedback
             </Button>
           </div>
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }
 
 function StatTile({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
-    <div className="rounded-lg border bg-card px-3 py-2.5">
+    <div className="bg-card px-3 py-2.5">
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-0.5 text-xl font-bold tabular">{value}</div>
-      <div className="min-h-4 text-xs text-muted-foreground">{detail}</div>
+      <div className="mt-0.5 text-xl font-semibold tabular">{value}</div>
+      {detail ? <div className="text-xs text-muted-foreground">{detail}</div> : null}
     </div>
   );
 }
@@ -222,7 +230,7 @@ function AdStats({ ad }: { ad: JobStreetAd }) {
   const s = ad.stats;
   if (!s)
     return (
-      <p className="rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">
+      <p className="border-t pt-5 text-sm text-muted-foreground">
         Fetching the first stats from JobStreet…
       </p>
     );
@@ -234,12 +242,12 @@ function AdStats({ ad }: { ad: JobStreetAd }) {
     ? Math.ceil((new Date(ad.expiresAt).getTime() - Date.now()) / 86_400_000)
     : null;
   return (
-    <div className="space-y-3 rounded-lg border bg-card p-4">
+    <section className="space-y-3 border-t pt-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-sm font-semibold">JobStreet ad stats</div>
+        <h3 className="text-[15px] font-semibold">Ad performance</h3>
         <span className="text-xs text-muted-foreground">Updated {fmtRelative(s.updatedAt)}</span>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-4">
         <StatTile label="Views" value={num(s.views)} />
         <StatTile label="Apply starts" value={num(s.applyStarts)} />
         <StatTile label="Applications" value={num(s.applications)} />
@@ -283,7 +291,7 @@ function AdStats({ ad }: { ad: JobStreetAd }) {
             : `Ran until ${fmtDate(ad.expiresAt)}`}
         </p>
       ) : null}
-    </div>
+    </section>
   );
 }
 
@@ -299,17 +307,22 @@ export function SourcingSheet({
   const showStats = ["live", "expired", "deleted"].includes(rec.ad.status);
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
+      <SheetContent
+        side="right"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className="w-full overflow-y-auto sm:max-w-xl"
+      >
         <SheetHeader className="pr-8">
           <SheetTitle>{rec.role}</SheetTitle>
-          <SheetDescription>Sourcing on JobStreet</SheetDescription>
+          <SheetDescription>
+            {rec.entityName}, {rec.branchName}
+          </SheetDescription>
         </SheetHeader>
-        <div className="mt-4 space-y-4">
+        <div className="mt-6 space-y-5">
           <AdCard rec={rec} />
           {rec.ad.status === "deleted" ? (
-            <p className="rounded-lg border border-danger/20 bg-danger-soft p-3 text-xs text-danger">
-              This ad was taken down from JobStreet when the recruitment closed. The stats below are
-              the last ones JobStreet reported.
+            <p className="rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">
+              Taken down when the recruitment closed. These are the last stats JobStreet reported.
             </p>
           ) : null}
           {showStats ? <AdStats ad={rec.ad} /> : null}

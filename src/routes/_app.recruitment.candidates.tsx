@@ -1,9 +1,18 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowUpDown, ChevronLeft, ChevronRight, Search } from "lucide-react";
-import { LoadingBlock, PageHeader } from "@/components/app/page";
+import { ArrowUpDown, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { EmptyState, LoadingBlock, PageHeader, Panel } from "@/components/app/page";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   Select,
   SelectContent,
@@ -26,7 +35,7 @@ import {
   type Stage,
 } from "@/lib/api/recruitment";
 import { DatabaseDetailDialog, ImportCsvButton } from "@/components/recruitment/database";
-import { CandidatePhoto, SourceIcon } from "@/components/recruitment/shared";
+import { CandidatePhoto, SourceIcon, sourceDetail } from "@/components/recruitment/shared";
 
 type Sort = DatabaseQuery["sort"];
 const SORTS: { value: Sort; label: string }[] = [
@@ -61,12 +70,6 @@ export const Route = createFileRoute("/_app/recruitment/candidates")({
 });
 
 const PAGE_SIZE = 20;
-const TRIGGER =
-  "h-10 rounded-lg border-0 bg-transparent shadow-none hover:bg-muted/60 focus-visible:ring-0";
-
-function Divider() {
-  return <div className="hidden h-6 w-px shrink-0 bg-border md:block" aria-hidden />;
-}
 
 function Page() {
   const s = useSession();
@@ -113,42 +116,35 @@ function Page() {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const rows = data.data?.items ?? [];
 
+  const active = !!(search.q || search.stage || search.source || search.city);
+
   return (
-    <div className="space-y-5">
+    <div>
       <PageHeader
-        className="mb-1"
         title="SBP Database"
-        description="Every candidate ever recorded across SBP Group's recruitments. Recruitments that search the SBP Database pull matching profiles from here."
-        actions={
-          <>
-            <span className="text-sm text-muted-foreground tabular">
-              {data.data ? `${num(total)} candidate${total === 1 ? "" : "s"}` : "-"}
-            </span>
-            <ImportCsvButton />
-          </>
-        }
+        description="Every candidate SBP Group has recorded. Recruitments search it for matches."
+        actions={<ImportCsvButton />}
       />
 
-      <div className="flex flex-col gap-1 rounded-xl border bg-card p-1.5 shadow-[0_1px_2px_rgba(58,18,54,0.04)] md:flex-row md:items-center">
-        <label className="relative flex min-w-0 flex-1 items-center">
-          <Search className="pointer-events-none absolute left-3 h-4 w-4 text-muted-foreground" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search name, email or phone"
-            aria-label="Search candidates"
-            className="h-10 w-full rounded-lg bg-transparent pl-9 pr-3 text-sm placeholder:text-muted-foreground focus-visible:bg-muted/40 focus-visible:outline-none"
-          />
-        </label>
-        <div className="grid grid-cols-2 gap-1 md:flex md:items-center">
-          <Divider />
+      <Panel flush>
+        <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
+          <div className="relative w-full sm:w-60">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search candidates"
+              aria-label="Search candidates"
+              className="h-9 pl-8"
+            />
+          </div>
           <Select
             value={search.stage ?? "all"}
             onValueChange={(v) =>
               patch({ stage: v === "all" ? undefined : (v as Stage | "pool"), page: undefined })
             }
           >
-            <SelectTrigger className={`${TRIGGER} md:w-[180px]`} aria-label="Stage">
+            <SelectTrigger className="h-9 w-auto min-w-36 gap-2" aria-label="Stage">
               <SelectValue placeholder="Stage" />
             </SelectTrigger>
             <SelectContent>
@@ -161,14 +157,13 @@ function Page() {
               ))}
             </SelectContent>
           </Select>
-          <Divider />
           <Select
             value={search.source ?? "all"}
             onValueChange={(v) =>
               patch({ source: v === "all" ? undefined : (v as Source), page: undefined })
             }
           >
-            <SelectTrigger className={`${TRIGGER} md:w-[160px]`} aria-label="Source">
+            <SelectTrigger className="h-9 w-auto min-w-36 gap-2" aria-label="Source">
               <SelectValue placeholder="Source" />
             </SelectTrigger>
             <SelectContent>
@@ -180,132 +175,124 @@ function Page() {
               ))}
             </SelectContent>
           </Select>
-          <Divider />
-          <input
+          <Input
             aria-label="City"
             value={search.city ?? ""}
             onChange={(e) => patch({ city: e.target.value || undefined, page: undefined })}
             placeholder="City"
-            className="h-10 rounded-lg bg-transparent px-3 text-sm placeholder:text-muted-foreground focus-visible:bg-muted/40 focus-visible:outline-none md:w-[130px]"
+            className="h-9 w-full sm:w-36"
           />
-          <Divider />
-          <Select
-            value={search.sort ?? "applied-desc"}
-            onValueChange={(v) => patch({ sort: v as Sort, page: undefined })}
-          >
-            <SelectTrigger className={`${TRIGGER} md:w-[170px]`} aria-label="Sort">
-              <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
-              <SelectValue placeholder="Sort" />
-            </SelectTrigger>
-            <SelectContent>
-              {SORTS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {active ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground"
+              onClick={() => {
+                setQ("");
+                void navigate({ search: (prev) => ({ sort: prev.sort }), replace: true });
+              }}
+            >
+              <X /> Clear filters
+            </Button>
+          ) : null}
+          <div className="ml-auto flex items-center gap-3">
+            <span className="text-sm text-muted-foreground tabular">
+              {data.data ? `${num(total)} candidate${total === 1 ? "" : "s"}` : ""}
+            </span>
+            <Select
+              value={search.sort ?? "applied-desc"}
+              onValueChange={(v) => patch({ sort: v as Sort, page: undefined })}
+            >
+              <SelectTrigger className="h-9 w-auto gap-2" aria-label="Sort">
+                <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
+                <SelectValue placeholder="Sort" />
+              </SelectTrigger>
+              <SelectContent align="end">
+                {SORTS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-      </div>
 
-      <div className="overflow-hidden rounded-xl border bg-card shadow-[0_1px_2px_rgba(58,18,54,0.04)]">
         {data.loading && !data.data ? (
           <LoadingBlock label="Loading candidates" />
         ) : !rows.length ? (
-          <div className="py-16 text-center text-sm text-muted-foreground">
-            No candidates match these filters.
-          </div>
+          <EmptyState
+            icon={Search}
+            title="No candidates match these filters"
+            description="Try a different keyword or clear the filters."
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1040px] table-fixed text-sm">
-              <colgroup>
-                <col className="w-[20%]" />
-                <col className="w-[14%]" />
-                <col className="w-[17%]" />
-                <col className="w-[11%]" />
-                <col className="w-[17%]" />
-                <col className="w-[11%]" />
-                <col className="w-[10%]" />
-              </colgroup>
-              <thead>
-                <tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-                  <th className="px-4 py-3 font-medium">Candidate</th>
-                  <th className="px-4 py-3 font-medium">Stage</th>
-                  <th className="px-4 py-3 font-medium">Source</th>
-                  <th className="px-4 py-3 font-medium">City</th>
-                  <th className="px-4 py-3 font-medium">Contact</th>
-                  <th className="px-4 py-3 text-right font-medium">Expected salary</th>
-                  <th className="px-4 py-3 text-right font-medium">Applied</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {rows.map((c) => (
-                  <tr
-                    key={c.id}
-                    onClick={() => setSelected(c)}
-                    className="cursor-pointer align-middle hover:bg-muted/40"
-                  >
-                    <td className="px-4 py-3">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <CandidatePhoto c={c} round className="h-8 w-8 shrink-0 text-xs" />
-                        <div className="min-w-0">
-                          <div className="truncate font-medium">{c.name}</div>
-                          <div className="truncate text-xs text-muted-foreground">
-                            {c.appliedFor}
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="overflow-hidden px-4 py-3">
-                      {c.recruitmentId === null ? (
-                        <StatusBadge tone="plum" dot={false}>
-                          Not in a recruitment
-                        </StatusBadge>
-                      ) : (
-                        <StatusBadge tone={c.excluded ? "danger" : "neutral"} dot={c.excluded}>
-                          {c.excluded ? `${STAGE_LABEL[c.stage]}, rejected` : STAGE_LABEL[c.stage]}
-                        </StatusBadge>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-foreground/80">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <SourceIcon source={c.source} />
-                        <span className="truncate">{SOURCE_LABEL[c.source]}</span>
-                      </div>
-                      {c.databaseOrigin ? (
-                        <div
-                          className="truncate text-xs text-muted-foreground"
-                          title={c.databaseOrigin.label}
-                        >
-                          {c.databaseOrigin.label}
-                        </div>
-                      ) : c.importFile ? (
-                        <div
-                          className="truncate text-xs text-muted-foreground"
-                          title={c.importFile}
-                        >
-                          {c.importFile}
-                        </div>
-                      ) : null}
-                    </td>
-                    <td className="truncate px-4 py-3 text-foreground/80">{c.city ?? "-"}</td>
-                    <td className="min-w-0 px-4 py-3 text-foreground/80">
-                      <div className="truncate">{c.email ?? "-"}</div>
-                      {c.phone ? (
-                        <div className="truncate text-xs text-muted-foreground">{c.phone}</div>
-                      ) : null}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right tabular text-foreground/80">
-                      {c.expectedSalary ? idr(c.expectedSalary) : "-"}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right tabular text-muted-foreground">
-                      {fmtDate(c.appliedAt)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table className="min-w-[1080px] table-fixed">
+            <colgroup>
+              <col className="w-[18%]" />
+              <col className="w-[13%]" />
+              <col className="w-[11%]" />
+              <col className="w-[13%]" />
+              <col className="w-[11%]" />
+              <col className="w-[14%]" />
+              <col className="w-[10%]" />
+              <col className="w-[10%]" />
+            </colgroup>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="pl-4">Candidate</TableHead>
+                <TableHead>Applied for</TableHead>
+                <TableHead>Stage</TableHead>
+                <TableHead>Source</TableHead>
+                <TableHead>City</TableHead>
+                <TableHead>Phone</TableHead>
+                <TableHead className="text-right">Expected salary</TableHead>
+                <TableHead className="pr-4 text-right">Applied</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((c) => (
+                <TableRow key={c.id} onClick={() => setSelected(c)} className="cursor-pointer">
+                  <TableCell className="pl-4">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <CandidatePhoto c={c} round className="h-7 w-7 shrink-0 text-[10px]" />
+                      <span className="truncate font-medium">{c.name}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="truncate" title={c.appliedFor}>
+                    {c.appliedFor}
+                  </TableCell>
+                  <TableCell className="truncate">
+                    {c.recruitmentId === null ? (
+                      <span className="text-muted-foreground">Not in a recruitment</span>
+                    ) : c.excluded ? (
+                      <StatusBadge tone="danger">{`Rejected, ${STAGE_LABEL[c.stage].toLowerCase()}`}</StatusBadge>
+                    ) : (
+                      STAGE_LABEL[c.stage]
+                    )}
+                  </TableCell>
+                  <TableCell title={sourceDetail(c)}>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <SourceIcon source={c.source} />
+                      <span className="truncate">{SOURCE_LABEL[c.source]}</span>
+                    </span>
+                  </TableCell>
+                  <TableCell className="truncate" title={c.city ?? undefined}>
+                    {c.city ?? "-"}
+                  </TableCell>
+                  <TableCell className="truncate tabular text-muted-foreground">
+                    {c.phone ?? "-"}
+                  </TableCell>
+                  <TableCell className="text-right tabular">
+                    {c.expectedSalary ? idr(c.expectedSalary) : "-"}
+                  </TableCell>
+                  <TableCell className="pr-4 text-right tabular text-muted-foreground">
+                    {fmtDate(c.appliedAt)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
         {rows.length ? (
           <div className="flex items-center justify-between gap-3 border-t px-4 py-3 text-sm">
@@ -332,7 +319,7 @@ function Page() {
             </div>
           </div>
         ) : null}
-      </div>
+      </Panel>
 
       <DatabaseDetailDialog c={selected} onClose={() => setSelected(null)} />
     </div>

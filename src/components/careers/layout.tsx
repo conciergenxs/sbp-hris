@@ -17,7 +17,7 @@ function StaffBar({ ctx }: { ctx: CareersContext | null }) {
     "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-white/90 hover:bg-white/10 hover:text-white";
   return (
     <div className="bg-plum-900 text-white">
-      <div className="mx-auto flex h-9 max-w-3xl items-center justify-between gap-3 px-4">
+      <div className="mx-auto flex h-9 max-w-2xl items-center justify-between gap-3 px-4">
         {ctx?.recruitmentId ? (
           <Link
             to="/recruitment/jobs/$jobId"
@@ -49,7 +49,7 @@ export function CareersShell({
     <div className="flex min-h-screen flex-col bg-canvas">
       <StaffBar ctx={ctx} />
       <header className="border-b bg-card">
-        <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4">
+        <div className="mx-auto flex h-14 max-w-2xl items-center gap-3 px-4">
           <img src="/brand/sbp-logo.png" alt="SBP Group" className="h-7 w-auto" />
           <span className="h-5 w-px bg-border" aria-hidden />
           <span className="text-sm font-semibold text-plum">Careers</span>
@@ -58,9 +58,9 @@ export function CareersShell({
           </span>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:py-8">{children}</main>
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-6 sm:py-8">{children}</main>
       <footer className="border-t bg-card">
-        <div className="mx-auto flex max-w-3xl flex-col gap-1 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+        <div className="mx-auto flex max-w-2xl flex-col gap-1 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <span>© SBP Group. Ciptakan Cantikmu.</span>
           <span>Questions? Email careers@sbpgroup.id</span>
         </div>
@@ -86,14 +86,10 @@ export function RoleHero({
   return (
     <section className="relative mb-6 overflow-hidden rounded-2xl bg-plum p-5 text-white sm:p-7">
       <div
-        className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-primary/50"
+        className="pointer-events-none absolute -right-16 -top-20 hidden h-52 w-52 rounded-full bg-primary/30 sm:block"
         aria-hidden
       />
-      <div
-        className="pointer-events-none absolute -bottom-16 right-20 h-32 w-32 rounded-full bg-amber/25"
-        aria-hidden
-      />
-      <p className="relative text-sm text-white/80">{eyebrow}</p>
+      <p className="relative text-sm font-medium text-white/75">{eyebrow}</p>
       <h1 className="relative mt-1 text-2xl font-bold leading-tight tracking-[-0.02em] sm:text-3xl">
         {role}
       </h1>
@@ -126,9 +122,9 @@ export function CareersCard({
         className,
       )}
     >
-      {title ? <h2 className="text-base font-semibold">{title}</h2> : null}
+      {title ? <h2 className="text-[17px] font-semibold">{title}</h2> : null}
       {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
-      <div className={title || description ? "mt-4" : ""}>{children}</div>
+      <div className={title || description ? "mt-5" : ""}>{children}</div>
     </section>
   );
 }

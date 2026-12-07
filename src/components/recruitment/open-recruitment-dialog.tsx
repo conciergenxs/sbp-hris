@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Briefcase, Check, Database, Loader2, Rocket } from "lucide-react";
+import { Check, Database, Loader2, Rocket } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -90,9 +90,7 @@ export function OpenRecruitmentDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Briefcase className="h-4 w-4" /> Open recruitment
-          </DialogTitle>
+          <DialogTitle>Open recruitment</DialogTitle>
           <DialogDescription>Select the role and where to search.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -163,22 +161,26 @@ export function OpenRecruitmentDialog({
               })}
             </div>
             <p className="text-xs text-muted-foreground">
-              JobStreet needs the job ad approved before applicants show up; SBP Database searches
-              immediately.
+              JobStreet applicants arrive once you approve the ad. SBP Database matches arrive right
+              away.
             </p>
             {!platforms.length ? (
               <p className="text-xs text-danger">Pick at least one platform to search.</p>
             ) : null}
           </div>
 
-          <Button
-            className="w-full"
-            disabled={!positionId || !branchId || !platforms.length || launch.pending}
-            onClick={submit}
-          >
-            {launch.pending ? <Loader2 className="animate-spin" /> : <Rocket />}
-            Launch search
-          </Button>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={!positionId || !branchId || !platforms.length || launch.pending}
+              onClick={submit}
+            >
+              {launch.pending ? <Loader2 className="animate-spin" /> : <Rocket />}
+              Launch search
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

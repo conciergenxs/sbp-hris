@@ -26,6 +26,8 @@ import {
   type Source,
   type Stage,
 } from "@/mocks/recruitment/types";
+import { needsHr } from "@/lib/api/recruitment-status";
+import { fmtDate } from "@/lib/format";
 import {
   cvMatchFor,
   defaultAssets,
@@ -103,6 +105,8 @@ export interface RecruitmentRow extends Recruitment {
   groups: { group: StageGroup; count: number }[];
   rejected: number;
   hired: number;
+  /** Candidates waiting on an HR decision or task. */
+  todo: number;
 }
 
 function row(r: Recruitment): RecruitmentRow {
@@ -133,6 +137,7 @@ function row(r: Recruitment): RecruitmentRow {
       .filter((g) => g.count > 0),
     rejected,
     hired: cs.filter((c) => c.stage === "onboarding" && !c.excluded).length,
+    todo: cs.filter(needsHr).length,
   };
 }
 
@@ -735,7 +740,7 @@ export function searchDatabase(
         const rec = recruitmentOf(c.recruitmentId);
         return {
           ...c,
-          runLabel: rec ? `${rec.role}, opened ${rec.createdAt.slice(0, 10)}` : null,
+          runLabel: rec ? `${rec.role}, opened ${fmtDate(rec.createdAt)}` : null,
         };
       }),
     };

@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Check, Database, FileUp, Loader2 } from "lucide-react";
+import { Database, FileUp, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { fmtDateTime, initials } from "@/lib/format";
+import { initials } from "@/lib/format";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
 import { resolveMockFileUrl } from "@/mocks/files";
 import {
@@ -136,7 +136,7 @@ export function InfoRow({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
-/** A rounded block inside the candidate dialog and sheets. */
+/** A section inside the candidate dialog: a title row, then content. Sections are divided by lines, not boxed. */
 export function Block({
   title,
   children,
@@ -149,14 +149,28 @@ export function Block({
   actions?: ReactNode;
 }) {
   return (
-    <div className={cn("space-y-2.5 rounded-lg border bg-card p-4", className)}>
+    <section className={cn("space-y-3 border-t pt-5 first:border-t-0 first:pt-0", className)}>
       {title || actions ? (
-        <div className="flex items-start justify-between gap-2">
-          {title ? <div className="text-sm font-semibold">{title}</div> : <span />}
+        <div className="flex min-h-6 items-center justify-between gap-3">
+          {title ? <h3 className="text-[15px] font-semibold">{title}</h3> : <span />}
           {actions}
         </div>
       ) : null}
       {children}
+    </section>
+  );
+}
+
+/** The decision row at the end of a tab: what HR is deciding on the left, the buttons on the right. */
+export function ActionBar({ prompt, children }: { prompt?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+      {prompt ? (
+        <p className="min-w-0 text-sm text-muted-foreground">{prompt}</p>
+      ) : (
+        <span className="hidden sm:block" />
+      )}
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">{children}</div>
     </div>
   );
 }
@@ -180,14 +194,14 @@ export function Note({
   children: ReactNode;
 }) {
   const cls = {
-    neutral: "bg-muted/50 border-border text-muted-foreground",
-    warning: "bg-warning-soft border-warning/20 text-warning",
-    danger: "bg-danger-soft border-danger/20 text-danger",
-    success: "bg-success-soft border-success/20 text-success",
-    plum: "bg-secondary border-plum/15 text-plum",
+    neutral: "bg-muted/60 text-muted-foreground",
+    warning: "bg-warning-soft text-warning",
+    danger: "bg-danger-soft text-danger",
+    success: "bg-success-soft text-success",
+    plum: "bg-secondary text-plum",
   }[tone];
   return (
-    <div className={cn("flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm", cls)}>
+    <div className={cn("flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm", cls)}>
       {icon ? <span className="mt-0.5 shrink-0 [&>svg]:h-4 [&>svg]:w-4">{icon}</span> : null}
       <div className="min-w-0 break-words">{children}</div>
     </div>
@@ -217,23 +231,15 @@ const AD_TONE: Record<JobStreetAd["status"], Tone> = {
 export function AdStatusBadge({ ad }: { ad: Pick<JobStreetAd, "status"> }) {
   const spin =
     ad.status === "generating" || ad.status === "submitting" || ad.status === "in-review";
-  if (spin || ad.status === "live")
+  if (spin)
     return (
       <span
         className={cn(
-          "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium",
-          ad.status === "live"
-            ? "border-success/15 bg-success-soft text-success"
-            : ad.status === "generating"
-              ? "border-border bg-muted text-muted-foreground"
-              : "border-info/15 bg-info-soft text-info",
+          "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-4",
+          ad.status === "generating" ? "bg-muted text-muted-foreground" : "bg-info-soft text-info",
         )}
       >
-        {ad.status === "live" ? (
-          <Check className="h-3 w-3" />
-        ) : (
-          <Loader2 className="h-3 w-3 animate-spin" />
-        )}
+        <Loader2 className="h-3 w-3 animate-spin" />
         {AD_LABEL[ad.status]}
       </span>
     );
@@ -245,71 +251,7 @@ export function currentScore(c: Pick<Candidate, "cvMatch">): number | null {
   return c.cvMatch?.score ?? null;
 }
 
-/** Where the candidate is right now, in one line for the card. */
-export function cardStatus(c: Candidate): { text: string; spinning?: boolean } | null {
-  if (c.excluded) return null;
-  switch (c.stage) {
-    case "sourced":
-      if (c.analyzing)
-        return { text: "AI is reading the CV and scoring the match…", spinning: true };
-      if (!c.cv) return { text: "No CV on file, email sent, waiting for a reply" };
-      return c.cvMatch
-        ? { text: `Match score ${c.cvMatch.score}/100, awaiting manual review` }
-        : { text: "CV not analyzed yet, awaiting manual review" };
-    case "shortlisted":
-      if (!c.intake || c.intake.status === "sending")
-        return c.source === "database"
-          ? { text: "AI is sending the invitation to apply…", spinning: true }
-          : {
-              text: "AI is sending the welcome message and requesting the assessment…",
-              spinning: true,
-            };
-      if (c.source === "database")
-        return c.intake.openedAt
-          ? { text: "Candidate is filling in their application…", spinning: true }
-          : { text: "Invitation sent, waiting for the candidate to apply…", spinning: true };
-      return c.intake.openedAt
-        ? { text: "Candidate is filling in the intake form…", spinning: true }
-        : { text: "Waiting for the candidate to fill in the intake form…", spinning: true };
-    case "assessment":
-      return c.assessment?.status === "in-progress"
-        ? { text: "Candidate is working on the assessment…", spinning: true }
-        : { text: "Waiting for the candidate to start the assessment…", spinning: true };
-    case "assessment-review":
-      return { text: "Awaiting review by HR" };
-    case "interview-scheduled": {
-      const iv = c.interview;
-      if (!iv) return { text: "Awaiting interview invite from HR" };
-      if (iv.status === "scheduled") return { text: `Booked for ${fmtDateTime(iv.startsAt)}` };
-      if (iv.status === "reschedule-requested")
-        return { text: "Finding a new slot…", spinning: true };
-      return { text: "Waiting for the candidate to book a slot…", spinning: true };
-    }
-    case "interviewed":
-      return c.interview?.review
-        ? { text: "Awaiting HR decision" }
-        : { text: "Waiting for the AI interview review…", spinning: true };
-    case "offer":
-      if (c.offer?.status === "generating")
-        return { text: "AI is drafting the offer letter…", spinning: true };
-      if (c.offer?.status === "sent")
-        return { text: "Offer sent, awaiting candidate confirmation" };
-      return { text: "Awaiting HR review" };
-    case "onboarding": {
-      const ob = c.onboarding;
-      if (!ob?.formSent) return { text: "Sending the onboarding form…", spinning: true };
-      if (!ob.profileCreated || !ob.assetsDone) {
-        const left = [
-          !ob.profileCreated ? "create employee profile" : null,
-          !ob.assetsDone ? "hand over assets" : null,
-        ].filter(Boolean);
-        return { text: `Waiting on HR: ${left.join(", ")}` };
-      }
-      if (!ob.welcomeSent) return { text: "Sending welcome message…", spinning: true };
-      return { text: "Onboarding complete" };
-    }
-  }
-}
+export { cardStatus, needsHr, type CardStatus } from "@/lib/api/recruitment-status";
 
 export const SCORE_SORTED: Set<Stage> = new Set([
   "sourced",

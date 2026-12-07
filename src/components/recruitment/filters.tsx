@@ -1,4 +1,8 @@
-import { ChevronDown, Search, X } from "lucide-react";
+import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
+import { Segmented } from "@/components/app/page";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -7,16 +11,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { age } from "@/lib/format";
 import { SOURCE_LABEL, type Candidate, type Source } from "@/lib/api/recruitment";
+import { needsHr } from "./shared";
 
 interface Range {
   id: string;
@@ -46,6 +44,8 @@ export const SCORE_RANGES: Range[] = [
 ];
 
 export interface CandidateFilterValue {
+  /** "todo": only candidates waiting on HR. */
+  view: "all" | "todo";
   q: string;
   sources: Source[];
   gender: "all" | "male" | "female";
@@ -55,6 +55,7 @@ export interface CandidateFilterValue {
 }
 
 export const EMPTY_FILTERS: CandidateFilterValue = {
+  view: "all",
   q: "",
   sources: [],
   gender: "all",
@@ -65,6 +66,7 @@ export const EMPTY_FILTERS: CandidateFilterValue = {
 
 export function hasActiveFilters(f: CandidateFilterValue) {
   return (
+    f.view !== "all" ||
     !!f.q.trim() ||
     f.gender !== "all" ||
     f.sources.length + f.salary.length + f.ages.length + f.scores.length > 0
@@ -87,6 +89,7 @@ export function filterCandidates(rows: Candidate[], f: CandidateFilterValue): Ca
   const digits = needle.replace(/\D/g, "");
   return rows.filter(
     (c) =>
+      (f.view === "all" || needsHr(c)) &&
       (!needle ||
         c.name.toLowerCase().includes(needle) ||
         (c.email ?? "").toLowerCase().includes(needle) ||
@@ -100,11 +103,7 @@ export function filterCandidates(rows: Candidate[], f: CandidateFilterValue): Ca
 }
 
 const TRIGGER =
-  "h-10 rounded-lg border-0 bg-transparent px-3 text-sm shadow-none hover:bg-muted/60 focus-visible:ring-0";
-
-function Divider() {
-  return <div className="hidden h-6 w-px shrink-0 bg-border lg:block" aria-hidden />;
-}
+  "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border bg-card px-3 text-sm shadow-none hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function MultiFilter({
   label,
@@ -135,7 +134,8 @@ function MultiFilter({
           aria-label={label}
           className={cn(
             TRIGGER,
-            "group flex items-center justify-between gap-2 whitespace-nowrap focus-visible:outline-none",
+            "group justify-between",
+            summary && "border-primary/40 bg-magenta-soft/40",
             className,
           )}
         >
@@ -177,106 +177,161 @@ function MultiFilter({
   );
 }
 
-/** One bar: search, then narrow by source, gender, expected salary, age and CV match score. */
+function ChipGroup({
+  options,
+  selected,
+  onChange,
+}: {
+  options: { id: string; label: string }[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {options.map((o) => {
+        const on = selected.includes(o.id);
+        return (
+          <button
+            key={o.id}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(on ? selected.filter((s) => s !== o.id) : [...selected, o.id])}
+            className={cn(
+              "rounded-full border px-2.5 py-1 text-xs transition-colors",
+              on
+                ? "border-primary/40 bg-magenta-soft text-primary"
+                : "bg-card text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** View toggle, search, Source and Score inline; gender, expected salary and age under "More filters". */
 export function CandidateFilters({
   value,
   onChange,
   sources,
+  todoCount,
   resultCount,
   totalCount,
 }: {
   value: CandidateFilterValue;
   onChange: (v: CandidateFilterValue) => void;
   sources: Source[];
+  todoCount: number;
   resultCount: number;
   totalCount: number;
 }) {
   const patch = (p: Partial<CandidateFilterValue>) => onChange({ ...value, ...p });
   const active = hasActiveFilters(value);
+  const moreCount =
+    (value.gender !== "all" ? 1 : 0) + (value.salary.length ? 1 : 0) + (value.ages.length ? 1 : 0);
   return (
-    <div className="space-y-1.5">
-      <div className="flex flex-col gap-1 rounded-xl border bg-card p-1.5 shadow-[0_1px_2px_rgba(58,18,54,0.04)] lg:flex-row lg:items-center">
-        <label className="relative flex min-w-0 flex-1 items-center">
-          <Search className="pointer-events-none absolute left-3 h-4 w-4 text-muted-foreground" />
-          <input
-            value={value.q}
-            onChange={(e) => patch({ q: e.target.value })}
-            placeholder="Search name, email or phone"
-            aria-label="Search candidates"
-            className="h-10 w-full rounded-lg bg-transparent pl-9 pr-3 text-sm placeholder:text-muted-foreground focus-visible:bg-muted/40 focus-visible:outline-none"
-          />
-        </label>
-        <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:flex lg:items-center">
-          <Divider />
-          <MultiFilter
-            label="Source"
-            options={sources.map((s) => ({ id: s, label: SOURCE_LABEL[s] }))}
-            selected={value.sources}
-            onChange={(s) => patch({ sources: s as Source[] })}
-            className="lg:w-[150px]"
-          />
-          <Divider />
-          <Select
-            value={value.gender}
-            onValueChange={(v) => patch({ gender: v as CandidateFilterValue["gender"] })}
+    <div className="flex flex-wrap items-center gap-2">
+      <Segmented
+        variant="pill"
+        value={value.view}
+        onChange={(view) => patch({ view })}
+        options={[
+          { value: "all", label: "All", count: totalCount },
+          { value: "todo", label: "To action", count: todoCount },
+        ]}
+      />
+      <label className="relative w-full sm:w-60">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={value.q}
+          onChange={(e) => patch({ q: e.target.value })}
+          placeholder="Search candidates"
+          aria-label="Search candidates"
+          className="h-9 pl-8"
+        />
+      </label>
+      {sources.length > 1 ? (
+        <MultiFilter
+          label="Source"
+          options={sources.map((s) => ({ id: s, label: SOURCE_LABEL[s] }))}
+          selected={value.sources}
+          onChange={(s) => patch({ sources: s as Source[] })}
+        />
+      ) : null}
+      <MultiFilter
+        label="Score"
+        hint="CV match, out of 100"
+        options={SCORE_RANGES}
+        selected={value.scores}
+        onChange={(scores) => patch({ scores })}
+      />
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className={cn(TRIGGER, moreCount && "border-primary/40 bg-magenta-soft/40")}
           >
-            <SelectTrigger className={cn(TRIGGER, "lg:w-[130px]")} aria-label="Gender">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All genders</SelectItem>
-              <SelectItem value="female">Female</SelectItem>
-              <SelectItem value="male">Male</SelectItem>
-            </SelectContent>
-          </Select>
-          <Divider />
-          <MultiFilter
-            label="Expected salary"
-            hint="Per month"
-            options={SALARY_RANGES}
-            selected={value.salary}
-            onChange={(salary) => patch({ salary })}
-            className="lg:w-[160px]"
-          />
-          <Divider />
-          <MultiFilter
-            label="Age"
-            hint="Years"
-            options={AGE_RANGES}
-            selected={value.ages}
-            onChange={(ages) => patch({ ages })}
-            className="lg:w-[110px]"
-          />
-          <Divider />
-          <MultiFilter
-            label="Score"
-            hint="Out of 100"
-            options={SCORE_RANGES}
-            selected={value.scores}
-            onChange={(scores) => patch({ scores })}
-            className="lg:w-[110px]"
-          />
-          {active ? (
-            <>
-              <Divider />
-              <button
-                type="button"
-                onClick={() => onChange(EMPTY_FILTERS)}
-                aria-label="Clear all filters"
-                title="Clear all filters"
-                className="flex h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-                <span className="lg:hidden">Clear all</span>
-              </button>
-            </>
-          ) : null}
-        </div>
-      </div>
+            <SlidersHorizontal className="h-4 w-4 text-muted-foreground" /> More filters
+            {moreCount ? (
+              <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold text-white tabular">
+                {moreCount}
+              </span>
+            ) : null}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-80 space-y-4">
+          <div className="space-y-1.5">
+            <div className="text-xs font-medium text-muted-foreground">Gender</div>
+            <ChipGroup
+              options={[
+                { id: "female", label: "Female" },
+                { id: "male", label: "Male" },
+              ]}
+              selected={value.gender === "all" ? [] : [value.gender]}
+              onChange={(next) =>
+                patch({
+                  gender: (next.filter((g) => g !== value.gender)[0] ??
+                    "all") as CandidateFilterValue["gender"],
+                })
+              }
+            />
+          </div>
+          <div className="space-y-1.5">
+            <div className="text-xs font-medium text-muted-foreground">
+              Expected salary, per month
+            </div>
+            <ChipGroup
+              options={SALARY_RANGES}
+              selected={value.salary}
+              onChange={(salary) => patch({ salary })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <div className="text-xs font-medium text-muted-foreground">Age</div>
+            <ChipGroup
+              options={AGE_RANGES}
+              selected={value.ages}
+              onChange={(ages) => patch({ ages })}
+            />
+          </div>
+        </PopoverContent>
+      </Popover>
       {active ? (
-        <p className="px-1 text-xs text-muted-foreground tabular">
-          Showing {resultCount} of {totalCount} candidate{totalCount === 1 ? "" : "s"}
-        </p>
+        <>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => onChange(EMPTY_FILTERS)}
+            className="text-muted-foreground"
+          >
+            <X /> Clear filters
+          </Button>
+          <span className="ml-auto text-xs text-muted-foreground tabular">
+            Showing {resultCount} of {totalCount}
+          </span>
+        </>
       ) : null}
     </div>
   );

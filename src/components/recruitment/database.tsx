@@ -1,17 +1,6 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import {
-  Briefcase,
-  Cake,
-  FileSpreadsheet,
-  FileText,
-  Loader2,
-  Mail,
-  MapPin,
-  Phone,
-  Tag,
-  Upload,
-} from "lucide-react";
+import { FileSpreadsheet, FileText, Loader2, Upload } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DetailList } from "@/components/app/page";
 import { StatusBadge } from "@/components/app/status-badge";
 import { invalidate } from "@/lib/use-api";
 import { fmtDate, idr, num } from "@/lib/format";
@@ -122,7 +112,7 @@ export function ImportCsvButton() {
                 </DialogDescription>
               </DialogHeader>
               <div className="grid grid-cols-3 gap-2">
-                <Tile label="Will be imported" value={preview.newCount} className="text-success" />
+                <Tile label="Will be imported" value={preview.newCount} />
                 <Tile label="Already imported" value={preview.duplicateCount} />
                 <Tile
                   label="Invalid"
@@ -136,8 +126,8 @@ export function ImportCsvButton() {
                     <tr className="text-left text-xs text-muted-foreground">
                       <th className="px-3 py-2 font-medium">Row</th>
                       <th className="px-3 py-2 font-medium">Candidate</th>
+                      <th className="px-3 py-2 font-medium">Contact</th>
                       <th className="px-3 py-2 font-medium">Position</th>
-                      <th className="px-3 py-2 font-medium">Status</th>
                       <th className="px-3 py-2 text-right font-medium">Expected salary</th>
                       <th className="px-3 py-2 text-right font-medium">Applied</th>
                       <th className="px-3 py-2 font-medium">Import</th>
@@ -145,22 +135,18 @@ export function ImportCsvButton() {
                   </thead>
                   <tbody className="divide-y">
                     {preview.rows.map((r) => (
-                      <tr key={r.rowNumber} className={r.status === "new" ? "" : "opacity-60"}>
+                      <tr
+                        key={r.rowNumber}
+                        className={"h-11 " + (r.status === "new" ? "" : "opacity-60")}
+                      >
                         <td className="px-3 py-2 tabular text-muted-foreground">{r.rowNumber}</td>
-                        <td className="max-w-[200px] px-3 py-2">
-                          <div className="truncate font-medium">{r.name || "-"}</div>
-                          <div className="truncate text-xs text-muted-foreground">
-                            {r.email ?? r.phone ?? "-"}
-                          </div>
+                        <td className="max-w-[200px] truncate px-3 py-2 font-medium">
+                          {r.name || "-"}
                         </td>
-                        <td className="max-w-[180px] truncate px-3 py-2 text-foreground/80">
-                          {r.appliedFor || "-"}
+                        <td className="max-w-[200px] truncate px-3 py-2 text-muted-foreground">
+                          {r.email ?? r.phone ?? "-"}
                         </td>
-                        <td className="px-3 py-2">
-                          <StatusBadge tone="neutral" dot={false}>
-                            Not in a recruitment
-                          </StatusBadge>
-                        </td>
+                        <td className="max-w-[180px] truncate px-3 py-2">{r.appliedFor || "-"}</td>
                         <td className="whitespace-nowrap px-3 py-2 text-right tabular text-foreground/80">
                           {r.expectedSalary ? idr(r.expectedSalary) : "-"}
                         </td>
@@ -209,26 +195,6 @@ function Tile({ label, value, className }: { label: string; value: number; class
   );
 }
 
-function Row({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon?: typeof Mail;
-  label: string;
-  value: string | null | undefined;
-}) {
-  if (!value) return null;
-  return (
-    <div className="min-w-0">
-      <div className="flex items-center gap-1 text-xs text-muted-foreground">
-        {Icon ? <Icon className="h-3 w-3" /> : null} {label}
-      </div>
-      <div className="truncate text-foreground">{value}</div>
-    </div>
-  );
-}
-
 /** Read-only candidate detail for the SBP Database. */
 export function DatabaseDetailDialog({
   c,
@@ -239,84 +205,76 @@ export function DatabaseDetailDialog({
 }) {
   return (
     <Dialog open={!!c} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
+      <DialogContent
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className="max-h-[85vh] max-w-xl overflow-y-auto"
+      >
         {c ? (
           <>
-            <DialogHeader>
-              <div className="flex items-center gap-3">
-                <CandidatePhoto c={c} round className="h-12 w-12 shrink-0 text-sm" />
-                <div className="min-w-0 text-left">
-                  <DialogTitle className="truncate">{c.name}</DialogTitle>
-                  <DialogDescription className="truncate">
-                    {c.appliedFor}, sourced via {sourceDetail(c)}
-                  </DialogDescription>
+            <DialogHeader className="flex-row items-center gap-3 space-y-0 text-left">
+              <CandidatePhoto c={c} round className="h-11 w-11 shrink-0 text-sm" />
+              <div className="min-w-0 flex-1 pr-6">
+                <div className="flex flex-wrap items-center gap-2">
+                  <DialogTitle className="truncate text-lg">{c.name}</DialogTitle>
+                  {c.excluded ? <StatusBadge tone="danger">Rejected</StatusBadge> : null}
                 </div>
+                <DialogDescription className="truncate" title={sourceDetail(c)}>
+                  {c.appliedFor}, via {sourceDetail(c)}
+                </DialogDescription>
               </div>
             </DialogHeader>
             <div className="space-y-5">
-              <div className="flex flex-wrap gap-2">
-                {c.recruitmentId === null ? (
-                  <StatusBadge tone="plum" dot={false}>
-                    Not in a recruitment
-                  </StatusBadge>
-                ) : (
-                  <StatusBadge tone="neutral" dot={false}>
-                    {STAGE_LABEL[c.stage]}
-                  </StatusBadge>
-                )}
-                <StatusBadge tone="plum" dot={false}>
-                  {c.employmentStatus}
-                </StatusBadge>
-                {c.excluded ? <StatusBadge tone="danger">Rejected</StatusBadge> : null}
-              </div>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                <Row icon={Mail} label="Email" value={c.email} />
-                <Row icon={Phone} label="Phone" value={c.phone} />
-                <Row
-                  icon={MapPin}
-                  label="City"
-                  value={[c.area, c.city].filter(Boolean).join(", ")}
-                />
-                <Row
-                  icon={Cake}
-                  label="Birth date"
-                  value={c.birthDate ? fmtDate(c.birthDate) : null}
-                />
-                <Row
-                  icon={Briefcase}
-                  label="Current role"
-                  value={
-                    c.currentRole
+              <DetailList
+                items={[
+                  {
+                    label: "Stage",
+                    value: c.recruitmentId === null ? "Not in a recruitment" : STAGE_LABEL[c.stage],
+                  },
+                  { label: "Recruitment", value: c.runLabel ?? "-" },
+                  {
+                    label: "Email",
+                    value: (
+                      <span className="block truncate" title={c.email ?? undefined}>
+                        {c.email ?? "-"}
+                      </span>
+                    ),
+                  },
+                  { label: "Phone", value: c.phone ?? "-" },
+                  { label: "City", value: [c.area, c.city].filter(Boolean).join(", ") || "-" },
+                  { label: "Birth date", value: c.birthDate ? fmtDate(c.birthDate) : "-" },
+                  { label: "Employment status", value: c.employmentStatus },
+                  {
+                    label: "Current role",
+                    value: c.currentRole
                       ? `${c.currentRole}${c.currentCompany ? `, ${c.currentCompany}` : ""}`
-                      : null
-                  }
-                />
-                <Row label="Education" value={c.education} />
-                <Row label="Current salary" value={c.currentSalary ? idr(c.currentSalary) : null} />
-                <Row
-                  label="Expected salary"
-                  value={c.expectedSalary ? idr(c.expectedSalary) : null}
-                />
-                <Row label="Applied" value={fmtDate(c.appliedAt)} />
-                <Row label="Match score" value={c.cvMatch ? `${c.cvMatch.score}/100` : null} />
-                <Row label="Recruitment" value={c.runLabel} />
-                <Row label="Source" value={SOURCE_LABEL[c.source]} />
-                <Row
-                  label="In SBP Database"
-                  value={
-                    c.databaseOrigin
-                      ? `${c.databaseOrigin.label}, since ${fmtDate(c.databaseOrigin.recordedAt)}`
-                      : null
-                  }
-                />
-                <Row label="Imported from" value={c.importFile} />
-              </div>
+                      : "-",
+                  },
+                  { label: "Education", value: c.education ?? "-" },
+                  { label: "CV match", value: c.cvMatch ? `${c.cvMatch.score}/100` : "-" },
+                  { label: "Current salary", value: c.currentSalary ? idr(c.currentSalary) : "-" },
+                  {
+                    label: "Expected salary",
+                    value: c.expectedSalary ? idr(c.expectedSalary) : "-",
+                  },
+                  { label: "Applied", value: fmtDate(c.appliedAt) },
+                  { label: "Source", value: SOURCE_LABEL[c.source] },
+                  ...(c.databaseOrigin
+                    ? [
+                        {
+                          label: "In SBP Database since",
+                          value: fmtDate(c.databaseOrigin.recordedAt),
+                        },
+                      ]
+                    : []),
+                  ...(c.importFile ? [{ label: "Imported from", value: c.importFile }] : []),
+                ]}
+              />
               {c.skills.length ? (
-                <div className="flex items-start gap-2">
-                  <Tag className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <div className="space-y-1.5">
+                  <div className="text-xs text-muted-foreground">Skills</div>
                   <div className="flex flex-wrap gap-1.5">
                     {c.skills.map((s) => (
-                      <StatusBadge key={s} tone="neutral" dot={false}>
+                      <StatusBadge key={s} tone="neutral">
                         {s}
                       </StatusBadge>
                     ))}
@@ -324,8 +282,8 @@ export function DatabaseDetailDialog({
                 </div>
               ) : null}
               {c.assessment?.composite != null ? (
-                <div className="space-y-1.5 rounded-lg border bg-card p-4">
-                  <div className="text-sm font-semibold">
+                <div className="space-y-1.5 border-t pt-4">
+                  <div className="text-[15px] font-semibold">
                     Assessment, {c.assessment.status.replace("-", " ")}
                   </div>
                   <div className="text-sm">Composite score: {c.assessment.composite}</div>
@@ -335,7 +293,7 @@ export function DatabaseDetailDialog({
                 </div>
               ) : null}
               {c.offer ? (
-                <div className="space-y-1.5 rounded-lg border bg-card p-4">
+                <div className="space-y-1.5 border-t pt-4">
                   <div className="text-sm font-semibold">
                     Offer,{" "}
                     {
@@ -353,7 +311,7 @@ export function DatabaseDetailDialog({
                 </div>
               ) : null}
               {c.intake?.answers.length ? (
-                <div className="space-y-3 rounded-lg border bg-card p-4">
+                <div className="space-y-3 border-t pt-4">
                   <div className="text-sm font-semibold">Application answers</div>
                   {c.intake.answers
                     .filter((a) => a.type !== "title" && a.type !== "email")

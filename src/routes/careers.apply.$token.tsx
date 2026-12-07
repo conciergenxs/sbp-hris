@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useApi, useMutation } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, idr } from "@/lib/format";
 import {
   getIntakeForm,
   markIntakeOpened,
@@ -369,6 +369,11 @@ function IntakeFormBody({ d, token }: { d: IntakeForm; token: string }) {
                 onChange={(e) => setCore({ ...core, currentSalary: e.target.value })}
                 className="h-11"
               />
+              {Number(core.currentSalary) > 0 ? (
+                <p className="mt-1.5 text-xs text-muted-foreground tabular">
+                  {idr(Number(core.currentSalary))} a month
+                </p>
+              ) : null}
             </div>
             <div>
               <FieldLabel htmlFor="expectedSalary" required help="Gross, before tax.">
@@ -384,6 +389,11 @@ function IntakeFormBody({ d, token }: { d: IntakeForm; token: string }) {
                 onChange={(e) => setCore({ ...core, expectedSalary: e.target.value })}
                 className="h-11"
               />
+              {Number(core.expectedSalary) > 0 ? (
+                <p className="mt-1.5 text-xs text-muted-foreground tabular">
+                  {idr(Number(core.expectedSalary))} a month
+                </p>
+              ) : null}
             </div>
           </div>
           <div>
