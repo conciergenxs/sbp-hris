@@ -5,7 +5,7 @@
  */
 import { fail, mockRequest, must, newId } from "@/mocks/runtime";
 import { applyStep, type InboxStatus } from "@/mocks/inbox";
-import { day, monthKey as monthKeyAt, parseYmd, today } from "@/mocks/dates";
+import { addDays, day, monthKey as monthKeyAt, parseYmd, today, workDay, ymd } from "@/mocks/dates";
 import { branchById, branches } from "@/mocks/data/company";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import {
@@ -426,9 +426,10 @@ export function liveAttendance() {
       lateMinutes: record.lateMinutes,
       punch,
     }));
-    const records = attendanceForDate(day(0));
-    // Overnight shifts that started yesterday and are still running.
-    const lastNight = attendanceForDate(day(-1)).filter(
+    const wd = workDay();
+    const records = attendanceForDate(wd);
+    // Overnight shifts that started the day before and are still running.
+    const lastNight = attendanceForDate(ymd(addDays(parseYmd(wd), -1))).filter(
       (r) =>
         r.clockIn && !r.clockOut && shiftSpan(shiftByCode(r.shiftCode) ?? shifts[0]!).end > 1440,
     );
@@ -1306,7 +1307,7 @@ export function attendanceSummaryToday(entityIds: string[] = []) {
     const list = entityIds.length
       ? employees.filter((e) => entityIds.includes(e.entityId))
       : employees;
-    const s = summarize(attendanceForDate(day(0), list), day(0));
+    const s = summarize(attendanceForDate(workDay(), list), workDay());
     s.needsReview = pendingReviews(list).length;
     return s;
   });

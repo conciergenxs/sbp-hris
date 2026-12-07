@@ -29,7 +29,7 @@ import {
 } from "@/lib/api/time";
 import { branches, branchById, departments } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
-import { day } from "@/mocks/dates";
+import { day, workDay } from "@/mocks/dates";
 
 type Bucket = "all" | "present" | "late" | "early" | "absent";
 
@@ -84,7 +84,7 @@ export function DailyAttendance({
 }) {
   const session = useSession();
   const scope = useScope();
-  const [date, setDate] = useState(day(0));
+  const [date, setDate] = useState(workDay());
   const [site, setSite] = useState("all");
   const [bucket, setBucket] = useState<Bucket>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);

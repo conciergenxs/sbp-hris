@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarRange, ChevronLeft, ChevronRight, Loader2, Search } from "lucide-react";
+import {
+  CalendarRange,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Search,
+} from "lucide-react";
+import { Calendar } from "@/components/ui/calendar";
 import { toast } from "sonner";
 import { Panel, LoadingBlock, EmptyState } from "@/components/app/page";
 import { PersonAvatar } from "@/components/app/person";
@@ -134,10 +142,7 @@ export function RosterView({
           >
             <ChevronLeft />
           </Button>
-          <span className="inline-flex h-9 items-center gap-2 border-x px-3 text-sm font-medium">
-            <CalendarRange className="h-4 w-4 text-muted-foreground" />
-            {weekLabel}
-          </span>
+          <WeekPicker from={from} onChange={setFrom} label={weekLabel} />
           <Button
             variant="ghost"
             size="icon"
@@ -558,5 +563,65 @@ function AssignDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The week label doubles as a calendar: pick any day to jump to its week. */
+function WeekPicker({
+  from,
+  onChange,
+  label,
+}: {
+  from: string;
+  onChange: (monday: string) => void;
+  label: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const toMonday = (d: Date) => {
+    const x = new Date(d);
+    x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+    return ymd(x);
+  };
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label="Pick a week"
+          className="inline-flex h-9 cursor-pointer items-center gap-2 border-x px-3 text-sm font-medium hover:bg-accent data-[state=open]:bg-accent"
+        >
+          <CalendarRange className="h-4 w-4 text-muted-foreground" />
+          {label}
+          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <Calendar
+          mode="range"
+          captionLayout="dropdown"
+          weekStartsOn={1}
+          selected={{ from: parseYmd(from), to: addDays(parseYmd(from), 6) }}
+          defaultMonth={parseYmd(from)}
+          onDayClick={(d) => {
+            onChange(toMonday(d));
+            setOpen(false);
+          }}
+        />
+        <div className="flex items-center justify-between border-t px-3 py-2">
+          <span className="text-xs text-muted-foreground">Pick any day of the week</span>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 text-xs"
+            onClick={() => {
+              onChange(ymd(weekStart()));
+              setOpen(false);
+            }}
+          >
+            This week
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }

@@ -30,7 +30,7 @@ import {
 } from "@/lib/api/time";
 import { branches } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
-import { day } from "@/mocks/dates";
+import { day, workDay } from "@/mocks/dates";
 
 export type LiveTab = "feed" | "review";
 
@@ -197,7 +197,7 @@ export function LiveAttendancePage({
       key: "time",
       header: "Time",
       align: "right",
-      cell: (ev) => <PunchTime iso={ev.at} date={day(0)} />,
+      cell: (ev) => <PunchTime iso={ev.at} date={workDay()} />,
       sort: (ev) => ev.at,
       csv: (ev) => timeOf(ev.at),
     },
@@ -256,7 +256,7 @@ export function LiveAttendancePage({
       align: "right",
       cell: (r) => (
         <span className="whitespace-nowrap tabular">
-          {r.date !== day(0) ? <span className="text-muted-foreground">Yesterday </span> : null}
+          {r.date !== workDay() ? <span className="text-muted-foreground">Yesterday </span> : null}
           {timeOf(r.clockIn?.at)}
         </span>
       ),
@@ -440,7 +440,7 @@ export function LiveAttendancePage({
               filterValues={filters}
               onFilterValuesChange={setFilters}
               onRowClick={openEvent}
-              exportName={`clock-ins-${day(0)}`}
+              exportName={`clock-ins-${workDay()}`}
               emptyTitle="No clock-ins match these filters"
               emptyDescription="Pick another site or station."
               initialSort={{ key: "time", dir: "desc" }}

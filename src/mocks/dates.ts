@@ -62,6 +62,18 @@ export function addDays(d: Date, days: number): Date {
   return out;
 }
 
+/**
+ * Attendance runs on a work day that changes at 05:00, not midnight, the
+ * way factories with night shifts count it: just after midnight, "today"
+ * in attendance is still the day the night shift started.
+ */
+export const DAY_CHANGE_HOUR = 5;
+
+/** `YYYY-MM-DD` of the current attendance work day. */
+export function workDay(): string {
+  return new Date().getHours() < DAY_CHANGE_HOUR ? day(-1) : day(0);
+}
+
 /** `YYYY-MM-DD`, `offset` days from today (negative = past). */
 export function day(offset: number): string {
   return ymd(addDays(today(), offset));

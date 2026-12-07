@@ -6,7 +6,7 @@
  * is applied when a record is read, so the view is always current. Today is
  * cut off at the current time: only punches that already happened show.
  */
-import { day, monthKey, today } from "@/mocks/dates";
+import { addDays, day, monthKey, parseYmd, today, workDay, ymd } from "@/mocks/dates";
 import { branchById, type Branch } from "@/mocks/data/company";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import { holidayOn } from "@/mocks/time/holidays";
@@ -710,10 +710,10 @@ export function recapFor(employeeId: string, monthKey: string): MonthlyRecap {
 
 /** Everything that punched today (and last night's overnight shifts) up to now. */
 export function todaysPunches() {
-  const t = day(0);
-  const y = day(-1);
+  const t = workDay();
+  const y = ymd(addDays(parseYmd(t), -1));
   const now = Date.now();
-  const startMs = today().getTime();
+  const startMs = parseYmd(t).getTime();
   const out: { record: AttendanceRecord; kind: "Clock in" | "Clock out"; punch: Punch }[] = [];
   for (const e of employees) {
     for (const d of [y, t]) {

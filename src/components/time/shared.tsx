@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronsUpDown,
@@ -54,7 +55,7 @@ import { cn } from "@/lib/utils";
 import { fmtDate, fmtDateDay, fmtDateTime, fmtMonth } from "@/lib/format";
 import { useScope } from "@/lib/session";
 import { employees, employeeById, type Employee } from "@/mocks/data/employees";
-import { addDays, monthKey, parseYmd, ymd, day } from "@/mocks/dates";
+import { addDays, monthKey, parseYmd, ymd, day, workDay } from "@/mocks/dates";
 import { shiftByCode, type AttStatus } from "@/lib/api/time";
 import type { InboxStatus, InboxStep } from "@/mocks/inbox";
 
@@ -382,15 +383,22 @@ export function DateStepper({
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="inline-flex h-9 cursor-pointer items-center gap-2 border-x px-3 text-sm font-medium hover:bg-accent"
+            aria-label="Pick a date"
+            className="inline-flex h-9 min-w-[12.5rem] cursor-pointer items-center gap-2 border-x px-3 text-sm font-medium hover:bg-accent data-[state=open]:bg-accent"
           >
             <CalendarDays className="h-4 w-4 text-muted-foreground" />
-            {value === day(0) ? `Today, ${fmtDate(value)}` : fmtDateDay(value)}
+            <span className="flex-1 text-left">
+              {value === workDay() ? `Today, ${fmtDate(value)}` : fmtDateDay(value)}
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
           </button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
           <Calendar
             mode="single"
+            captionLayout="dropdown"
+            startMonth={min ? parseYmd(min) : undefined}
+            endMonth={max ? parseYmd(max) : undefined}
             selected={parseYmd(value)}
             defaultMonth={parseYmd(value)}
             onSelect={(d) => {
@@ -400,6 +408,21 @@ export function DateStepper({
             }}
             disabled={(d) => (!!min && ymd(d) < min) || (!!max && ymd(d) > max)}
           />
+          <div className="flex items-center justify-between border-t px-3 py-2">
+            <span className="text-xs text-muted-foreground">Pick a day, or jump to</span>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 text-xs"
+              disabled={value === workDay()}
+              onClick={() => {
+                onChange(workDay());
+                setOpen(false);
+              }}
+            >
+              Today
+            </Button>
+          </div>
         </PopoverContent>
       </Popover>
       <Button
