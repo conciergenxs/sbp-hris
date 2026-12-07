@@ -47,6 +47,12 @@ This file is the hand-off point for a new session. Read it first, then read `CON
 - [x] Recruitment now follows nxsync's flow and layout exactly, with JobStreet as the only channel. Spec: `../sbp-hris-research/07-recruitment-nxsync-flow.md`.
 - [x] SBP Careers candidate pages: `/careers/apply|assessment|offer|onboarding/$token`. They open in the same tab, so they share the in-memory store.
 
+## UI overhaul (2026-12-07)
+
+- [x] `UI-GUIDELINES.md` is binding. Shared components were reworked, and every module had a design pass: single-line tables, one primary action, review sheets, clickable metric filters.
+- [x] Recruitment Calendar and Reports removed. Performance (phase 3) removed; LMS (phase 4) never built. Both phases are offered only.
+- [x] SBP Database is a sourcing platform next to JobStreet.
+
 ## Open decisions
 
 - #5 HR reports: one central Reports menu, reports kept per module, or none.
