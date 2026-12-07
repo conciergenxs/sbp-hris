@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { UserX } from "lucide-react";
-import { EmptyState, LoadingBlock, PageHeader } from "@/components/app/page";
+import { EmptyState, LoadingBlock, PageHeader, Segmented } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProfileHeader, type HeaderAction } from "@/components/employees/profile-header";
 import { employeeProfileTabs, type ProfileTabContext } from "@/components/employees/profile-tabs";
 import { PersonalSheet } from "@/components/employees/tab-personal";
@@ -85,9 +84,10 @@ function Page() {
       </nav>
       <ProfileHeader profile={data} canEdit={canEdit} onAction={setAction} />
 
-      <Tabs
+      <Segmented
+        className="mb-6"
         value={active.key}
-        onValueChange={(v) =>
+        onChange={(v) =>
           navigate({
             to: "/employees/$employeeId",
             params: { employeeId },
@@ -95,17 +95,8 @@ function Page() {
             replace: true,
           })
         }
-      >
-        <div className="-mx-1 mb-4 overflow-x-auto px-1">
-          <TabsList className="h-10">
-            {tabs.map((t) => (
-              <TabsTrigger key={t.key} value={t.key} className="px-3.5 py-1.5">
-                {t.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </div>
-      </Tabs>
+        options={tabs.map((t) => ({ value: t.key, label: t.label }))}
+      />
       <div key={active.key}>{active.render(ctx)}</div>
 
       <PersonalSheet

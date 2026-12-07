@@ -10,7 +10,7 @@ import {
   Segmented,
 } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
-import { EmployeeCell, PersonAvatar } from "@/components/app/person";
+import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,7 +30,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ApprovalTimeline, DecisionDialog, RequestBadge } from "@/components/time/shared";
+import {
+  ApprovalTimeline,
+  DecisionDialog,
+  QueueToggle,
+  RequestBadge,
+  ReviewButton,
+  useQueue,
+} from "@/components/time/shared";
 import { AdjustBalanceDialog } from "@/components/time/time-off/dialogs";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtDateDay, fmtDayMonth, fmtRelative, num } from "@/lib/format";
@@ -84,24 +91,8 @@ export function LeaveRequestsView({ focusId }: { focusId?: string }) {
   useEffect(() => {
     if (focusId) setOpenId(focusId);
   }, [focusId]);
-  const rows = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
-  const metrics = useMemo(() => {
-    const t = day(0);
-    const wEnd = day(7);
-    const approved = rows.filter((r) => r.status === "approved");
-    return {
-      pending: rows.filter((r) => r.status === "pending").length,
-      today: new Set(
-        approved.filter((r) => r.startDate <= t && r.endDate >= t).map((r) => r.employeeId),
-      ).size,
-      next7: new Set(
-        approved.filter((r) => r.startDate > t && r.startDate <= wEnd).map((r) => r.employeeId),
-      ).size,
-      sick: approved
-        .filter((r) => r.policyId === "lp-sick" && r.startDate.startsWith(monthKey(0)))
-        .reduce((s, r) => s + r.days, 0),
-    };
-  }, [rows]);
+  const all = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
+  const { queue, setQueue, rows, pending } = useQueue(all, !!data);
 
   const columns: Column<LeaveRequest>[] = [
     {
@@ -153,35 +144,13 @@ export function LeaveRequestsView({ focusId }: { focusId?: string }) {
       header: "",
       align: "right",
       cell: (r) =>
-        r.status === "pending" ? (
-          <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setDecision({ ids: [r.id], d: "rejected" })}
-            >
-              Reject
-            </Button>
-            <Button size="sm" onClick={() => setDecision({ ids: [r.id], d: "approved" })}>
-              Approve
-            </Button>
-          </div>
-        ) : null,
+        r.status === "pending" ? <ReviewButton onClick={() => setOpenId(r.id)} /> : null,
     },
   ];
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Metric
-          label="Waiting for approval"
-          value={num(metrics.pending)}
-          tone={metrics.pending ? "warning" : "default"}
-        />
-        <Metric label="Off today" value={num(metrics.today)} foot="Approved time off" />
-        <Metric label="Starting in the next 7 days" value={num(metrics.next7)} />
-        <Metric label="Sick days this month" value={num(metrics.sick)} />
-      </div>
+      <QueueToggle value={queue} onChange={setQueue} pending={pending} />
       <Panel flush>
         <DataTable
           rows={data ? rows : undefined}
@@ -192,19 +161,8 @@ export function LeaveRequestsView({ focusId }: { focusId?: string }) {
             const e = employeeById(r.employeeId);
             return `${e?.fullName} ${e?.employeeId}`;
           }}
-          searchPlaceholder="Search name or ID"
+          searchPlaceholder="Search employees"
           filters={[
-            {
-              key: "status",
-              label: "Statuses",
-              options: [
-                { value: "pending", label: "Pending" },
-                { value: "approved", label: "Approved" },
-                { value: "rejected", label: "Rejected" },
-                { value: "cancelled", label: "Cancelled" },
-              ],
-              match: (r, v) => r.status === v,
-            },
             {
               key: "policy",
               label: "Policies",
@@ -233,18 +191,21 @@ export function LeaveRequestsView({ focusId }: { focusId?: string }) {
                   clear();
                 }}
               >
-                <Check /> Approve {pend.length ? num(pend.length) : ""} pending
+                <Check /> Approve {pend.length ? num(pend.length) : ""}{" "}
+                {pend.length === 1 ? "request" : "requests"}
               </Button>
             );
           }}
           exportName="time-off-requests"
           initialSort={{ key: "submitted", dir: "desc" }}
-          emptyTitle="No time off requests"
+          emptyTitle={
+            queue === "review" ? "No time off waiting for review" : "No time off requests"
+          }
         />
       </Panel>
       <LeaveSheet
         id={openId}
-        rows={rows}
+        rows={all}
         onClose={() => setOpenId(null)}
         onDecide={(d) => openId && setDecision({ ids: [openId], d })}
       />
@@ -345,32 +306,30 @@ function LeaveSheet({
                 ]}
               />
               {bal ? (
-                <div className="rounded-lg border p-3 text-sm">
-                  <p className="mb-2 font-semibold">Annual leave balance</p>
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <div className="rounded-md bg-muted px-2 py-2">
-                      <p className="text-lg font-bold tabular">{num(bal.annual.remaining, 1)}</p>
-                      <p className="text-xs text-muted-foreground">Remaining</p>
-                    </div>
-                    <div className="rounded-md bg-muted px-2 py-2">
-                      <p className="text-lg font-bold tabular">{num(bal.annual.pending, 1)}</p>
-                      <p className="text-xs text-muted-foreground">Pending</p>
-                    </div>
-                    <div className="rounded-md bg-muted px-2 py-2">
-                      <p
-                        className={cn(
-                          "text-lg font-bold tabular",
-                          bal.annual.remaining - (r.status === "pending" ? r.days : 0) < 0 &&
-                            "text-danger",
-                        )}
-                      >
-                        {num(bal.annual.remaining - (r.status === "pending" ? r.days : 0), 1)}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {r.status === "pending" ? "After approval" : "Available"}
-                      </p>
-                    </div>
-                  </div>
+                <div>
+                  <p className="mb-2 text-sm font-semibold">Annual leave balance</p>
+                  <DetailList
+                    columns={3}
+                    className="grid-cols-3 sm:grid-cols-3"
+                    items={[
+                      { label: "Remaining", value: `${num(bal.annual.remaining, 1)} days` },
+                      { label: "Pending", value: `${num(bal.annual.pending, 1)} days` },
+                      {
+                        label: r.status === "pending" ? "After approval" : "Available",
+                        value: (
+                          <span
+                            className={cn(
+                              bal.annual.remaining - (r.status === "pending" ? r.days : 0) < 0 &&
+                                "text-danger",
+                            )}
+                          >
+                            {num(bal.annual.remaining - (r.status === "pending" ? r.days : 0), 1)}{" "}
+                            days
+                          </span>
+                        ),
+                      },
+                    ]}
+                  />
                 </div>
               ) : null}
               <div>
@@ -382,21 +341,25 @@ function LeaveSheet({
                 />
               </div>
               {r.status === "pending" || canCancel ? (
-                <div className="flex flex-wrap gap-2 border-t pt-4">
-                  {canCancel ? (
-                    <Button variant="outline" onClick={() => setConfirm(true)}>
-                      <Ban /> Cancel request
-                    </Button>
-                  ) : null}
+                <div className="flex flex-wrap items-center gap-2 border-t bg-background py-4 sticky -bottom-6 -mx-6 -mb-6 px-6">
                   {r.status === "pending" ? (
                     <>
+                      <Button onClick={() => onDecide("approved")}>
+                        <Check /> Approve time off
+                      </Button>
                       <Button variant="outline" onClick={() => onDecide("rejected")}>
                         <X /> Reject
                       </Button>
-                      <Button onClick={() => onDecide("approved")}>
-                        <Check /> Approve
-                      </Button>
                     </>
+                  ) : null}
+                  {canCancel ? (
+                    <Button
+                      variant="ghost"
+                      className="ml-auto text-muted-foreground"
+                      onClick={() => setConfirm(true)}
+                    >
+                      <Ban /> Cancel time off
+                    </Button>
                   ) : null}
                 </div>
               ) : null}
@@ -435,87 +398,90 @@ function LeaveSheet({
   );
 }
 
+type BalanceFlag = "expiring" | "negative" | "ineligible";
+const BALANCE_FLAGS: Record<BalanceFlag, (r: BalanceRow) => boolean> = {
+  expiring: (r) => r.eligible && r.remaining > r.carryForwardNext,
+  negative: (r) => r.remaining < 0,
+  ineligible: (r) => !r.eligible,
+};
+
 export function BalancesView() {
   const scope = useScope();
   const { data, loading } = useApi(listBalances, []);
   const [openId, setOpenId] = useState<string | null>(null);
-  const rows = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
+  const [flag, setFlag] = useState<BalanceFlag | null>(null);
+  const all = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
+  const rows = useMemo(() => (flag ? all.filter(BALANCE_FLAGS[flag]) : all), [all, flag]);
   const year = new Date().getFullYear();
   const totals = useMemo(() => {
-    const eligible = rows.filter((r) => r.eligible);
+    const eligible = all.filter((r) => r.eligible);
     return {
       remaining: eligible.reduce((s, r) => s + r.remaining, 0),
       expiring: eligible.reduce((s, r) => s + Math.max(0, r.remaining - r.carryForwardNext), 0),
-      negative: rows.filter((r) => r.remaining < 0).length,
-      notEligible: rows.filter((r) => !r.eligible).length,
+      expiringPeople: all.filter(BALANCE_FLAGS.expiring).length,
+      negative: all.filter(BALANCE_FLAGS.negative).length,
+      notEligible: all.filter(BALANCE_FLAGS.ineligible).length,
     };
-  }, [rows]);
+  }, [all]);
+  const hiddenCsv = (
+    key: string,
+    header: string,
+    csv: (r: BalanceRow) => string | number,
+  ): Column<BalanceRow> => ({
+    key,
+    header,
+    cell: () => null,
+    csv,
+    className: "hidden",
+    headClassName: "hidden",
+  });
+  const muted = (v: string) => <span className="text-muted-foreground">{v}</span>;
   const columns: Column<BalanceRow>[] = [
     {
       key: "employee",
       header: "Employee",
       cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[13rem]",
+      csv: (r) => employeeById(r.employeeId)?.fullName,
+      className: "min-w-[13rem] max-w-[16rem]",
     },
-    {
-      key: "eligible",
-      header: "Eligible from",
-      cell: (r) =>
-        r.eligible ? (
-          fmtDate(r.eligibleFrom)
-        ) : (
-          <StatusBadge tone="neutral">{`From ${fmtDate(r.eligibleFrom)}`}</StatusBadge>
-        ),
-      sort: (r) => r.eligibleFrom,
-      hideOnMobile: true,
-      className: "whitespace-nowrap",
-    },
+    hiddenCsv("eligible", "Eligible from", (r) => r.eligibleFrom),
     {
       key: "ent",
       header: `Entitlement ${year}`,
       align: "right",
-      cell: (r) => num(r.entitlement),
+      cell: (r) => (r.eligible ? num(r.entitlement) : muted(`From ${fmtDate(r.eligibleFrom)}`)),
       sort: (r) => r.entitlement,
     },
     {
       key: "carry",
       header: "Carried over",
       align: "right",
-      cell: (r) =>
-        r.carriedOver ? (
-          <span>
-            {r.carriedOver}
-            {r.carryExpired ? (
-              <span className="text-xs text-muted-foreground"> ({r.carryExpired} expired)</span>
-            ) : null}
-          </span>
-        ) : (
-          "-"
-        ),
+      cell: (r) => (r.carriedOver ? num(r.carriedOver, 1) : muted("-")),
       sort: (r) => r.carriedOver,
       hideOnMobile: true,
     },
     {
       key: "adj",
-      header: "Adjustments",
+      header: "Adjusted",
       align: "right",
       cell: (r) =>
-        r.adjustments ? `${r.adjustments > 0 ? "+" : ""}${num(r.adjustments, 1)}` : "-",
+        r.adjustments ? `${r.adjustments > 0 ? "+" : ""}${num(r.adjustments, 1)}` : muted("-"),
       sort: (r) => r.adjustments,
+      hideOnMobile: true,
     },
     {
       key: "taken",
       header: "Taken",
       align: "right",
-      cell: (r) => num(r.taken, 1),
+      cell: (r) => (r.taken ? num(r.taken, 1) : muted("-")),
       sort: (r) => r.taken,
     },
     {
       key: "pending",
       header: "Pending",
       align: "right",
-      cell: (r) => (r.pending ? num(r.pending, 1) : "-"),
+      cell: (r) => (r.pending ? num(r.pending, 1) : muted("-")),
       sort: (r) => r.pending,
       hideOnMobile: true,
     },
@@ -523,34 +489,26 @@ export function BalancesView() {
       key: "remaining",
       header: "Remaining",
       align: "right",
-      cell: (r) => (
-        <span
-          className={cn(
-            "font-semibold",
-            r.remaining < 0 ? "text-danger" : r.remaining >= 10 ? "text-warning" : "",
-          )}
-        >
-          {num(r.remaining, 1)}
-        </span>
-      ),
+      cell: (r) =>
+        r.remaining < 0 ? (
+          <StatusBadge tone="danger">{num(r.remaining, 1)}</StatusBadge>
+        ) : (
+          <span className="font-medium">{num(r.remaining, 1)}</span>
+        ),
       sort: (r) => r.remaining,
     },
     {
-      key: "cf",
-      header: "Carries to next year",
+      key: "expiring",
+      header: "Expires 31 Dec",
       align: "right",
-      cell: (r) => (r.eligible ? num(r.carryForwardNext, 1) : "-"),
-      sort: (r) => r.carryForwardNext,
-      hideOnMobile: true,
+      cell: (r) => {
+        const n = r.eligible ? Math.max(0, r.remaining - r.carryForwardNext) : 0;
+        return n ? num(n, 1) : muted("-");
+      },
+      sort: (r) => Math.max(0, r.remaining - r.carryForwardNext),
     },
-    {
-      key: "sick",
-      header: "Sick days",
-      align: "right",
-      cell: (r) => num(r.sickDays),
-      sort: (r) => r.sickDays,
-      hideOnMobile: true,
-    },
+    hiddenCsv("cf", "Carries to next year", (r) => r.carryForwardNext),
+    hiddenCsv("sick", "Sick days", (r) => r.sickDays),
   ];
   return (
     <div className="space-y-4">
@@ -563,19 +521,28 @@ export function BalancesView() {
         <Metric
           label="Expiring on 31 Dec"
           value={`${num(totals.expiring, 0)} days`}
-          tone="warning"
-          foot="Above the 5-day carry-over cap"
+          foot={`${num(totals.expiringPeople)} employees above the carry-over cap`}
+          tone={totals.expiringPeople ? "warning" : "default"}
+          className="flex flex-col"
+          active={flag === "expiring"}
+          onClick={() => setFlag(flag === "expiring" ? null : "expiring")}
         />
         <Metric
           label="Negative balances"
           value={num(totals.negative)}
-          tone={totals.negative ? "danger" : "default"}
           foot="Allowed down to −2 days"
+          tone={totals.negative ? "danger" : "default"}
+          className="flex flex-col"
+          active={flag === "negative"}
+          onClick={() => setFlag(flag === "negative" ? null : "negative")}
         />
         <Metric
           label="Not yet eligible"
           value={num(totals.notEligible)}
-          foot="Less than 12 months of service"
+          foot="Under 12 months of service"
+          className="flex flex-col"
+          active={flag === "ineligible"}
+          onClick={() => setFlag(flag === "ineligible" ? null : "ineligible")}
         />
       </div>
       <Panel flush>
@@ -588,7 +555,7 @@ export function BalancesView() {
             const e = employeeById(r.employeeId);
             return `${e?.fullName} ${e?.employeeId}`;
           }}
-          searchPlaceholder="Search name or ID"
+          searchPlaceholder="Search employees"
           filters={[
             {
               key: "site",
@@ -603,21 +570,6 @@ export function BalancesView() {
               label: "Departments",
               options: departments.map((d) => ({ value: d.id, label: d.name })),
               match: (r, v) => employeeById(r.employeeId)?.departmentId === v,
-            },
-            {
-              key: "flag",
-              label: "Balances",
-              options: [
-                { value: "expiring", label: "Days expiring this year" },
-                { value: "negative", label: "Negative" },
-                { value: "ineligible", label: "Not yet eligible" },
-              ],
-              match: (r, v) =>
-                v === "expiring"
-                  ? r.remaining > r.carryForwardNext
-                  : v === "negative"
-                    ? r.remaining < 0
-                    : !r.eligible,
             },
           ]}
           onRowClick={(r) => setOpenId(r.employeeId)}
@@ -657,20 +609,25 @@ function BalanceSheet({ employeeId, onClose }: { employeeId: string | null; onCl
           <LoadingBlock />
         ) : (
           <div className="space-y-5">
-            <div className="grid grid-cols-3 gap-3">
-              <Metric
-                label="Remaining"
-                value={num(data.annual.remaining, 1)}
-                tone={data.annual.remaining < 0 ? "danger" : "brand"}
-                foot="Annual leave days"
-              />
-              <Metric label="Taken" value={num(data.annual.taken, 1)} />
-              <Metric
-                label="Expires"
-                value={fmtDayMonth(data.annual.expiresOn)}
-                foot={`${num(data.annual.carryForwardNext, 1)} days carry over`}
-              />
-            </div>
+            <DetailList
+              columns={3}
+              className="grid-cols-3 sm:grid-cols-3"
+              items={[
+                {
+                  label: "Annual leave remaining",
+                  value: (
+                    <span className={cn(data.annual.remaining < 0 && "text-danger")}>
+                      {num(data.annual.remaining, 1)} days
+                    </span>
+                  ),
+                },
+                { label: "Taken", value: `${num(data.annual.taken, 1)} days` },
+                {
+                  label: `Expires ${fmtDayMonth(data.annual.expiresOn)}`,
+                  value: `${num(data.annual.carryForwardNext, 1)} days carry over`,
+                },
+              ]}
+            />
             {!data.annual.eligible ? (
               <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">
                 Annual leave starts on {fmtDate(data.annual.eligibleFrom)}, after 12 months of
@@ -685,13 +642,13 @@ function BalanceSheet({ employeeId, onClose }: { employeeId: string | null; onCl
                 </Button>
               </div>
               {data.annual.ledger.length ? (
-                <table className="w-full text-sm">
+                <table className="w-full table-fixed text-sm">
                   <thead className="text-xs text-muted-foreground">
                     <tr className="border-b">
-                      <th className="py-2 text-left font-medium">Date</th>
+                      <th className="w-28 py-2 text-left font-medium">Date</th>
                       <th className="py-2 text-left font-medium">Entry</th>
-                      <th className="py-2 text-right font-medium">Days</th>
-                      <th className="py-2 text-right font-medium">Balance</th>
+                      <th className="w-16 py-2 text-right font-medium">Days</th>
+                      <th className="w-20 py-2 text-right font-medium">Balance</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -700,16 +657,10 @@ function BalanceSheet({ employeeId, onClose }: { employeeId: string | null; onCl
                       return (
                         <tr key={i} className="border-b last:border-b-0">
                           <td className="whitespace-nowrap py-2 pr-2 tabular">{fmtDate(l.date)}</td>
-                          <td className="py-2 pr-2">
-                            <span className="block">{l.label}</span>
-                            <span className="text-xs text-muted-foreground">{l.source}</span>
+                          <td className="truncate py-2 pr-2" title={l.source}>
+                            {l.label}
                           </td>
-                          <td
-                            className={cn(
-                              "py-2 text-right tabular",
-                              l.days < 0 ? "text-danger" : "text-success",
-                            )}
-                          >
+                          <td className="py-2 text-right tabular">
                             {l.days > 0 ? "+" : ""}
                             {num(l.days, 1)}
                           </td>
@@ -725,16 +676,16 @@ function BalanceSheet({ employeeId, onClose }: { employeeId: string | null; onCl
             </div>
             <div>
               <p className="mb-2 text-sm font-semibold">Other policies</p>
-              <ul className="divide-y rounded-lg border">
+              <ul className="divide-y border-y">
                 {data.others.map((o) => (
                   <li
                     key={o.policy.id}
-                    className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+                    className="flex items-center justify-between gap-3 py-2 text-sm"
                   >
                     <PolicyLabel policyId={o.policy.id} />
                     <span className="text-right text-xs text-muted-foreground">
                       {o.used ? (
-                        <span className="font-medium text-foreground">{num(o.used)} used</span>
+                        <span className="text-foreground">{num(o.used)} used</span>
                       ) : (
                         "Not used"
                       )}
@@ -767,20 +718,26 @@ export function PoliciesView() {
       key: "name",
       header: "Policy",
       cell: (p) => (
-        <div className="flex min-w-[14rem] items-center gap-2.5">
+        <span className="inline-flex min-w-[14rem] items-center gap-2.5">
           <span
-            className="flex h-8 w-10 shrink-0 items-center justify-center rounded-md text-xs font-bold"
-            style={{ background: `${p.color}18`, color: p.color }}
+            className="inline-flex h-5 min-w-[2rem] items-center justify-center rounded px-1.5 text-xs font-semibold"
+            style={{ background: `${p.color}1f`, color: p.color }}
           >
             {p.code}
           </span>
-          <div className="min-w-0">
-            <p className="font-medium">{p.name}</p>
-            <p className="truncate text-xs text-muted-foreground">{p.basis}</p>
-          </div>
-        </div>
+          <span className="font-medium">{p.name}</span>
+        </span>
       ),
       sort: (p) => p.name,
+      csv: (p) => p.name,
+    },
+    {
+      key: "basis",
+      header: "Legal basis",
+      cell: () => null,
+      csv: (p) => p.basis,
+      className: "hidden",
+      headClassName: "hidden",
     },
     {
       key: "ent",
@@ -794,11 +751,7 @@ export function PoliciesView() {
     {
       key: "paid",
       header: "Pay",
-      cell: (p) => (
-        <StatusBadge tone={p.paid ? "success" : "neutral"} dot={false}>
-          {p.paid ? "Paid" : "Unpaid"}
-        </StatusBadge>
-      ),
+      cell: (p) => (p.paid ? "Paid" : "Unpaid"),
       sort: (p) => (p.paid ? 1 : 0),
       csv: (p) => (p.paid ? "Paid" : "Unpaid"),
     },
@@ -929,7 +882,12 @@ export function WhosOffView() {
     {
       key: "site",
       header: "Site",
-      cell: (r) => branchById(employeeById(r.employeeId)?.branchId ?? "")?.name,
+      cell: (r) => (
+        <span className="text-muted-foreground">
+          {branchById(employeeById(r.employeeId)?.branchId ?? "")?.name}
+        </span>
+      ),
+      sort: (r) => branchById(employeeById(r.employeeId)?.branchId ?? "")?.name,
       hideOnMobile: true,
       csv: (r) => branchById(employeeById(r.employeeId)?.branchId ?? "")?.name,
     },
@@ -959,46 +917,17 @@ export function WhosOffView() {
   ];
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <Segmented
-          value={range}
-          onChange={setRange}
-          options={[
-            { value: "today", label: "Today" },
-            { value: "week", label: "This week" },
-            { value: "next", label: "Next 2 weeks" },
-            { value: "month", label: "This month" },
-          ]}
-        />
-        <div className="flex flex-wrap gap-1.5">
-          {byPolicy.map(([pid, n]) => (
-            <span
-              key={pid}
-              className="inline-flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-0.5 text-xs"
-            >
-              <span className="h-2 w-2 rounded-full" style={{ background: policyOf(pid)?.color }} />
-              {policyOf(pid)?.name} <span className="font-semibold">{n}</span>
-            </span>
-          ))}
-        </div>
-      </div>
-      {range === "today" && data && rows.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
-          {rows.slice(0, 18).map((r) => {
-            const e = employeeById(r.employeeId)!;
-            return (
-              <span
-                key={r.requestId}
-                className="inline-flex items-center gap-2 rounded-full border bg-card py-1 pl-1 pr-3 text-sm"
-              >
-                <PersonAvatar name={e.fullName} hue={e.avatarHue} size={24} />
-                {e.fullName}
-                <span className="text-xs text-muted-foreground">{r.code}</span>
-              </span>
-            );
-          })}
-        </div>
-      ) : null}
+      <Segmented
+        variant="pill"
+        value={range}
+        onChange={setRange}
+        options={[
+          { value: "today", label: "Today" },
+          { value: "week", label: "This week" },
+          { value: "next", label: "Next 2 weeks" },
+          { value: "month", label: "This month" },
+        ]}
+      />
       <Panel flush>
         {data && rows.length === 0 ? (
           <EmptyState
@@ -1013,7 +942,26 @@ export function WhosOffView() {
             columns={columns}
             rowKey={(r) => r.requestId}
             searchText={(r) => employeeById(r.employeeId)?.fullName ?? ""}
-            searchPlaceholder="Search employee"
+            searchPlaceholder="Search employees"
+            filters={[
+              {
+                key: "policy",
+                label: "Policies",
+                options: byPolicy.map(([pid, n]) => ({
+                  value: pid,
+                  label: `${policyOf(pid)?.name ?? pid} (${n})`,
+                })),
+                match: (r, v) => r.policyId === v,
+              },
+              {
+                key: "site",
+                label: "Sites",
+                options: branches
+                  .filter((b) => scope.entityIds.includes(b.entityId))
+                  .map((b) => ({ value: b.id, label: b.name })),
+                match: (r, v) => employeeById(r.employeeId)?.branchId === v,
+              },
+            ]}
             exportName={`whos-off-${from}`}
           />
         )}

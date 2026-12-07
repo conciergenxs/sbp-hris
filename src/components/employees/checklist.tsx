@@ -1,16 +1,17 @@
 import { useState } from "react";
-import { FileText, Loader2, Plus, Trash2 } from "lucide-react";
+import { FileText, Loader2, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { StatusBadge } from "@/components/app/status-badge";
 import { PersonAvatar } from "@/components/app/person";
 import { EmployeePicker, Field, SelectField, errorMessage } from "@/components/employees/fields";
 import type { ChecklistTask, TaskStatus } from "@/lib/api/employees";
@@ -63,21 +64,18 @@ export function Checklist({
   };
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5">
       {groups.map((g) => (
-        <div key={g}>
-          <p className="mb-2 text-xs font-semibold text-muted-foreground">{g}</p>
-          <ul className="divide-y rounded-lg border">
+        <div key={g} className="min-w-0">
+          <p className="mb-1 text-[13px] font-semibold text-foreground">{g}</p>
+          <ul className="divide-y border-y">
             {tasks
               .filter((t) => t.category === g)
               .map((t) => {
                 const a = employeeById(t.assigneeId);
                 const overdue = t.status !== "Done" && t.dueDate < day(0);
                 return (
-                  <li
-                    key={t.id}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5"
-                  >
+                  <li key={t.id} className="flex min-h-11 items-center gap-3 py-1.5 text-sm">
                     {busy === t.id ? (
                       <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                     ) : (
@@ -88,70 +86,83 @@ export function Checklist({
                         aria-label={`Mark ${t.title} as done`}
                       />
                     )}
-                    <div className="min-w-0 flex-1 basis-48">
-                      <p
-                        className={cn(
-                          "text-sm",
-                          t.status === "Done" && "text-muted-foreground line-through",
-                        )}
-                      >
-                        {t.title}
-                      </p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                        <span className="inline-flex items-center gap-1">
-                          {a ? (
-                            <PersonAvatar name={a.fullName} hue={a.avatarHue} size={16} />
-                          ) : null}
-                          {t.assigneeId === newJoinerId ? "Employee" : (a?.fullName ?? "-")}
-                        </span>
-                        <span className={cn(overdue && "font-medium text-danger")}>
-                          {t.status === "Done" && t.doneAt
-                            ? `Done ${fmtDate(t.doneAt)}`
-                            : `Due ${fmtDate(t.dueDate)}${overdue ? ", overdue" : ""}`}
-                        </span>
-                        {t.documentPath ? (
-                          <a
-                            href={t.documentPath}
-                            className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                          >
-                            <FileText className="h-3 w-3" /> Open letter
-                          </a>
-                        ) : null}
-                      </div>
-                    </div>
-                    <Select
-                      value={t.status}
-                      onValueChange={(v) => set(t.id, v as TaskStatus)}
-                      disabled={locked}
+                    <span
+                      className={cn(
+                        "min-w-0 flex-1 truncate",
+                        t.status === "Done" && "text-muted-foreground line-through",
+                      )}
+                      title={t.title}
                     >
-                      <SelectTrigger className="h-8 w-[8.5rem] text-xs" aria-label="Task status">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(["To do", "In progress", "Done"] as TaskStatus[]).map((s) => (
-                          <SelectItem key={s} value={s}>
-                            {s}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {canRemove && onRemove ? (
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-8 w-8 text-muted-foreground"
-                        aria-label={`Remove ${t.title}`}
-                        onClick={async () => {
-                          try {
-                            await onRemove(t.id);
-                            toast.success("Task removed");
-                          } catch (e) {
-                            toast.error(errorMessage(e));
-                          }
-                        }}
+                      {t.title}
+                    </span>
+                    {t.documentPath ? (
+                      <a
+                        href={t.documentPath}
+                        className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-primary hover:underline"
                       >
-                        <Trash2 />
-                      </Button>
+                        <FileText className="h-3.5 w-3.5" /> Letter
+                      </a>
+                    ) : null}
+                    {t.status === "In progress" ? (
+                      <StatusBadge tone="info">In progress</StatusBadge>
+                    ) : null}
+                    <span className="hidden w-36 shrink-0 items-center gap-1.5 truncate text-[13px] text-muted-foreground sm:inline-flex">
+                      {a ? <PersonAvatar name={a.fullName} hue={a.avatarHue} size={18} /> : null}
+                      <span className="truncate">
+                        {t.assigneeId === newJoinerId ? "Employee" : (a?.fullName ?? "-")}
+                      </span>
+                    </span>
+                    <span className="w-24 shrink-0 text-right text-[13px] tabular">
+                      {overdue ? (
+                        <StatusBadge tone="danger">{`Due ${fmtDate(t.dueDate).replace(/ \d{4}$/, "")}`}</StatusBadge>
+                      ) : (
+                        <span className="text-muted-foreground">
+                          {t.status === "Done" && t.doneAt
+                            ? fmtDate(t.doneAt).replace(/ \d{4}$/, "")
+                            : fmtDate(t.dueDate).replace(/ \d{4}$/, "")}
+                        </span>
+                      )}
+                    </span>
+                    {!locked ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 shrink-0"
+                            aria-label={`Actions for ${t.title}`}
+                          >
+                            <MoreHorizontal />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {(["To do", "In progress", "Done"] as TaskStatus[])
+                            .filter((x) => x !== t.status)
+                            .map((x) => (
+                              <DropdownMenuItem key={x} onClick={() => set(t.id, x)}>
+                                Mark as {x.toLowerCase()}
+                              </DropdownMenuItem>
+                            ))}
+                          {canRemove && onRemove ? (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                className="text-danger"
+                                onClick={async () => {
+                                  try {
+                                    await onRemove(t.id);
+                                    toast.success("Task removed");
+                                  } catch (e) {
+                                    toast.error(errorMessage(e));
+                                  }
+                                }}
+                              >
+                                <Trash2 /> Remove task
+                              </DropdownMenuItem>
+                            </>
+                          ) : null}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     ) : null}
                   </li>
                 );
@@ -222,7 +233,7 @@ function AddTaskForm({
     }
   };
   return (
-    <div className="grid gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2">
+    <div className="grid gap-3 rounded-lg bg-muted/40 p-4 sm:grid-cols-2">
       <Field label="Task" required error={errors.title} className="sm:col-span-2">
         <Input
           value={title}

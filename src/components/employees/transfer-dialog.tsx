@@ -157,10 +157,7 @@ export function TransferDialog({
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>New transfer</DialogTitle>
-          <DialogDescription>
-            Promote, move, rotate or change the employment status of an employee. Changes apply on
-            the effective date.
-          </DialogDescription>
+          <DialogDescription>Changes apply on the effective date.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -192,8 +189,8 @@ export function TransferDialog({
 
           {to && employee ? (
             <>
-              <div className="rounded-lg border bg-muted/30 p-4">
-                <p className="mb-3 text-sm font-semibold">New placement</p>
+              <div className="border-t pt-4">
+                <p className="mb-3 text-[15px] font-semibold">New placement</p>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Site" error={errors.site}>
                     <SelectField
@@ -281,7 +278,7 @@ export function TransferDialog({
                 </div>
               </div>
 
-              <div className="rounded-lg border p-4">
+              <div className="rounded-lg bg-muted/40 px-4 py-3">
                 <p className="mb-2 text-sm font-semibold">Changes</p>
                 {diff.length ? (
                   <ul className="grid gap-1.5 text-sm">
@@ -319,7 +316,7 @@ export function TransferDialog({
               placeholder="Why is this transfer happening?"
             />
           </Field>
-          <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
+          <div className="flex items-start justify-between gap-4 border-t pt-4">
             <div>
               <p className="text-sm font-medium">Send for approval</p>
               <p className="text-xs text-muted-foreground">

@@ -1,7 +1,15 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, CheckCheck, Loader2, Lock, MapPinOff, Pencil } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCheck,
+  Loader2,
+  Lock,
+  MapPinOff,
+  Pencil,
+} from "lucide-react";
 import { toast } from "sonner";
-import { Panel } from "@/components/app/page";
+import { Metric, Panel } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
@@ -17,7 +25,6 @@ import {
   AttendanceSheet,
   MethodIcon,
 } from "@/components/time/attendance/record-sheet";
-import { cn } from "@/lib/utils";
 import { fmtDuration, num } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
@@ -26,52 +33,42 @@ import {
   listAttendance,
   type AttendanceRecord,
   type AttStatus,
+  type Punch,
 } from "@/lib/api/time";
-import { branches, departments } from "@/mocks/data/company";
+import { branches, branchById, departments } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
 
-type Bucket =
-  | "all"
-  | "present"
-  | "on-time"
-  | "late"
-  | "early"
-  | "absent"
-  | "time-off"
-  | "off"
-  | "pending"
-  | "issues";
+type Bucket = "all" | "present" | "late" | "early" | "absent";
 
 const BUCKETS: {
-  key: Bucket;
+  key: Exclude<Bucket, "all">;
   label: string;
-  tone?: string;
+  tone?: "warning" | "danger";
   match: (r: AttendanceRecord) => boolean;
 }[] = [
-  { key: "all", label: "Employees", match: () => true },
   {
     key: "present",
     label: "Present",
     match: (r) => !!r.clockIn && r.status !== "Day off" && r.status !== "Holiday",
   },
-  { key: "on-time", label: "On time", tone: "text-success", match: (r) => r.status === "On time" },
   {
     key: "late",
     label: "Late",
-    tone: "text-warning",
+    tone: "warning",
     match: (r) => r.lateMinutes > 0 && r.status !== "Time off",
   },
   {
     key: "early",
     label: "Early out",
-    tone: "text-warning",
+    tone: "warning",
     match: (r) => r.earlyMinutes > 0 && r.status !== "Time off",
   },
-  { key: "absent", label: "Absent", tone: "text-danger", match: (r) => r.status === "Absent" },
-  { key: "time-off", label: "Time off", tone: "text-info", match: (r) => r.status === "Time off" },
-  { key: "off", label: "Day off", match: (r) => r.status === "Day off" || r.status === "Holiday" },
+  { key: "absent", label: "Absent", tone: "danger", match: (r) => r.status === "Absent" },
 ];
+
+const expected = (r: AttendanceRecord) =>
+  r.status !== "Day off" && r.status !== "Holiday" && r.status !== "Time off";
 
 const STATUS_OPTIONS: AttStatus[] = [
   "On time",
@@ -86,7 +83,13 @@ const STATUS_OPTIONS: AttStatus[] = [
   "Scheduled",
 ];
 
-export function DailyAttendance() {
+export function DailyAttendance({
+  pendingCorrections = 0,
+  onReview,
+}: {
+  pendingCorrections?: number;
+  onReview?: () => void;
+}) {
   const session = useSession();
   const scope = useScope();
   const [date, setDate] = useState(day(0));
@@ -109,10 +112,11 @@ export function DailyAttendance() {
     () => Object.fromEntries(BUCKETS.map((b) => [b.key, scoped.filter(b.match).length])),
     [scoped],
   );
-  const rows = useMemo(
-    () => scoped.filter(BUCKETS.find((b) => b.key === bucket)!.match),
-    [scoped, bucket],
-  );
+  const expectedCount = useMemo(() => scoped.filter(expected).length, [scoped]);
+  const rows = useMemo(() => {
+    const b = BUCKETS.find((x) => x.key === bucket);
+    return b ? scoped.filter(b.match) : scoped;
+  }, [scoped, bucket]);
   const selected = scoped.find((r) => r.id === selectedId) ?? null;
   const adjusting = scoped.find((r) => r.id === adjustId) ?? null;
   const locked = scoped[0]?.locked ?? false;
@@ -124,19 +128,10 @@ export function DailyAttendance() {
     {
       key: "employee",
       header: "Employee",
-      cell: (r) => {
-        const e = employeeById(r.employeeId)!;
-        return (
-          <EmployeeCell
-            employee={e}
-            sub={`${e.employeeId}, ${branches.find((b) => b.id === e.branchId)?.name ?? ""}`}
-            link={false}
-          />
-        );
-      },
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[14rem]",
+      className: "min-w-[13rem] max-w-[16rem]",
     },
     {
       key: "empid",
@@ -147,6 +142,17 @@ export function DailyAttendance() {
       headClassName: "hidden",
     },
     {
+      key: "site",
+      header: "Site",
+      cell: (r) => (
+        <span className="text-muted-foreground">
+          {branchById(employeeById(r.employeeId)?.branchId ?? "")?.name}
+        </span>
+      ),
+      sort: (r) => branchById(employeeById(r.employeeId)?.branchId ?? "")?.name,
+      hideOnMobile: true,
+    },
+    {
       key: "shift",
       header: "Shift",
       cell: (r) => <ShiftChip code={r.shiftCode} />,
@@ -155,54 +161,21 @@ export function DailyAttendance() {
     },
     {
       key: "in",
-      header: "Clock in",
-      cell: (r) =>
-        r.clockIn ? (
-          <span className="inline-flex items-center gap-1.5">
-            <MethodIcon method={r.clockIn.method} />
-            <PunchTime
-              iso={r.clockIn.at}
-              date={r.date}
-              className={cn(r.lateMinutes ? "font-semibold text-warning" : "")}
-            />
-            {!r.clockIn.insideGeofence ? (
-              <MapPinOff className="h-3.5 w-3.5 text-danger" aria-label="Outside geofence" />
-            ) : null}
-            {r.clockIn.liveness === "Failed" ? (
-              <AlertTriangle className="h-3.5 w-3.5 text-danger" aria-label="Liveness failed" />
-            ) : null}
-          </span>
-        ) : (
-          <span className="text-muted-foreground">-</span>
-        ),
+      header: "In",
+      cell: (r) => <PunchCell punch={r.clockIn} date={r.date} liveness />,
       sort: (r) => r.clockIn?.at ?? "",
       csv: (r) => (r.clockIn ? new Date(r.clockIn.at).toTimeString().slice(0, 5) : ""),
     },
     {
       key: "out",
-      header: "Clock out",
-      cell: (r) =>
-        r.clockOut ? (
-          <span className="inline-flex items-center gap-1.5">
-            <MethodIcon method={r.clockOut.method} />
-            <PunchTime
-              iso={r.clockOut.at}
-              date={r.date}
-              className={cn(r.earlyMinutes ? "font-semibold text-warning" : "")}
-            />
-            {!r.clockOut.insideGeofence ? (
-              <MapPinOff className="h-3.5 w-3.5 text-danger" aria-label="Outside geofence" />
-            ) : null}
-          </span>
-        ) : (
-          <span className="text-muted-foreground">-</span>
-        ),
+      header: "Out",
+      cell: (r) => <PunchCell punch={r.clockOut} date={r.date} />,
       sort: (r) => r.clockOut?.at ?? "",
       csv: (r) => (r.clockOut ? new Date(r.clockOut.at).toTimeString().slice(0, 5) : ""),
     },
     {
       key: "hours",
-      header: "Work hours",
+      header: "Worked",
       align: "right",
       cell: (r) =>
         r.workMinutes ? (
@@ -219,10 +192,11 @@ export function DailyAttendance() {
       align: "right",
       cell: (r) =>
         r.lateMinutes || r.earlyMinutes ? (
-          <span className="text-warning">
-            {r.lateMinutes ? `+${fmtDuration(r.lateMinutes)}` : ""}
-            {r.lateMinutes && r.earlyMinutes ? " / " : ""}
-            {r.earlyMinutes ? `−${fmtDuration(r.earlyMinutes)}` : ""}
+          <span className="tabular">
+            {[
+              r.lateMinutes ? fmtDuration(r.lateMinutes) : "-",
+              r.earlyMinutes ? fmtDuration(r.earlyMinutes) : "-",
+            ].join(" / ")}
           </span>
         ) : (
           <span className="text-muted-foreground">-</span>
@@ -232,31 +206,30 @@ export function DailyAttendance() {
       hideOnMobile: true,
     },
     {
-      key: "ot",
-      header: "Overtime",
-      align: "right",
-      cell: (r) =>
-        r.overtimeMinutes ? (
-          fmtDuration(r.overtimeMinutes)
-        ) : (
-          <span className="text-muted-foreground">-</span>
-        ),
-      sort: (r) => r.overtimeMinutes,
-      hideOnMobile: true,
+      key: "earlycsv",
+      header: "Early out minutes",
+      cell: () => null,
+      csv: (r) => r.earlyMinutes,
+      className: "hidden",
+      headClassName: "hidden",
+    },
+    {
+      key: "otcsv",
+      header: "Overtime minutes",
+      cell: () => null,
+      csv: (r) => r.overtimeMinutes,
+      className: "hidden",
+      headClassName: "hidden",
     },
     {
       key: "status",
       header: "Status",
       cell: (r) => (
         <span className="inline-flex items-center gap-1.5">
-          <AttendanceBadge status={r.status} />
-          {r.timeOff ? (
-            <span className="text-xs text-muted-foreground">{r.timeOff.code}</span>
-          ) : null}
+          <AttendanceBadge status={r.status} suffix={r.timeOff?.code} />
           {r.edited ? (
-            <Pencil className="h-3 w-3 text-muted-foreground" aria-label="Edited" />
+            <Pencil className="h-3 w-3 text-muted-foreground" aria-label="Edited by HR" />
           ) : null}
-          {r.locked ? <Lock className="h-3 w-3 text-muted-foreground" aria-label="Locked" /> : null}
         </span>
       ),
       sort: (r) => r.status,
@@ -270,35 +243,35 @@ export function DailyAttendance() {
         <DateStepper value={date} onChange={setDate} min={day(-90)} max={day(14)} />
         <FilterSelect value={site} onChange={setSite} allLabel="All sites" options={siteOptions} />
         {locked ? (
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-secondary px-2.5 py-1.5 text-xs font-medium text-plum">
+          <span className="inline-flex items-center gap-1.5 px-1 text-sm text-muted-foreground">
             <Lock className="h-3.5 w-3.5" /> Locked for payroll
           </span>
         ) : null}
         {date > day(0) ? (
-          <span className="text-xs text-muted-foreground">
-            Showing the planned roster for a future date.
-          </span>
+          <span className="px-1 text-sm text-muted-foreground">Planned roster</span>
+        ) : null}
+        {pendingCorrections > 0 && onReview ? (
+          <Button variant="ghost" size="sm" className="ml-auto text-primary" onClick={onReview}>
+            {pendingCorrections === 1
+              ? "1 correction to review"
+              : `${num(pendingCorrections)} corrections to review`}
+            <ArrowRight />
+          </Button>
         ) : null}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {BUCKETS.map((b) => (
-          <button
+          <Metric
             key={b.key}
-            type="button"
+            label={b.label}
+            value={loading && !data ? "–" : num(counts[b.key] ?? 0)}
+            foot={b.key === "present" ? `of ${num(expectedCount)} expected` : undefined}
+            tone={b.tone && counts[b.key] ? b.tone : "default"}
+            active={bucket === b.key}
+            className="flex flex-col"
             onClick={() => setBucket(b.key === bucket ? "all" : b.key)}
-            className={cn(
-              "cursor-pointer rounded-xl border bg-card px-4 py-3 text-left transition-colors hover:border-primary/40",
-              bucket === b.key && b.key !== "all" && "border-primary ring-1 ring-primary/30",
-            )}
-          >
-            <span className="block text-xs font-medium text-muted-foreground">{b.label}</span>
-            <span
-              className={cn("mt-1 block text-2xl font-bold tracking-[-0.02em] tabular", b.tone)}
-            >
-              {loading && !data ? "–" : num(counts[b.key] ?? 0)}
-            </span>
-          </button>
+          />
         ))}
       </div>
 
@@ -306,13 +279,13 @@ export function DailyAttendance() {
         <DataTable
           rows={data ? rows : undefined}
           loading={loading}
-          columns={columns}
+          columns={site === "all" ? columns : columns.filter((c) => c.key !== "site")}
           rowKey={(r) => r.id}
           searchText={(r) => {
             const e = employeeById(r.employeeId);
             return `${e?.fullName} ${e?.employeeId}`;
           }}
-          searchPlaceholder="Search name or ID"
+          searchPlaceholder="Search employees"
           filters={[
             {
               key: "status",
@@ -372,5 +345,29 @@ export function DailyAttendance() {
         onOpenChange={(o) => !o && setAdjustId(null)}
       />
     </div>
+  );
+}
+
+function PunchCell({
+  punch,
+  date,
+  liveness,
+}: {
+  punch: Punch | null;
+  date: string;
+  liveness?: boolean;
+}) {
+  if (!punch) return <span className="text-muted-foreground">-</span>;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <PunchTime iso={punch.at} date={date} />
+      <MethodIcon method={punch.method} className="opacity-70" />
+      {!punch.insideGeofence ? (
+        <MapPinOff className="h-3.5 w-3.5 text-danger" aria-label="Outside geofence" />
+      ) : null}
+      {liveness && punch.liveness === "Failed" ? (
+        <AlertTriangle className="h-3.5 w-3.5 text-danger" aria-label="Liveness failed" />
+      ) : null}
+    </span>
   );
 }

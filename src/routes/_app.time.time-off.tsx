@@ -41,7 +41,6 @@ function Page() {
     <div>
       <PageHeader
         title="Time off"
-        description="Leave requests with manager and HR approval, annual leave balances, and the statutory leave policies."
         actions={
           <>
             <Button variant="outline" onClick={() => setAdjustOpen(true)}>

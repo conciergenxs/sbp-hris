@@ -9,7 +9,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Metric, LoadingBlock } from "@/components/app/page";
+import { DetailList, Metric, LoadingBlock } from "@/components/app/page";
+import { StatusBadge } from "@/components/app/status-badge";
 import {
   AttendanceBadge,
   FilterSelect,
@@ -28,13 +29,21 @@ import { monthKey, parseYmd } from "@/mocks/dates";
 
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+type Flag = "late3" | "absent" | "below90";
+const FLAGS: Record<Flag, (r: MonthlyRecap) => boolean> = {
+  late3: (r) => r.lateCount >= 3,
+  absent: (r) => r.absentDays > 0,
+  below90: (r) => r.attendanceRate < 90,
+};
+
 export function MonthlyRecapView() {
   const scope = useScope();
   const [month, setMonth] = useState(monthKey(0));
   const [site, setSite] = useState("all");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [flag, setFlag] = useState<Flag | null>(null);
   const { data, loading } = useApi(() => listAttendanceRecap(month), [month]);
-  const rows = useMemo(
+  const scoped = useMemo(
     () =>
       (data ?? []).filter((r) => {
         const e = employeeById(r.employeeId);
@@ -42,9 +51,18 @@ export function MonthlyRecapView() {
       }),
     [data, scope, site],
   );
+  const rows = useMemo(() => (flag ? scoped.filter(FLAGS[flag]) : scoped), [scoped, flag]);
+  const flagCounts = useMemo(
+    () => ({
+      late3: scoped.filter(FLAGS.late3).length,
+      absent: scoped.filter(FLAGS.absent).length,
+      below90: scoped.filter(FLAGS.below90).length,
+    }),
+    [scoped],
+  );
   const totals = useMemo(() => {
     const t = { present: 0, expected: 0, late: 0, lateMin: 0, absent: 0, ot: 0 };
-    for (const r of rows) {
+    for (const r of scoped) {
       t.present += r.presentDays;
       t.expected += r.scheduledDays - r.leaveDays;
       t.late += r.lateCount;
@@ -53,24 +71,16 @@ export function MonthlyRecapView() {
       t.ot += r.overtimeMinutes;
     }
     return t;
-  }, [rows]);
+  }, [scoped]);
 
   const columns: Column<MonthlyRecap>[] = [
     {
       key: "employee",
       header: "Employee",
-      cell: (r) => {
-        const e = employeeById(r.employeeId)!;
-        return (
-          <EmployeeCell
-            employee={e}
-            sub={`${e.employeeId}, ${branchById(e.branchId)?.name ?? ""}`}
-            link={false}
-          />
-        );
-      },
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[14rem]",
+      csv: (r) => employeeById(r.employeeId)?.fullName,
+      className: "min-w-[13rem] max-w-[16rem]",
     },
     {
       key: "empid",
@@ -83,24 +93,34 @@ export function MonthlyRecapView() {
     {
       key: "site",
       header: "Site",
-      cell: () => null,
-      csv: (r) => branchById(employeeById(r.employeeId)?.branchId ?? "")?.name,
-      className: "hidden",
-      headClassName: "hidden",
-    },
-    {
-      key: "scheduled",
-      header: "Workdays",
-      align: "right",
-      cell: (r) => num(r.scheduledDays),
-      sort: (r) => r.scheduledDays,
+      cell: (r) => (
+        <span className="text-muted-foreground">
+          {branchById(employeeById(r.employeeId)?.branchId ?? "")?.name}
+        </span>
+      ),
+      sort: (r) => branchById(employeeById(r.employeeId)?.branchId ?? "")?.name,
+      hideOnMobile: true,
     },
     {
       key: "present",
       header: "Present",
       align: "right",
-      cell: (r) => num(r.presentDays),
+      cell: (r) => (
+        <span>
+          {num(r.presentDays)}
+          <span className="text-muted-foreground"> / {num(r.scheduledDays - r.leaveDays)}</span>
+        </span>
+      ),
       sort: (r) => r.presentDays,
+      csv: (r) => r.presentDays,
+    },
+    {
+      key: "scheduled",
+      header: "Workdays",
+      cell: () => null,
+      csv: (r) => r.scheduledDays,
+      className: "hidden",
+      headClassName: "hidden",
     },
     {
       key: "late",
@@ -108,30 +128,32 @@ export function MonthlyRecapView() {
       align: "right",
       cell: (r) =>
         r.lateCount ? (
-          <span className="text-warning">{r.lateCount}x</span>
+          <span>
+            {r.lateCount}×
+            <span className="text-muted-foreground"> ({fmtDuration(r.lateMinutes)})</span>
+          </span>
         ) : (
-          <span className="text-muted-foreground">0</span>
+          <span className="text-muted-foreground">-</span>
         ),
       sort: (r) => r.lateCount,
+      csv: (r) => r.lateCount,
     },
     {
       key: "lateMin",
       header: "Late minutes",
-      align: "right",
-      cell: (r) =>
-        r.lateMinutes ? (
-          fmtDuration(r.lateMinutes)
-        ) : (
-          <span className="text-muted-foreground">-</span>
-        ),
-      sort: (r) => r.lateMinutes,
+      cell: () => null,
+      csv: (r) => r.lateMinutes,
+      className: "hidden",
+      headClassName: "hidden",
     },
     {
       key: "early",
       header: "Early out",
       align: "right",
-      cell: (r) => num(r.earlyOutCount),
+      cell: (r) =>
+        r.earlyOutCount ? `${r.earlyOutCount}×` : <span className="text-muted-foreground">-</span>,
       sort: (r) => r.earlyOutCount,
+      csv: (r) => r.earlyOutCount,
       hideOnMobile: true,
     },
     {
@@ -139,42 +161,38 @@ export function MonthlyRecapView() {
       header: "Absent",
       align: "right",
       cell: (r) =>
-        r.absentDays ? (
-          <span className="font-semibold text-danger">{r.absentDays}</span>
-        ) : (
-          <span className="text-muted-foreground">0</span>
-        ),
+        r.absentDays ? num(r.absentDays) : <span className="text-muted-foreground">-</span>,
       sort: (r) => r.absentDays,
+      csv: (r) => r.absentDays,
     },
     {
       key: "leave",
       header: "Time off",
       align: "right",
-      cell: (r) => num(r.leaveDays),
+      cell: (r) =>
+        r.leaveDays ? num(r.leaveDays) : <span className="text-muted-foreground">-</span>,
       sort: (r) => r.leaveDays,
+      csv: (r) => r.leaveDays,
+      hideOnMobile: true,
     },
     {
       key: "ot",
       header: "Overtime",
-      align: "right",
-      cell: (r) =>
-        r.overtimeMinutes ? (
-          `${num(r.overtimeMinutes / 60, 1)} h`
-        ) : (
-          <span className="text-muted-foreground">-</span>
-        ),
-      sort: (r) => r.overtimeMinutes,
+      cell: () => null,
       csv: (r) => Math.round((r.overtimeMinutes / 60) * 10) / 10,
+      className: "hidden",
+      headClassName: "hidden",
     },
     {
       key: "rate",
       header: "Attendance",
       align: "right",
-      cell: (r) => (
-        <span className={cn(r.attendanceRate < 90 && "font-semibold text-danger")}>
-          {pct(r.attendanceRate, 0)}
-        </span>
-      ),
+      cell: (r) =>
+        r.attendanceRate < 90 ? (
+          <StatusBadge tone="danger">{pct(r.attendanceRate, 0)}</StatusBadge>
+        ) : (
+          pct(r.attendanceRate, 0)
+        ),
       sort: (r) => r.attendanceRate,
       csv: (r) => Math.round(r.attendanceRate * 10) / 10,
     },
@@ -192,9 +210,9 @@ export function MonthlyRecapView() {
             .filter((b) => scope.entityIds.includes(b.entityId))
             .map((b) => ({ value: b.id, label: b.name }))}
         />
-        <span className="text-xs text-muted-foreground">
-          {month === monthKey(0) ? "Month to date, up to today." : null}
-        </span>
+        {month === monthKey(0) ? (
+          <span className="px-1 text-sm text-muted-foreground">Month to date</span>
+        ) : null}
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Metric
@@ -202,35 +220,36 @@ export function MonthlyRecapView() {
           value={totals.expected ? pct((totals.present / totals.expected) * 100) : "-"}
           foot={`${num(totals.present)} of ${num(totals.expected)} expected days`}
         />
-        <Metric
-          label="Late arrivals"
-          value={num(totals.late)}
-          tone="warning"
-          foot={`${fmtDuration(totals.lateMin)} in total`}
-        />
-        <Metric
-          label="Absent days"
-          value={num(totals.absent)}
-          tone="danger"
-          foot="Feeds absence deduction in payroll"
-        />
-        <Metric
-          label="Approved overtime"
-          value={`${num(totals.ot / 60, 0)} h`}
-          foot={`${fmtMonth(month)}`}
-        />
+        {(
+          [
+            ["late3", "Late 3 times or more", "warning"],
+            ["absent", "With absences", "danger"],
+            ["below90", "Below 90% attendance", "danger"],
+          ] as const
+        ).map(([k, label, tone]) => (
+          <Metric
+            key={k}
+            label={label}
+            value={num(flagCounts[k])}
+            foot="employees"
+            tone={flagCounts[k] ? tone : "default"}
+            active={flag === k}
+            className="flex flex-col"
+            onClick={() => setFlag(flag === k ? null : k)}
+          />
+        ))}
       </div>
       <Panel flush>
         <DataTable
           rows={data ? rows : undefined}
           loading={loading}
-          columns={columns}
+          columns={site === "all" ? columns : columns.filter((c) => c.key !== "site")}
           rowKey={(r) => r.employeeId}
           searchText={(r) => {
             const e = employeeById(r.employeeId);
             return `${e?.fullName} ${e?.employeeId}`;
           }}
-          searchPlaceholder="Search name or ID"
+          searchPlaceholder="Search employees"
           filters={[
             {
               key: "dept",
@@ -238,25 +257,10 @@ export function MonthlyRecapView() {
               options: departments.map((d) => ({ value: d.id, label: d.name })),
               match: (r, v) => employeeById(r.employeeId)?.departmentId === v,
             },
-            {
-              key: "flag",
-              label: "Flags",
-              options: [
-                { value: "absent", label: "Has absences" },
-                { value: "late3", label: "Late 3 times or more" },
-                { value: "below90", label: "Attendance below 90%" },
-              ],
-              match: (r, v) =>
-                v === "absent"
-                  ? r.absentDays > 0
-                  : v === "late3"
-                    ? r.lateCount >= 3
-                    : r.attendanceRate < 90,
-            },
           ]}
           onRowClick={(r) => setOpenId(r.employeeId)}
           exportName={`attendance-recap-${month}`}
-          initialSort={{ key: "late", dir: "desc" }}
+          initialSort={{ key: "rate", dir: "asc" }}
           emptyTitle="No employees in this selection"
         />
       </Panel>
@@ -291,31 +295,34 @@ export function EmployeeMonthSheet({
             employee={e}
             sub={`${e.employeeId}, ${branchById(e.branchId)?.name ?? ""}`}
             size={40}
-            className="mb-4"
+            className="mb-5"
           />
         ) : null}
         {loading || !data ? (
           <LoadingBlock />
         ) : (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Metric
-                label="Present"
-                value={`${data.recap.presentDays}/${data.recap.scheduledDays - data.recap.leaveDays}`}
-              />
-              <Metric
-                label="Late"
-                value={`${data.recap.lateCount}x`}
-                foot={data.recap.lateMinutes ? fmtDuration(data.recap.lateMinutes) : "None"}
-                tone={data.recap.lateCount ? "warning" : "default"}
-              />
-              <Metric
-                label="Absent"
-                value={data.recap.absentDays}
-                tone={data.recap.absentDays ? "danger" : "default"}
-              />
-              <Metric label="Overtime" value={`${num(data.recap.overtimeMinutes / 60, 1)} h`} />
-            </div>
+            <DetailList
+              columns={3}
+              className="grid-cols-2 sm:grid-cols-4 lg:grid-cols-4"
+              items={[
+                {
+                  label: "Present",
+                  value: `${data.recap.presentDays} of ${data.recap.scheduledDays - data.recap.leaveDays} days`,
+                },
+                {
+                  label: "Late",
+                  value: data.recap.lateCount
+                    ? `${data.recap.lateCount}× (${fmtDuration(data.recap.lateMinutes)})`
+                    : "None",
+                },
+                {
+                  label: "Absent",
+                  value: data.recap.absentDays ? `${data.recap.absentDays} days` : "None",
+                },
+                { label: "Overtime", value: `${num(data.recap.overtimeMinutes / 60, 1)} h` },
+              ]}
+            />
             <div className="overflow-x-auto rounded-lg border">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-xs text-muted-foreground">
@@ -339,38 +346,23 @@ export function EmployeeMonthSheet({
                             "bg-muted/30 text-muted-foreground",
                         )}
                       >
-                        <td className="whitespace-nowrap px-3 py-1.5 tabular">
+                        <td className="h-10 whitespace-nowrap px-3 tabular">
                           {DOW[dt.getDay()]}, {dt.getDate()}
                         </td>
-                        <td className="px-3 py-1.5">
+                        <td className="whitespace-nowrap px-3">
                           <ShiftChip code={d.shiftCode} small />
                         </td>
-                        <td className="px-3 py-1.5">
-                          <PunchTime
-                            iso={d.clockIn?.at}
-                            date={d.date}
-                            className={d.lateMinutes ? "text-warning" : ""}
-                          />
+                        <td className="whitespace-nowrap px-3">
+                          <PunchTime iso={d.clockIn?.at} date={d.date} />
                         </td>
-                        <td className="px-3 py-1.5">
-                          <PunchTime
-                            iso={d.clockOut?.at}
-                            date={d.date}
-                            className={d.earlyMinutes ? "text-warning" : ""}
-                          />
+                        <td className="whitespace-nowrap px-3">
+                          <PunchTime iso={d.clockOut?.at} date={d.date} />
                         </td>
-                        <td className="px-3 py-1.5">
-                          <span className="inline-flex items-center gap-1.5">
-                            <AttendanceBadge status={d.status} />
-                            {d.holiday ? (
-                              <span className="truncate text-xs">{d.holiday}</span>
-                            ) : null}
-                            {d.timeOff ? (
-                              <span className="text-xs text-muted-foreground">
-                                {d.timeOff.name}
-                              </span>
-                            ) : null}
-                          </span>
+                        <td className="whitespace-nowrap px-3">
+                          <AttendanceBadge
+                            status={d.status}
+                            suffix={d.holiday ?? d.timeOff?.name ?? undefined}
+                          />
                         </td>
                       </tr>
                     );

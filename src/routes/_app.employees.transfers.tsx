@@ -1,18 +1,8 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  ArrowRightLeft,
-  CalendarCheck,
-  CalendarClock,
-  Check,
-  Clock,
-  FileText,
-  Plus,
-  X,
-} from "lucide-react";
+import { ArrowRight, Check, FileText, Plus, X } from "lucide-react";
 import { toast } from "sonner";
-import { Metric, PageHeader, Panel, Segmented } from "@/components/app/page";
+import { DetailList, PageHeader, Panel, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
@@ -41,15 +31,15 @@ import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
 import { employeeById } from "@/mocks/data/employees";
 import { placementDiff, placementSummary, positionName } from "@/mocks/employees/labels";
-import { fmtDate, fmtDateTime, num } from "@/lib/format";
-import { day, today, ymd } from "@/mocks/dates";
+import { fmtDate, fmtDateTime } from "@/lib/format";
 
-type View = "history" | "contracts";
+type View = "all" | "pending" | "scheduled" | "contracts";
 
 export const Route = createFileRoute("/_app/employees/transfers")({
   validateSearch: (s: Record<string, unknown>): { open?: string; view?: View } => ({
     open: typeof s.open === "string" ? s.open : undefined,
-    view: s.view === "contracts" ? "contracts" : undefined,
+    view:
+      s.view === "contracts" || s.view === "pending" || s.view === "scheduled" ? s.view : undefined,
   }),
   component: Page,
 });
@@ -62,19 +52,10 @@ function transferState(t: TransferRecord): { label: string; tone: Tone } {
   return { label: "Scheduled", tone: "info" };
 }
 
-const TYPE_TONE: Record<string, Tone> = {
-  Promotion: "success",
-  Demotion: "warning",
-  "Status change": "plum",
-  Mutation: "info",
-  Rotation: "info",
-  "Entity transfer": "brand",
-};
-
 function Page() {
   const search = Route.useSearch();
   const navigate = useNavigate();
-  const view: View = search.view ?? "history";
+  const view: View = search.view ?? "all";
   const session = useSession();
   const scope = useScope();
   const canEdit = session.role.key === "super-admin" || session.role.key === "hr-admin";
@@ -89,52 +70,27 @@ function Page() {
   const setView = (v: View) =>
     navigate({
       to: "/employees/transfers",
-      search: { view: v === "history" ? undefined : v },
+      search: { view: v === "all" ? undefined : v },
       replace: true,
     });
 
-  const monthStart = ymd(new Date(today().getFullYear(), today().getMonth(), 1));
-  const m = useMemo(() => {
-    const r = rows ?? [];
-    return {
-      pending: r.filter((t) => t.status === "pending").length,
-      scheduled: r.filter((t) => t.status === "approved" && !t.applied).length,
-      applied: r.filter(
-        (t) => t.applied && t.effectiveDate >= monthStart && t.effectiveDate <= day(0),
-      ).length,
-      appliedYear: r.filter((t) => t.applied && t.effectiveDate.slice(0, 4) === day(0).slice(0, 4))
-        .length,
-    };
-  }, [rows, monthStart]);
+  const pending = useMemo(() => rows?.filter((t) => t.status === "pending") ?? [], [rows]);
+  const scheduled = useMemo(
+    () => rows?.filter((t) => t.status === "approved" && !t.applied) ?? [],
+    [rows],
+  );
   const endingCount = ending.data
     ? scope.byEmployee(ending.data).filter((e) => !e.actionTaken).length
     : 0;
+  const canReview = (t: TransferRecord) =>
+    t.status === "pending" &&
+    canActOn(t.steps, session.employee.id, session.role.key === "super-admin");
 
   const columns: Column<TransferRecord>[] = [
     {
-      key: "number",
-      header: "Transaction",
-      cell: (t) => (
-        <div className="leading-tight">
-          <p className="whitespace-nowrap text-sm font-medium tabular">{t.number}</p>
-          <p className="text-xs text-muted-foreground">{fmtDate(t.createdAt)}</p>
-        </div>
-      ),
-      sort: (t) => t.createdAt,
-      csv: (t) => t.number,
-    },
-    {
       key: "employee",
       header: "Employee",
-      cell: (t) => (
-        <EmployeeCell
-          employeeId={t.employeeId}
-          sub={(() => {
-            const e = employeeById(t.employeeId);
-            return e ? e.employeeId : "";
-          })()}
-        />
-      ),
+      cell: (t) => <EmployeeCell employeeId={t.employeeId} />,
       sort: (t) => employeeById(t.employeeId)?.fullName,
       csv: (t) => employeeById(t.employeeId)?.fullName,
       className: "min-w-[200px]",
@@ -142,23 +98,21 @@ function Page() {
     {
       key: "type",
       header: "Type",
-      cell: (t) => (
-        <StatusBadge tone={TYPE_TONE[t.type]} dot={false}>
-          {t.type}
-        </StatusBadge>
-      ),
+      cell: (t) => <span className="whitespace-nowrap">{t.type}</span>,
       sort: (t) => t.type,
     },
     {
       key: "change",
       header: "Change",
-      cell: (t) => <span className="text-sm">{placementSummary(t.from, t.to)}</span>,
+      cell: (t) => (
+        <span className="block max-w-[340px] truncate">{placementSummary(t.from, t.to)}</span>
+      ),
       csv: (t) => placementSummary(t.from, t.to),
-      className: "min-w-[200px]",
     },
     {
       key: "effective",
       header: "Effective",
+      align: "right",
       cell: (t) => <span className="whitespace-nowrap">{fmtDate(t.effectiveDate)}</span>,
       sort: (t) => t.effectiveDate,
     },
@@ -167,28 +121,54 @@ function Page() {
       header: "Status",
       cell: (t) => {
         const s = transferState(t);
+        if (s.label === "Applied" || s.label === "Cancelled")
+          return <span className="text-muted-foreground">{s.label}</span>;
         const done = t.steps.filter((x) => x.status === "approved").length;
         return (
-          <div className="flex flex-col items-start gap-0.5">
-            <StatusBadge tone={s.tone}>{s.label}</StatusBadge>
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
+            <StatusBadge tone={s.tone} dot={t.status === "pending"}>
+              {s.label}
+            </StatusBadge>
             {t.status === "pending" ? (
-              <span className="text-[11px] text-muted-foreground">
-                {done} of {t.steps.length} approvals
+              <span className="text-xs text-muted-foreground tabular">
+                {done} of {t.steps.length}
               </span>
             ) : null}
-          </div>
+          </span>
         );
       },
       sort: (t) => transferState(t).label,
       csv: (t) => transferState(t).label,
     },
+    {
+      key: "number",
+      header: "Number",
+      cell: () => null,
+      sort: (t) => t.createdAt,
+      csv: (t) => t.number,
+      className: "hidden",
+      headClassName: "hidden",
+    },
+    {
+      key: "action",
+      header: "",
+      align: "right",
+      cell: (t) =>
+        canReview(t) ? (
+          <Button size="sm" variant="outline" onClick={() => setOpen(t.id)}>
+            Review
+          </Button>
+        ) : null,
+      className: "w-24",
+    },
   ];
+
+  const tableRows = view === "pending" ? pending : view === "scheduled" ? scheduled : rows;
 
   return (
     <div>
       <PageHeader
         title="Transfers"
-        description="Promotions, mutations, rotations, status changes and moves between SBP companies, with approval and effective dates."
         actions={
           canEdit ? (
             <Button onClick={() => setCreating(true)}>
@@ -197,64 +177,29 @@ function Page() {
           ) : null
         }
       />
-      <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Metric
-          label="Waiting approval"
-          value={num(m.pending)}
-          icon={Clock}
-          tone={m.pending ? "warning" : "default"}
-          foot="Pending in the approval line"
-        />
-        <Metric
-          label="Scheduled"
-          value={num(m.scheduled)}
-          icon={CalendarClock}
-          foot="Approved, effective later"
-        />
-        <Metric
-          label="Applied this month"
-          value={num(m.applied)}
-          icon={CalendarCheck}
-          tone="success"
-          foot={`${m.appliedYear} so far this year`}
-        />
-        <Metric
-          label="Contracts and probation ending"
-          value={num(endingCount)}
-          icon={ArrowRightLeft}
-          tone={endingCount ? "warning" : "default"}
-          foot={
-            <button
-              type="button"
-              className="cursor-pointer hover:text-primary"
-              onClick={() => setView("contracts")}
-            >
-              Next 30 days, needs a decision
-            </button>
-          }
-        />
-      </div>
-      <div className="mb-3">
-        <Segmented
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "history", label: "Transfer history", count: rows?.length },
-            { value: "contracts", label: "Contracts and probation", count: endingCount },
-          ]}
-        />
-      </div>
+      <Segmented
+        className="mb-4"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: "all", label: "All transfers", count: rows?.length },
+          { value: "pending", label: "Waiting approval", count: pending.length },
+          { value: "scheduled", label: "Scheduled", count: scheduled.length },
+          { value: "contracts", label: "Contracts ending", count: endingCount },
+        ]}
+      />
       <Panel flush>
-        {view === "history" ? (
+        {view !== "contracts" ? (
           <DataTable
-            rows={rows}
+            key={view}
+            rows={rows ? tableRows : undefined}
             loading={loading}
             columns={columns}
             rowKey={(t) => t.id}
             searchText={(t) =>
               `${t.number} ${employeeById(t.employeeId)?.fullName} ${employeeById(t.employeeId)?.employeeId} ${placementSummary(t.from, t.to)}`
             }
-            searchPlaceholder="Search transaction or employee"
+            searchPlaceholder="Search transfers"
             filters={[
               {
                 key: "type",
@@ -262,20 +207,38 @@ function Page() {
                 options: TRANSFER_TYPES.map((t) => ({ value: t, label: t })),
                 match: (t, v) => t.type === v,
               },
-              {
-                key: "status",
-                label: "Statuses",
-                options: ["Waiting approval", "Scheduled", "Applied", "Rejected", "Cancelled"].map(
-                  (s) => ({ value: s, label: s }),
-                ),
-                match: (t, v) => transferState(t).label === v,
-              },
+              ...(view === "all"
+                ? [
+                    {
+                      key: "status",
+                      label: "Statuses",
+                      options: [
+                        "Waiting approval",
+                        "Scheduled",
+                        "Applied",
+                        "Rejected",
+                        "Cancelled",
+                      ].map((s) => ({ value: s, label: s })),
+                      match: (t: TransferRecord, v: string) => transferState(t).label === v,
+                    },
+                  ]
+                : []),
             ]}
             onRowClick={(t) => setOpen(t.id)}
             exportName="employee-transfers"
             initialSort={{ key: "number", dir: "desc" }}
-            emptyTitle="No transfers yet"
-            emptyDescription="Promotions, mutations and status changes will be listed here."
+            emptyTitle={
+              view === "pending"
+                ? "Nothing waiting for approval"
+                : view === "scheduled"
+                  ? "No scheduled transfers"
+                  : "No transfers yet"
+            }
+            emptyDescription={
+              view === "all"
+                ? "Create a transfer for a promotion, mutation or status change."
+                : undefined
+            }
           />
         ) : (
           <ContractEventsTable />
@@ -323,38 +286,27 @@ function TransferDetail({
                 {t.number}, created {fmtDateTime(t.createdAt)}
               </SheetDescription>
             </SheetHeader>
-            <div className="grid gap-5 px-6 py-5">
-              <EmployeeCell
-                employee={e}
-                sub={`${e.employeeId}, ${positionName(e.positionId)}`}
-                size={40}
-              />
-              <div className="grid grid-cols-2 gap-4 rounded-lg border p-4 text-sm">
-                <div>
-                  <p className="text-xs text-muted-foreground">Effective date</p>
-                  <p className="font-medium">{fmtDate(t.effectiveDate)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Applied</p>
-                  <p className="font-medium">
-                    {t.applied
+            <div className="grid min-w-0 grid-cols-1 gap-5 px-6 py-5">
+              <EmployeeCell employee={e} size={36} />
+              <DetailList
+                items={[
+                  { label: "Effective date", value: fmtDate(t.effectiveDate) },
+                  {
+                    label: "Applied",
+                    value: t.applied
                       ? fmtDate(t.appliedAt)
                       : t.status === "approved"
                         ? "On the effective date"
-                        : "-"}
-                  </p>
-                </div>
-                {t.previousEmployeeId ? (
-                  <div className="col-span-2">
-                    <p className="text-xs text-muted-foreground">Previous employee ID</p>
-                    <p className="font-medium tabular">{t.previousEmployeeId}</p>
-                  </div>
-                ) : null}
-                <div className="col-span-2">
-                  <p className="text-xs text-muted-foreground">Reason</p>
-                  <p>{t.reason || "-"}</p>
-                </div>
-              </div>
+                        : "-",
+                  },
+                  { label: "Position", value: positionName(e.positionId) },
+                  { label: "Employee ID", value: e.employeeId },
+                  ...(t.previousEmployeeId
+                    ? [{ label: "Previous employee ID", value: t.previousEmployeeId }]
+                    : []),
+                  { label: "Reason", value: t.reason || "-" },
+                ]}
+              />
               <div>
                 <p className="mb-2 text-sm font-semibold">Changes</p>
                 <div className="overflow-hidden rounded-lg border">

@@ -9,6 +9,8 @@ import {
   CircleX,
   Clock3,
   Loader2,
+  MoreHorizontal,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -38,6 +40,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Segmented } from "@/components/app/page";
 import { Label } from "@/components/ui/label";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
 import { PersonAvatar } from "@/components/app/person";
@@ -49,6 +58,10 @@ import { addDays, monthKey, parseYmd, ymd, day } from "@/mocks/dates";
 import { shiftByCode, type AttStatus } from "@/lib/api/time";
 import type { InboxStatus, InboxStep } from "@/mocks/inbox";
 
+/**
+ * A shift on one line: a small tinted code tag followed by the hours in plain text.
+ * Day off and holiday read as muted words, not chips.
+ */
 export function ShiftChip({
   code,
   className,
@@ -61,22 +74,38 @@ export function ShiftChip({
   small?: boolean;
 }) {
   const s = shiftByCode(code);
+  const title = s ? `${s.name}${s.kind === "work" ? `, ${s.start}–${s.end}` : ""}` : code;
+  if (s && s.kind !== "work") {
+    return (
+      <span
+        className={cn(
+          "whitespace-nowrap text-muted-foreground",
+          small ? "text-xs" : "text-sm",
+          className,
+        )}
+        title={title}
+      >
+        {s.kind === "holiday" ? "Holiday" : "Off"}
+      </span>
+    );
+  }
   const color = s?.color ?? "#8A7B86";
   return (
     <span
-      className={cn(
-        "inline-flex max-w-full items-center gap-1 truncate whitespace-nowrap rounded-md border font-medium",
-        small ? "px-1.5 py-0 text-[11px]" : "px-2 py-0.5 text-xs",
-        className,
-      )}
-      style={{ backgroundColor: `${color}14`, borderColor: `${color}40`, color }}
-      title={s ? `${s.name}${s.kind === "work" ? `, ${s.start}–${s.end}` : ""}` : code}
+      className={cn("inline-flex items-center gap-1.5 whitespace-nowrap", className)}
+      title={title}
     >
-      <span className="font-semibold">
-        {s?.kind === "work" ? code : s?.kind === "holiday" ? "Holiday" : "Off"}
+      <span
+        className={cn(
+          "inline-flex items-center justify-center rounded font-semibold leading-none",
+          small ? "h-[18px] min-w-[1.75rem] px-1 text-[11px]" : "h-5 min-w-[2rem] px-1.5 text-xs",
+        )}
+        style={{ backgroundColor: `${color}1f`, color }}
+      >
+        {code}
       </span>
-      {showTime && s?.kind === "work" ? (
-        <span className="font-normal opacity-80 tabular">
+      {showTime && s ? (
+        <span className={cn("text-muted-foreground tabular", small ? "text-xs" : "text-sm")}>
           {s.start}–{s.end}
         </span>
       ) : null}
@@ -84,21 +113,28 @@ export function ShiftChip({
   );
 }
 
-const ATT_TONE: Record<AttStatus, Tone> = {
-  "On time": "success",
+/** Only exceptions get a badge; normal states read as plain text. */
+const ATT_BADGE: Partial<Record<AttStatus, Tone>> = {
   Late: "warning",
   "Early out": "warning",
   "No clock out": "danger",
   Absent: "danger",
-  "Time off": "info",
-  "Day off": "neutral",
-  Holiday: "plum",
-  "Not clocked in": "neutral",
-  Scheduled: "neutral",
 };
 
-export function AttendanceBadge({ status }: { status: AttStatus }) {
-  return <StatusBadge tone={ATT_TONE[status]}>{status}</StatusBadge>;
+export function AttendanceBadge({ status, suffix }: { status: AttStatus; suffix?: string }) {
+  const tone = ATT_BADGE[status];
+  if (tone) return <StatusBadge tone={tone}>{status}</StatusBadge>;
+  const muted =
+    status === "Day off" ||
+    status === "Holiday" ||
+    status === "Scheduled" ||
+    status === "Not clocked in";
+  return (
+    <span className={cn("whitespace-nowrap", muted && "text-muted-foreground")}>
+      {status}
+      {suffix ? <span className="text-muted-foreground"> ({suffix})</span> : null}
+    </span>
+  );
 }
 
 export function requestStatusLabel(status: InboxStatus): string {
@@ -107,13 +143,131 @@ export function requestStatusLabel(status: InboxStatus): string {
   ];
 }
 
+export function pendingLabel(steps?: InboxStep[]): string {
+  if (!steps) return "Pending";
+  const idx = steps.findIndex((s) => s.status === "waiting");
+  return idx > 0 ? "Waiting for HR" : steps.length > 1 ? "Waiting for manager" : "Pending";
+}
+
+/** Waiting and rejected are badges; approved and cancelled are plain text. */
 export function RequestBadge({ status, steps }: { status: InboxStatus; steps?: InboxStep[] }) {
-  if (status === "pending" && steps) {
-    const idx = steps.findIndex((s) => s.status === "waiting");
-    const label = idx > 0 ? "Waiting for HR" : steps.length > 1 ? "Waiting for manager" : "Pending";
-    return <StatusBadge tone="warning">{label}</StatusBadge>;
-  }
-  return <StatusBadge>{requestStatusLabel(status)}</StatusBadge>;
+  if (status === "pending")
+    return (
+      <StatusBadge tone="warning" dot>
+        {pendingLabel(steps)}
+      </StatusBadge>
+    );
+  if (status === "rejected") return <StatusBadge tone="danger">Rejected</StatusBadge>;
+  return (
+    <span className={cn("whitespace-nowrap", status === "cancelled" && "text-muted-foreground")}>
+      {requestStatusLabel(status)}
+    </span>
+  );
+}
+
+/** One primary action plus a ⋯ menu for the rest, for page headers. */
+export function HeaderActions({
+  primary,
+  more,
+}: {
+  primary: { label: string; icon?: LucideIcon; onClick: () => void };
+  more?: { label: string; icon?: LucideIcon; onClick: () => void }[];
+}) {
+  const P = primary.icon;
+  return (
+    <div className="flex items-center gap-2">
+      {more?.length ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" aria-label="More actions">
+              <MoreHorizontal />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-[12rem]">
+            {more.map((m) => {
+              const I = m.icon;
+              return (
+                <DropdownMenuItem key={m.label} onSelect={m.onClick}>
+                  {I ? <I className="text-muted-foreground" /> : null}
+                  {m.label}
+                </DropdownMenuItem>
+              );
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+      <Button onClick={primary.onClick}>
+        {P ? <P /> : null}
+        {primary.label}
+      </Button>
+    </div>
+  );
+}
+
+export type Queue = "review" | "approved" | "rejected" | "all";
+
+/**
+ * Splits a request list into a "To review" queue and history. Opens on the queue
+ * when something is waiting, so the next step is the first thing on screen.
+ */
+export function useQueue<T extends { status: InboxStatus }>(rows: T[], ready: boolean) {
+  const pending = rows.filter((r) => r.status === "pending").length;
+  const [queue, setQueue] = useState<Queue | null>(null);
+  const effective: Queue = queue ?? (ready && pending === 0 ? "all" : "review");
+  const filtered = useMemo(
+    () =>
+      effective === "all"
+        ? rows
+        : rows.filter((r) =>
+            effective === "review" ? r.status === "pending" : r.status === effective,
+          ),
+    [rows, effective],
+  );
+  return { queue: effective, setQueue, rows: filtered, pending };
+}
+
+export function QueueToggle({
+  value,
+  onChange,
+  pending,
+  className,
+}: {
+  value: Queue;
+  onChange: (q: Queue) => void;
+  pending: number;
+  className?: string;
+}) {
+  return (
+    <Segmented
+      variant="pill"
+      value={value}
+      onChange={onChange}
+      className={className}
+      options={[
+        { value: "review", label: "To review", count: pending },
+        { value: "approved", label: "Approved" },
+        { value: "rejected", label: "Rejected" },
+        { value: "all", label: "All" },
+      ]}
+    />
+  );
+}
+
+/** The one row action on request tables: opens the detail sheet to decide. */
+export function ReviewButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="h-7"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+    >
+      Review
+    </Button>
+  );
 }
 
 export function ApprovalTimeline({

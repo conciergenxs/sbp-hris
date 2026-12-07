@@ -1,14 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  CalendarPlus,
-  ChevronLeft,
-  ChevronRight,
-  Loader2,
-  MapPin,
-  Plus,
-  Trash2,
-  Users,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, MapPin, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Panel, LoadingBlock } from "@/components/app/page";
 import { PersonAvatar } from "@/components/app/person";
@@ -178,19 +169,6 @@ export function CalendarPage({
     return m;
   }, [days, events, off]);
 
-  const monthStats = useMemo(() => {
-    const inMonth = (d: string) => d.startsWith(month);
-    const holidays = new Set<string>();
-    let companyEvents = 0;
-    for (const e of events) {
-      if (e.kind === "event" && (inMonth(e.date) || inMonth(e.endDate))) companyEvents++;
-      if (e.kind !== "event")
-        for (const d of days) if (inMonth(d) && d >= e.date && d <= e.endDate) holidays.add(d);
-    }
-    const personDays = off.reduce((n, o) => n + o.dates.filter(inMonth).length, 0);
-    return { holidays: holidays.size, companyEvents, personDays };
-  }, [events, off, days, month]);
-
   const today = day(0);
   const sel = byDay.get(selected) ?? {
     events: (data?.events ?? []).filter((e) => selected >= e.date && selected <= e.endDate),
@@ -259,7 +237,7 @@ export function CalendarPage({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="-mx-2 flex flex-wrap items-center gap-1">
         {LAYERS.map((l) => {
           const on = layers.has(l.value);
           return (
@@ -269,10 +247,8 @@ export function CalendarPage({
               aria-pressed={on}
               onClick={() => toggleLayer(l.value)}
               className={cn(
-                "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                on
-                  ? "bg-card text-foreground shadow-sm"
-                  : "border-dashed bg-transparent text-muted-foreground hover:text-foreground",
+                "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-[13px] transition-colors hover:bg-accent",
+                on ? "text-foreground" : "text-muted-foreground line-through decoration-1",
               )}
             >
               <span className={cn("h-2 w-2 rounded-full", on ? l.dot : "bg-muted-foreground/40")} />
@@ -280,11 +256,6 @@ export function CalendarPage({
             </button>
           );
         })}
-        <span className="ml-auto hidden text-xs text-muted-foreground md:inline">
-          {plural(monthStats.holidays, "day")} off for holidays,{" "}
-          {plural(monthStats.companyEvents, "company event")},{" "}
-          {plural(monthStats.personDays, "person-day")} of time off
-        </span>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
@@ -326,7 +297,7 @@ export function CalendarPage({
                       i % 7 === 6 && "border-r-0",
                       !inMonth && "bg-muted/30",
                       weekend && inMonth && "bg-muted/20",
-                      holiday && inMonth && "bg-danger-soft/40",
+                      holiday && inMonth && "bg-danger-soft/25",
                       "hover:bg-accent/60",
                       isSel && "ring-2 ring-inset ring-primary",
                     )}
@@ -370,11 +341,11 @@ export function CalendarPage({
                     {cell.off.length > 0 ? (
                       <span
                         className={cn(
-                          "mt-auto inline-flex w-fit items-center gap-1 rounded-full bg-success-soft px-1.5 py-px text-[10px] font-semibold tabular-nums text-success sm:text-[11px]",
+                          "mt-auto inline-flex w-fit items-center gap-1 px-1 text-[11px] tabular-nums text-muted-foreground",
                           !inMonth && "opacity-60",
                         )}
                       >
-                        <Users className="hidden h-3 w-3 sm:block" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-success" />
                         {cell.off.length}
                         <span className="hidden sm:inline">off</span>
                       </span>
@@ -397,7 +368,7 @@ export function CalendarPage({
                   : undefined
             }
             actions={
-              <Button size="sm" variant="outline" onClick={() => onRequestOpenChange(true)}>
+              <Button size="sm" variant="ghost" onClick={() => onRequestOpenChange(true)}>
                 <Plus /> Time off
               </Button>
             }
@@ -407,9 +378,9 @@ export function CalendarPage({
               <p className="text-sm text-muted-foreground">Nothing on the calendar for this day.</p>
             ) : null}
             {sel.events.length > 0 ? (
-              <ul className="space-y-2">
+              <ul className="divide-y border-y">
                 {sel.events.map((e) => (
-                  <li key={e.id} className="flex items-start gap-3 rounded-lg border p-3">
+                  <li key={e.id} className="flex items-start gap-3 py-2.5">
                     <span
                       className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", KIND[e.kind].dot)}
                     />
@@ -420,7 +391,7 @@ export function CalendarPage({
                         {e.date !== e.endDate ? `, ${rangeLabel(e.date, e.endDate)}` : ""}
                         {e.deductsLeave ? ", deducts annual leave" : ""}
                       </p>
-                      <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                      <p className="flex items-center gap-1 text-xs text-muted-foreground">
                         <MapPin className="h-3 w-3" /> {sitesLabel(e.branchIds)}
                       </p>
                       {e.note ? <p className="mt-1 text-xs">{e.note}</p> : null}
@@ -446,25 +417,21 @@ export function CalendarPage({
                   Off this day{" "}
                   <span className="font-normal text-muted-foreground">({sel.off.length})</span>
                 </p>
-                <ul className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
+                <ul className="max-h-80 overflow-y-auto pr-1">
                   {sel.off.map((o) => {
                     const e = employeeById(o.employeeId);
                     if (!e) return null;
                     return (
-                      <li key={o.requestId} className="flex items-center gap-2.5">
-                        <PersonAvatar name={e.fullName} hue={e.avatarHue} size={28} />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm">{e.fullName}</p>
-                          <p className="truncate text-xs text-muted-foreground">
-                            {branchById(e.branchId)?.name}
-                          </p>
-                        </div>
-                        <div className="shrink-0 text-right text-xs">
+                      <li
+                        key={o.requestId}
+                        className="flex h-10 items-center gap-2.5"
+                        title={`${branchById(e.branchId)?.name ?? ""}, ${rangeLabel(o.startDate, o.endDate)}`}
+                      >
+                        <PersonAvatar name={e.fullName} hue={e.avatarHue} size={24} />
+                        <span className="min-w-0 flex-1 truncate text-sm">{e.fullName}</span>
+                        <span className="shrink-0 text-xs text-muted-foreground">
                           <PolicyLabel policyId={o.policyId} />
-                          <p className="text-muted-foreground">
-                            {rangeLabel(o.startDate, o.endDate)}
-                          </p>
-                        </div>
+                        </span>
                       </li>
                     );
                   })}
@@ -473,15 +440,7 @@ export function CalendarPage({
             ) : null}
           </Panel>
 
-          <Panel
-            title={`In ${monthTitle(month).split(" ")[0]}`}
-            actions={
-              <Button size="sm" variant="ghost" onClick={() => onEventOpenChange(true)}>
-                <CalendarPlus /> Add event
-              </Button>
-            }
-            bodyClassName="p-0"
-          >
+          <Panel title={`In ${monthTitle(month).split(" ")[0]}`} bodyClassName="p-0">
             {monthList.length === 0 ? (
               <p className="px-5 py-4 text-sm text-muted-foreground">
                 No holidays or events this month.
@@ -630,8 +589,7 @@ function EventDialog({
         <DialogHeader>
           <DialogTitle>Add to the calendar</DialogTitle>
           <DialogDescription>
-            Company holidays are days off on the roster and aren't counted as absence. Events show
-            on the calendar only.
+            A company holiday is a day off on the roster. An event only shows on the calendar.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -718,7 +676,7 @@ function EventDialog({
           </Button>
           <Button onClick={submit} disabled={m.pending}>
             {m.pending ? <Loader2 className="animate-spin" /> : null}
-            Add to calendar
+            {kind === "event" ? "Add event" : "Add holiday"}
           </Button>
         </DialogFooter>
       </DialogContent>

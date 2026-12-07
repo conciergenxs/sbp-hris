@@ -1,18 +1,8 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import {
-  AlarmClock,
-  BellRing,
-  CheckCircle2,
-  ClipboardList,
-  Loader2,
-  Play,
-  Rocket,
-  Sparkles,
-  UserPlus,
-} from "lucide-react";
+import { BellRing, CheckCircle2, Loader2, Play, Sparkles, UserPlus } from "lucide-react";
 import { toast } from "sonner";
-import { Metric, PageHeader, Panel, Segmented } from "@/components/app/page";
+import { PageHeader, Panel, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
@@ -26,6 +16,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Checklist } from "@/components/employees/checklist";
+import { InlineProgress, RowActions } from "@/components/employees/ui";
 import { errorMessage } from "@/components/employees/fields";
 import {
   addOnboardingTask,
@@ -41,8 +32,7 @@ import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
 import { employeeById, type Employee } from "@/mocks/data/employees";
 import { branchName, positionName } from "@/mocks/employees/labels";
-import { fmtDate, fmtTenure, num } from "@/lib/format";
-import { day } from "@/mocks/dates";
+import { fmtDate } from "@/lib/format";
 
 type View = "In progress" | "Not started" | "Completed" | "Not set up";
 const CATEGORIES = ["Documents", "BPJS", "Accounts", "Assets", "Orientation", "Other"];
@@ -61,7 +51,7 @@ function Page() {
   const session = useSession();
   const canEdit = session.role.key === "super-admin" || session.role.key === "hr-admin";
   const { data, loading } = useApi(listOnboarding, []);
-  const [view, setView] = useState<View>("In progress");
+  const [picked, setView] = useState<View | null>(null);
   const setup = useMutation(setUpOnboarding);
 
   const plans = useMemo(() => (data ? scope.byEmployee(data.plans) : undefined), [data, scope]);
@@ -74,11 +64,8 @@ function Page() {
     navigate({ to: "/employees/onboarding", search: { open: id }, replace: true });
 
   const count = (s: string) => plans?.filter((p) => p.status === s).length ?? 0;
-  const completed30 =
-    plans?.filter(
-      (p) => p.status === "Completed" && p.completedAt && p.completedAt.slice(0, 10) >= day(-30),
-    ).length ?? 0;
-  const overdue = plans?.reduce((s, p) => s + p.overdue, 0) ?? 0;
+  const begin = useMutation(startOnboarding);
+  const view: View = picked ?? (notSetUp?.length ? "Not set up" : "In progress");
 
   const doSetup = async (ids: string[]) => {
     try {
@@ -90,77 +77,90 @@ function Page() {
     }
   };
 
+  const joiner = (id: string) => employeeById(id);
   const columns: Column<OnboardingRow>[] = [
     {
       key: "employee",
       header: "New joiner",
+      cell: (p) => <EmployeeCell employeeId={p.employeeId} />,
+      sort: (p) => joiner(p.employeeId)?.fullName,
+      csv: (p) => joiner(p.employeeId)?.fullName,
+      className: "min-w-[200px]",
+    },
+    {
+      key: "position",
+      header: "Position",
       cell: (p) => (
-        <EmployeeCell
-          employeeId={p.employeeId}
-          sub={positionName(employeeById(p.employeeId)?.positionId)}
-        />
+        <span className="block max-w-[200px] truncate">
+          {positionName(joiner(p.employeeId)?.positionId)}
+        </span>
       ),
-      sort: (p) => employeeById(p.employeeId)?.fullName,
-      csv: (p) => employeeById(p.employeeId)?.fullName,
-      className: "min-w-[220px]",
+      sort: (p) => positionName(joiner(p.employeeId)?.positionId),
+      hideOnMobile: true,
     },
     {
       key: "site",
       header: "Site",
       cell: (p) => (
-        <span className="text-sm">{branchName(employeeById(p.employeeId)?.branchId)}</span>
+        <span className="block max-w-[200px] truncate">
+          {branchName(joiner(p.employeeId)?.branchId)}
+        </span>
       ),
-      sort: (p) => branchName(employeeById(p.employeeId)?.branchId),
+      sort: (p) => branchName(joiner(p.employeeId)?.branchId),
       hideOnMobile: true,
     },
     {
       key: "join",
       header: "Join date",
+      align: "right",
       cell: (p) => (
-        <span className="whitespace-nowrap">{fmtDate(employeeById(p.employeeId)?.joinDate)}</span>
+        <span className="whitespace-nowrap">{fmtDate(joiner(p.employeeId)?.joinDate)}</span>
       ),
-      sort: (p) => employeeById(p.employeeId)?.joinDate,
+      sort: (p) => joiner(p.employeeId)?.joinDate,
     },
     {
       key: "progress",
-      header: "Progress",
+      header: "Tasks done",
       cell: (p) => (
-        <div className="flex min-w-[140px] items-center gap-2">
-          <Progress value={p.progress} className="h-1.5 flex-1" />
-          <span className="w-16 text-right text-xs text-muted-foreground tabular">
-            {p.tasks.filter((t) => t.status === "Done").length} of {p.tasks.length}
-          </span>
-        </div>
+        <span className="inline-flex items-center gap-2 whitespace-nowrap">
+          <InlineProgress
+            value={p.tasks.filter((t) => t.status === "Done").length}
+            total={p.tasks.length}
+          />
+          {p.overdue ? <StatusBadge tone="danger">{`${p.overdue} overdue`}</StatusBadge> : null}
+        </span>
       ),
       sort: (p) => p.progress,
       csv: (p) => `${p.progress}%`,
     },
-    {
-      key: "overdue",
-      header: "Overdue",
-      cell: (p) =>
-        p.overdue ? (
-          <StatusBadge tone="danger">{`${p.overdue} overdue`}</StatusBadge>
-        ) : (
-          <span className="text-muted-foreground">-</span>
-        ),
-      sort: (p) => p.overdue,
-      hideOnMobile: true,
-    },
-    {
-      key: "status",
-      header: "Status",
-      cell: (p) => (
-        <StatusBadge
-          tone={
-            p.status === "Completed" ? "success" : p.status === "In progress" ? "info" : "neutral"
-          }
-        >
-          {p.status}
-        </StatusBadge>
-      ),
-      sort: (p) => p.status,
-    },
+    ...(view === "Not started" && canEdit
+      ? [
+          {
+            key: "act",
+            header: "",
+            align: "right" as const,
+            cell: (p: OnboardingRow) => (
+              <RowActions>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={begin.pending}
+                  onClick={async () => {
+                    try {
+                      await begin.run(p.id);
+                      toast.success(`Onboarding started for ${joiner(p.employeeId)?.fullName}`);
+                    } catch (err) {
+                      toast.error(errorMessage(err));
+                    }
+                  }}
+                >
+                  Start
+                </Button>
+              </RowActions>
+            ),
+          },
+        ]
+      : []),
   ];
 
   const nsCols: Column<Employee>[] = [
@@ -170,19 +170,30 @@ function Page() {
       cell: (e) => <EmployeeCell employee={e} />,
       sort: (e) => e.fullName,
       csv: (e) => e.fullName,
+      className: "min-w-[200px]",
+    },
+    {
+      key: "position",
+      header: "Position",
+      cell: (e) => (
+        <span className="block max-w-[200px] truncate">{positionName(e.positionId)}</span>
+      ),
+      sort: (e) => positionName(e.positionId),
+      hideOnMobile: true,
     },
     {
       key: "site",
       header: "Site",
-      cell: (e) => branchName(e.branchId),
+      cell: (e) => <span className="block max-w-[200px] truncate">{branchName(e.branchId)}</span>,
       sort: (e) => branchName(e.branchId),
       hideOnMobile: true,
     },
-    { key: "join", header: "Join date", cell: (e) => fmtDate(e.joinDate), sort: (e) => e.joinDate },
     {
-      key: "tenure",
-      header: "With us",
-      cell: (e) => <span className="text-sm text-muted-foreground">{fmtTenure(e.joinDate)}</span>,
+      key: "join",
+      header: "Join date",
+      align: "right",
+      cell: (e) => <span className="whitespace-nowrap">{fmtDate(e.joinDate)}</span>,
+      sort: (e) => e.joinDate,
     },
     {
       key: "act",
@@ -190,14 +201,16 @@ function Page() {
       align: "right",
       cell: (e) =>
         canEdit ? (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => doSetup([e.id])}
-            disabled={setup.pending}
-          >
-            <ClipboardList /> Set up onboarding
-          </Button>
+          <RowActions>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => doSetup([e.id])}
+              disabled={setup.pending}
+            >
+              Set up onboarding
+            </Button>
+          </RowActions>
         ) : null,
     },
   ];
@@ -208,7 +221,7 @@ function Page() {
     <div>
       <PageHeader
         title="Onboarding"
-        description="Checklists for new joiners: documents, BPJS registration, ESS account, asset handover and orientation."
+        description="Checklists for new joiners: documents, BPJS, ESS account, assets and orientation."
         actions={
           canEdit ? (
             <Button asChild>
@@ -219,43 +232,19 @@ function Page() {
           ) : null
         }
       />
-      <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Metric label="In progress" value={num(count("In progress"))} icon={Rocket} tone="brand" />
-        <Metric
-          label="Not started"
-          value={num(count("Not started"))}
-          icon={Play}
-          foot={
-            notSetUp?.length
-              ? `${notSetUp.length} joiners not set up yet`
-              : "Every joiner has a plan"
-          }
-        />
-        <Metric
-          label="Completed in 30 days"
-          value={num(completed30)}
-          icon={CheckCircle2}
-          tone="success"
-        />
-        <Metric
-          label="Overdue tasks"
-          value={num(overdue)}
-          icon={AlarmClock}
-          tone={overdue ? "danger" : "default"}
-        />
-      </div>
-      <div className="mb-3">
-        <Segmented
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "In progress", label: "In progress", count: count("In progress") },
-            { value: "Not started", label: "Not started", count: count("Not started") },
-            { value: "Completed", label: "Completed", count: count("Completed") },
-            { value: "Not set up", label: "Not set up", count: notSetUp?.length ?? 0 },
-          ]}
-        />
-      </div>
+      <Segmented
+        className="mb-4"
+        value={view}
+        onChange={setView}
+        options={[
+          ...(notSetUp?.length
+            ? [{ value: "Not set up" as View, label: "To set up", count: notSetUp.length }]
+            : []),
+          { value: "Not started", label: "Not started", count: count("Not started") },
+          { value: "In progress", label: "In progress", count: count("In progress") },
+          { value: "Completed", label: "Completed", count: count("Completed") },
+        ]}
+      />
       <Panel flush>
         {view === "Not set up" ? (
           <DataTable
@@ -265,22 +254,21 @@ function Page() {
             columns={nsCols}
             rowKey={(e) => e.id}
             searchText={(e) => `${e.fullName} ${e.employeeId}`}
+            searchPlaceholder="Search new joiners"
             selectable={canEdit}
             bulkActions={(sel, clear) => (
               <Button
                 size="sm"
-                variant="outline"
                 disabled={setup.pending}
                 onClick={async () => {
                   await doSetup(sel.map((e) => e.id));
                   clear();
                 }}
               >
-                <ClipboardList /> Set up onboarding
+                Set up onboarding for {sel.length}
               </Button>
             )}
             emptyTitle="Every new joiner has an onboarding plan"
-            emptyDescription="Employees who joined in the last 60 days without a plan show up here."
           />
         ) : (
           <DataTable
@@ -290,9 +278,9 @@ function Page() {
             columns={columns}
             rowKey={(p) => p.id}
             searchText={(p) =>
-              `${employeeById(p.employeeId)?.fullName} ${employeeById(p.employeeId)?.employeeId}`
+              `${joiner(p.employeeId)?.fullName} ${joiner(p.employeeId)?.employeeId}`
             }
-            searchPlaceholder="Search new joiner"
+            searchPlaceholder="Search new joiners"
             onRowClick={(p) => open(p.id)}
             exportName="onboarding"
             initialSort={{ key: "join", dir: "desc" }}
@@ -303,7 +291,6 @@ function Page() {
                   ? "Nothing waiting to start"
                   : "No onboarding in progress"
             }
-            emptyDescription="Set up onboarding for new joiners from the Not set up tab."
           />
         )}
       </Panel>
@@ -356,13 +343,9 @@ function OnboardingSheet({
                 Joined {fmtDate(e.joinDate)} at {branchName(e.branchId)}
               </SheetDescription>
             </SheetHeader>
-            <div className="grid gap-5 px-6 py-5">
+            <div className="grid min-w-0 grid-cols-1 gap-5 px-6 py-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <EmployeeCell
-                  employee={e}
-                  sub={`${e.employeeId}, ${positionName(e.positionId)}`}
-                  size={40}
-                />
+                <EmployeeCell employee={e} size={36} />
                 <div className="w-full max-w-[220px]">
                   <div className="mb-1 flex justify-between text-xs text-muted-foreground">
                     <span>{p.progress}% complete</span>

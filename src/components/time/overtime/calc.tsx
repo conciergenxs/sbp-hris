@@ -8,7 +8,7 @@ export function CalcBreakdown({ calc, className }: { calc: OvertimeCalc; classNa
   return (
     <div className={cn("rounded-lg border", className)}>
       <div className="border-b px-4 py-3">
-        <p className="text-sm font-semibold">Overtime pay, PP 35/2021</p>
+        <p className="text-sm font-semibold">Overtime pay</p>
         <p className="mt-0.5 text-xs text-muted-foreground">{calc.rule}</p>
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 text-sm">
@@ -49,7 +49,7 @@ export function CalcBreakdown({ calc, className }: { calc: OvertimeCalc; classNa
           ))}
         </tbody>
         <tfoot>
-          <tr className="border-t bg-muted/40 font-semibold">
+          <tr className="border-t bg-muted/40 font-medium">
             <td className="px-4 py-2.5" colSpan={3}>
               Total for {fmtDuration(calc.hours * 60)}
             </td>

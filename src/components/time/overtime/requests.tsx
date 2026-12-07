@@ -41,7 +41,10 @@ import {
   DecisionDialog,
   EmployeePicker,
   RequestBadge,
+  QueueToggle,
+  ReviewButton,
   ShiftChip,
+  useQueue,
   useVisibleEmployees,
 } from "@/components/time/shared";
 import { CalcBreakdown, LimitBars } from "@/components/time/overtime/calc";
@@ -81,18 +84,9 @@ export function OvertimeRequestsView({
   useEffect(() => {
     if (focusId) setOpenId(focusId);
   }, [focusId]);
-  const rows = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
-  const mk = monthKey(0);
-  const m = useMemo(() => {
-    const month = rows.filter((r) => r.date.startsWith(mk) && r.status === "approved");
-    return {
-      pending: rows.filter((r) => r.status === "pending").length,
-      pendingCost: rows.filter((r) => r.status === "pending").reduce((s, r) => s + r.amount, 0),
-      hours: month.reduce((s, r) => s + r.minutes, 0) / 60,
-      cost: month.reduce((s, r) => s + r.amount, 0),
-      people: new Set(month.map((r) => r.employeeId)).size,
-    };
-  }, [rows, mk]);
+  const all = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
+  const { queue, setQueue, rows, pending } = useQueue(all, !!data);
+  const pendingCost = all.filter((r) => r.status === "pending").reduce((s, r) => s + r.amount, 0);
 
   const columns: Column<OvertimeRow>[] = [
     {
@@ -104,7 +98,7 @@ export function OvertimeRequestsView({
     },
     {
       key: "date",
-      header: "Overtime date",
+      header: "Date",
       cell: (r) => fmtDate(r.date),
       sort: (r) => r.date,
       className: "whitespace-nowrap",
@@ -112,14 +106,12 @@ export function OvertimeRequestsView({
     {
       key: "type",
       header: "Day type",
-      cell: (r) => (
-        <StatusBadge
-          tone={r.dayType === "Workday" ? "neutral" : r.dayType === "Rest day" ? "info" : "plum"}
-          dot={false}
-        >
-          {r.dayType}
-        </StatusBadge>
-      ),
+      cell: (r) =>
+        r.dayType === "Workday" ? (
+          <span className="text-muted-foreground">Workday</span>
+        ) : (
+          r.dayType
+        ),
       sort: (r) => r.dayType,
       csv: (r) => r.dayType,
       hideOnMobile: true,
@@ -130,18 +122,19 @@ export function OvertimeRequestsView({
       cell: (r) => (
         <span className="tabular">
           {r.startTime}–{r.endTime}
+          <span className="text-muted-foreground"> ({fmtDuration(r.minutes)})</span>
         </span>
       ),
+      sort: (r) => r.minutes,
       csv: (r) => `${r.startTime}-${r.endTime}`,
-      className: "whitespace-nowrap",
     },
     {
       key: "duration",
-      header: "Duration",
-      align: "right",
-      cell: (r) => fmtDuration(r.minutes),
-      sort: (r) => r.minutes,
+      header: "Hours",
+      cell: () => null,
       csv: (r) => Math.round((r.minutes / 60) * 100) / 100,
+      className: "hidden",
+      headClassName: "hidden",
     },
     {
       key: "amount",
@@ -171,48 +164,19 @@ export function OvertimeRequestsView({
       header: "",
       align: "right",
       cell: (r) =>
-        r.status === "pending" ? (
-          <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setDecision({ ids: [r.id], d: "rejected" })}
-            >
-              Reject
-            </Button>
-            <Button size="sm" onClick={() => setDecision({ ids: [r.id], d: "approved" })}>
-              Approve
-            </Button>
-          </div>
-        ) : null,
+        r.status === "pending" ? <ReviewButton onClick={() => setOpenId(r.id)} /> : null,
     },
   ];
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Metric
-          label="Waiting for approval"
-          value={num(m.pending)}
-          tone={m.pending ? "warning" : "default"}
-          foot={`${idr(m.pendingCost)} if approved`}
-        />
-        <Metric
-          label="Approved hours this month"
-          value={`${num(m.hours, 1)} h`}
-          foot={`${num(m.people)} employees`}
-        />
-        <Metric
-          label="Overtime cost this month"
-          value={idrShort(m.cost)}
-          tone="brand"
-          foot="Paid with the next payroll"
-        />
-        <Metric
-          label="Average per employee"
-          value={m.people ? `${num(m.hours / m.people, 1)} h` : "-"}
-          foot="Limit 18 h a week"
-        />
+      <div className="flex flex-wrap items-center gap-3">
+        <QueueToggle value={queue} onChange={setQueue} pending={pending} />
+        {queue === "review" && pending ? (
+          <span className="text-sm text-muted-foreground">
+            {idr(pendingCost)} if all are approved
+          </span>
+        ) : null}
       </div>
       <Panel flush>
         <DataTable
@@ -224,19 +188,8 @@ export function OvertimeRequestsView({
             const e = employeeById(r.employeeId);
             return `${e?.fullName} ${e?.employeeId} ${r.reason}`;
           }}
-          searchPlaceholder="Search employee or reason"
+          searchPlaceholder="Search employees"
           filters={[
-            {
-              key: "status",
-              label: "Statuses",
-              options: [
-                { value: "pending", label: "Pending" },
-                { value: "approved", label: "Approved" },
-                { value: "rejected", label: "Rejected" },
-                { value: "cancelled", label: "Cancelled" },
-              ],
-              match: (r, v) => r.status === v,
-            },
             {
               key: "type",
               label: "Day types",
@@ -268,13 +221,16 @@ export function OvertimeRequestsView({
                   clear();
                 }}
               >
-                <Check /> Approve {pend.length ? num(pend.length) : ""} pending
+                <Check /> Approve {pend.length ? num(pend.length) : ""}{" "}
+                {pend.length === 1 ? "request" : "requests"}
               </Button>
             );
           }}
           exportName="overtime-requests"
           initialSort={{ key: "submitted", dir: "desc" }}
-          emptyTitle="No overtime requests"
+          emptyTitle={
+            queue === "review" ? "No overtime waiting for review" : "No overtime requests"
+          }
         />
       </Panel>
       <OvertimeSheet
@@ -385,15 +341,19 @@ function OvertimeSheet({
               />
             </div>
             {r.status === "pending" ? (
-              <div className="flex flex-wrap gap-2 border-t pt-4">
-                <Button variant="outline" onClick={() => setConfirmCancel(true)}>
-                  <Ban /> Cancel request
+              <div className="flex flex-wrap items-center gap-2 border-t bg-background py-4 sticky -bottom-6 -mx-6 -mb-6 px-6">
+                <Button onClick={() => onDecide("approved")}>
+                  <Check /> Approve overtime
                 </Button>
                 <Button variant="outline" onClick={() => onDecide("rejected")}>
                   <X /> Reject
                 </Button>
-                <Button onClick={() => onDecide("approved")}>
-                  <Check /> Approve
+                <Button
+                  variant="ghost"
+                  className="ml-auto text-muted-foreground"
+                  onClick={() => setConfirmCancel(true)}
+                >
+                  <Ban /> Cancel request
                 </Button>
               </div>
             ) : null}
@@ -497,8 +457,7 @@ function RequestOvertimeDialog({
         <DialogHeader>
           <DialogTitle>Request overtime</DialogTitle>
           <DialogDescription>
-            On the employee's behalf, with a written order (SPL). Pay is calculated under PP
-            35/2021.
+            Needs a written order (SPL). Pay follows PP 35/2021.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-5 md:grid-cols-[1fr_1fr]">
@@ -567,8 +526,7 @@ function RequestOvertimeDialog({
               <span>
                 Approve now
                 <span className="block text-xs text-muted-foreground">
-                  Skips the manager and HR approval line. Use for overtime already ordered in
-                  writing.
+                  Skips the approval line, for overtime already ordered in writing.
                 </span>
               </span>
             </label>
@@ -595,8 +553,8 @@ function RequestOvertimeDialog({
                 ) : null}
               </>
             ) : (
-              <div className="flex h-full min-h-40 items-center justify-center rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-                Pick an employee, date and times to see the pay calculation.
+              <div className="flex h-full min-h-40 items-center justify-center rounded-lg bg-muted/50 p-6 text-center text-sm text-muted-foreground">
+                Pick an employee and times to see the pay.
               </div>
             )}
           </div>

@@ -10,28 +10,14 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import {
-  Briefcase,
-  Check,
-  ExternalLink,
-  Inbox,
-  Loader2,
-  Pencil,
-  Plus,
-  Target,
-  Users,
-  Wallet,
-  X,
-} from "lucide-react";
+import { Check, Loader2, Plus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { DetailList, Metric, PageHeader, Panel, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
-import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Progress } from "@/components/ui/progress";
 import {
   Dialog,
   DialogContent,
@@ -56,6 +42,7 @@ import {
 } from "@/components/employees/fields";
 import { ApprovalSteps, canActOn } from "@/components/employees/approval-steps";
 import { DecisionDialog } from "@/components/employees/decision-dialog";
+import { FilterChip, RowActions } from "@/components/employees/ui";
 import {
   cancelMppRequest,
   createMppRequest,
@@ -122,6 +109,8 @@ function Page() {
   const [view, setView] = useState<View>(search.open ? "requests" : "planning");
   const [editing, setEditing] = useState<MppRow | null>(null);
   const [creating, setCreating] = useState(false);
+  const [gapFocus, setGapFocus] = useState(false);
+  const [reqFocus, setReqFocus] = useState(false);
 
   const rows = useMemo(
     () => plan.data?.filter((p) => scope.entityIds.includes(p.entityId)),
@@ -163,12 +152,9 @@ function Page() {
       key: "dept",
       header: "Department",
       cell: (p) => (
-        <div className="leading-tight">
-          <p className="text-sm font-medium">{departmentName(p.departmentId)}</p>
-          {p.note ? (
-            <p className="max-w-[260px] truncate text-xs text-muted-foreground">{p.note}</p>
-          ) : null}
-        </div>
+        <span className="block max-w-[220px] truncate font-medium">
+          {departmentName(p.departmentId)}
+        </span>
       ),
       sort: (p) => departmentName(p.departmentId),
       csv: (p) => departmentName(p.departmentId),
@@ -176,12 +162,7 @@ function Page() {
     {
       key: "site",
       header: "Site",
-      cell: (p) => (
-        <div className="leading-tight">
-          <p className="whitespace-nowrap text-sm">{branchName(p.branchId)}</p>
-          <p className="text-xs text-muted-foreground">{entityShort(p.entityId)}</p>
-        </div>
-      ),
+      cell: (p) => <span className="block max-w-[220px] truncate">{branchName(p.branchId)}</span>,
       sort: (p) => branchName(p.branchId),
       csv: (p) => branchName(p.branchId),
     },
@@ -196,21 +177,20 @@ function Page() {
       key: "planned",
       header: `Plan ${year}`,
       align: "right",
-      cell: (p) => <span className="font-medium">{num(p.planned)}</span>,
+      cell: (p) => num(p.planned),
       sort: (p) => p.planned,
     },
     {
       key: "gap",
       header: "Gap",
-      align: "right",
       cell: (p) => {
         const g = p.planned - p.actual;
         return g === 0 ? (
           <span className="text-muted-foreground">On plan</span>
+        ) : g > 0 ? (
+          <span className="whitespace-nowrap">{g} to hire</span>
         ) : (
-          <StatusBadge tone={g > 0 ? "info" : "warning"} dot={false}>
-            {g > 0 ? `+${g} to hire` : `${g} over plan`}
-          </StatusBadge>
+          <StatusBadge tone="warning">{`${-g} over plan`}</StatusBadge>
         );
       },
       sort: (p) => p.planned - p.actual,
@@ -219,13 +199,15 @@ function Page() {
     {
       key: "pipeline",
       header: "Requests",
-      align: "right",
       cell: (p) =>
         p.openRequests || p.approvedOpen ? (
-          <span className="text-xs text-muted-foreground">
-            {p.approvedOpen ? `${p.approvedOpen} approved` : ""}
-            {p.approvedOpen && p.openRequests ? ", " : ""}
-            {p.openRequests ? `${p.openRequests} pending` : ""}
+          <span className="whitespace-nowrap text-muted-foreground">
+            {[
+              p.openRequests ? `${p.openRequests} waiting` : "",
+              p.approvedOpen ? `${p.approvedOpen} approved` : "",
+            ]
+              .filter(Boolean)
+              .join(", ")}
           </span>
         ) : (
           <span className="text-muted-foreground">-</span>
@@ -236,11 +218,10 @@ function Page() {
     {
       key: "budget",
       header: "Budget",
-      align: "right",
-      cell: (p) => idrShort(p.budget),
-      sort: (p) => p.budget,
+      cell: () => null,
       csv: (p) => p.budget,
-      hideOnMobile: true,
+      className: "hidden",
+      headClassName: "hidden",
     },
     {
       key: "use",
@@ -248,17 +229,18 @@ function Page() {
       cell: (p) => {
         const u = p.budget ? (p.actualCost / p.budget) * 100 : 0;
         return (
-          <div className="flex min-w-[120px] items-center gap-2">
-            <Progress value={Math.min(100, u)} className="h-1.5 flex-1" />
-            <span
-              className={
-                u > 100
-                  ? "w-12 text-right text-xs font-medium text-danger tabular"
-                  : "w-12 text-right text-xs text-muted-foreground tabular"
-              }
-            >
-              {pct(u, 0)}
-            </span>
+          <div className="flex items-center gap-2.5">
+            <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
+              <div
+                className={u > 100 ? "h-full bg-danger" : "h-full bg-plum/70"}
+                style={{ width: `${Math.min(100, u)}%` }}
+              />
+            </div>
+            {u > 100 ? (
+              <StatusBadge tone="danger">{pct(u, 0)}</StatusBadge>
+            ) : (
+              <span className="text-[13px] text-muted-foreground tabular">{pct(u, 0)}</span>
+            )}
           </div>
         );
       },
@@ -266,54 +248,36 @@ function Page() {
       csv: (p) => p.actualCost,
       hideOnMobile: true,
     },
-    {
-      key: "edit",
-      header: "",
-      className: "w-10",
-      cell: (p) =>
-        canEdit ? (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-8 w-8"
-            aria-label="Edit plan"
-            onClick={(e) => {
-              e.stopPropagation();
-              setEditing(p);
-            }}
-          >
-            <Pencil />
-          </Button>
-        ) : null,
-    },
   ];
 
+  const hiringLabel = (r: MppRequest) =>
+    r.hiringStatus === "Hiring" ? `Hiring, ${r.filled} of ${r.headcount}` : r.hiringStatus;
   const reqCols: Column<MppRequest>[] = [
-    {
-      key: "number",
-      header: "Request",
-      cell: (r) => (
-        <div className="leading-tight">
-          <p className="whitespace-nowrap text-sm font-medium tabular">{r.number}</p>
-          <p className="text-xs text-muted-foreground">{r.type}</p>
-        </div>
-      ),
-      sort: (r) => r.submittedAt,
-      csv: (r) => r.number,
-    },
     {
       key: "position",
       header: "Position",
       cell: (r) => (
-        <div className="leading-tight">
-          <p className="text-sm">{positionName(r.positionId)}</p>
-          <p className="text-xs text-muted-foreground">
-            {branchName(r.branchId)}, {entityShort(r.entityId)}
-          </p>
-        </div>
+        <span className="block max-w-[220px] truncate font-medium">
+          {positionName(r.positionId)}
+        </span>
       ),
       sort: (r) => positionName(r.positionId),
       csv: (r) => positionName(r.positionId),
+    },
+    {
+      key: "site",
+      header: "Site",
+      cell: (r) => <span className="block max-w-[200px] truncate">{branchName(r.branchId)}</span>,
+      sort: (r) => branchName(r.branchId),
+      csv: (r) => branchName(r.branchId),
+      hideOnMobile: true,
+    },
+    {
+      key: "type",
+      header: "Type",
+      cell: (r) => <span className="whitespace-nowrap">{r.type}</span>,
+      sort: (r) => r.type,
+      hideOnMobile: true,
     },
     {
       key: "hc",
@@ -325,121 +289,189 @@ function Page() {
     {
       key: "start",
       header: "Start",
+      align: "right",
       cell: (r) => <span className="whitespace-nowrap">{fmtMonth(r.startMonth)}</span>,
       sort: (r) => r.startMonth,
       hideOnMobile: true,
     },
     {
-      key: "requester",
-      header: "Requester",
-      cell: (r) => <EmployeeCell employeeId={r.requesterId} size={26} />,
-      sort: (r) => personName(r.requesterId),
-      csv: (r) => personName(r.requesterId),
-      hideOnMobile: true,
-    },
-    {
       key: "status",
       header: "Status",
-      cell: (r) => <StatusBadge tone={reqState(r).tone}>{reqState(r).label}</StatusBadge>,
+      cell: (r) =>
+        r.status === "pending" ? (
+          <StatusBadge tone="warning" dot>
+            Waiting approval
+          </StatusBadge>
+        ) : r.status === "approved" ? (
+          r.hiringStatus === "Fulfilled" ? (
+            <span className="text-muted-foreground">Fulfilled</span>
+          ) : (
+            <StatusBadge tone={hiringTone(r.hiringStatus)}>{hiringLabel(r)}</StatusBadge>
+          )
+        ) : (
+          <span className="text-muted-foreground">{reqState(r).label}</span>
+        ),
       sort: (r) => reqState(r).label,
-      csv: (r) => reqState(r).label,
+      csv: (r) => (r.status === "approved" ? hiringLabel(r) : reqState(r).label),
     },
     {
-      key: "hiring",
-      header: "Hiring",
+      key: "number",
+      header: "Number",
+      cell: () => null,
+      sort: (r) => r.submittedAt,
+      csv: (r) => r.number,
+      className: "hidden",
+      headClassName: "hidden",
+    },
+    {
+      key: "act",
+      header: "",
+      align: "right",
+      className: "w-28",
       cell: (r) =>
-        r.status === "approved" ? (
-          <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-            <StatusBadge tone={hiringTone(r.hiringStatus)}>
-              {r.hiringStatus === "Hiring"
-                ? `Hiring, ${r.filled} of ${r.headcount}`
-                : r.hiringStatus}
-            </StatusBadge>
-            {r.hiringStatus !== "Fulfilled" ? (
-              <Link
-                to="/recruitment"
-                className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-primary hover:underline"
-              >
-                Open job <ExternalLink className="h-3 w-3" />
-              </Link>
-            ) : null}
-          </div>
-        ) : (
-          <span className="text-muted-foreground">-</span>
-        ),
-      sort: (r) => r.hiringStatus,
-      csv: (r) => (r.status === "approved" ? r.hiringStatus : ""),
+        r.status === "pending" &&
+        canActOn(r.steps, session.employee.id, session.role.key === "super-admin") ? (
+          <RowActions>
+            <Button size="sm" variant="outline" onClick={() => openReq(r.id)}>
+              Review
+            </Button>
+          </RowActions>
+        ) : r.status === "approved" && r.hiringStatus === "Hiring not started" ? (
+          <RowActions>
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/recruitment">Open job</Link>
+            </Button>
+          </RowActions>
+        ) : null,
     },
   ];
 
   const entityOptions = entities.filter((e) => scope.entityIds.includes(e.id));
+  const reqRows = reqFocus ? requests?.filter((r) => r.status === "pending") : requests;
+  const planRows = gapFocus ? rows?.filter((p) => p.planned > p.actual) : rows;
 
   return (
     <div>
       <PageHeader
         title="Manpower planning"
-        description={`Planned versus actual headcount and salary budget for ${year}, and requests for new or replacement headcount.`}
+        description={`Headcount and salary budget against the ${year} plan.`}
         actions={
           <Button onClick={() => setCreating(true)}>
             <Plus /> Request headcount
           </Button>
         }
       />
-      <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Metric
           label={`Planned headcount ${year}`}
           value={num(totals.planned)}
-          icon={Target}
           foot={`${num(totals.actual)} employed today`}
         />
         <Metric
           label="Open positions"
           value={num(totals.gap)}
-          icon={Briefcase}
-          tone="brand"
-          foot="Planned but not yet filled"
+          foot="Planned, not yet filled"
+          onClick={() => {
+            setGapFocus((v) => !(v && view === "planning"));
+            setView("planning");
+          }}
+          active={gapFocus && view === "planning"}
+        />
+        <Metric
+          label="Requests waiting approval"
+          value={num(pendingReqs.length)}
+          tone={pendingReqs.length ? "warning" : "default"}
+          foot={`${num(pendingReqs.reduce((s, r) => s + r.headcount, 0))} headcount requested`}
+          onClick={() => {
+            setReqFocus((v) => !(v && view === "requests"));
+            setView("requests");
+          }}
+          active={reqFocus && view === "requests"}
         />
         <Metric
           label="Salary budget used"
           value={totals.budget ? pct((totals.cost / totals.budget) * 100, 0) : "-"}
-          icon={Wallet}
           foot={`${idrShort(totals.cost)} of ${idrShort(totals.budget)} a year`}
         />
-        <Metric
-          label="Requests waiting"
-          value={num(pendingReqs.length)}
-          icon={Inbox}
-          tone={pendingReqs.length ? "warning" : "default"}
-          foot={
-            <button
-              type="button"
-              className="cursor-pointer hover:text-primary"
-              onClick={() => setView("requests")}
-            >
-              {num(pendingReqs.reduce((s, r) => s + r.headcount, 0))} headcount requested
-            </button>
-          }
-        />
       </div>
-      <div className="mb-3">
-        <Segmented
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "planning", label: "Planning" },
-            { value: "requests", label: "Requests", count: requests?.length },
-          ]}
-        />
-      </div>
+      <Segmented
+        className="mb-4"
+        value={view}
+        onChange={(v) => {
+          setGapFocus(false);
+          setReqFocus(false);
+          setView(v);
+        }}
+        options={[
+          { value: "planning", label: "Plan by department" },
+          { value: "requests", label: "Headcount requests", count: requests?.length },
+        ]}
+      />
 
       {view === "planning" ? (
-        <div className="grid gap-4">
-          <Panel
-            title="Headcount by department"
-            description={`Current employees against the ${year} plan`}
-          >
+        <div className="grid gap-6">
+          <Panel flush>
+            <DataTable
+              rows={planRows}
+              loading={plan.loading}
+              columns={planCols}
+              rowKey={(p) => p.id}
+              searchText={(p) => `${departmentName(p.departmentId)} ${branchName(p.branchId)}`}
+              searchPlaceholder="Search departments"
+              onRowClick={canEdit ? (p) => setEditing(p) : undefined}
+              toolbar={
+                gapFocus ? (
+                  <FilterChip onClear={() => setGapFocus(false)}>Needs hiring</FilterChip>
+                ) : null
+              }
+              filters={[
+                {
+                  key: "site",
+                  label: "Sites",
+                  options: branches
+                    .filter((b) => scope.entityIds.includes(b.entityId))
+                    .map((b) => ({ value: b.id, label: b.name })),
+                  match: (p, v) => p.branchId === v,
+                },
+                ...(gapFocus
+                  ? []
+                  : [
+                      {
+                        key: "gap",
+                        label: "Gaps",
+                        options: [
+                          { value: "hire", label: "Needs hiring" },
+                          { value: "over", label: "Over plan" },
+                          { value: "on", label: "On plan" },
+                        ],
+                        match: (p: MppRow, v: string) =>
+                          v === "hire"
+                            ? p.planned > p.actual
+                            : v === "over"
+                              ? p.planned < p.actual
+                              : p.planned === p.actual,
+                      },
+                    ]),
+                ...(entityOptions.length > 1
+                  ? [
+                      {
+                        key: "ent",
+                        label: "Companies",
+                        options: entityOptions.map((e) => ({ value: e.id, label: e.shortName })),
+                        match: (p: MppRow, v: string) => p.entityId === v,
+                      },
+                    ]
+                  : []),
+              ]}
+              exportName={`manpower-plan-${year}`}
+              initialSort={{ key: "gap", dir: "desc" }}
+              pageSize={30}
+              emptyTitle="No plan for this year"
+            />
+          </Panel>
+          <Panel title="Headcount by department" description={`Current against the ${year} plan`}>
             {chart.length ? (
-              <div className="h-72">
+              <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={chart}
@@ -452,8 +484,8 @@ function Page() {
                       {...axisProps}
                       interval={0}
                       tick={{ ...axisProps.tick, fontSize: 11 }}
-                      height={56}
-                      angle={-25}
+                      height={64}
+                      angle={-30}
                       textAnchor="end"
                     />
                     <YAxis {...axisProps} allowDecimals={false} />
@@ -472,90 +504,50 @@ function Page() {
                       dataKey="Current"
                       fill={CHART.plum}
                       radius={[4, 4, 0, 0]}
-                      maxBarSize={22}
+                      maxBarSize={18}
                     />
                     <Bar
                       dataKey="Planned"
                       fill={CHART.amber}
                       radius={[4, 4, 0, 0]}
-                      maxBarSize={22}
+                      maxBarSize={18}
                     />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             ) : null}
           </Panel>
-          <Panel flush>
-            <DataTable
-              rows={rows}
-              loading={plan.loading}
-              columns={planCols}
-              rowKey={(p) => p.id}
-              searchText={(p) => `${departmentName(p.departmentId)} ${branchName(p.branchId)}`}
-              searchPlaceholder="Search department or site"
-              filters={[
-                ...(entityOptions.length > 1
-                  ? [
-                      {
-                        key: "ent",
-                        label: "Companies",
-                        options: entityOptions.map((e) => ({ value: e.id, label: e.shortName })),
-                        match: (p: MppRow, v: string) => p.entityId === v,
-                      },
-                    ]
-                  : []),
-                {
-                  key: "site",
-                  label: "Sites",
-                  options: branches
-                    .filter((b) => scope.entityIds.includes(b.entityId))
-                    .map((b) => ({ value: b.id, label: b.name })),
-                  match: (p, v) => p.branchId === v,
-                },
-                {
-                  key: "gap",
-                  label: "Gaps",
-                  options: [
-                    { value: "hire", label: "Needs hiring" },
-                    { value: "over", label: "Over plan" },
-                    { value: "on", label: "On plan" },
-                  ],
-                  match: (p, v) =>
-                    v === "hire"
-                      ? p.planned > p.actual
-                      : v === "over"
-                        ? p.planned < p.actual
-                        : p.planned === p.actual,
-                },
-              ]}
-              exportName={`manpower-plan-${year}`}
-              initialSort={{ key: "gap", dir: "desc" }}
-              pageSize={30}
-              emptyTitle="No plan for this year"
-            />
-          </Panel>
         </div>
       ) : (
         <Panel flush>
           <DataTable
-            rows={requests}
+            rows={reqRows}
             loading={reqs.loading}
             columns={reqCols}
             rowKey={(r) => r.id}
             searchText={(r) =>
               `${r.number} ${positionName(r.positionId)} ${personName(r.requesterId)}`
             }
-            searchPlaceholder="Search request or position"
+            searchPlaceholder="Search requests"
+            toolbar={
+              reqFocus ? (
+                <FilterChip onClear={() => setReqFocus(false)}>Waiting approval</FilterChip>
+              ) : null
+            }
             filters={[
-              {
-                key: "status",
-                label: "Statuses",
-                options: ["Need approval", "Approved", "Rejected", "Cancelled"].map((s) => ({
-                  value: s,
-                  label: s,
-                })),
-                match: (r, v) => reqState(r).label === v,
-              },
+              ...(reqFocus
+                ? []
+                : [
+                    {
+                      key: "status",
+                      label: "Statuses",
+                      options: ["Need approval", "Approved", "Rejected", "Cancelled"].map((s) => ({
+                        value: s,
+                        label: s === "Need approval" ? "Waiting approval" : s,
+                      })),
+                      match: (r: MppRequest, v: string) => reqState(r).label === v,
+                    },
+                  ]),
               {
                 key: "type",
                 label: "Types",
@@ -567,7 +559,6 @@ function Page() {
             exportName="manpower-requests"
             initialSort={{ key: "number", dir: "desc" }}
             emptyTitle="No headcount requests"
-            emptyDescription="Department heads request new or replacement headcount here."
           />
         </Panel>
       )}
@@ -736,13 +727,13 @@ function RequestDialog({
         <DialogHeader>
           <DialogTitle>Request headcount</DialogTitle>
           <DialogDescription>
-            Goes to Human Capital and the director for approval. Approved requests can be opened as
-            jobs in Recruitment.
+            Goes to Human Capital and the director for approval.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Request type" required className="sm:col-span-2">
             <Segmented
+              variant="pill"
               value={type}
               onChange={setType}
               options={[
@@ -893,7 +884,7 @@ function RequestSheet({
                 {r.number}, {r.type.toLowerCase()}, submitted {fmtDateTime(r.submittedAt)}
               </SheetDescription>
             </SheetHeader>
-            <div className="grid gap-5 px-6 py-5">
+            <div className="grid min-w-0 grid-cols-1 gap-5 px-6 py-5">
               <DetailList
                 items={[
                   { label: "Department", value: departmentName(r.departmentId) },
@@ -930,44 +921,34 @@ function RequestSheet({
                   submittedById={r.requesterId}
                 />
               </div>
-              {r.status === "approved" && r.hiringStatus !== "Fulfilled" ? (
-                <div className="rounded-lg border bg-muted/30 p-4">
-                  <p className="text-sm font-medium">Next step: open the job in Recruitment</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Post the vacancy and track candidates against this request.
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button size="sm" asChild>
-                      <Link to="/recruitment">
-                        <Users /> Open job
-                      </Link>
-                    </Button>
-                    {canEdit && r.hiringStatus === "Hiring not started" ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={hiring.pending}
-                        onClick={() => act(() => hiring.run(r.id, "Hiring"), "Marked as hiring")}
-                      >
-                        Mark as hiring
-                      </Button>
-                    ) : null}
-                    {canEdit && r.hiringStatus === "Hiring" ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={hiring.pending}
-                        onClick={() =>
-                          act(() => hiring.run(r.id, "Fulfilled"), "Request fulfilled")
-                        }
-                      >
-                        Mark as fulfilled
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
             </div>
+            {r.status === "approved" && r.hiringStatus !== "Fulfilled" ? (
+              <div className="mt-auto flex flex-wrap justify-end gap-2 border-t px-6 py-3">
+                {canEdit && r.hiringStatus === "Hiring not started" ? (
+                  <Button
+                    variant="outline"
+                    disabled={hiring.pending}
+                    onClick={() => act(() => hiring.run(r.id, "Hiring"), "Marked as hiring")}
+                  >
+                    Mark as hiring
+                  </Button>
+                ) : null}
+                {canEdit && r.hiringStatus === "Hiring" ? (
+                  <Button
+                    variant="outline"
+                    disabled={hiring.pending}
+                    onClick={() => act(() => hiring.run(r.id, "Fulfilled"), "Request fulfilled")}
+                  >
+                    Mark as fulfilled
+                  </Button>
+                ) : null}
+                <Button asChild>
+                  <Link to="/recruitment">
+                    <Users /> Open job in Recruitment
+                  </Link>
+                </Button>
+              </div>
+            ) : null}
             {r.status === "pending" &&
             (canAct || canEdit || r.requesterId === session.employee.id) ? (
               <div className="mt-auto flex flex-wrap justify-end gap-2 border-t px-6 py-3">

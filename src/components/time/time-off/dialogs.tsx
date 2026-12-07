@@ -129,9 +129,7 @@ export function RequestTimeOffDialog({
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Request time off</DialogTitle>
-          <DialogDescription>
-            On the employee's behalf. It goes to their manager, then HR, unless you approve it now.
-          </DialogDescription>
+          <DialogDescription>Goes to the employee's manager, then HR.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
@@ -155,7 +153,6 @@ export function RequestTimeOffDialog({
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">{policy.description}</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
@@ -196,15 +193,15 @@ export function RequestTimeOffDialog({
           {preview ? (
             <div
               className={cn(
-                "rounded-lg border px-3 py-2.5 text-sm",
-                preview.enough && !preview.overlap && !preview.overMax
-                  ? "border-success/20 bg-success-soft/60"
-                  : "border-danger/20 bg-danger-soft/60",
+                "rounded-lg px-3 py-2.5 text-sm",
+                preview.enough && !preview.overlap && !preview.overMax && preview.days > 0
+                  ? "bg-muted"
+                  : "bg-danger-soft/60",
               )}
             >
               <div className="flex items-start gap-2">
-                {preview.enough && !preview.overlap && !preview.overMax ? (
-                  <CircleCheck className="mt-0.5 h-4 w-4 text-success" />
+                {preview.enough && !preview.overlap && !preview.overMax && preview.days > 0 ? (
+                  <CircleCheck className="mt-0.5 h-4 w-4 text-muted-foreground" />
                 ) : (
                   <CircleAlert className="mt-0.5 h-4 w-4 text-danger" />
                 )}
@@ -378,8 +375,7 @@ export function AdjustBalanceDialog({
         <DialogHeader>
           <DialogTitle>Adjust annual leave balance</DialogTitle>
           <DialogDescription>
-            Adds or deducts days outside a request, for example replacement days or a correction.
-            It's recorded in the balance history.
+            For replacement days or corrections. Recorded in the balance history.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -433,9 +429,11 @@ export function AdjustBalanceDialog({
             />
           </div>
           {preview && preview.available !== null && Number(days) > 0 ? (
-            <p className="rounded-md bg-muted px-3 py-2 text-xs">
+            <p className="text-sm text-muted-foreground">
               New balance:{" "}
-              <span className="font-semibold">{num(preview.available + value, 1)} days</span>
+              <span className="font-medium text-foreground">
+                {num(preview.available + value, 1)} days
+              </span>
             </p>
           ) : null}
           {error ? <p className="text-sm text-danger">{error}</p> : null}

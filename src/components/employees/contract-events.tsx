@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { BadgeCheck, CalendarClock, MoreHorizontal, RefreshCw, UserX } from "lucide-react";
+import { BadgeCheck, CalendarClock, MoreHorizontal, UserX } from "lucide-react";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ContractActionDialog } from "@/components/employees/action-dialogs";
 import { ResignDialog } from "@/components/employees/resign-dialog";
+import { EmploymentStatus, FilterChip, RowActions } from "@/components/employees/ui";
 import { contractEvents, type ContractEvent } from "@/lib/api/employees";
 import { useApi } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
@@ -23,8 +24,13 @@ import { fmtDate } from "@/lib/format";
 
 export function ContractEventsTable({
   defaultWindow = "30",
+  kind,
+  onClearKind,
 }: {
   defaultWindow?: "14" | "30" | "60" | "90";
+  /** Pre-filter to one type, set from outside (a metric). */
+  kind?: "Contract" | "Probation" | null;
+  onClearKind?: () => void;
 }) {
   const scope = useScope();
   const session = useSession();
@@ -34,107 +40,100 @@ export function ContractEventsTable({
     () => contractEvents(Number(win), scope.entityIds),
     [win, scope.entityIds.join()],
   );
-  const rows = useMemo(() => (data ? scope.byEmployee(data) : undefined), [data, scope]);
+  const rows = useMemo(
+    () => (data ? scope.byEmployee(data).filter((r) => !kind || r.kind === kind) : undefined),
+    [data, scope, kind],
+  );
   const [dialog, setDialog] = useState<{
     kind: "renew" | "permanent" | "end";
     ev: ContractEvent;
   } | null>(null);
 
+  /** The obvious next step per row; the rest lives in the menu. */
+  const primary = (r: ContractEvent): "renew" | "permanent" =>
+    r.kind === "Probation" || r.pkwtMonths > 60 ? "permanent" : "renew";
+
   const columns: Column<ContractEvent>[] = [
     {
       key: "employee",
       header: "Employee",
-      cell: (r) => (
-        <EmployeeCell
-          employeeId={r.employeeId}
-          sub={(() => {
-            const e = employeeById(r.employeeId);
-            return e ? `${e.employeeId}, ${positionName(e.positionId)}` : "";
-          })()}
-        />
-      ),
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
-    },
-    {
-      key: "site",
-      header: "Site",
-      cell: (r) => (
-        <span className="text-sm">{branchName(employeeById(r.employeeId)?.branchId)}</span>
-      ),
-      sort: (r) => branchName(employeeById(r.employeeId)?.branchId),
-      hideOnMobile: true,
+      className: "min-w-[200px]",
     },
     {
       key: "kind",
       header: "Type",
-      cell: (r) => <StatusBadge>{r.kind}</StatusBadge>,
+      cell: (r) => <EmploymentStatus status={r.kind} />,
       sort: (r) => r.kind,
     },
-    { key: "end", header: "End date", cell: (r) => fmtDate(r.endDate), sort: (r) => r.endDate },
     {
-      key: "left",
-      header: "Days left",
-      align: "right",
+      key: "position",
+      header: "Position",
       cell: (r) => (
-        <StatusBadge
-          tone={r.daysLeft <= 7 ? "danger" : r.daysLeft <= 14 ? "warning" : "neutral"}
-          dot={false}
-        >
-          {r.daysLeft === 0 ? "Today" : `${r.daysLeft} days`}
-        </StatusBadge>
+        <span className="block max-w-[200px] truncate">
+          {positionName(employeeById(r.employeeId)?.positionId)}
+        </span>
       ),
-      sort: (r) => r.daysLeft,
+      sort: (r) => positionName(employeeById(r.employeeId)?.positionId),
+      hideOnMobile: true,
     },
     {
       key: "service",
-      header: "PKWT service",
+      header: "On PKWT",
+      align: "right",
       cell: (r) =>
-        r.kind === "Contract" ? (
-          <span
-            className={
-              r.pkwtMonths > 60
-                ? "font-medium text-danger"
-                : r.pkwtMonths > 48
-                  ? "text-warning"
-                  : ""
-            }
-          >
-            {Math.floor(r.pkwtMonths / 12)}y {r.pkwtMonths % 12}m
-            {r.pkwtMonths > 60 ? ", over 5-year limit" : ""}
-          </span>
-        ) : (
+        r.kind !== "Contract" ? (
           <span className="text-muted-foreground">-</span>
+        ) : r.pkwtMonths > 60 ? (
+          <StatusBadge tone="danger">Over 5 years</StatusBadge>
+        ) : (
+          <span className="whitespace-nowrap">
+            {Math.floor(r.pkwtMonths / 12)}y {r.pkwtMonths % 12}m
+          </span>
         ),
       sort: (r) => r.pkwtMonths,
       hideOnMobile: true,
     },
     {
+      key: "end",
+      header: "Ends",
+      align: "right",
+      cell: (r) => (
+        <span className="inline-flex items-center gap-2 whitespace-nowrap">
+          {r.daysLeft <= 7 ? (
+            <StatusBadge tone="danger">
+              {r.daysLeft === 0 ? "Today" : `${r.daysLeft} day${r.daysLeft === 1 ? "" : "s"}`}
+            </StatusBadge>
+          ) : (
+            <span className="text-muted-foreground">{r.daysLeft} days</span>
+          )}
+          <span>{fmtDate(r.endDate)}</span>
+        </span>
+      ),
+      sort: (r) => r.endDate,
+      csv: (r) => r.endDate,
+    },
+    {
       key: "action",
-      header: "Next step",
+      header: "",
+      align: "right",
       cell: (r) =>
         r.actionTaken ? (
-          <StatusBadge tone="info">{r.actionTaken}</StatusBadge>
+          <span className="whitespace-nowrap text-muted-foreground">{r.actionTaken}</span>
         ) : canAct ? (
-          <div
-            className="flex items-center justify-end gap-1.5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {r.kind !== "Probation" ? (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setDialog({ kind: "renew", ev: r })}
-              >
-                <RefreshCw /> {r.kind === "Internship" ? "Extend" : "Renew"}
-              </Button>
-            ) : null}
+          <RowActions>
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setDialog({ kind: "permanent", ev: r })}
+              onClick={() => setDialog({ kind: primary(r), ev: r })}
             >
-              <BadgeCheck /> Make permanent
+              {primary(r) === "permanent"
+                ? "Make permanent"
+                : r.kind === "Internship"
+                  ? "Extend"
+                  : "Renew"}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -143,7 +142,11 @@ export function ContractEventsTable({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {r.kind === "Probation" ? (
+                {primary(r) === "renew" ? (
+                  <DropdownMenuItem onClick={() => setDialog({ kind: "permanent", ev: r })}>
+                    <BadgeCheck /> Make permanent
+                  </DropdownMenuItem>
+                ) : r.kind === "Probation" ? (
                   <DropdownMenuItem onClick={() => setDialog({ kind: "renew", ev: r })}>
                     <CalendarClock /> Continue on contract (PKWT)
                   </DropdownMenuItem>
@@ -157,11 +160,10 @@ export function ContractEventsTable({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
+          </RowActions>
         ) : (
-          <span className="text-xs text-muted-foreground">Awaiting HR</span>
+          <span className="whitespace-nowrap text-muted-foreground">Awaiting HR</span>
         ),
-      align: "right",
     },
   ];
 
@@ -174,33 +176,48 @@ export function ContractEventsTable({
         rowKey={(r) => r.employeeId}
         searchText={(r) => {
           const e = employeeById(r.employeeId);
-          return `${e?.fullName} ${e?.employeeId} ${positionName(e?.positionId)}`;
+          return `${e?.fullName} ${e?.employeeId} ${positionName(e?.positionId)} ${branchName(e?.branchId)}`;
         }}
-        searchPlaceholder="Search employee"
-        filters={[
-          {
-            key: "kind",
-            label: "Types",
-            options: ["Contract", "Probation", "Internship"].map((v) => ({ value: v, label: v })),
-            match: (r, v) => r.kind === v,
-          },
-        ]}
+        searchPlaceholder="Search employees"
+        filters={
+          kind
+            ? []
+            : [
+                {
+                  key: "kind",
+                  label: "Types",
+                  options: ["Contract", "Probation", "Internship"].map((v) => ({
+                    value: v,
+                    label: v,
+                  })),
+                  match: (r, v) => r.kind === v,
+                },
+              ]
+        }
         toolbar={
-          <Segmented
-            value={win}
-            onChange={setWin}
-            options={[
-              { value: "14", label: "14 days" },
-              { value: "30", label: "30 days" },
-              { value: "60", label: "60 days" },
-              { value: "90", label: "90 days" },
-            ]}
-          />
+          <>
+            {kind ? (
+              <FilterChip onClear={() => onClearKind?.()}>
+                {kind === "Contract" ? "Contracts" : "Probation"}
+              </FilterChip>
+            ) : null}
+            <Segmented
+              variant="pill"
+              value={win}
+              onChange={setWin}
+              options={[
+                { value: "14", label: "14 days" },
+                { value: "30", label: "30 days" },
+                { value: "60", label: "60 days" },
+                { value: "90", label: "90 days" },
+              ]}
+            />
+          </>
         }
         exportName="contracts-ending"
         emptyTitle="No contracts or probations ending"
         emptyDescription="Nothing ends in this window. Try a longer window."
-        initialSort={{ key: "left", dir: "asc" }}
+        initialSort={{ key: "end", dir: "asc" }}
       />
       <ContractActionDialog
         open={dialog?.kind === "renew" || dialog?.kind === "permanent"}

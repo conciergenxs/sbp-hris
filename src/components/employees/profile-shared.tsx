@@ -45,7 +45,12 @@ export function SectionCard({
         <>
           {actions}
           {onEdit ? (
-            <Button size="sm" variant="outline" onClick={onEdit}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={onEdit}
+              aria-label={`Edit ${title.toLowerCase()}`}
+            >
               <Pencil /> Edit
             </Button>
           ) : null}

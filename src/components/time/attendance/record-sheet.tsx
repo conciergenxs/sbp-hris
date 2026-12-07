@@ -207,7 +207,7 @@ export function AttendanceSheet({
                   sub={`${e.employeeId}, ${branch?.name ?? ""}`}
                   size={40}
                 />
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3 text-sm">
                   {record.locked ? (
                     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                       <Lock className="h-3.5 w-3.5" /> Locked
@@ -280,10 +280,10 @@ export function AttendanceSheet({
               <div>
                 <p className="mb-2 text-sm font-semibold">History</p>
                 {record.log.length ? (
-                  <ul className="space-y-2">
+                  <ul className="divide-y border-y">
                     {[...record.log].reverse().map((l, i) => (
-                      <li key={i} className="rounded-md border px-3 py-2 text-sm">
-                        <p className="font-medium">{l.action}</p>
+                      <li key={i} className="py-2 text-sm">
+                        <p>{l.action}</p>
                         <p className="text-xs text-muted-foreground">
                           {employeeById(l.by)?.fullName ?? "System"}, {fmtDateTime(l.at)}
                         </p>
@@ -296,7 +296,7 @@ export function AttendanceSheet({
                   </p>
                 )}
               </div>
-              <div className="flex flex-wrap gap-2 border-t pt-4">
+              <div className="flex flex-wrap gap-2 border-t bg-background py-4 sticky -bottom-6 -mx-6 -mb-6 px-6">
                 <Button
                   onClick={() => onAdjust(record)}
                   disabled={record.locked || record.date > day(0)}
@@ -369,13 +369,12 @@ export function AdjustDialog({
         <DialogHeader>
           <DialogTitle>Adjust attendance</DialogTitle>
           <DialogDescription>
-            {e?.fullName}, {record ? fmtDateDay(record.date) : ""}. The change is logged in the
-            record's history.
+            {e?.fullName}, {record ? fmtDateDay(record.date) : ""}
           </DialogDescription>
         </DialogHeader>
         {record?.scheduleIn ? (
-          <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-            Scheduled {record.scheduleIn} to {record.scheduleOut} ({record.shiftName})
+          <p className="text-xs text-muted-foreground">
+            Scheduled: {record.shiftName}, {record.scheduleIn} to {record.scheduleOut}
           </p>
         ) : null}
         <div className="grid grid-cols-2 gap-3">
@@ -415,7 +414,7 @@ export function AdjustDialog({
           </Button>
           <Button onClick={submit} disabled={m.pending}>
             {m.pending ? <Loader2 className="animate-spin" /> : null}
-            Save changes
+            Save attendance
           </Button>
         </DialogFooter>
       </DialogContent>

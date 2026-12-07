@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
+  ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
   Crosshair,
@@ -8,11 +9,10 @@ import {
   Minus,
   Plus,
   Search,
-  UserRound,
   Users,
 } from "lucide-react";
 import { EmptyState, LoadingBlock, PageHeader, Panel, Segmented } from "@/components/app/page";
-import { EmployeeCell, PersonAvatar } from "@/components/app/person";
+import { PersonAvatar } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -88,11 +88,17 @@ function Page() {
       .map((e) => ({ value: e.id, label: e.shortName })),
   ];
 
+  const companyPicker =
+    entityOptions.length > 2 ? (
+      <div className="w-44">
+        <SelectField value={entity} onChange={setEntity} options={entityOptions} />
+      </div>
+    ) : null;
+
   return (
     <div>
       <PageHeader
         title="Organization chart"
-        description="Reporting lines from each employee's manager, and headcount by department."
         actions={
           <Button
             variant="outline"
@@ -116,22 +122,15 @@ function Page() {
           </Button>
         }
       />
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Segmented
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "tree", label: "Reporting lines" },
-            { value: "departments", label: "Departments" },
-          ]}
-        />
-        {entityOptions.length > 2 ? (
-          <div className="w-52">
-            <SelectField value={entity} onChange={setEntity} options={entityOptions} />
-          </div>
-        ) : null}
-        <span className="text-sm text-muted-foreground">{num(people.length)} people</span>
-      </div>
+      <Segmented
+        className="mb-4"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: "tree", label: "Reporting lines" },
+          { value: "departments", label: "Departments" },
+        ]}
+      />
 
       {loading && !data ? (
         <Panel>
@@ -153,7 +152,7 @@ function Page() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="w-full justify-start text-muted-foreground sm:w-64"
+                  className="h-9 w-full justify-start text-muted-foreground sm:w-60"
                 >
                   <Search /> Find a person
                 </Button>
@@ -184,12 +183,16 @@ function Page() {
                 </Command>
               </PopoverContent>
             </Popover>
+            {companyPicker}
             {people.some((p) => p.id === session.employee.id) ? (
               <Button variant="ghost" size="sm" onClick={() => focus(session.employee.id)}>
                 <Crosshair /> Find me
               </Button>
             ) : null}
             <div className="ml-auto flex items-center gap-1">
+              <span className="mr-2 hidden text-[13px] text-muted-foreground tabular sm:inline">
+                {num(people.length)} people
+              </span>
               <Button variant="ghost" size="sm" onClick={() => api.current?.expandAll()}>
                 <ChevronsUpDown /> Expand all
               </Button>
@@ -247,13 +250,13 @@ function Page() {
           />
         </Panel>
       ) : (
-        <DepartmentView people={people} />
+        <DepartmentView people={people} toolbar={companyPicker} />
       )}
     </div>
   );
 }
 
-function DepartmentView({ people }: { people: Employee[] }) {
+function DepartmentView({ people, toolbar }: { people: Employee[]; toolbar?: ReactNode }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const byDept = useMemo(() => {
     const m = new Map<string, Employee[]>();
@@ -272,75 +275,83 @@ function DepartmentView({ people }: { people: Employee[] }) {
     const total = totalOf(d);
     if (!total) return null;
     const head = members[0];
-    const sites = [...new Set(members.map((m) => m.branchId))];
     const subs = departments.filter((c) => c.parentId === d.id);
     const open = openId === d.id;
     return (
-      <div key={d.id} className={cn(depth > 0 && "ml-4 border-l pl-4 sm:ml-6 sm:pl-6")}>
-        <div className="mb-3 rounded-xl border bg-card">
-          <div className="flex flex-wrap items-center gap-4 px-4 py-3">
-            <div className="min-w-0 flex-1 basis-56">
-              <p className="font-semibold">{d.name}</p>
-              <p className="text-xs text-muted-foreground">
-                Cost center {d.costCenter}
-                {sites.length ? `, ${sites.map((s) => branchName(s)).join(", ")}` : ""}
-              </p>
-            </div>
-            {head ? (
-              <div className="min-w-0 basis-56">
-                <p className="mb-0.5 text-[11px] text-muted-foreground">Head</p>
-                <EmployeeCell employee={head} size={28} />
-              </div>
-            ) : null}
-            <div className="flex -space-x-2">
-              {members.slice(0, 6).map((m) => (
-                <PersonAvatar
-                  key={m.id}
-                  name={m.fullName}
-                  hue={m.avatarHue}
-                  size={28}
-                  className="ring-2 ring-card"
-                />
-              ))}
-            </div>
-            <div className="w-24 text-right">
-              <p className="text-lg font-bold tabular">{num(members.length)}</p>
-              <p className="text-[11px] text-muted-foreground">
-                {total > members.length ? `${num(total)} incl. sub-units` : "people"}
-              </p>
-            </div>
+      <div key={d.id}>
+        <button
+          type="button"
+          onClick={() => members.length && setOpenId(open ? null : d.id)}
+          className={cn(
+            "flex h-11 w-full items-center gap-4 border-b px-4 text-left text-sm",
+            members.length ? "cursor-pointer hover:bg-muted/40" : "cursor-default",
+          )}
+        >
+          <span
+            className="flex min-w-0 flex-1 items-center gap-2"
+            style={{ paddingLeft: depth * 24 }}
+          >
             {members.length ? (
-              <Button size="sm" variant="ghost" onClick={() => setOpenId(open ? null : d.id)}>
-                <UserRound /> {open ? "Hide" : "Members"}
-              </Button>
+              <ChevronRight
+                className={cn(
+                  "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
+                  open && "rotate-90",
+                )}
+              />
+            ) : (
+              <span className="w-4 shrink-0" />
+            )}
+            <span className="truncate font-medium">{d.name}</span>
+            <span className="hidden shrink-0 text-muted-foreground sm:inline">{d.costCenter}</span>
+          </span>
+          <span className="hidden w-56 min-w-0 items-center gap-2 md:flex">
+            {head ? (
+              <>
+                <PersonAvatar name={head.fullName} hue={head.avatarHue} size={24} />
+                <span className="truncate">{head.fullName}</span>
+              </>
             ) : null}
-          </div>
-          {open ? (
-            <ul className="grid gap-x-6 gap-y-2 border-t px-4 py-3 sm:grid-cols-2 lg:grid-cols-3">
-              {members.map((m) => (
-                <li key={m.id}>
-                  <Link
-                    to="/employees/$employeeId"
-                    params={{ employeeId: m.id }}
-                    className="flex items-center gap-2 rounded-md p-1 hover:bg-muted/60"
-                  >
-                    <PersonAvatar name={m.fullName} hue={m.avatarHue} size={26} />
-                    <span className="min-w-0 leading-tight">
-                      <span className="block truncate text-sm font-medium">{m.fullName}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {positionName(m.positionId)}, {branchName(m.branchId)}
-                      </span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
+          </span>
+          <span className="w-28 shrink-0 text-right tabular">
+            {num(members.length)}
+            {total > members.length ? (
+              <span className="text-muted-foreground"> of {num(total)}</span>
+            ) : null}
+          </span>
+        </button>
+        {open ? (
+          <ul className="grid gap-x-6 border-b bg-muted/20 px-4 py-2 sm:grid-cols-2 lg:grid-cols-3">
+            {members.map((m) => (
+              <li key={m.id} style={{ paddingLeft: depth * 24 + 24 }}>
+                <Link
+                  to="/employees/$employeeId"
+                  params={{ employeeId: m.id }}
+                  className="flex h-9 min-w-0 items-center gap-2 rounded-md px-1 text-sm hover:bg-muted/60"
+                >
+                  <PersonAvatar name={m.fullName} hue={m.avatarHue} size={22} />
+                  <span className="max-w-[60%] shrink-0 truncate font-medium">{m.fullName}</span>
+                  <span className="truncate text-muted-foreground">
+                    {positionName(m.positionId)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {subs.map((s) => renderDept(s, depth + 1))}
       </div>
     );
   };
 
-  return <div>{roots.map((r) => renderDept(r, 0))}</div>;
+  return (
+    <Panel flush>
+      {toolbar ? <div className="border-b px-4 py-3">{toolbar}</div> : null}
+      <div className="flex h-10 items-center gap-4 border-b px-4 text-xs font-medium text-muted-foreground">
+        <span className="flex-1 pl-6">Department</span>
+        <span className="hidden w-56 md:block">Head</span>
+        <span className="w-28 text-right">People</span>
+      </div>
+      <div className="-mb-px">{roots.map((r) => renderDept(r, 0))}</div>
+    </Panel>
+  );
 }

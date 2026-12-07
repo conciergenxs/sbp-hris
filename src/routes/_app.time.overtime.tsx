@@ -8,7 +8,7 @@ import { MonthlySummaryView, PlansView } from "@/components/time/overtime/plans"
 import { PolicyView } from "@/components/time/overtime/policy";
 import { useApi } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
-import { listPlans } from "@/lib/api/time";
+import { listOvertime, listPlans } from "@/lib/api/time";
 import { branchById } from "@/mocks/data/company";
 
 type Tab = "requests" | "plans" | "summary" | "policy";
@@ -30,6 +30,10 @@ function Page() {
   const [newRequest, setNewRequest] = useState(false);
   const [newPlan, setNewPlan] = useState(false);
   const { data: plans } = useApi(listPlans, []);
+  const { data: requests } = useApi(listOvertime, []);
+  const pendingRequests = scope
+    .byEmployee(requests ?? [])
+    .filter((r) => r.status === "pending").length;
   const pendingPlans = (plans ?? []).filter(
     (p) =>
       p.status === "pending" && scope.entityIds.includes(branchById(p.branchId)?.entityId ?? ""),
@@ -41,7 +45,7 @@ function Page() {
     <div>
       <PageHeader
         title="Overtime"
-        description="Overtime requests and plans, paid at PP 35/2021 rates with the 4-hour daily and 18-hour weekly limits enforced."
+        description="Paid at PP 35/2021 rates. Limits: 4 hours a day, 18 hours a week."
         actions={
           <>
             <Button
@@ -69,8 +73,8 @@ function Page() {
         value={tab}
         onChange={setTab}
         options={[
-          { value: "requests", label: "Requests" },
-          { value: "plans", label: "Overtime plans", count: pendingPlans || undefined },
+          { value: "requests", label: "Requests", count: pendingRequests || undefined },
+          { value: "plans", label: "Plans", count: pendingPlans || undefined },
           { value: "summary", label: "Monthly summary" },
           { value: "policy", label: "Policy and calculator" },
         ]}

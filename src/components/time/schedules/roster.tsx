@@ -37,7 +37,13 @@ import { calendarEvents } from "@/mocks/time/holidays";
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const PAGE = 30;
 
-export function RosterView() {
+export function RosterView({
+  assignOpen,
+  onAssignOpenChange,
+}: {
+  assignOpen: boolean;
+  onAssignOpenChange: (o: boolean) => void;
+}) {
   const session = useSession();
   const scope = useScope();
   const sites = branches.filter((b) => scope.entityIds.includes(b.entityId));
@@ -49,7 +55,6 @@ export function RosterView() {
   const [pattern, setPattern] = useState("all");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
-  const [assignOpen, setAssignOpen] = useState(false);
   useEffect(() => {
     if (!sites.some((b) => b.id === site) && sites[0]) setSite(sites[0].id);
   }, [sites, site]);
@@ -160,18 +165,15 @@ export function RosterView() {
           allLabel="All schedules"
           options={SCHEDULES.map((s) => ({ value: s.id, label: s.name }))}
         />
-        <div className="relative w-full sm:w-56">
+        <div className="relative w-full sm:ml-auto sm:w-56">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search employee"
+            placeholder="Search employees"
             className="h-9 pl-8"
           />
         </div>
-        <Button className="ml-auto" onClick={() => setAssignOpen(true)}>
-          Assign shift
-        </Button>
       </div>
 
       <Panel flush>
@@ -187,8 +189,8 @@ export function RosterView() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[920px] border-collapse text-sm">
               <thead>
-                <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
-                  <th className="sticky left-0 z-10 w-64 bg-[#f8f4f7] px-4 py-2.5 text-left font-medium">
+                <tr className="border-b text-xs text-muted-foreground">
+                  <th className="sticky left-0 z-10 w-56 bg-card px-4 py-2 text-left align-bottom font-medium">
                     Employee
                   </th>
                   {data!.dates.map((d) => {
@@ -198,17 +200,24 @@ export function RosterView() {
                       <th
                         key={d}
                         className={cn(
-                          "px-2 py-2.5 text-left font-medium",
-                          d === day(0) && "bg-magenta-soft/60 text-primary",
+                          "px-2 py-2 text-left align-bottom font-medium",
+                          d === day(0) && "text-primary",
                         )}
                       >
-                        <span className="block">{DOW[dt.getDay()]}</span>
-                        <span className="block text-sm font-semibold text-foreground">
-                          {dt.getDate()}
+                        <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+                          {DOW[dt.getDay()]}
+                          <span
+                            className={cn(
+                              "text-sm font-semibold",
+                              d === day(0) ? "text-primary" : "text-foreground",
+                            )}
+                          >
+                            {dt.getDate()}
+                          </span>
                         </span>
                         {hol ? (
                           <span
-                            className="block truncate text-[10px] font-medium text-danger"
+                            className="block max-w-[7rem] truncate text-[11px] font-normal text-danger"
                             title={hol.name}
                           >
                             {hol.name}
@@ -232,9 +241,11 @@ export function RosterView() {
               </tbody>
               <tfoot>
                 {codesInUse.map((code) => (
-                  <tr key={code} className="border-t bg-muted/20 text-xs">
-                    <td className="sticky left-0 z-10 bg-[#fbf8fa] px-4 py-1.5">
-                      <ShiftChip code={code} small />
+                  <tr key={code} className="border-t bg-muted/30 text-xs">
+                    <td className="sticky left-0 z-10 bg-muted px-4 py-1.5">
+                      <span className="inline-flex items-center gap-2 whitespace-nowrap text-muted-foreground">
+                        On shift <ShiftChip code={code} small showTime={false} />
+                      </span>
                     </td>
                     {coverage.map((c) => (
                       <td key={c.date} className="px-2 py-1.5 tabular text-muted-foreground">
@@ -252,10 +263,7 @@ export function RosterView() {
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-2.5 text-xs text-muted-foreground">
-          <span>
-            {num(rows.length)} employees. Click a cell from today onward to change the shift. Totals
-            per shift exclude time off.
-          </span>
+          <span>{num(rows.length)} employees. Click a shift from today onward to change it.</span>
           {pages > 1 ? (
             <div className="flex items-center gap-1">
               <Button
@@ -288,7 +296,7 @@ export function RosterView() {
 
       <AssignDialog
         open={assignOpen}
-        onOpenChange={setAssignOpen}
+        onOpenChange={onAssignOpenChange}
         site={site}
         rows={rows}
         shifts={activeShifts}
@@ -310,16 +318,14 @@ function RosterLine({
 }) {
   const e = employeeById(row.employeeId)!;
   return (
-    <tr className="border-b last:border-b-0 hover:bg-muted/20">
-      <td className="sticky left-0 z-10 bg-card px-4 py-2">
+    <tr className="h-11 border-b last:border-b-0 hover:bg-accent/30">
+      <td
+        className="sticky left-0 z-10 max-w-56 bg-card px-4 py-1.5"
+        title={SCHEDULES.find((s) => s.id === e.scheduleId)?.name}
+      >
         <div className="flex min-w-0 items-center gap-2.5">
           <PersonAvatar name={e.fullName} hue={e.avatarHue} size={28} />
-          <div className="min-w-0 leading-tight">
-            <p className="truncate font-medium">{e.fullName}</p>
-            <p className="truncate text-xs text-muted-foreground">
-              {SCHEDULES.find((s) => s.id === e.scheduleId)?.name}
-            </p>
-          </div>
+          <span className="truncate font-medium">{e.fullName}</span>
         </div>
       </td>
       {row.cells.map((c) => (
@@ -355,10 +361,10 @@ function RosterCell({
     <span className="relative inline-flex">
       {cell.timeOff ? (
         <span
-          className="inline-flex items-center rounded-md border border-info/30 bg-info-soft px-1.5 py-0 text-[11px] font-semibold text-info"
+          className="inline-flex h-[18px] items-center rounded bg-info-soft px-1.5 text-[11px] font-semibold text-info"
           title="Approved time off"
         >
-          Time off {cell.timeOff}
+          {cell.timeOff}
         </span>
       ) : (
         <ShiftChip code={cell.code} small />
@@ -371,14 +377,14 @@ function RosterCell({
       ) : null}
     </span>
   );
-  if (past) return <td className={cn("px-2 py-2 opacity-60")}>{content}</td>;
+  if (past) return <td className="px-2 py-1.5 opacity-50">{content}</td>;
   return (
-    <td className={cn("px-2 py-2", cell.date === day(0) && "bg-magenta-soft/20")}>
+    <td className={cn("px-2 py-1.5", cell.date === day(0) && "bg-magenta-soft/30")}>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="cursor-pointer rounded-md p-0.5 hover:ring-1 hover:ring-primary/40"
+            className="cursor-pointer rounded-md px-1 py-0.5 -mx-1 hover:bg-accent"
             aria-label="Change shift"
           >
             {content}
@@ -466,8 +472,7 @@ function AssignDialog({
         <DialogHeader>
           <DialogTitle>Assign shift</DialogTitle>
           <DialogDescription>
-            Overrides the schedule pattern for the chosen days at{" "}
-            {branches.find((b) => b.id === site)?.name}. Days already worked keep their shift.
+            Overrides the schedule pattern at {branches.find((b) => b.id === site)?.name}.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -511,7 +516,7 @@ function AssignDialog({
             <Input
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              placeholder="Filter by name"
+              placeholder="Search employees"
               className="h-8"
             />
             <div className="max-h-52 overflow-y-auto rounded-md border">
@@ -548,7 +553,7 @@ function AssignDialog({
           </Button>
           <Button onClick={submit} disabled={m.pending}>
             {m.pending ? <Loader2 className="animate-spin" /> : null}
-            Assign shift
+            {selected.size ? `Assign to ${num(selected.size)} employees` : "Assign shift"}
           </Button>
         </DialogFooter>
       </DialogContent>

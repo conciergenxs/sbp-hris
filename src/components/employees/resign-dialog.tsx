@@ -106,17 +106,12 @@ export function ResignDialog({
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Resign employee</DialogTitle>
-          <DialogDescription>
-            Record the end of employment and estimate severance and compensation under PP 35/2021.
-          </DialogDescription>
+          <DialogDescription>Severance is estimated under PP 35/2021.</DialogDescription>
         </DialogHeader>
-        <div className="flex gap-2.5 rounded-lg border border-warning/20 bg-warning-soft px-3 py-2.5 text-sm text-warning">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>
-            Resigning affects approval lines, payroll and ESS access. Subordinates need a new
-            manager after the last working day.
-          </span>
-        </div>
+        <p className="flex items-center gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-warning">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          Payroll, ESS access and approval lines end after the last working day.
+        </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Employee" required error={errors.employee} className="sm:col-span-2">
             <EmployeePicker
@@ -142,11 +137,7 @@ export function ResignDialog({
               options={TERMINATION_REASONS.map((r) => ({ value: r.key, label: r.label }))}
             />
           </Field>
-          <Field
-            label="Unused annual leave (days)"
-            htmlFor="rs-leave"
-            hint="Paid out as compensation of rights (UPH)."
-          >
+          <Field label="Unused annual leave (days)" htmlFor="rs-leave" hint="Paid out as UPH.">
             <Input
               id="rs-leave"
               type="number"
@@ -160,6 +151,7 @@ export function ResignDialog({
           </Field>
           <Field label="Pay in">
             <Segmented
+              variant="pill"
               value={payPeriod}
               onChange={setPayPeriod}
               options={[
@@ -181,7 +173,7 @@ export function ResignDialog({
         <div className="flex items-center gap-2">
           <Checkbox id="rs-off" checked={offboard} onCheckedChange={(v) => setOffboard(!!v)} />
           <Label htmlFor="rs-off" className="text-sm font-normal">
-            Set up offboarding checklist for this employee
+            Set up the offboarding checklist
           </Label>
         </div>
         <DialogFooter>

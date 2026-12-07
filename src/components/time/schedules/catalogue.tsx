@@ -37,21 +37,22 @@ export function ShiftsView({
   const toggle = useMutation(setShiftActive);
   const columns: Column<ShiftRow>[] = [
     {
-      key: "code",
-      header: "Shift",
-      cell: (s) => <ShiftChip code={s.code} showTime={false} />,
-      sort: (s) => s.code,
-    },
-    {
       key: "name",
-      header: "Name",
+      header: "Shift",
       cell: (s) => (
-        <div className="min-w-[12rem]">
-          <p className="font-medium">{s.name}</p>
-          <p className="text-xs text-muted-foreground">{s.description}</p>
-        </div>
+        <span className="inline-flex min-w-[14rem] items-center gap-2.5" title={s.description}>
+          {s.kind === "work" ? (
+            <ShiftChip code={s.code} showTime={false} />
+          ) : (
+            <span className="inline-flex h-5 min-w-[2rem] items-center justify-center rounded bg-muted px-1.5 text-xs font-semibold text-muted-foreground">
+              {s.code}
+            </span>
+          )}
+          <span className="font-medium">{s.name}</span>
+        </span>
       ),
       sort: (s) => s.name,
+      csv: (s) => `${s.code} ${s.name}`,
     },
     {
       key: "hours",
@@ -62,7 +63,7 @@ export function ShiftsView({
             {s.start}–{s.end}
           </span>
         ) : (
-          <span className="text-muted-foreground">No work</span>
+          <span className="text-muted-foreground">-</span>
         ),
       sort: (s) => s.start,
     },
@@ -83,14 +84,20 @@ export function ShiftsView({
       key: "work",
       header: "Work time",
       align: "right",
-      cell: (s) => (s.kind === "work" ? fmtDuration(shiftWorkMinutes(s)) : "-"),
+      cell: (s) =>
+        s.kind === "work" ? (
+          fmtDuration(shiftWorkMinutes(s))
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        ),
       sort: (s) => shiftWorkMinutes(s),
     },
     {
       key: "grace",
       header: "Late after",
       align: "right",
-      cell: (s) => (s.kind === "work" ? `${s.graceIn} min` : "-"),
+      cell: (s) =>
+        s.kind === "work" ? `${s.graceIn} min` : <span className="text-muted-foreground">-</span>,
       sort: (s) => s.graceIn,
       hideOnMobile: true,
     },
@@ -121,9 +128,7 @@ export function ShiftsView({
             aria-label={`Toggle ${s.name}`}
           />
         ) : (
-          <StatusBadge tone="neutral" dot={false}>
-            System
-          </StatusBadge>
+          <span className="text-muted-foreground">System</span>
         ),
     },
   ];
@@ -202,9 +207,7 @@ function NewShiftDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>New shift</DialogTitle>
-          <DialogDescription>
-            Add a shift to the catalogue. You can then roster it from the scheduler.
-          </DialogDescription>
+          <DialogDescription>Once created, you can assign it on the roster.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-[7rem_1fr]">
           <div className="space-y-1.5">
@@ -358,25 +361,20 @@ export function PatternsView() {
           title={
             <span className="inline-flex items-center gap-2">
               {p.name}
-              {p.isDefault ? (
-                <StatusBadge tone="brand" dot={false}>
-                  Default for new hires
-                </StatusBadge>
-              ) : null}
+              {p.isDefault ? <StatusBadge tone="neutral">Default</StatusBadge> : null}
             </span>
           }
-          description={p.description}
           actions={
-            <span className="whitespace-nowrap text-sm font-semibold tabular">
+            <span className="whitespace-nowrap text-sm text-muted-foreground tabular">
               {num(p.employees)} employees
             </span>
           }
         >
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[480px] text-xs">
+            <table className="w-full min-w-[420px] text-xs">
               <thead>
                 <tr className="text-muted-foreground">
-                  <th className="w-16 pb-2 text-left font-medium" />
+                  {p.preview.length > 1 ? <th className="w-16 pb-2 text-left font-medium" /> : null}
                   {DOW.map((d) => (
                     <th key={d} className="pb-2 text-left font-medium">
                       {d}
@@ -387,7 +385,9 @@ export function PatternsView() {
               <tbody>
                 {p.preview.map((w) => (
                   <tr key={w.label}>
-                    <td className="py-1 pr-2 text-muted-foreground">{w.label}</td>
+                    {p.preview.length > 1 ? (
+                      <td className="py-1 pr-2 text-muted-foreground">{w.label}</td>
+                    ) : null}
                     {w.days.map((c, i) => (
                       <td key={i} className="py-1 pr-1">
                         <ShiftChip code={c} small showTime={false} />
@@ -398,36 +398,22 @@ export function PatternsView() {
               </tbody>
             </table>
           </div>
-          <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-xs sm:grid-cols-4">
-            <div>
-              <dt className="text-muted-foreground">Work week</dt>
-              <dd className="font-medium">{p.workWeek} days</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Rotation</dt>
-              <dd className="font-medium">{p.rotation}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Holidays</dt>
-              <dd className="font-medium">
-                {p.observesHolidays ? "Off on public holidays" : "Works holidays"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Effective from</dt>
-              <dd className="font-medium">{fmtDate(p.effectiveFrom)}</dd>
-            </div>
-          </dl>
-          <p className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-            <MapPin className="h-3.5 w-3.5" />
-            Used at{" "}
-            {p.sites
-              .map((s) => branchById(s)?.name)
-              .filter(Boolean)
-              .join(", ") || "no site yet"}
-            {p.shortestDay
-              ? `. Shortest workday: ${p.shortestDay}, for PP 35/2021 holiday overtime.`
-              : "."}
+          <p className="mt-4 text-sm text-muted-foreground">
+            {p.workWeek}-day week, {p.rotation.toLowerCase()},{" "}
+            {p.observesHolidays ? "off on public holidays" : "works holidays"}. Since{" "}
+            {fmtDate(p.effectiveFrom)}.
+          </p>
+          <p
+            className="mt-1 flex items-center gap-1.5 truncate text-sm text-muted-foreground"
+            title={p.description}
+          >
+            <MapPin className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">
+              {p.sites
+                .map((s) => branchById(s)?.name)
+                .filter(Boolean)
+                .join(", ") || "No site yet"}
+            </span>
           </p>
         </Panel>
       ))}

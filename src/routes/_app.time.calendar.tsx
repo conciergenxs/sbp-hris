@@ -16,14 +16,13 @@ function Page() {
     <div>
       <PageHeader
         title="Calendar"
-        description="Public holidays, collective leave, company events and who's off, by site."
         actions={
           <>
-            <Button variant="outline" onClick={() => setEventOpen(true)}>
-              <CalendarPlus /> Add event
-            </Button>
-            <Button onClick={() => setRequestOpen(true)}>
+            <Button variant="outline" onClick={() => setRequestOpen(true)}>
               <Plus /> Request time off
+            </Button>
+            <Button onClick={() => setEventOpen(true)}>
+              <CalendarPlus /> Add event
             </Button>
           </>
         }

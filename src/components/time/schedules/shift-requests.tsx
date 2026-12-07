@@ -34,8 +34,11 @@ import {
   DateField,
   DecisionDialog,
   EmployeePicker,
+  QueueToggle,
   RequestBadge,
+  ReviewButton,
   ShiftChip,
+  useQueue,
   useVisibleEmployees,
 } from "@/components/time/shared";
 import { fmtDate, fmtDateDay, fmtRelative } from "@/lib/format";
@@ -70,8 +73,9 @@ export function ShiftRequestsView({
   useEffect(() => {
     if (focusId) setOpenId(focusId);
   }, [focusId]);
-  const rows = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
-  const open = rows.find((r) => r.id === openId) ?? null;
+  const all = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
+  const { queue, setQueue, rows, pending } = useQueue(all, !!data);
+  const open = all.find((r) => r.id === openId) ?? null;
 
   const columns: Column<ShiftChangeRequest>[] = [
     {
@@ -86,10 +90,10 @@ export function ShiftRequestsView({
       key: "change",
       header: "Change",
       cell: (r) => (
-        <span className="inline-flex items-center gap-1.5">
-          <ShiftChip code={r.fromShift} small />
+        <span className="inline-flex items-center gap-2">
+          <ShiftChip code={r.fromShift} />
           <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
-          <ShiftChip code={r.toShift} small />
+          <ShiftChip code={r.toShift} />
         </span>
       ),
       csv: (r) => `${r.fromShift} to ${r.toShift}`,
@@ -99,7 +103,7 @@ export function ShiftRequestsView({
       header: "Swap with",
       cell: (r) =>
         r.swapWithId ? (
-          employeeById(r.swapWithId)?.fullName
+          <span className="text-muted-foreground">{employeeById(r.swapWithId)?.fullName}</span>
         ) : (
           <span className="text-muted-foreground">-</span>
         ),
@@ -125,25 +129,13 @@ export function ShiftRequestsView({
       header: "",
       align: "right",
       cell: (r) =>
-        r.status === "pending" ? (
-          <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setDecision({ id: r.id, d: "rejected" })}
-            >
-              Reject
-            </Button>
-            <Button size="sm" onClick={() => setDecision({ id: r.id, d: "approved" })}>
-              Approve
-            </Button>
-          </div>
-        ) : null,
+        r.status === "pending" ? <ReviewButton onClick={() => setOpenId(r.id)} /> : null,
     },
   ];
 
   return (
-    <>
+    <div className="space-y-4">
+      <QueueToggle value={queue} onChange={setQueue} pending={pending} />
       <Panel flush>
         <DataTable
           rows={data ? rows : undefined}
@@ -151,23 +143,13 @@ export function ShiftRequestsView({
           columns={columns}
           rowKey={(r) => r.id}
           searchText={(r) => employeeById(r.employeeId)?.fullName ?? ""}
-          searchPlaceholder="Search employee"
-          filters={[
-            {
-              key: "status",
-              label: "Statuses",
-              options: [
-                { value: "pending", label: "Pending" },
-                { value: "approved", label: "Approved" },
-                { value: "rejected", label: "Rejected" },
-              ],
-              match: (r, v) => r.status === v,
-            },
-          ]}
+          searchPlaceholder="Search employees"
           onRowClick={(r) => setOpenId(r.id)}
           exportName="change-shift-requests"
           initialSort={{ key: "submitted", dir: "desc" }}
-          emptyTitle="No change-shift requests"
+          emptyTitle={
+            queue === "review" ? "No shift changes waiting for review" : "No shift change requests"
+          }
         />
       </Panel>
       <Sheet open={!!open} onOpenChange={(o) => !o && setOpenId(null)}>
@@ -180,7 +162,11 @@ export function ShiftRequestsView({
               </SheetHeader>
               <div className="space-y-5">
                 <div className="flex items-center justify-between gap-3">
-                  <EmployeeCell employeeId={open.employeeId} size={40} />
+                  <EmployeeCell
+                    employeeId={open.employeeId}
+                    sub={employeeById(open.employeeId)?.employeeId}
+                    size={40}
+                  />
                   <RequestBadge status={open.status} steps={open.steps} />
                 </div>
                 <DetailList
@@ -203,15 +189,15 @@ export function ShiftRequestsView({
                   />
                 </div>
                 {open.status === "pending" ? (
-                  <div className="flex gap-2 border-t pt-4">
+                  <div className="flex gap-2 border-t bg-background py-4 sticky -bottom-6 -mx-6 -mb-6 px-6">
+                    <Button onClick={() => setDecision({ id: open.id, d: "approved" })}>
+                      <Check /> Approve shift change
+                    </Button>
                     <Button
                       variant="outline"
                       onClick={() => setDecision({ id: open.id, d: "rejected" })}
                     >
                       <X /> Reject
-                    </Button>
-                    <Button onClick={() => setDecision({ id: open.id, d: "approved" })}>
-                      <Check /> Approve and update roster
                     </Button>
                   </div>
                 ) : null}
@@ -236,7 +222,7 @@ export function ShiftRequestsView({
         }}
       />
       <NewShiftChangeDialog open={newOpen} onOpenChange={onNewOpenChange} />
-    </>
+    </div>
   );
 }
 
@@ -300,9 +286,7 @@ function NewShiftChangeDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Request shift change</DialogTitle>
-          <DialogDescription>
-            Filed on the employee's behalf. It goes to their manager, then HR.
-          </DialogDescription>
+          <DialogDescription>Goes to the employee's manager, then HR.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
@@ -384,7 +368,7 @@ function NewShiftChangeDialog({
           </Button>
           <Button onClick={submit} disabled={m.pending}>
             {m.pending ? <Loader2 className="animate-spin" /> : null}
-            Submit request
+            Submit shift change
           </Button>
         </DialogFooter>
       </DialogContent>

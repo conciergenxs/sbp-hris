@@ -54,21 +54,21 @@ export function PolicyView() {
     [employeeId, dayType, hours],
   );
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="space-y-4">
         <Panel
           title="Default overtime policy"
-          description="Applied to every employee. Based on PP 35/2021 articles 26 to 33."
+          description="PP 35/2021, articles 26 to 33. Applies to every employee."
         >
-          <div className="space-y-4">
+          <div className="space-y-5">
             {RULES.map((r) => (
-              <div key={r.title}>
-                <p className="mb-1.5 text-sm font-semibold">{r.title}</p>
-                <dl className="divide-y rounded-lg border text-sm">
+              <div key={r.title} className="border-b pb-2">
+                <p className="mb-1 text-sm font-semibold">{r.title}</p>
+                <dl className="divide-y text-sm">
                   {r.rows.map(([k, v]) => (
-                    <div key={k} className="flex justify-between gap-4 px-3 py-2">
+                    <div key={k} className="flex justify-between gap-4 py-2">
                       <dt className="text-muted-foreground">{k}</dt>
-                      <dd className="text-right font-medium">{v}</dd>
+                      <dd className="text-right">{v}</dd>
                     </div>
                   ))}
                 </dl>
@@ -85,7 +85,7 @@ export function PolicyView() {
       </div>
       <Panel
         title="Overtime calculator"
-        description="Check what an overtime order costs before approving it."
+        description="What an overtime order costs before you approve it."
       >
         <div className="space-y-3">
           <div className="space-y-1.5">

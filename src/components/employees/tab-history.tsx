@@ -68,9 +68,9 @@ export function HistoryTab({ profile }: ProfileTabContext) {
   return (
     <Panel
       title="Career history"
-      description="Joining, transfers, status changes, reprimands and resignation"
       actions={
         <Segmented
+          variant="pill"
           value={filter}
           onChange={setFilter}
           options={[

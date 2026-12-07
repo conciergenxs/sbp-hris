@@ -74,10 +74,9 @@ export function ImportDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Import from attendance machine</DialogTitle>
+          <DialogTitle>Import attendance</DialogTitle>
           <DialogDescription>
-            Upload the CSV export from a fingerprint or face terminal. Rows are matched by employee
-            ID and overwrite that day's punches.
+            Upload the CSV from a fingerprint or face terminal. Rows replace that day's punches.
           </DialogDescription>
         </DialogHeader>
         {!rows ? (
@@ -123,9 +122,9 @@ export function ImportDialog({
                 }}
               />
             </div>
-            <div className="flex flex-wrap items-end gap-2 rounded-lg bg-muted/50 p-3">
+            <div className="flex flex-wrap items-end gap-2">
               <div className="space-y-1.5">
-                <Label className="text-xs">Template for site</Label>
+                <Label>Template for site</Label>
                 <FilterSelect
                   value={site}
                   onChange={(v) => setSite(v === "all" ? (sites[0]?.id ?? site) : v)}
@@ -143,8 +142,7 @@ export function ImportDialog({
                 <Download /> Download template
               </Button>
               <p className="basis-full text-xs text-muted-foreground">
-                The template is pre-filled with yesterday's roster for the site, so you can correct
-                and re-upload it.
+                Pre-filled with yesterday's roster for the site.
               </p>
             </div>
           </div>
@@ -248,10 +246,9 @@ export function LockDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Attendance locking</DialogTitle>
+          <DialogTitle>Lock attendance period</DialogTitle>
           <DialogDescription>
-            Lock a period before running payroll. Locked attendance can't be edited, imported or
-            corrected.
+            Lock before running payroll. Locked attendance can't be edited or corrected.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -259,24 +256,21 @@ export function LockDialog({
             <Label>Period</Label>
             <MonthSelect value={month} onChange={setMonth} back={5} className="w-full" />
           </div>
-          <div className="rounded-lg border">
-            <p className="border-b px-3 py-2 text-xs font-medium text-muted-foreground">
-              Locked periods
-            </p>
+          <div>
+            <p className="mb-1 text-sm font-medium">Locked periods</p>
             {data?.length ? (
-              <ul>
+              <ul className="divide-y border-y">
                 {data.map((k) => (
-                  <li key={k} className="flex items-center justify-between px-3 py-2 text-sm">
+                  <li key={k} className="flex items-center py-2 text-sm">
                     <span className="inline-flex items-center gap-2">
-                      <Lock className="h-3.5 w-3.5 text-plum" />
+                      <Lock className="h-3.5 w-3.5 text-muted-foreground" />
                       {fmtMonth(k)}
                     </span>
-                    <StatusBadge tone="plum">Locked</StatusBadge>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="px-3 py-3 text-sm text-muted-foreground">No periods are locked.</p>
+              <p className="py-2 text-sm text-muted-foreground">No periods are locked.</p>
             )}
           </div>
         </div>

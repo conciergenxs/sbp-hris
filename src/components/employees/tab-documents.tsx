@@ -12,7 +12,6 @@ import {
 import { toast } from "sonner";
 import { Panel } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
-import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -81,12 +80,9 @@ export function DocumentsTab({ profile, canEdit, session }: ProfileTabContext) {
           className="group flex min-w-0 items-center gap-2.5"
           onClick={(e) => e.stopPropagation()}
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-danger-soft text-danger">
-            <FileText className="h-4 w-4" />
-          </span>
-          <span className="min-w-0 leading-tight">
-            <span className="block truncate font-medium group-hover:text-primary">{d.name}</span>
-            <span className="block truncate text-xs text-muted-foreground">{d.fileName}</span>
+          <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span className="truncate font-medium group-hover:text-primary" title={d.fileName}>
+            {d.name}
           </span>
         </a>
       ),
@@ -96,11 +92,7 @@ export function DocumentsTab({ profile, canEdit, session }: ProfileTabContext) {
     {
       key: "category",
       header: "Category",
-      cell: (d) => (
-        <StatusBadge tone="plum" dot={false}>
-          {d.category}
-        </StatusBadge>
-      ),
+      cell: (d) => <span className="whitespace-nowrap">{d.category}</span>,
       sort: (d) => d.category,
     },
     {
@@ -117,6 +109,7 @@ export function DocumentsTab({ profile, canEdit, session }: ProfileTabContext) {
     {
       key: "date",
       header: "Added",
+      align: "right",
       cell: (d) => <span className="whitespace-nowrap">{fmtDate(d.uploadedAt)}</span>,
       sort: (d) => d.uploadedAt,
     },
@@ -178,40 +171,36 @@ export function DocumentsTab({ profile, canEdit, session }: ProfileTabContext) {
 
   return (
     <>
-      <Panel
-        title="Documents"
-        description="Contracts, decrees, warning letters and identity documents"
-        flush
-        actions={
-          canEdit ? (
-            <>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button size="sm" variant="outline" disabled={gen.pending}>
-                    {gen.pending ? <Loader2 className="animate-spin" /> : <Wand2 />} Generate
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    onClick={() => generate("employment-certificate")}
-                    disabled={!profile.employee.active}
-                  >
-                    <FilePlus2 /> Employment certificate (SKK)
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => generate("employee-contract")}>
-                    <FilePlus2 /> Employment agreement
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Button size="sm" onClick={() => setUpload(true)}>
-                <Upload /> Upload
-              </Button>
-            </>
-          ) : null
-        }
-      >
+      <Panel flush>
         <DataTable
           rows={data}
+          toolbar={
+            canEdit ? (
+              <>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="sm" variant="outline" disabled={gen.pending}>
+                      {gen.pending ? <Loader2 className="animate-spin" /> : <Wand2 />} Generate
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      onClick={() => generate("employment-certificate")}
+                      disabled={!profile.employee.active}
+                    >
+                      <FilePlus2 /> Employment certificate (SKK)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => generate("employee-contract")}>
+                      <FilePlus2 /> Employment agreement
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Button size="sm" onClick={() => setUpload(true)}>
+                  <Upload /> Upload
+                </Button>
+              </>
+            ) : null
+          }
           loading={loading}
           columns={columns}
           rowKey={(d) => d.id}

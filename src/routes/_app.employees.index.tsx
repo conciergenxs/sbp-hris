@@ -1,23 +1,18 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
-  AlertTriangle,
+  BadgeCheck,
   ArrowRightLeft,
-  CalendarClock,
   CalendarDays,
   Download,
   Eye,
   FileWarning,
   Mail,
-  MoreHorizontal,
   Plus,
   RotateCcw,
   ShieldAlert,
   UserMinus,
-  UserPlus,
-  Users,
   UserCog,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, Panel, Metric, Segmented } from "@/components/app/page";
@@ -25,18 +20,14 @@ import { DataTable, type Column, type Filter } from "@/components/app/data-table
 import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { ContractEventsTable } from "@/components/employees/contract-events";
 import { TransferDialog } from "@/components/employees/transfer-dialog";
 import { ResignDialog } from "@/components/employees/resign-dialog";
+import { EmploymentStatus, FilterChip, RowActions, RowMenu } from "@/components/employees/ui";
 import {
   AssignManagerDialog,
+  ContractActionDialog,
   AssignScheduleDialog,
   RehireDialog,
   ReprimandDialog,
@@ -62,10 +53,11 @@ import {
   positionName,
   scheduleName,
 } from "@/mocks/employees/labels";
-import { fmtDate, fmtTenure, num } from "@/lib/format";
+import { fmtDate, num } from "@/lib/format";
 import { day, today, ymd } from "@/mocks/dates";
 
 type View = "active" | "ending" | "inactive";
+type Focus = "contract" | "probation" | "pkwt" | "leaving" | null;
 
 export const Route = createFileRoute("/_app/employees/")({
   validateSearch: (s: Record<string, unknown>): { view?: View } => ({
@@ -86,9 +78,9 @@ function Page() {
   const scope = useScope();
   const canEdit = session.role.key === "super-admin" || session.role.key === "hr-admin";
   const { data, loading } = useApi(listDirectory, []);
-  const [pkwtOnly, setPkwtOnly] = useState(false);
+  const [focus, setFocus] = useState<Focus>(null);
   const [dialog, setDialog] = useState<{
-    kind: "transfer" | "resign" | "reprimand" | "rehire";
+    kind: "transfer" | "resign" | "reprimand" | "rehire" | "permanent";
     id: string;
   } | null>(null);
   const [bulk, setBulk] = useState<{
@@ -130,6 +122,32 @@ function Page() {
 
   const entityOpts = entities.filter((e) => scope.entityIds.includes(e.id));
   const filters: Filter<DirectoryRow>[] = [
+    {
+      key: "dept",
+      label: "Departments",
+      options: departments.map((d) => ({ value: d.id, label: d.name })),
+      match: (r, v) => r.departmentId === v,
+    },
+    {
+      key: "site",
+      label: "Sites",
+      options: branches
+        .filter((b) => scope.entityIds.includes(b.entityId))
+        .map((b) => ({ value: b.id, label: b.name })),
+      match: (r, v) => r.branchId === v,
+    },
+    {
+      key: "status",
+      label: "Employment statuses",
+      options: EMPLOYMENT_STATUSES.map((s) => ({ value: s, label: s })),
+      match: (r, v) => r.status === v,
+    },
+    {
+      key: "level",
+      label: "Levels",
+      options: jobLevels.map((l) => ({ value: l.id, label: `${l.name} (${l.grade})` })),
+      match: (r, v) => r.levelId === v,
+    },
     ...(entityOpts.length > 1
       ? [
           {
@@ -140,203 +158,166 @@ function Page() {
           },
         ]
       : []),
-    {
-      key: "site",
-      label: "Sites",
-      options: branches
-        .filter((b) => scope.entityIds.includes(b.entityId))
-        .map((b) => ({ value: b.id, label: b.name })),
-      match: (r, v) => r.branchId === v,
-    },
-    {
-      key: "dept",
-      label: "Departments",
-      options: departments.map((d) => ({ value: d.id, label: d.name })),
-      match: (r, v) => r.departmentId === v,
-    },
-    {
-      key: "level",
-      label: "Levels",
-      options: jobLevels.map((l) => ({ value: l.id, label: `${l.name} (${l.grade})` })),
-      match: (r, v) => r.levelId === v,
-    },
-    {
-      key: "status",
-      label: "Employment statuses",
-      options: EMPLOYMENT_STATUSES.map((s) => ({ value: s, label: s })),
-      match: (r, v) => r.status === v,
-    },
   ];
 
   const rowMenu = (r: DirectoryRow) => (
-    <div onClick={(e) => e.stopPropagation()} className="flex justify-end">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-8 w-8"
-            aria-label={`Actions for ${r.fullName}`}
+    <RowMenu label={`Actions for ${r.fullName}`}>
+      <DropdownMenuItem asChild>
+        <Link to="/employees/$employeeId" params={{ employeeId: r.id }}>
+          <Eye /> View profile
+        </Link>
+      </DropdownMenuItem>
+      {canEdit && r.active ? (
+        <>
+          {r.status !== "Permanent" ? (
+            <DropdownMenuItem onClick={() => setDialog({ kind: "permanent", id: r.id })}>
+              <BadgeCheck /> Make permanent
+            </DropdownMenuItem>
+          ) : null}
+          <DropdownMenuItem
+            onClick={() => setDialog({ kind: "transfer", id: r.id })}
+            disabled={!!r.resignDate}
           >
-            <MoreHorizontal />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52">
+            <ArrowRightLeft /> Transfer
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setDialog({ kind: "reprimand", id: r.id })}>
+            <ShieldAlert /> Issue reprimand
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            className="text-danger"
+            onClick={() => setDialog({ kind: "resign", id: r.id })}
+            disabled={!!r.resignDate}
+          >
+            <UserMinus /> Resign
+          </DropdownMenuItem>
+        </>
+      ) : null}
+      {canEdit && !r.active ? (
+        <>
           <DropdownMenuItem asChild>
-            <Link to="/employees/$employeeId" params={{ employeeId: r.id }}>
-              <Eye /> View profile
+            <Link to="/employees/offboarding">
+              <FileWarning /> Resignation details
             </Link>
           </DropdownMenuItem>
-          {canEdit && r.active ? (
-            <>
-              <DropdownMenuItem
-                onClick={() => setDialog({ kind: "transfer", id: r.id })}
-                disabled={!!r.resignDate}
-              >
-                <ArrowRightLeft /> Transfer
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setDialog({ kind: "reprimand", id: r.id })}>
-                <ShieldAlert /> Issue reprimand
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="text-danger"
-                onClick={() => setDialog({ kind: "resign", id: r.id })}
-                disabled={!!r.resignDate}
-              >
-                <UserMinus /> Resign
-              </DropdownMenuItem>
-            </>
-          ) : null}
-          {canEdit && !r.active ? (
-            <>
-              <DropdownMenuItem asChild>
-                <Link to="/employees/offboarding">
-                  <FileWarning /> Resignation details
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setDialog({ kind: "rehire", id: r.id })}>
-                <RotateCcw /> Rehire
-              </DropdownMenuItem>
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+          <DropdownMenuItem onClick={() => setDialog({ kind: "rehire", id: r.id })}>
+            <RotateCcw /> Rehire
+          </DropdownMenuItem>
+        </>
+      ) : null}
+    </RowMenu>
   );
 
   const baseCols: Column<DirectoryRow>[] = [
     {
       key: "name",
       header: "Employee",
-      cell: (r) => <EmployeeCell employee={r} sub={r.email} />,
+      cell: (r) => <EmployeeCell employee={r} />,
       sort: (r) => r.fullName,
       csv: (r) => r.fullName,
-      className: "min-w-[220px]",
+      className: "min-w-[200px] max-w-[260px]",
     },
     {
       key: "id",
-      header: "Employee ID",
-      cell: (r) => <span className="tabular text-sm">{r.employeeId}</span>,
+      header: "ID",
+      cell: (r) => <span className="text-muted-foreground tabular">{r.employeeId}</span>,
       sort: (r) => r.employeeId,
+      csv: (r) => r.employeeId,
     },
     {
       key: "position",
       header: "Position",
       cell: (r) => (
-        <div className="min-w-[150px] leading-tight">
-          <p className="text-sm">{positionName(r.positionId)}</p>
-          <p className="text-xs text-muted-foreground">{departmentName(r.departmentId)}</p>
-        </div>
+        <span className="block max-w-[200px] truncate">{positionName(r.positionId)}</span>
       ),
       sort: (r) => positionName(r.positionId),
     },
     {
       key: "department",
       header: "Department",
-      cell: () => null,
-      csv: (r) => departmentName(r.departmentId),
-      className: "hidden",
-      headClassName: "hidden",
+      cell: (r) => (
+        <span className="block max-w-[180px] truncate">{departmentName(r.departmentId)}</span>
+      ),
+      sort: (r) => departmentName(r.departmentId),
+      hideOnMobile: true,
     },
     {
       key: "site",
       header: "Site",
-      cell: (r) => (
-        <div className="leading-tight">
-          <p className="whitespace-nowrap text-sm">{branchName(r.branchId)}</p>
-          <p className="text-xs text-muted-foreground">{entityShort(r.entityId)}</p>
-        </div>
-      ),
+      cell: (r) => <span className="block max-w-[200px] truncate">{branchName(r.branchId)}</span>,
       sort: (r) => branchName(r.branchId),
       hideOnMobile: true,
     },
     {
+      key: "email",
+      header: "Email",
+      cell: () => null,
+      csv: (r) => r.email,
+      className: "hidden",
+      headClassName: "hidden",
+    },
+    {
+      key: "company",
+      header: "Company",
+      cell: () => null,
+      csv: (r) => entityShort(r.entityId),
+      className: "hidden",
+      headClassName: "hidden",
+    },
+    {
       key: "level",
       header: "Level",
-      cell: (r) => <span className="whitespace-nowrap text-sm">{levelName(r.levelId)}</span>,
-      sort: (r) => r.levelId,
-      hideOnMobile: true,
+      cell: () => null,
+      csv: (r) => levelName(r.levelId),
+      className: "hidden",
+      headClassName: "hidden",
     },
   ];
+
+  const statusCell = (r: DirectoryRow) => {
+    const ending = r.endDate && !r.resignDate ? daysTo(r.endDate) : null;
+    return (
+      <div className="flex items-center gap-1.5 whitespace-nowrap">
+        {r.leaving ? (
+          <StatusBadge tone="danger">{`Leaving ${fmtDate(r.resignDate).replace(/ \d{4}$/, "")}`}</StatusBadge>
+        ) : ending !== null && ending >= 0 && ending <= 30 ? (
+          <StatusBadge tone="warning">{`${r.status === "Probation" ? "Probation" : "Contract"} ends ${fmtDate(r.endDate).replace(/ \d{4}$/, "")}`}</StatusBadge>
+        ) : (
+          <EmploymentStatus status={r.status} />
+        )}
+        {r.activeReprimand ? (
+          <StatusBadge tone="danger">
+            {r.activeReprimand === "Verbal warning" ? "Warning" : r.activeReprimand}
+          </StatusBadge>
+        ) : null}
+      </div>
+    );
+  };
 
   const activeCols: Column<DirectoryRow>[] = [
     ...baseCols,
     {
       key: "status",
       header: "Status",
-      cell: (r) => (
-        <div className="flex flex-wrap items-center gap-1">
-          <StatusBadge>{r.status}</StatusBadge>
-          {r.leaving ? <StatusBadge tone="danger">Leaving</StatusBadge> : null}
-          {r.activeReprimand ? (
-            <StatusBadge tone="danger" dot={false}>
-              {r.activeReprimand === "Verbal warning" ? "Warning" : r.activeReprimand}
-            </StatusBadge>
-          ) : null}
-        </div>
-      ),
+      cell: statusCell,
       sort: (r) => r.status,
       csv: (r) => r.status,
     },
     {
       key: "join",
       header: "Join date",
-      cell: (r) => <span className="whitespace-nowrap">{fmtDate(r.joinDate)}</span>,
-      sort: (r) => r.joinDate,
-      hideOnMobile: true,
-    },
-    {
-      key: "tenure",
-      header: "Tenure",
-      cell: (r) => (
-        <span className="whitespace-nowrap text-sm text-muted-foreground">
-          {fmtTenure(r.joinDate)}
-        </span>
-      ),
-      sort: (r) => r.joinDate,
-      csv: (r) => fmtTenure(r.joinDate),
-      hideOnMobile: true,
+      cell: () => null,
+      csv: (r) => r.joinDate,
+      className: "hidden",
+      headClassName: "hidden",
     },
     {
       key: "end",
       header: "End date",
-      cell: (r) => {
-        if (!r.endDate) return <span className="text-muted-foreground">-</span>;
-        const d = daysTo(r.endDate);
-        return (
-          <span
-            className={
-              d >= 0 && d <= 30 ? "whitespace-nowrap font-medium text-warning" : "whitespace-nowrap"
-            }
-          >
-            {fmtDate(r.endDate)}
-          </span>
-        );
-      },
-      sort: (r) => r.endDate ?? "9999",
+      cell: () => null,
       csv: (r) => r.endDate,
-      hideOnMobile: true,
+      className: "hidden",
+      headClassName: "hidden",
     },
     {
       key: "manager",
@@ -357,150 +338,153 @@ function Page() {
     {
       key: "ess",
       header: "ESS",
-      cell: (r) => (
-        <StatusBadge
-          tone={r.ess === "Active" ? "success" : r.ess === "Invited" ? "info" : "neutral"}
-        >
-          {r.ess}
-        </StatusBadge>
-      ),
-      sort: (r) => r.ess,
-      hideOnMobile: true,
+      cell: () => null,
+      csv: (r) => r.ess,
+      className: "hidden",
+      headClassName: "hidden",
     },
-    { key: "actions", header: "", cell: rowMenu, className: "w-10" },
+    {
+      key: "actions",
+      header: "",
+      cell: (r) =>
+        focus === "pkwt" && canEdit ? (
+          <RowActions>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setDialog({ kind: "permanent", id: r.id })}
+            >
+              Make permanent
+            </Button>
+            {rowMenu(r)}
+          </RowActions>
+        ) : (
+          rowMenu(r)
+        ),
+      className: "w-10",
+    },
   ];
 
   const inactiveCols: Column<DirectoryRow>[] = [
     ...baseCols,
     {
-      key: "join",
-      header: "Join date",
-      cell: (r) => fmtDate(r.joinDate),
-      sort: (r) => r.joinDate,
-      hideOnMobile: true,
-    },
-    {
       key: "resign",
-      header: "Last working day",
-      cell: (r) => fmtDate(r.resignDate),
+      header: "Last day",
+      align: "right",
+      cell: (r) => <span className="whitespace-nowrap">{fmtDate(r.resignDate)}</span>,
       sort: (r) => r.resignDate,
     },
     {
       key: "reason",
       header: "Reason",
-      cell: (r) => <span className="text-sm">{r.resignReason ?? "-"}</span>,
+      cell: (r) => (
+        <span className="block max-w-[220px] truncate text-muted-foreground">
+          {r.resignReason ?? "-"}
+        </span>
+      ),
       sort: (r) => r.resignReason,
+      hideOnMobile: true,
     },
-    { key: "state", header: "Status", cell: () => <StatusBadge>Resigned</StatusBadge> },
     { key: "actions", header: "", cell: rowMenu, className: "w-10" },
   ];
 
-  const activeRows = pkwtOnly ? active.filter((e) => e.pkwtOver5) : active;
+  const activeRows =
+    focus === "pkwt"
+      ? active.filter((e) => e.pkwtOver5)
+      : focus === "leaving"
+        ? active.filter((e) => e.leaving)
+        : active;
   const selectionIds = (rows: DirectoryRow[]) => rows.map((r) => r.id);
+  const pick = (f: Focus) => {
+    if (f === "contract" || f === "probation") {
+      const next = focus === f && view === "ending" ? null : f;
+      setFocus(next);
+      setView(next ? "ending" : "active");
+    } else {
+      setFocus(focus === f ? null : f);
+      if (view !== "active") setView("active");
+    }
+  };
+  const metricCards = [
+    {
+      key: "contract" as const,
+      label: "Contracts ending",
+      foot: "In the next 30 days",
+      value: metrics.contracts,
+      tone: "warning" as const,
+    },
+    {
+      key: "probation" as const,
+      label: "Probation ending",
+      foot: "In the next 30 days",
+      value: metrics.probation,
+      tone: "warning" as const,
+    },
+    {
+      key: "pkwt" as const,
+      label: "PKWT over 5 years",
+      foot: "Convert to permanent",
+      value: metrics.pkwt,
+      tone: "danger" as const,
+    },
+    {
+      key: "leaving" as const,
+      label: "Leaving soon",
+      foot: "Resignation approved",
+      value: metrics.leaving,
+      tone: "default" as const,
+    },
+  ].filter((m) => m.value > 0);
 
   return (
     <div>
       <PageHeader
-        title="Employee directory"
-        description="Everyone across SBP Group's companies and sites, with their placement, status and contract dates."
+        title="Employees"
         actions={
-          <>
-            <Button variant="outline" asChild>
-              <Link to="/employees/reprimands">
-                <ShieldAlert /> Reprimands
+          canEdit ? (
+            <Button asChild>
+              <Link to="/employees/new">
+                <Plus /> Add employee
               </Link>
             </Button>
-            {canEdit ? (
-              <Button asChild>
-                <Link to="/employees/new">
-                  <Plus /> Add employee
-                </Link>
-              </Button>
-            ) : null}
-          </>
+          ) : null
         }
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Metric
-          label="Headcount"
-          value={loading && !data ? "-" : num(metrics.headcount)}
-          icon={Users}
-          foot={metrics.leaving ? `${metrics.leaving} leaving soon` : "Active employees"}
-        />
-        <Metric
-          label="New joiners this month"
-          value={loading && !data ? "-" : num(metrics.joiners)}
-          icon={UserPlus}
-          tone="brand"
-          foot={
-            <Link to="/employees/onboarding" className="hover:text-primary">
-              View onboarding
-            </Link>
-          }
-        />
-        <Metric
-          label="Contracts ending in 30 days"
-          value={loading && !data ? "-" : num(metrics.contracts)}
-          icon={CalendarClock}
-          tone={metrics.contracts ? "warning" : "default"}
-          foot={
-            <button
-              type="button"
-              className="cursor-pointer hover:text-primary"
-              onClick={() => setView("ending")}
-            >
-              Review contracts
-            </button>
-          }
-        />
-        <Metric
-          label="Probation ending in 30 days"
-          value={loading && !data ? "-" : num(metrics.probation)}
-          icon={CalendarDays}
-          tone={metrics.probation ? "warning" : "default"}
-          foot={
-            <button
-              type="button"
-              className="cursor-pointer hover:text-primary"
-              onClick={() => setView("ending")}
-            >
-              Review probation
-            </button>
-          }
-        />
-      </div>
-
-      {metrics.pkwt > 0 && view === "active" ? (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-warning/20 bg-warning-soft px-4 py-3 text-sm">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
-          <span className="flex-1 text-foreground">
-            <strong>{metrics.pkwt} contract employees</strong> have worked more than 5 years on
-            PKWT. Under PP 35/2021 total PKWT can't exceed 5 years; convert them to permanent.
-          </span>
-          <Button size="sm" variant="outline" onClick={() => setPkwtOnly((v) => !v)}>
-            {pkwtOnly ? (
-              <>
-                <X /> Show everyone
-              </>
-            ) : (
-              "View employees"
-            )}
-          </Button>
+      {metricCards.length ? (
+        <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {metricCards.map((m) => (
+            <Metric
+              key={m.key}
+              label={m.label}
+              foot={m.foot}
+              value={num(m.value)}
+              tone={m.tone}
+              onClick={() => pick(m.key)}
+              active={
+                focus === m.key &&
+                (m.key === "contract" || m.key === "probation"
+                  ? view === "ending"
+                  : view === "active")
+              }
+            />
+          ))}
         </div>
       ) : null}
 
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <Segmented
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "active", label: "Active", count: active.length },
-            { value: "ending", label: "Ending soon", count: metrics.contracts + metrics.probation },
-            { value: "inactive", label: "Resigned", count: inactive.length },
-          ]}
-        />
-      </div>
+      <Segmented
+        className="mb-4"
+        value={view}
+        onChange={(v) => {
+          setFocus(null);
+          setView(v);
+        }}
+        options={[
+          { value: "active", label: "Active", count: active.length },
+          { value: "ending", label: "Ending soon", count: metrics.contracts + metrics.probation },
+          { value: "inactive", label: "Former", count: inactive.length },
+        ]}
+      />
 
       <Panel flush>
         {view === "active" ? (
@@ -513,8 +497,15 @@ function Page() {
             searchText={(r) =>
               `${r.fullName} ${r.employeeId} ${r.email} ${positionName(r.positionId)} ${r.phone}`
             }
-            searchPlaceholder="Search name, ID, email or position"
+            searchPlaceholder="Search employees"
             filters={filters}
+            toolbar={
+              focus === "pkwt" || focus === "leaving" ? (
+                <FilterChip onClear={() => setFocus(null)}>
+                  {focus === "pkwt" ? "PKWT over 5 years" : "Leaving soon"}
+                </FilterChip>
+              ) : null
+            }
             onRowClick={(r) =>
               navigate({ to: "/employees/$employeeId", params: { employeeId: r.id } })
             }
@@ -604,7 +595,10 @@ function Page() {
             emptyDescription="Add your first employee to get started."
           />
         ) : view === "ending" ? (
-          <ContractEventsTable />
+          <ContractEventsTable
+            kind={focus === "contract" ? "Contract" : focus === "probation" ? "Probation" : null}
+            onClearKind={() => setFocus(null)}
+          />
         ) : (
           <DataTable
             key="inactive"
@@ -616,7 +610,7 @@ function Page() {
               `${r.fullName} ${r.employeeId} ${positionName(r.positionId)} ${r.resignReason ?? ""}`
             }
             searchPlaceholder="Search former employees"
-            filters={filters.filter((f) => f.key !== "status")}
+            filters={filters.filter((f) => f.key !== "status" && f.key !== "level")}
             onRowClick={(r) =>
               navigate({ to: "/employees/$employeeId", params: { employeeId: r.id } })
             }
@@ -641,6 +635,12 @@ function Page() {
         open={dialog?.kind === "reprimand"}
         onOpenChange={(v) => !v && setDialog(null)}
         employeeId={dialog?.kind === "reprimand" ? dialog.id : undefined}
+      />
+      <ContractActionDialog
+        open={dialog?.kind === "permanent"}
+        onOpenChange={(v) => !v && setDialog(null)}
+        employeeId={dialog?.kind === "permanent" ? dialog.id : null}
+        action="permanent"
       />
       <RehireDialog
         open={dialog?.kind === "rehire"}

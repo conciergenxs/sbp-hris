@@ -76,7 +76,7 @@ export function EmploymentTab({ profile, canEdit, session }: ProfileTabContext) 
               },
               { label: "Job position", value: positionName(e.positionId) },
               { label: "Job level and grade", value: levelName(e.levelId) },
-              { label: "Employment status", value: <StatusBadge>{e.status}</StatusBadge> },
+              { label: "Employment status", value: e.status },
               {
                 label: e.status === "Probation" ? "Probation ends" : "Contract ends",
                 value: end ? fmtDate(end) : e.status === "Permanent" ? "No end date (PKWTT)" : "-",
@@ -89,13 +89,14 @@ export function EmploymentTab({ profile, canEdit, session }: ProfileTabContext) 
               { label: "Work schedule", value: scheduleName(e.scheduleId) },
               {
                 label: "ESS account",
-                value: (
-                  <StatusBadge
-                    tone={e.ess === "Active" ? "success" : e.ess === "Invited" ? "info" : "neutral"}
-                  >
-                    {e.ess}
-                  </StatusBadge>
-                ),
+                value:
+                  e.ess === "Active" ? (
+                    "Active"
+                  ) : (
+                    <StatusBadge tone={e.ess === "Invited" ? "info" : "warning"}>
+                      {e.ess}
+                    </StatusBadge>
+                  ),
               },
               ...(e.resignDate
                 ? [
@@ -213,13 +214,10 @@ function EmploymentSheet({
       onSave={submit}
       saving={pending}
     >
-      <div className="mb-4 flex gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground">
+      <p className="mb-5 flex gap-2 text-[13px] text-muted-foreground">
         <Info className="mt-0.5 h-4 w-4 shrink-0" />
-        <span>
-          Use this to correct data. For promotions, moves and status changes, create a transfer so
-          the change is approved and kept in the employee's history.
-        </span>
-      </div>
+        For corrections only. Promotions and moves go through a transfer.
+      </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Site" required hint={entityId ? entityById(entityId)?.legalName : undefined}>
           <SelectField

@@ -73,6 +73,8 @@ export function DataTable<T>({
   emptyDescription,
   exportName,
   initialSort,
+  filterValues: controlledFilters,
+  onFilterValuesChange,
   className,
   dense,
 }: {
@@ -95,11 +97,22 @@ export function DataTable<T>({
   /** Shows an Export button that downloads the filtered rows as CSV. */
   exportName?: string;
   initialSort?: { key: string; dir: "asc" | "desc" };
+  /** Controlled filter values (filter key → option value). Lets metrics or links set a real filter. */
+  filterValues?: Record<string, string>;
+  onFilterValuesChange?: (v: Record<string, string>) => void;
   className?: string;
   dense?: boolean;
 }) {
   const [q, setQ] = useState("");
-  const [filterValues, setFilterValues] = useState<Record<string, string>>({});
+  const [ownFilters, setOwnFilters] = useState<Record<string, string>>({});
+  const filterValues = controlledFilters ?? ownFilters;
+  const setFilterValues = (
+    next: Record<string, string> | ((s: Record<string, string>) => Record<string, string>),
+  ) => {
+    const v = typeof next === "function" ? next(filterValues) : next;
+    if (onFilterValuesChange) onFilterValuesChange(v);
+    if (!controlledFilters) setOwnFilters(v);
+  };
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(
     initialSort ?? null,
   );

@@ -35,6 +35,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Field, SelectField, errorMessage } from "@/components/employees/fields";
 import type { ProfileTabContext } from "@/components/employees/profile-shared";
+import { RowMenu } from "@/components/employees/ui";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import {
   addEducation,
   addExperience,
@@ -58,18 +60,13 @@ export function BackgroundTab({ profile, canEdit }: ProfileTabContext) {
   if (!data) return null;
   const addBtn = (kind: "family" | "education" | "experience", label: string) =>
     canEdit ? (
-      <Button size="sm" variant="outline" onClick={() => setDialog(kind)}>
+      <Button size="sm" variant="ghost" onClick={() => setDialog(kind)}>
         <Plus /> {label}
       </Button>
     ) : null;
   return (
     <div className="grid gap-4">
-      <Panel
-        title="Family"
-        description="Dependants drive PTKP and BPJS Kesehatan coverage"
-        flush
-        actions={addBtn("family", "Add family member")}
-      >
+      <Panel title="Family" flush actions={addBtn("family", "Add family member")}>
         {data.family.length ? (
           <div className="overflow-x-auto">
             <Table>
@@ -97,22 +94,18 @@ export function BackgroundTab({ profile, canEdit }: ProfileTabContext) {
                     <TableCell className="hidden md:table-cell">{m.occupation}</TableCell>
                     <TableCell>
                       {m.bpjsCovered ? (
-                        <StatusBadge tone="success">Covered</StatusBadge>
+                        <span className="text-muted-foreground">Covered</span>
                       ) : (
-                        <StatusBadge>Not covered</StatusBadge>
+                        <StatusBadge tone="warning">Not covered</StatusBadge>
                       )}
                     </TableCell>
                     {canEdit ? (
                       <TableCell>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8 text-muted-foreground"
-                          aria-label={`Remove ${m.name}`}
-                          onClick={() => setRemoving(m)}
-                        >
-                          <Trash2 />
-                        </Button>
+                        <RowMenu label={`Actions for ${m.name}`}>
+                          <DropdownMenuItem className="text-danger" onClick={() => setRemoving(m)}>
+                            <Trash2 /> Remove
+                          </DropdownMenuItem>
+                        </RowMenu>
                       </TableCell>
                     ) : null}
                   </TableRow>
@@ -135,18 +128,16 @@ export function BackgroundTab({ profile, canEdit }: ProfileTabContext) {
               {[...data.education]
                 .sort((a, b) => b.endYear - a.endYear)
                 .map((r) => (
-                  <li key={r.id} className="flex items-start gap-3 px-5 py-3">
-                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-plum">
-                      <GraduationCap className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium">{r.institution}</p>
-                      <p className="text-xs text-muted-foreground">
+                  <li key={r.id} className="flex h-11 items-center gap-3 px-5 text-sm">
+                    <span className="min-w-0 flex-1 truncate">
+                      <span className="font-medium">{r.institution}</span>
+                      <span className="text-muted-foreground">
+                        {" "}
                         {r.level}, {r.major}
                         {r.gpa !== "-" ? `, GPA ${r.gpa}` : ""}
-                      </p>
-                    </div>
-                    <span className="whitespace-nowrap text-xs text-muted-foreground tabular">
+                      </span>
+                    </span>
+                    <span className="whitespace-nowrap text-muted-foreground tabular">
                       {r.startYear} to {r.endYear}
                     </span>
                   </li>
@@ -160,15 +151,12 @@ export function BackgroundTab({ profile, canEdit }: ProfileTabContext) {
           {data.experience.length ? (
             <ul className="divide-y">
               {data.experience.map((r) => (
-                <li key={r.id} className="flex items-start gap-3 px-5 py-3">
-                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-plum">
-                    <Briefcase className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium">{r.position}</p>
-                    <p className="text-xs text-muted-foreground">{r.company}</p>
-                  </div>
-                  <span className="whitespace-nowrap text-xs text-muted-foreground tabular">
+                <li key={r.id} className="flex h-11 items-center gap-3 px-5 text-sm">
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className="font-medium">{r.position}</span>
+                    <span className="text-muted-foreground"> at {r.company}</span>
+                  </span>
+                  <span className="whitespace-nowrap text-muted-foreground tabular">
                     {r.from} to {r.to}
                   </span>
                 </li>

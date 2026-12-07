@@ -241,38 +241,38 @@ function Page() {
       <PageHeader
         title="Add employee"
         breadcrumb={[{ label: "Employees", to: "/employees" }, { label: "Add employee" }]}
-        description="Create the employee record, set up payroll and invite them to ESS."
       />
 
-      <ol className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <ol className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-2">
         {STEPS.map((s, i) => (
-          <li key={s}>
+          <li key={s} className="flex items-center gap-2">
+            {i > 0 ? <span className="h-px w-6 bg-border sm:w-10" /> : null}
             <button
               type="button"
               onClick={() => (i < step ? setStep(i) : undefined)}
               disabled={i > step}
               className={cn(
-                "flex w-full items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors",
+                "flex items-center gap-2 text-sm",
                 i === step
-                  ? "border-primary/40 bg-magenta-soft/50 font-semibold text-foreground"
+                  ? "font-semibold text-foreground"
                   : i < step
-                    ? "cursor-pointer bg-card hover:border-primary/30"
-                    : "bg-card text-muted-foreground",
+                    ? "cursor-pointer text-foreground hover:text-primary"
+                    : "text-muted-foreground",
               )}
             >
               <span
                 className={cn(
                   "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
                   i < step
-                    ? "bg-success text-white"
+                    ? "bg-plum text-white"
                     : i === step
                       ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground",
+                      : "border bg-card text-muted-foreground",
                 )}
               >
                 {i < step ? <Check className="h-3.5 w-3.5" /> : i + 1}
               </span>
-              {s}
+              <span className={cn(i !== step && "hidden sm:inline")}>{s}</span>
             </button>
           </li>
         ))}
@@ -280,7 +280,7 @@ function Page() {
 
       {step === 0 ? (
         <div className="grid gap-4">
-          <Panel title="Personal data" description="As written on the KTP">
+          <Panel title="Personal data" description="As written on the KTP.">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="First name" required error={errors.firstName}>
                 <Input
@@ -292,12 +292,7 @@ function Page() {
               <Field label="Last name">
                 <Input value={f.lastName} onChange={(e) => set({ lastName: e.target.value })} />
               </Field>
-              <Field
-                label="Email"
-                required
-                error={errors.email}
-                hint="Used to sign in to ESS and receive payslips."
-              >
+              <Field label="Email" required error={errors.email}>
                 <Input
                   type="email"
                   value={f.email}
@@ -314,26 +309,21 @@ function Page() {
               <Field label="Place of birth">
                 <Input value={f.birthPlace} onChange={(e) => set({ birthPlace: e.target.value })} />
               </Field>
-              <Field
-                label="Birth date"
-                required
-                error={errors.birthDate}
-                hint="Also the default payslip password."
-              >
+              <Field label="Birth date" required error={errors.birthDate}>
                 <Input
                   type="date"
                   value={f.birthDate}
                   onChange={(e) => set({ birthDate: e.target.value })}
                 />
               </Field>
-              <Field label="Gender" required hint="Drives maternity leave eligibility.">
+              <Field label="Gender" required>
                 <SelectField
                   value={f.gender}
                   onChange={(v) => set({ gender: v as Employee["gender"] })}
                   options={["Male", "Female"].map((x) => ({ value: x, label: x }))}
                 />
               </Field>
-              <Field label="Religion" required hint="Drives THR timing.">
+              <Field label="Religion" required>
                 <SelectField
                   value={f.religion}
                   onChange={(v) => set({ religion: v })}
@@ -373,12 +363,7 @@ function Page() {
           </Panel>
           <Panel title="Identity and address">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                label="NIK (KTP)"
-                required
-                error={errors.nik}
-                hint="16 digits, unique per company."
-              >
+              <Field label="NIK (KTP)" required error={errors.nik}>
                 <Input
                   inputMode="numeric"
                   value={f.nik}
@@ -406,8 +391,8 @@ function Page() {
               </Field>
             </div>
           </Panel>
-          <Panel title="Emergency contact and education">
-            <div className="grid gap-4 sm:grid-cols-3">
+          <Panel title="Emergency contact">
+            <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Contact name">
                 <Input
                   value={f.emergencyContact.name}
@@ -436,7 +421,11 @@ function Page() {
                   }
                 />
               </Field>
-              <Field label="Last education">
+            </div>
+          </Panel>
+          <Panel title="Last education">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Level">
                 <SelectField
                   value={f.education.level}
                   onChange={(v) => set({ education: { ...f.education, level: v } })}
@@ -613,9 +602,7 @@ function Page() {
                   >
                     Use {suggestedManager.fullName}, {positionName(suggestedManager.positionId)}
                   </button>
-                ) : (
-                  "Approves time off, overtime and claims."
-                )
+                ) : undefined
               }
             >
               <EmployeePicker value={f.managerId} onChange={(v) => set({ managerId: v })} />
@@ -640,14 +627,14 @@ function Page() {
                   invalid={!!errors.basicSalary}
                 />
               </Field>
-              <Field label="PTKP status" required hint="Set from marital status and children.">
+              <Field label="PTKP status" required>
                 <SelectField
                   value={f.ptkp}
                   onChange={(v) => set({ ptkp: v as Employee["ptkp"] })}
                   options={PTKP.map((x) => ({ value: x, label: x }))}
                 />
               </Field>
-              <Field label="NPWP" hint="Leave empty if the employee uses their NIK as tax ID.">
+              <Field label="NPWP" hint="Leave empty to use the NIK as tax ID.">
                 <Input
                   value={f.npwp}
                   onChange={(e) => set({ npwp: e.target.value })}
@@ -657,7 +644,7 @@ function Page() {
             </div>
           </Panel>
           <Panel title="Bank account">
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Bank" required>
                 <SelectField
                   value={f.bank.name}
@@ -787,8 +774,7 @@ function Page() {
                 <Label htmlFor="inv" className="grid gap-0.5 font-normal">
                   <span className="text-sm font-medium">Send ESS invitation</span>
                   <span className="text-xs text-muted-foreground">
-                    An activation email goes to {f.email || "the employee"} so they can clock in,
-                    request leave and see payslips.
+                    Activation email to {f.email || "the employee"}.
                   </span>
                 </Label>
               </div>
@@ -802,8 +788,7 @@ function Page() {
                 <Label htmlFor="onb" className="grid gap-0.5 font-normal">
                   <span className="text-sm font-medium">Set up onboarding</span>
                   <span className="text-xs text-muted-foreground">
-                    Creates the checklist: contract signing, documents, BPJS registration, ESS
-                    account, assets and orientation.
+                    Documents, BPJS, ESS account, assets and orientation.
                   </span>
                 </Label>
               </div>
@@ -824,7 +809,7 @@ function Page() {
         )}
         {step < 3 ? (
           <Button onClick={next}>
-            Next <ArrowRight />
+            Next: {STEPS[step + 1]} <ArrowRight />
           </Button>
         ) : (
           <div className="flex flex-wrap gap-2">
@@ -832,7 +817,7 @@ function Page() {
               Save and add another
             </Button>
             <Button onClick={() => save(false)} disabled={pending}>
-              {pending ? <Loader2 className="animate-spin" /> : <Check />} Save employee
+              {pending ? <Loader2 className="animate-spin" /> : <Check />} Add employee
             </Button>
           </div>
         )}

@@ -39,7 +39,9 @@ import {
   FilterSelect,
   MonthSelect,
   RequestBadge,
+  ReviewButton,
 } from "@/components/time/shared";
+import { cn } from "@/lib/utils";
 import { fmtDate, fmtDateDay, fmtDuration, idr, idrShort, num } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
@@ -87,41 +89,49 @@ export function PlansView({
       key: "name",
       header: "Plan",
       cell: (p) => (
-        <div className="min-w-[14rem]">
-          <p className="font-medium">{p.name}</p>
-          <p className="text-xs text-muted-foreground">{branchById(p.branchId)?.name}</p>
-        </div>
+        <span className="block max-w-[15rem] truncate font-medium" title={p.name}>
+          {p.name}
+        </span>
       ),
       sort: (p) => p.name,
+      csv: (p) => p.name,
+    },
+    {
+      key: "site",
+      header: "Site",
+      cell: (p) => <span className="text-muted-foreground">{branchById(p.branchId)?.name}</span>,
+      sort: (p) => branchById(p.branchId)?.name,
+      hideOnMobile: true,
     },
     { key: "date", header: "Date", cell: (p) => fmtDate(p.date), sort: (p) => p.date },
     {
       key: "time",
       header: "Time",
-      cell: (p) => `${p.startTime}, ${fmtDuration(p.minutes)}`,
+      cell: (p) => (
+        <span className="tabular">
+          {p.startTime}
+          <span className="text-muted-foreground"> ({fmtDuration(p.minutes)})</span>
+        </span>
+      ),
+      csv: (p) => `${p.startTime}, ${fmtDuration(p.minutes)}`,
       hideOnMobile: true,
     },
     {
       key: "people",
       header: "Employees",
-      cell: (p) => (
-        <span className="inline-flex items-center gap-1.5">
-          <Users className="h-3.5 w-3.5 text-muted-foreground" />
-          {p.employeeIds.length}
-        </span>
-      ),
+      align: "right",
+      cell: (p) => num(p.employeeIds.length),
       sort: (p) => p.employeeIds.length,
     },
     {
       key: "claims",
-      header: "Claims",
+      header: "Claimed",
+      align: "right",
       cell: (p) => {
         const c = Object.values(p.claims);
         const done = c.filter((x) => x !== "Not yet claimed").length;
         return p.status === "approved" ? (
-          <span className="text-sm">
-            {done} of {c.length} claimed
-          </span>
+          `${done} of ${c.length}`
         ) : (
           <span className="text-muted-foreground">-</span>
         );
@@ -130,10 +140,17 @@ export function PlansView({
     },
     {
       key: "status",
-      header: "Planning status",
+      header: "Status",
       cell: (p) => <RequestBadge status={p.status} steps={p.steps} />,
       sort: (p) => p.status,
       csv: (p) => p.status,
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      cell: (p) =>
+        p.status === "pending" ? <ReviewButton onClick={() => setOpenId(p.id)} /> : null,
     },
   ];
 
@@ -151,7 +168,7 @@ export function PlansView({
           exportName="overtime-plans"
           initialSort={{ key: "date", dir: "desc" }}
           emptyTitle="No overtime plans"
-          emptyDescription="Plan overtime ahead for a line or team; employees then claim it after the work is done."
+          emptyDescription="Plan overtime for a team ahead of time."
         />
       </Panel>
       <Sheet open={!!open} onOpenChange={(o) => !o && setOpenId(null)}>
@@ -164,7 +181,12 @@ export function PlansView({
               </SheetHeader>
               <div className="space-y-5">
                 <div className="flex items-center justify-between">
-                  <EmployeeCell employeeId={open.createdBy} sub="Planned by" size={36} />
+                  <span className="text-sm text-muted-foreground">
+                    Planned by{" "}
+                    <span className="text-foreground">
+                      {employeeById(open.createdBy)?.fullName}
+                    </span>
+                  </span>
                   <RequestBadge status={open.status} steps={open.steps} />
                 </div>
                 <DetailList
@@ -178,25 +200,28 @@ export function PlansView({
                 />
                 <div>
                   <p className="mb-2 text-sm font-semibold">Assigned employees</p>
-                  <ul className="divide-y rounded-lg border">
+                  <ul className="divide-y border-y">
                     {open.employeeIds.map((id) => {
                       const e = employeeById(id)!;
                       const claim = open.claims[id] ?? "Not yet claimed";
                       return (
-                        <li key={id} className="flex items-center gap-3 px-3 py-2">
+                        <li key={id} className="flex h-11 items-center gap-3">
                           <PersonAvatar name={e.fullName} hue={e.avatarHue} size={28} />
                           <span className="min-w-0 flex-1 truncate text-sm">{e.fullName}</span>
-                          <StatusBadge
-                            tone={
-                              claim === "Approved"
-                                ? "success"
-                                : claim === "Claimed"
-                                  ? "info"
-                                  : "neutral"
-                            }
-                          >
-                            {claim}
-                          </StatusBadge>
+                          {claim === "Claimed" ? (
+                            <StatusBadge tone="warning" dot>
+                              Claimed, to review
+                            </StatusBadge>
+                          ) : (
+                            <span
+                              className={cn(
+                                "text-sm",
+                                claim !== "Approved" && "text-muted-foreground",
+                              )}
+                            >
+                              {claim}
+                            </span>
+                          )}
                           {claim === "Not yet claimed" &&
                           open.status !== "rejected" &&
                           open.status !== "cancelled" ? (
@@ -229,12 +254,12 @@ export function PlansView({
                   <ApprovalTimeline steps={open.steps} submittedAt={open.submittedAt} />
                 </div>
                 {open.status === "pending" ? (
-                  <div className="flex gap-2 border-t pt-4">
-                    <Button variant="outline" onClick={() => setDecision("rejected")}>
-                      <X /> Reject
-                    </Button>
+                  <div className="flex gap-2 border-t bg-background py-4 sticky -bottom-6 -mx-6 -mb-6 px-6">
                     <Button onClick={() => setDecision("approved")}>
                       <Check /> Approve plan
+                    </Button>
+                    <Button variant="outline" onClick={() => setDecision("rejected")}>
+                      <X /> Reject
                     </Button>
                   </div>
                 ) : null}
@@ -319,8 +344,7 @@ function PlanDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
         <DialogHeader>
           <DialogTitle>Plan overtime</DialogTitle>
           <DialogDescription>
-            Plan overtime for a team in advance. The plan goes for approval; employees claim it
-            after the work.
+            Goes for approval first. Employees claim the hours after the work.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -483,6 +507,7 @@ export function MonthlySummaryView() {
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [rows]);
   const max = Math.max(1, ...bySite.map(([, v]) => v));
+  const nearLimit = rows.filter((r) => r.maxWeekHours > 14).length;
 
   const columns: Column<OvertimeMonthRow>[] = [
     {
@@ -495,22 +520,32 @@ export function MonthlySummaryView() {
     {
       key: "site",
       header: "Site",
-      cell: (r) => branchById(employeeById(r.employeeId)?.branchId ?? "")?.name,
+      cell: (r) => (
+        <span className="text-muted-foreground">
+          {branchById(employeeById(r.employeeId)?.branchId ?? "")?.name}
+        </span>
+      ),
       sort: (r) => employeeById(r.employeeId)?.branchId,
       hideOnMobile: true,
     },
     {
       key: "requests",
       header: "Requests",
-      align: "right",
-      cell: (r) => num(r.requests),
-      sort: (r) => r.requests,
+      cell: () => null,
+      csv: (r) => r.requests,
+      className: "hidden",
+      headClassName: "hidden",
     },
     {
       key: "workday",
       header: "Workday",
       align: "right",
-      cell: (r) => `${num(r.workdayHours, 1)} h`,
+      cell: (r) =>
+        r.workdayHours ? (
+          `${num(r.workdayHours, 1)} h`
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        ),
       sort: (r) => r.workdayHours,
       csv: (r) => r.workdayHours,
     },
@@ -518,15 +553,26 @@ export function MonthlySummaryView() {
       key: "rest",
       header: "Rest day",
       align: "right",
-      cell: (r) => (r.restDayHours ? `${num(r.restDayHours, 1)} h` : "-"),
+      cell: (r) =>
+        r.restDayHours ? (
+          `${num(r.restDayHours, 1)} h`
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        ),
       sort: (r) => r.restDayHours,
       csv: (r) => r.restDayHours,
+      hideOnMobile: true,
     },
     {
       key: "holiday",
       header: "Holiday",
       align: "right",
-      cell: (r) => (r.holidayHours ? `${num(r.holidayHours, 1)} h` : "-"),
+      cell: (r) =>
+        r.holidayHours ? (
+          `${num(r.holidayHours, 1)} h`
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        ),
       sort: (r) => r.holidayHours,
       csv: (r) => r.holidayHours,
       hideOnMobile: true,
@@ -542,11 +588,12 @@ export function MonthlySummaryView() {
       key: "week",
       header: "Busiest week",
       align: "right",
-      cell: (r) => (
-        <span className={r.maxWeekHours > 14 ? "text-warning" : ""}>
-          {num(r.maxWeekHours, 1)} h
-        </span>
-      ),
+      cell: (r) =>
+        r.maxWeekHours > 14 ? (
+          <StatusBadge tone="warning">{`${num(r.maxWeekHours, 1)} h`}</StatusBadge>
+        ) : (
+          `${num(r.maxWeekHours, 1)} h`
+        ),
       sort: (r) => r.maxWeekHours,
       hideOnMobile: true,
     },
@@ -554,7 +601,7 @@ export function MonthlySummaryView() {
       key: "amount",
       header: "Overtime pay",
       align: "right",
-      cell: (r) => <span className="font-semibold">{idr(r.amount)}</span>,
+      cell: (r) => <span className="font-medium">{idr(r.amount)}</span>,
       sort: (r) => r.amount,
     },
   ];
@@ -574,18 +621,14 @@ export function MonthlySummaryView() {
       </div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="grid grid-cols-2 gap-4">
-          <Metric
-            label="Overtime pay"
-            value={idrShort(total)}
-            tone="brand"
-            foot="Approved, this month"
-          />
+          <Metric label="Overtime pay" value={idrShort(total)} foot="Approved, paid next payroll" />
           <Metric label="Overtime hours" value={`${num(hours, 0)} h`} />
-          <Metric label="Employees" value={num(rows.length)} />
+          <Metric label="Employees with overtime" value={num(rows.length)} />
           <Metric
-            label="Average pay"
-            value={rows.length ? idrShort(total / rows.length) : "-"}
-            foot="Per employee with overtime"
+            label="Near the weekly limit"
+            value={num(nearLimit)}
+            foot="Busiest week over 14 h"
+            tone={nearLimit ? "warning" : "default"}
           />
         </div>
         <Panel title="Overtime pay by site">
@@ -594,17 +637,17 @@ export function MonthlySummaryView() {
           ) : bySite.length === 0 ? (
             <EmptyState title="No approved overtime this month" className="py-6" />
           ) : (
-            <ul className="space-y-2.5">
+            <ul className="space-y-3">
               {bySite.map(([b, v]) => (
-                <li key={b} className="grid grid-cols-[9rem_1fr_auto] items-center gap-3 text-sm">
-                  <span className="truncate text-muted-foreground">{branchById(b)?.name}</span>
-                  <span className="h-2.5 rounded-full bg-muted">
+                <li key={b} className="grid grid-cols-[10rem_1fr_5rem] items-center gap-3 text-sm">
+                  <span className="truncate">{branchById(b)?.name}</span>
+                  <span className="h-2 rounded-full bg-muted">
                     <span
                       className="block h-full rounded-full bg-plum"
                       style={{ width: `${(v / max) * 100}%` }}
                     />
                   </span>
-                  <span className="w-24 text-right font-medium tabular">{idrShort(v)}</span>
+                  <span className="text-right tabular">{idrShort(v)}</span>
                 </li>
               ))}
             </ul>
@@ -618,7 +661,7 @@ export function MonthlySummaryView() {
           columns={columns}
           rowKey={(r) => r.employeeId}
           searchText={(r) => employeeById(r.employeeId)?.fullName ?? ""}
-          searchPlaceholder="Search employee"
+          searchPlaceholder="Search employees"
           exportName={`overtime-summary-${month}`}
           initialSort={{ key: "amount", dir: "desc" }}
           emptyTitle="No approved overtime this month"

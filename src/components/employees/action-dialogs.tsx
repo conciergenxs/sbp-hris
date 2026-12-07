@@ -122,9 +122,7 @@ export function ReprimandDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Issue reprimand</DialogTitle>
-          <DialogDescription>
-            Record a verbal warning or a warning letter (SP). The letter is generated as a PDF.
-          </DialogDescription>
+          <DialogDescription>The letter is generated as a PDF.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
@@ -263,6 +261,7 @@ export function ContractActionDialog({
             hint={`New end date: ${fmtDate(plusMonths(end, Number(months)))}`}
           >
             <Segmented
+              variant="pill"
               value={months}
               onChange={setMonths}
               options={[

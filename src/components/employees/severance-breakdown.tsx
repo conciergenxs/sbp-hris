@@ -40,7 +40,7 @@ export function SeveranceBreakdown({
             </div>
             <div className="flex justify-between gap-4 bg-muted/40 px-4 py-2.5 font-semibold">
               <span>Net payable</span>
-              <span className="tabular text-primary">{idr(result.net)}</span>
+              <span className="tabular">{idr(result.net)}</span>
             </div>
           </>
         ) : null}

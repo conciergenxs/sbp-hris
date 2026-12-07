@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Loader2, Paperclip, X } from "lucide-react";
+import { ArrowRight, Check, Loader2, Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
 import { Panel } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
@@ -36,7 +36,10 @@ import {
   DateField,
   DecisionDialog,
   EmployeePicker,
+  QueueToggle,
   RequestBadge,
+  ReviewButton,
+  useQueue,
   useVisibleEmployees,
 } from "@/components/time/shared";
 import { fmtDate, fmtDateDay, fmtRelative } from "@/lib/format";
@@ -51,6 +54,13 @@ import {
 } from "@/lib/api/time";
 import { employeeById } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
+
+function punchSpan(a: string | null | undefined, b: string | null | undefined) {
+  if (a && b) return `${a}–${b}`;
+  if (a) return `${a}, no out`;
+  if (b) return `No in, ${b}`;
+  return "No punches";
+}
 
 export function CorrectionsView({
   focusId,
@@ -70,8 +80,9 @@ export function CorrectionsView({
   useEffect(() => {
     if (focusId) setOpenId(focusId);
   }, [focusId]);
-  const rows = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
-  const open = rows.find((r) => r.id === openId) ?? null;
+  const all = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
+  const { queue, setQueue, rows, pending } = useQueue(all, !!data);
+  const open = all.find((r) => r.id === openId) ?? null;
 
   const columns: Column<CorrectionRequest>[] = [
     {
@@ -81,7 +92,12 @@ export function CorrectionsView({
       sort: (r) => employeeById(r.employeeId)?.fullName,
       className: "min-w-[13rem]",
     },
-    { key: "date", header: "Attendance date", cell: (r) => fmtDate(r.date), sort: (r) => r.date },
+    {
+      key: "date",
+      header: "Date",
+      cell: (r) => fmtDate(r.date),
+      sort: (r) => r.date,
+    },
     {
       key: "category",
       header: "Type",
@@ -90,20 +106,17 @@ export function CorrectionsView({
       hideOnMobile: true,
     },
     {
-      key: "recorded",
-      header: "Recorded",
+      key: "change",
+      header: "Recorded → requested",
       cell: (r) => (
-        <span className="tabular text-muted-foreground">{`${r.originalIn ?? "-"} – ${r.originalOut ?? "-"}`}</span>
+        <span className="inline-flex items-center gap-2 tabular">
+          <span className="text-muted-foreground">{punchSpan(r.originalIn, r.originalOut)}</span>
+          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+          <span>{punchSpan(r.clockIn, r.clockOut)}</span>
+        </span>
       ),
-      csv: (r) => `${r.originalIn ?? ""}-${r.originalOut ?? ""}`,
-    },
-    {
-      key: "requested",
-      header: "Requested",
-      cell: (r) => (
-        <span className="font-medium tabular">{`${r.clockIn ?? "-"} – ${r.clockOut ?? "-"}`}</span>
-      ),
-      csv: (r) => `${r.clockIn ?? ""}-${r.clockOut ?? ""}`,
+      csv: (r) =>
+        `${r.originalIn ?? ""}-${r.originalOut ?? ""} to ${r.clockIn ?? ""}-${r.clockOut ?? ""}`,
     },
     {
       key: "submitted",
@@ -124,25 +137,13 @@ export function CorrectionsView({
       header: "",
       align: "right",
       cell: (r) =>
-        r.status === "pending" ? (
-          <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setDecision({ id: r.id, d: "rejected" })}
-            >
-              Reject
-            </Button>
-            <Button size="sm" onClick={() => setDecision({ id: r.id, d: "approved" })}>
-              Approve
-            </Button>
-          </div>
-        ) : null,
+        r.status === "pending" ? <ReviewButton onClick={() => setOpenId(r.id)} /> : null,
     },
   ];
 
   return (
-    <>
+    <div className="space-y-4">
+      <QueueToggle value={queue} onChange={setQueue} pending={pending} />
       <Panel flush>
         <DataTable
           rows={data ? rows : undefined}
@@ -150,24 +151,13 @@ export function CorrectionsView({
           columns={columns}
           rowKey={(r) => r.id}
           searchText={(r) => employeeById(r.employeeId)?.fullName ?? ""}
-          searchPlaceholder="Search employee"
-          filters={[
-            {
-              key: "status",
-              label: "Statuses",
-              options: [
-                { value: "pending", label: "Pending" },
-                { value: "approved", label: "Approved" },
-                { value: "rejected", label: "Rejected" },
-              ],
-              match: (r, v) => r.status === v,
-            },
-          ]}
+          searchPlaceholder="Search employees"
           onRowClick={(r) => setOpenId(r.id)}
           exportName="attendance-corrections"
           initialSort={{ key: "submitted", dir: "desc" }}
-          emptyTitle="No correction requests"
-          emptyDescription="Requests employees file when they miss a punch show up here."
+          emptyTitle={
+            queue === "review" ? "No corrections waiting for review" : "No correction requests"
+          }
         />
       </Panel>
 
@@ -181,7 +171,11 @@ export function CorrectionsView({
               </SheetHeader>
               <div className="space-y-5">
                 <div className="flex items-center justify-between gap-3">
-                  <EmployeeCell employeeId={open.employeeId} size={40} />
+                  <EmployeeCell
+                    employeeId={open.employeeId}
+                    sub={employeeById(open.employeeId)?.employeeId}
+                    size={40}
+                  />
                   <RequestBadge status={open.status} steps={open.steps} />
                 </div>
                 <DetailList
@@ -228,15 +222,15 @@ export function CorrectionsView({
                   />
                 </div>
                 {open.status === "pending" ? (
-                  <div className="flex gap-2 border-t pt-4">
+                  <div className="flex gap-2 border-t bg-background py-4 sticky -bottom-6 -mx-6 -mb-6 px-6">
+                    <Button onClick={() => setDecision({ id: open.id, d: "approved" })}>
+                      <Check /> Approve correction
+                    </Button>
                     <Button
                       variant="outline"
                       onClick={() => setDecision({ id: open.id, d: "rejected" })}
                     >
                       <X /> Reject
-                    </Button>
-                    <Button onClick={() => setDecision({ id: open.id, d: "approved" })}>
-                      <Check /> Approve and update attendance
                     </Button>
                   </div>
                 ) : null}
@@ -253,7 +247,7 @@ export function CorrectionsView({
         title={decision?.d === "rejected" ? "Reject correction" : "Approve correction"}
         description={
           decision?.d === "approved"
-            ? "The attendance record is updated with the requested times. Approving here settles every remaining approval step."
+            ? "The attendance record takes the requested times. This settles every remaining approval step."
             : "The recorded punches stay as they are."
         }
         onConfirm={async (note) => {
@@ -262,7 +256,7 @@ export function CorrectionsView({
         }}
       />
       <NewCorrectionDialog open={newOpen} onOpenChange={onNewOpenChange} />
-    </>
+    </div>
   );
 }
 
@@ -328,9 +322,7 @@ function NewCorrectionDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Request attendance correction</DialogTitle>
-          <DialogDescription>
-            Filed on the employee's behalf. It goes to their manager, then HR.
-          </DialogDescription>
+          <DialogDescription>Goes to the employee's manager, then HR.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
@@ -343,7 +335,7 @@ function NewCorrectionDialog({
               <DateField value={date} onChange={setDate} min={day(-30)} max={day(0)} />
             </div>
             <div className="space-y-1.5">
-              <Label>Type</Label>
+              <Label>What happened</Label>
               <Select
                 value={category}
                 onValueChange={(v) => setCategory(v as CorrectionRequest["category"])}
@@ -362,15 +354,15 @@ function NewCorrectionDialog({
             </div>
           </div>
           {shift ? (
-            <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {shift.kind === "work"
-                ? `Scheduled ${shift.name}, ${shift.start} to ${shift.end}`
+                ? `Scheduled: ${shift.name}, ${shift.start} to ${shift.end}`
                 : `${shift.name} on this date`}
             </p>
           ) : null}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="cor-in">Clock in</Label>
+              <Label htmlFor="cor-in">Correct clock in</Label>
               <Input
                 id="cor-in"
                 type="time"
@@ -379,7 +371,7 @@ function NewCorrectionDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="cor-out">Clock out</Label>
+              <Label htmlFor="cor-out">Correct clock out</Label>
               <Input
                 id="cor-out"
                 type="time"
@@ -389,13 +381,13 @@ function NewCorrectionDialog({
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="cor-reason">Reason</Label>
+            <Label htmlFor="cor-reason">Details</Label>
             <Textarea
               id="cor-reason"
               rows={3}
               value={reason}
               onChange={(ev) => setReason(ev.target.value)}
-              placeholder="What happened"
+              placeholder="For example: phone battery died before clocking out"
             />
           </div>
           {error ? <p className="text-sm text-danger">{error}</p> : null}
@@ -406,7 +398,7 @@ function NewCorrectionDialog({
           </Button>
           <Button onClick={submit} disabled={m.pending}>
             {m.pending ? <Loader2 className="animate-spin" /> : null}
-            Submit request
+            Submit correction
           </Button>
         </DialogFooter>
       </DialogContent>

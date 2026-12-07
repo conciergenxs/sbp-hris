@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, CalendarClock, FileText, Gavel, Plus, ShieldAlert } from "lucide-react";
+import { FileText, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { Metric, PageHeader, Panel, Segmented } from "@/components/app/page";
+import { DetailList, PageHeader, Panel, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
-import { StatusBadge, type Tone } from "@/components/app/status-badge";
+import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -27,8 +27,7 @@ import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
 import { employeeById } from "@/mocks/data/employees";
 import { departmentName, personName, positionName } from "@/mocks/employees/labels";
-import { fmtDate, fmtDateTime, num } from "@/lib/format";
-import { day } from "@/mocks/dates";
+import { fmtDate, fmtDateTime } from "@/lib/format";
 
 type View = "active" | "all";
 
@@ -39,18 +38,6 @@ export const Route = createFileRoute("/_app/employees/reprimands")({
   }),
   component: Page,
 });
-
-const STATUS_TONE: Record<ReprimandRow["status"], Tone> = {
-  Active: "warning",
-  Expired: "neutral",
-  Cancelled: "neutral",
-};
-const TYPE_TONE: Record<string, Tone> = {
-  "Verbal warning": "info",
-  SP1: "warning",
-  SP2: "warning",
-  SP3: "danger",
-};
 
 function Page() {
   const search = Route.useSearch();
@@ -76,38 +63,13 @@ function Page() {
       replace: true,
     });
 
-  const m = useMemo(() => {
-    const r = all ?? [];
-    const active = r.filter((x) => x.status === "Active");
-    const year = day(0).slice(0, 4);
-    return {
-      active: active.length,
-      people: new Set(active.map((x) => x.employeeId)).size,
-      sp3: active.filter((x) => x.type === "SP3").length,
-      expiring: active.filter((x) => x.endDate <= day(30)).length,
-      year: r.filter((x) => !x.cancelled && x.effectiveDate.slice(0, 4) === year).length,
-    };
-  }, [all]);
+  const activeCount = all?.filter((x) => x.status === "Active").length ?? 0;
 
   const columns: Column<ReprimandRow>[] = [
     {
-      key: "number",
-      header: "Letter",
-      cell: (r) => (
-        <div className="leading-tight">
-          <p className="whitespace-nowrap text-sm font-medium tabular">{r.number}</p>
-          <p className="text-xs text-muted-foreground">Issued {fmtDate(r.issuedAt)}</p>
-        </div>
-      ),
-      sort: (r) => r.issuedAt,
-      csv: (r) => r.number,
-    },
-    {
       key: "employee",
       header: "Employee",
-      cell: (r) => (
-        <EmployeeCell employeeId={r.employeeId} sub={employeeById(r.employeeId)?.employeeId} />
-      ),
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
       className: "min-w-[200px]",
@@ -115,40 +77,54 @@ function Page() {
     {
       key: "type",
       header: "Type",
-      cell: (r) => (
-        <StatusBadge tone={TYPE_TONE[r.type]} dot={false}>
-          {r.type}
-        </StatusBadge>
-      ),
+      cell: (r) =>
+        r.type === "Verbal warning" ? (
+          <span className="whitespace-nowrap">Verbal warning</span>
+        ) : (
+          <StatusBadge tone={r.type === "SP3" ? "danger" : "warning"}>{r.type}</StatusBadge>
+        ),
       sort: (r) => REPRIMAND_TYPES.findIndex((t) => t.type === r.type),
       csv: (r) => r.type,
     },
     {
       key: "reason",
       header: "Violation",
-      cell: (r) => <span className="line-clamp-2 text-sm">{r.reason}</span>,
+      cell: (r) => <span className="block max-w-[380px] truncate">{r.reason}</span>,
       csv: (r) => r.reason,
-      className: "min-w-[220px] max-w-[360px]",
       hideOnMobile: true,
     },
     {
       key: "period",
-      header: "Valid",
-      cell: (r) => (
-        <span className="whitespace-nowrap text-sm">
-          {fmtDate(r.effectiveDate)} to {fmtDate(r.endDate)}
-        </span>
-      ),
+      header: "Valid until",
+      align: "right",
+      cell: (r) => <span className="whitespace-nowrap">{fmtDate(r.endDate)}</span>,
       sort: (r) => r.endDate,
       csv: (r) => `${r.effectiveDate} to ${r.endDate}`,
-      hideOnMobile: true,
     },
+    ...(view === "all"
+      ? [
+          {
+            key: "status",
+            header: "Status",
+            cell: (r: ReprimandRow) => (
+              <span className={r.status === "Active" ? "" : "text-muted-foreground"}>
+                {r.status}
+              </span>
+            ),
+            sort: (r: ReprimandRow) => r.status,
+            csv: (r: ReprimandRow) => r.status,
+          },
+        ]
+      : []),
     {
-      key: "status",
-      header: "Status",
-      cell: (r) => <StatusBadge tone={STATUS_TONE[r.status]}>{r.status}</StatusBadge>,
-      sort: (r) => r.status,
-      csv: (r) => r.status,
+      key: "number",
+      header: "Letter",
+      cell: (r) => (
+        <span className="whitespace-nowrap text-muted-foreground tabular">{r.number}</span>
+      ),
+      sort: (r) => r.issuedAt,
+      csv: (r) => r.number,
+      hideOnMobile: true,
     },
   ];
 
@@ -156,8 +132,7 @@ function Page() {
     <div>
       <PageHeader
         title="Reprimands"
-        breadcrumb={[{ label: "Employees", to: "/employees" }, { label: "Reprimands" }]}
-        description="Verbal warnings and warning letters (SP1 to SP3). Each letter is valid for up to six months, per the company regulation (PP)."
+        description="Verbal warnings and SP1 to SP3 letters, each valid for up to 6 months."
         actions={
           canEdit ? (
             <Button onClick={() => setCreating(true)}>
@@ -166,44 +141,15 @@ function Page() {
           ) : null
         }
       />
-      <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Metric
-          label="Active reprimands"
-          value={num(m.active)}
-          icon={ShieldAlert}
-          tone={m.active ? "warning" : "default"}
-          foot={`${num(m.people)} employees affected`}
-        />
-        <Metric
-          label="Active SP3"
-          value={num(m.sp3)}
-          icon={AlertTriangle}
-          tone={m.sp3 ? "danger" : "default"}
-          foot="Another violation can lead to termination"
-        />
-        <Metric
-          label="Expiring in 30 days"
-          value={num(m.expiring)}
-          icon={CalendarClock}
-          foot="Ends automatically"
-        />
-        <Metric
-          label="Issued this year"
-          value={num(m.year)}
-          icon={Gavel}
-          foot="Excludes cancelled letters"
-        />
-      </div>
-      <div className="mb-3">
-        <Segmented
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "active", label: "Active", count: m.active },
-            { value: "all", label: "All reprimands", count: all?.length },
-          ]}
-        />
-      </div>
+      <Segmented
+        className="mb-4"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: "active", label: "Active", count: activeCount },
+          { value: "all", label: "All reprimands", count: all?.length },
+        ]}
+      />
       <Panel flush>
         <DataTable
           rows={rows}
@@ -213,7 +159,7 @@ function Page() {
           searchText={(r) =>
             `${r.number} ${employeeById(r.employeeId)?.fullName} ${employeeById(r.employeeId)?.employeeId} ${r.reason}`
           }
-          searchPlaceholder="Search letter, employee or violation"
+          searchPlaceholder="Search reprimands"
           filters={[
             {
               key: "type",
@@ -281,44 +227,32 @@ function ReprimandDetail({
                 <SheetTitle>
                   {r.type === "Verbal warning" ? "Verbal warning" : `Warning letter ${r.type}`}
                 </SheetTitle>
-                <StatusBadge tone={STATUS_TONE[r.status]}>{r.status}</StatusBadge>
+                {r.status !== "Active" ? <StatusBadge>{r.status}</StatusBadge> : null}
               </div>
               <SheetDescription>
                 {r.number}, issued {fmtDateTime(r.issuedAt)} by {personName(r.issuedById)}
               </SheetDescription>
             </SheetHeader>
-            <div className="grid gap-5 px-6 py-5">
-              <EmployeeCell
-                employee={e}
-                sub={`${e.employeeId}, ${positionName(e.positionId)}, ${departmentName(e.departmentId)}`}
-                size={40}
+            <div className="grid min-w-0 grid-cols-1 gap-5 px-6 py-5">
+              <EmployeeCell employee={e} size={36} />
+              <DetailList
+                items={[
+                  { label: "Effective", value: fmtDate(r.effectiveDate) },
+                  { label: "Valid until", value: fmtDate(r.endDate) },
+                  { label: "Position", value: positionName(e.positionId) },
+                  { label: "Department", value: departmentName(e.departmentId) },
+                ]}
               />
-              <div className="grid grid-cols-2 gap-4 rounded-lg border p-4 text-sm">
-                <div>
-                  <p className="text-xs text-muted-foreground">Effective</p>
-                  <p className="font-medium">{fmtDate(r.effectiveDate)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Valid until</p>
-                  <p className="font-medium">{fmtDate(r.endDate)}</p>
-                </div>
-                <div className="col-span-2">
-                  <p className="text-xs text-muted-foreground">Violation</p>
-                  <p>{r.reason}</p>
-                </div>
-                {r.notes ? (
-                  <div className="col-span-2">
-                    <p className="text-xs text-muted-foreground">Corrective action</p>
-                    <p>{r.notes}</p>
-                  </div>
-                ) : null}
-                {r.cancelled ? (
-                  <div className="col-span-2">
-                    <p className="text-xs text-muted-foreground">Cancellation reason</p>
-                    <p>{r.cancelledReason || "-"}</p>
-                  </div>
-                ) : null}
-              </div>
+              <DetailList
+                columns={1}
+                items={[
+                  { label: "Violation", value: r.reason },
+                  ...(r.notes ? [{ label: "Corrective action", value: r.notes }] : []),
+                  ...(r.cancelled
+                    ? [{ label: "Cancellation reason", value: r.cancelledReason || "-" }]
+                    : []),
+                ]}
+              />
               {!r.cancelled ? (
                 <a
                   href={`/docs/reprimand-letter/${r.id}`}
@@ -344,16 +278,16 @@ function ReprimandDetail({
                   Other reprimands for {e.fullName.split(" ")[0]}
                 </p>
                 {others.length ? (
-                  <ul className="divide-y rounded-lg border text-sm">
+                  <ul className="divide-y border-y text-sm">
                     {others.map((o) => (
-                      <li key={o.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                      <li key={o.id} className="flex items-center justify-between gap-3 py-2">
                         <span className="min-w-0">
                           <span className="font-medium">{o.type}</span>
                           <span className="ml-2 text-xs text-muted-foreground">
                             {fmtDate(o.effectiveDate)} to {fmtDate(o.endDate)}
                           </span>
                         </span>
-                        <StatusBadge tone={STATUS_TONE[o.status]}>{o.status}</StatusBadge>
+                        <span className="text-xs text-muted-foreground">{o.status}</span>
                       </li>
                     ))}
                   </ul>

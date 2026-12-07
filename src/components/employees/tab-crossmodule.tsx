@@ -6,7 +6,8 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { FileText } from "lucide-react";
 import type { ProfileTabContext } from "@/components/employees/profile-shared";
-import { Panel, Metric, EmptyState, LoadingBlock, Segmented } from "@/components/app/page";
+import { Panel, EmptyState, LoadingBlock, Segmented } from "@/components/app/page";
+import { StatStrip } from "@/components/employees/ui";
 import { StatusBadge } from "@/components/app/status-badge";
 import {
   Table,
@@ -21,7 +22,6 @@ import { employeeAttendance, employeeTimeOffBalances } from "@/lib/api/time";
 import { employeePayslips } from "@/lib/api/payroll";
 import { fmtDate, fmtDateDay, fmtDuration, fmtMonth, fmtTime, idr, num, pct } from "@/lib/format";
 import { day, monthKey } from "@/mocks/dates";
-import { cn } from "@/lib/utils";
 
 const ATT_TONE: Record<string, "success" | "warning" | "danger" | "neutral" | "info" | "plum"> = {
   "On time": "success",
@@ -32,6 +32,8 @@ const ATT_TONE: Record<string, "success" | "warning" | "danger" | "neutral" | "i
   "Day off": "neutral",
   Holiday: "neutral",
 };
+
+const QUIET = new Set(["On time", "Day off", "Holiday"]);
 
 export function EmployeeTimeTab({ profile }: ProfileTabContext) {
   const id = profile.employee.id;
@@ -52,6 +54,7 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Segmented
+          variant="pill"
           value={month}
           onChange={setMonth}
           options={months.map((m) => ({ value: m, label: fmtMonth(m) }))}
@@ -61,30 +64,26 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Metric
-          label="Present days"
-          value={rc ? `${num(rc.presentDays)} of ${num(rc.scheduledDays)}` : "-"}
-          foot={rc ? `${pct(rc.attendanceRate)} attendance` : " "}
-        />
-        <Metric
-          label="Late"
-          value={rc ? num(rc.lateCount) : "-"}
-          foot={rc ? `${fmtDuration(rc.lateMinutes)} in total` : " "}
-          tone={rc && rc.lateCount > 3 ? "warning" : "default"}
-        />
-        <Metric
-          label="Absent"
-          value={rc ? num(rc.absentDays) : "-"}
-          foot={rc ? `${num(rc.leaveDays)} days on leave` : " "}
-          tone={rc && rc.absentDays > 0 ? "danger" : "default"}
-        />
-        <Metric
-          label="Overtime"
-          value={rc ? fmtDuration(rc.overtimeMinutes) : "-"}
-          foot="Approved overtime"
-        />
-      </div>
+      <StatStrip
+        items={[
+          {
+            label: "Present",
+            value: rc ? `${num(rc.presentDays)} of ${num(rc.scheduledDays)}` : "-",
+            foot: rc ? pct(rc.attendanceRate) : undefined,
+          },
+          {
+            label: "Late",
+            value: rc ? num(rc.lateCount) : "-",
+            foot: rc && rc.lateMinutes ? fmtDuration(rc.lateMinutes) : undefined,
+          },
+          {
+            label: "Absent",
+            value: rc ? num(rc.absentDays) : "-",
+            foot: rc && rc.leaveDays ? `${num(rc.leaveDays)} on leave` : undefined,
+          },
+          { label: "Overtime", value: rc ? fmtDuration(rc.overtimeMinutes) : "-" },
+        ]}
+      />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <Panel title="Daily attendance" flush>
@@ -117,9 +116,15 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
                       {d.clockOut ? fmtTime(d.clockOut.at) : "-"}
                     </TableCell>
                     <TableCell>
-                      <StatusBadge tone={ATT_TONE[d.status] ?? "neutral"}>
-                        {d.status === "Late" && d.lateMinutes ? `Late ${d.lateMinutes}m` : d.status}
-                      </StatusBadge>
+                      {QUIET.has(d.status) ? (
+                        <span className="text-muted-foreground">{d.status}</span>
+                      ) : (
+                        <StatusBadge tone={ATT_TONE[d.status] ?? "neutral"}>
+                          {d.status === "Late" && d.lateMinutes
+                            ? `Late ${d.lateMinutes}m`
+                            : d.status}
+                        </StatusBadge>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -210,29 +215,22 @@ export function EmployeePayslipsTab({ profile }: ProfileTabContext) {
   );
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-        <Metric
-          label="Net pay, year to date"
-          value={idr(ytd.reduce((a, p) => a + p.net, 0))}
-          foot={`${num(ytd.length)} paid months`}
-        />
-        <Metric
-          label="PPh 21, year to date"
-          value={idr(ytd.reduce((a, p) => a + p.pph21, 0))}
-          foot="Withheld through payroll"
-        />
-        <Metric
-          label="Latest net pay"
-          value={data?.[0] ? idr(data[0].net) : "-"}
-          foot={data?.[0] ? data[0].label : " "}
-          className="col-span-2 lg:col-span-1"
-        />
-      </div>
-      <Panel
-        title="Payslips"
-        description="Published payslips are also visible to the employee in the SBP People app."
-        flush
-      >
+      <StatStrip
+        items={[
+          {
+            label: "Net pay, year to date",
+            value: idr(ytd.reduce((a, p) => a + p.net, 0)),
+            foot: `${num(ytd.length)} months`,
+          },
+          { label: "PPh 21, year to date", value: idr(ytd.reduce((a, p) => a + p.pph21, 0)) },
+          {
+            label: "Latest net pay",
+            value: data?.[0] ? idr(data[0].net) : "-",
+            foot: data?.[0]?.label,
+          },
+        ]}
+      />
+      <Panel title="Payslips" flush>
         {loading && !data ? (
           <LoadingBlock />
         ) : data?.length ? (
@@ -265,14 +263,18 @@ export function EmployeePayslipsTab({ profile }: ProfileTabContext) {
                   <TableCell className="text-right tabular">{idr(p.deductions)}</TableCell>
                   <TableCell className="text-right font-semibold tabular">{idr(p.net)}</TableCell>
                   <TableCell>
-                    <StatusBadge>{p.status}</StatusBadge>
+                    {p.status === "Paid" ? (
+                      <span className="text-muted-foreground">Paid</span>
+                    ) : (
+                      <StatusBadge>{p.status}</StatusBadge>
+                    )}
                   </TableCell>
                   <TableCell className="text-right">
                     <a
                       href={p.pdfPath}
                       className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
                     >
-                      <FileText className="h-4 w-4" /> Payslip
+                      <FileText className="h-4 w-4" /> View
                     </a>
                   </TableCell>
                 </TableRow>

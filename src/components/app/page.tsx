@@ -125,7 +125,7 @@ export function Metric({
       type={onClick ? "button" : undefined}
       onClick={onClick}
       className={cn(
-        "rounded-xl border bg-card px-4 py-3 text-left",
+        "flex flex-col items-stretch justify-start rounded-xl border bg-card px-4 py-3 text-left",
         onClick && "cursor-pointer transition-colors hover:border-primary/30",
         active && "border-primary/50 ring-1 ring-primary/30",
         className,

@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronUp, Users } from "lucide-react";
 import { PersonAvatar } from "@/components/app/person";
 import type { Employee } from "@/mocks/data/employees";
-import { branchName, entityShort, positionName } from "@/mocks/employees/labels";
+import { positionName } from "@/mocks/employees/labels";
 import { cn } from "@/lib/utils";
 
 export interface OrgTreeApi {
@@ -194,24 +194,21 @@ function NodeCard({
     <div
       data-node={e.id}
       className={cn(
-        "relative mx-auto w-[13.5rem] rounded-xl border bg-card px-3 pb-2.5 pt-3 text-center shadow-[0_1px_2px_rgba(58,18,54,0.06)] transition-shadow",
+        "relative mx-auto flex w-[14.5rem] items-center gap-2.5 rounded-xl border bg-card px-3 py-2.5 text-left shadow-[0_1px_2px_rgba(58,18,54,0.06)] transition-shadow",
         highlighted && "border-primary ring-2 ring-primary/30",
       )}
     >
-      <div className="flex justify-center">
-        <PersonAvatar name={e.fullName} hue={e.avatarHue} size={40} />
+      <PersonAvatar name={e.fullName} hue={e.avatarHue} size={32} />
+      <div className="min-w-0 leading-tight">
+        <Link
+          to="/employees/$employeeId"
+          params={{ employeeId: e.id }}
+          className="block truncate text-sm font-semibold hover:text-primary"
+        >
+          {e.fullName}
+        </Link>
+        <p className="truncate text-xs text-muted-foreground">{positionName(e.positionId)}</p>
       </div>
-      <Link
-        to="/employees/$employeeId"
-        params={{ employeeId: e.id }}
-        className="mt-1.5 block truncate text-sm font-semibold hover:text-primary"
-      >
-        {e.fullName}
-      </Link>
-      <p className="truncate text-xs text-muted-foreground">{positionName(e.positionId)}</p>
-      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-        {branchName(e.branchId)}, {entityShort(e.entityId)}
-      </p>
       {onToggle ? (
         <button
           type="button"
@@ -221,10 +218,10 @@ function NodeCard({
             open ? "text-muted-foreground" : "text-foreground",
           )}
           aria-label={open ? "Collapse reports" : "Expand reports"}
+          title={`${reports} direct report${reports === 1 ? "" : "s"}, ${total} in total`}
         >
           <Users className="h-3 w-3" />
           {reports}
-          {total > reports ? <span className="text-muted-foreground">/{total}</span> : null}
           {open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
         </button>
       ) : null}

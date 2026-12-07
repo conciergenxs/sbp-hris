@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { FilePlus2, Lock, Upload } from "lucide-react";
 import { PageHeader, Segmented } from "@/components/app/page";
-import { Button } from "@/components/ui/button";
+import { HeaderActions } from "@/components/time/shared";
 import { DailyAttendance } from "@/components/time/attendance/daily";
 import { MonthlyRecapView } from "@/components/time/attendance/recap";
 import { CorrectionsView } from "@/components/time/attendance/corrections";
@@ -38,24 +38,25 @@ function Page() {
     <div>
       <PageHeader
         title="Attendance"
-        description="Daily punches from the mobile app, face terminals and machine imports, checked against each employee's shift."
         actions={
-          <>
-            <Button variant="outline" onClick={() => setLockOpen(true)}>
-              <Lock /> Lock period
-            </Button>
-            <Button variant="outline" onClick={() => setImportOpen(true)}>
-              <Upload /> Import from attendance machine
-            </Button>
-            <Button
-              onClick={() => {
-                setTab("corrections");
-                setNewCorrection(true);
-              }}
-            >
-              <FilePlus2 /> Request correction
-            </Button>
-          </>
+          <HeaderActions
+            primary={{
+              label: "Import attendance",
+              icon: Upload,
+              onClick: () => setImportOpen(true),
+            }}
+            more={[
+              {
+                label: "Request correction",
+                icon: FilePlus2,
+                onClick: () => {
+                  setTab("corrections");
+                  setNewCorrection(true);
+                },
+              },
+              { label: "Lock period", icon: Lock, onClick: () => setLockOpen(true) },
+            ]}
+          />
         }
       />
       <Segmented
@@ -65,10 +66,12 @@ function Page() {
         options={[
           { value: "daily", label: "Daily attendance" },
           { value: "recap", label: "Monthly recap" },
-          { value: "corrections", label: "Correction requests", count: pending || undefined },
+          { value: "corrections", label: "Corrections", count: pending || undefined },
         ]}
       />
-      {tab === "daily" ? <DailyAttendance /> : null}
+      {tab === "daily" ? (
+        <DailyAttendance pendingCorrections={pending} onReview={() => setTab("corrections")} />
+      ) : null}
       {tab === "recap" ? <MonthlyRecapView /> : null}
       {tab === "corrections" ? (
         <CorrectionsView

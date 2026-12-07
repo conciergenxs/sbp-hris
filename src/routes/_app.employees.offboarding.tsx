@@ -2,25 +2,21 @@ import { useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
   BellRing,
-  CalendarClock,
   Check,
   CheckCircle2,
   ClipboardList,
   FileText,
-  Inbox,
   Loader2,
   Play,
   UserMinus,
-  Wallet,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { DetailList, Metric, PageHeader, Panel, Segmented } from "@/components/app/page";
+import { DetailList, PageHeader, Panel, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import {
   Sheet,
   SheetContent,
@@ -29,6 +25,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Checklist } from "@/components/employees/checklist";
+import { InlineProgress, RowActions } from "@/components/employees/ui";
 import { ResignDialog } from "@/components/employees/resign-dialog";
 import { SeveranceBreakdown } from "@/components/employees/severance-breakdown";
 import { ApprovalSteps, canActOn } from "@/components/employees/approval-steps";
@@ -50,8 +47,8 @@ import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
 import { employeeById } from "@/mocks/data/employees";
 import { branchName, positionName } from "@/mocks/employees/labels";
-import { fmtDate, fmtDateTime, idr, idrShort, num } from "@/lib/format";
-import { day, today } from "@/mocks/dates";
+import { fmtDate, fmtDateTime, idr } from "@/lib/format";
+import { today } from "@/mocks/dates";
 
 type View = "requests" | "Ready to offboard" | "In progress" | "Completed" | "Cancelled";
 const CATEGORIES = [
@@ -95,7 +92,7 @@ function Page() {
   const [resigning, setResigning] = useState(false);
   const rows = useMemo(() => (data ? scope.byEmployee(data) : undefined), [data, scope]);
   const pending = rows?.filter((r) => r.status === "pending") ?? [];
-  const [view, setView] = useState<View>("requests");
+  const [picked, setView] = useState<View | null>(null);
   const selected = rows?.find((r) => r.id === search.open);
   const open = (id?: string) =>
     navigate({ to: "/employees/offboarding", search: { open: id }, replace: true });
@@ -114,209 +111,205 @@ function Page() {
                 r.status === "rejected",
             )
           : approved.filter((r) => r.offboarding?.status === s);
-  const leaving30 = approved.filter(
-    (r) =>
-      r.offboarding?.status !== "Cancelled" && daysTo(r.lastDay) >= 0 && daysTo(r.lastDay) <= 30,
-  ).length;
-  const monthKey = day(0).slice(0, 7);
-  const payable = approved
-    .filter((r) => r.offboarding?.status !== "Cancelled" && r.lastDay.slice(0, 7) === monthKey)
-    .reduce((s, r) => s + r.severance.net, 0);
+  const view: View = picked ?? (pending.length ? "requests" : "Ready to offboard");
+  const startOff = useMutation(startOffboarding);
+  const setUpOff = useMutation(setOffboarding);
+  const emp = (id: string) => employeeById(id);
 
   const columns: Column<ResignationRow>[] = [
     {
       key: "employee",
       header: "Employee",
-      cell: (r) => (
-        <EmployeeCell
-          employeeId={r.employeeId}
-          sub={`${positionName(employeeById(r.employeeId)?.positionId)}, ${branchName(employeeById(r.employeeId)?.branchId)}`}
-        />
-      ),
-      sort: (r) => employeeById(r.employeeId)?.fullName,
-      csv: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[240px]",
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} />,
+      sort: (r) => emp(r.employeeId)?.fullName,
+      csv: (r) => emp(r.employeeId)?.fullName,
+      className: "min-w-[200px]",
     },
     {
-      key: "last",
-      header: "Last working day",
-      cell: (r) => {
-        const d = daysTo(r.lastDay);
-        return (
-          <div className="leading-tight">
-            <p className="whitespace-nowrap">{fmtDate(r.lastDay)}</p>
-            <p className="text-xs text-muted-foreground">
-              {d > 0 ? `in ${d} days` : d === 0 ? "today" : `${-d} days ago`}
-            </p>
-          </div>
-        );
-      },
-      sort: (r) => r.lastDay,
-      csv: (r) => r.lastDay,
+      key: "position",
+      header: "Position",
+      cell: (r) => (
+        <span className="block max-w-[200px] truncate">
+          {positionName(emp(r.employeeId)?.positionId)}
+        </span>
+      ),
+      sort: (r) => positionName(emp(r.employeeId)?.positionId),
+      hideOnMobile: true,
     },
     {
       key: "reason",
       header: "Reason",
-      cell: (r) => <span className="text-sm">{reasonByKey(r.reasonKey).label}</span>,
+      cell: (r) => (
+        <span className="block max-w-[200px] truncate">{reasonByKey(r.reasonKey).label}</span>
+      ),
       sort: (r) => r.reasonKey,
       csv: (r) => reasonByKey(r.reasonKey).label,
       hideOnMobile: true,
     },
     {
-      key: "severance",
-      header: "Severance estimate",
+      key: "last",
+      header: "Last day",
       align: "right",
-      cell: (r) => (
-        <span className="tabular">
-          {canPay ? (r.severance.net ? idr(r.severance.net) : "None") : "Restricted"}
-        </span>
-      ),
-      sort: (r) => r.severance.net,
-      csv: (r) => (canPay ? r.severance.net : ""),
-      hideOnMobile: true,
-    },
-    {
-      key: "progress",
-      header: "Checklist",
       cell: (r) => {
-        const t = r.offboarding?.tasks ?? [];
-        if (!t.length || r.offboarding?.status === "Cancelled")
-          return <span className="text-muted-foreground">-</span>;
-        const done = t.filter((x) => x.status === "Done").length;
+        const d = daysTo(r.lastDay);
         return (
-          <div className="flex min-w-[120px] items-center gap-2">
-            <Progress value={(done / t.length) * 100} className="h-1.5 flex-1" />
-            <span className="text-xs text-muted-foreground tabular">
-              {done}/{t.length}
-            </span>
-          </div>
+          <span className="whitespace-nowrap">
+            {d >= 0 && d <= 30 && view !== "Completed" ? (
+              <span className="mr-2 text-muted-foreground">
+                {d === 0 ? "today" : `in ${d} day${d === 1 ? "" : "s"}`}
+              </span>
+            ) : null}
+            {fmtDate(r.lastDay)}
+          </span>
         );
       },
-    },
-    {
-      key: "status",
-      header: "Status",
-      cell: (r) => <StatusBadge tone={offState(r).tone}>{offState(r).label}</StatusBadge>,
-      sort: (r) => offState(r).label,
-      csv: (r) => offState(r).label,
+      sort: (r) => r.lastDay,
+      csv: (r) => r.lastDay,
     },
   ];
 
-  const reqColumns: Column<ResignationRow>[] = [
-    columns[0]!,
-    {
-      key: "submitted",
-      header: "Submitted",
-      cell: (r) => <span className="whitespace-nowrap text-sm">{fmtDateTime(r.submittedAt)}</span>,
-      sort: (r) => r.submittedAt,
+  const severanceCol: Column<ResignationRow> = {
+    key: "severance",
+    header: "Severance",
+    align: "right",
+    cell: (r) => (
+      <span className="whitespace-nowrap tabular">
+        {r.severance.net ? idr(r.severance.net) : "None"}
+      </span>
+    ),
+    sort: (r) => r.severance.net,
+    csv: (r) => r.severance.net,
+    hideOnMobile: true,
+  };
+  const checklistCol: Column<ResignationRow> = {
+    key: "progress",
+    header: "Checklist",
+    cell: (r) => {
+      const t = r.offboarding?.tasks ?? [];
+      if (!t.length) return <span className="text-muted-foreground">Not set up</span>;
+      return (
+        <InlineProgress value={t.filter((x) => x.status === "Done").length} total={t.length} />
+      );
     },
-    columns[1]!,
-    {
-      key: "note",
-      header: "Employee note",
-      cell: (r) => (
-        <span className="line-clamp-2 max-w-[260px] text-sm text-muted-foreground">
-          {r.note || "-"}
+  };
+  const approvalCol: Column<ResignationRow> = {
+    key: "approval",
+    header: "Approval",
+    cell: (r) => {
+      const cur = r.steps.find((s) => s.status === "waiting");
+      return (
+        <span className="block max-w-[220px] truncate text-muted-foreground">
+          {cur ? `Waiting for ${emp(cur.approverId)?.fullName ?? "approver"}` : "-"}
         </span>
-      ),
-      hideOnMobile: true,
+      );
     },
-    {
-      key: "approval",
-      header: "Approval",
-      cell: (r) => {
-        const cur = r.steps.find((s) => s.status === "waiting");
-        return (
-          <div className="leading-tight">
-            <StatusBadge tone="warning">{`${r.steps.filter((s) => s.status === "approved").length} of ${r.steps.length} approved`}</StatusBadge>
-            {cur ? (
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Waiting for {employeeById(cur.approverId)?.fullName}
-              </p>
-            ) : null}
-          </div>
-        );
-      },
-    },
-  ];
+    hideOnMobile: true,
+  };
+  const reviewCol: Column<ResignationRow> = {
+    key: "act",
+    header: "",
+    align: "right",
+    cell: (r) =>
+      canActOn(r.steps, session.employee.id, session.role.key === "super-admin") ? (
+        <RowActions>
+          <Button size="sm" variant="outline" onClick={() => open(r.id)}>
+            Review
+          </Button>
+        </RowActions>
+      ) : null,
+    className: "w-24",
+  };
+  const startCol: Column<ResignationRow> = {
+    key: "start",
+    header: "",
+    align: "right",
+    cell: (r) =>
+      canEdit ? (
+        <RowActions>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={startOff.pending || setUpOff.pending}
+            onClick={async () => {
+              try {
+                if (r.offboarding) await startOff.run(r.id);
+                else await setUpOff.run(r.id);
+                toast.success(
+                  r.offboarding
+                    ? `Offboarding started for ${emp(r.employeeId)?.fullName}`
+                    : "Offboarding set up",
+                );
+              } catch (err) {
+                toast.error(errorMessage(err));
+              }
+            }}
+          >
+            {r.offboarding ? "Start" : "Set up"}
+          </Button>
+        </RowActions>
+      ) : null,
+    className: "w-24",
+  };
+  const statusCol: Column<ResignationRow> = {
+    key: "status",
+    header: "Status",
+    cell: (r) => <span className="text-muted-foreground">{offState(r).label}</span>,
+    sort: (r) => offState(r).label,
+    csv: (r) => offState(r).label,
+  };
+
+  const viewColumns =
+    view === "requests"
+      ? [...columns, approvalCol, reviewCol]
+      : view === "Cancelled"
+        ? [...columns, statusCol]
+        : [
+            ...columns,
+            ...(canPay ? [severanceCol] : []),
+            checklistCol,
+            ...(view === "Ready to offboard" ? [startCol] : []),
+          ];
 
   return (
     <div>
       <PageHeader
         title="Offboarding"
-        description="Resignations, exit checklists and PP 35/2021 severance for leavers."
+        description="Resignations, exit checklists and severance under PP 35/2021."
         actions={
           canEdit ? (
-            <Button
-              variant="outline"
-              className="border-danger/30 text-danger hover:bg-danger-soft hover:text-danger"
-              onClick={() => setResigning(true)}
-            >
-              <UserMinus /> Resign employee
+            <Button onClick={() => setResigning(true)}>
+              <UserMinus /> Record resignation
             </Button>
           ) : null
         }
       />
-      <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Metric
-          label="Resignation requests"
-          value={num(pending.length)}
-          icon={Inbox}
-          tone={pending.length ? "warning" : "default"}
-          foot="Waiting for approval"
-        />
-        <Metric
-          label="Leaving in 30 days"
-          value={num(leaving30)}
-          icon={CalendarClock}
-          foot="Approved resignations"
-        />
-        <Metric
-          label="Offboarding in progress"
-          value={num(bucket("In progress").length)}
-          icon={ClipboardList}
-          tone="brand"
-          foot={`${bucket("Ready to offboard").length} ready to start`}
-        />
-        <Metric
-          label="Severance this month"
-          value={canPay ? idrShort(payable) : "Restricted"}
-          icon={Wallet}
-          foot="Net, for last days this month"
-        />
-      </div>
-      <div className="mb-3">
-        <Segmented
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "requests", label: "Requests", count: pending.length },
-            {
-              value: "Ready to offboard",
-              label: "Ready",
-              count: bucket("Ready to offboard").length,
-            },
-            { value: "In progress", label: "In progress", count: bucket("In progress").length },
-            { value: "Completed", label: "Completed", count: bucket("Completed").length },
-            {
-              value: "Cancelled",
-              label: "Withdrawn or rejected",
-              count: bucket("Cancelled").length,
-            },
-          ]}
-        />
-      </div>
+      <Segmented
+        className="mb-4"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: "requests", label: "Requests", count: pending.length },
+          {
+            value: "Ready to offboard",
+            label: "Ready to start",
+            count: bucket("Ready to offboard").length,
+          },
+          { value: "In progress", label: "In progress", count: bucket("In progress").length },
+          { value: "Completed", label: "Completed", count: bucket("Completed").length },
+          { value: "Cancelled", label: "Withdrawn", count: bucket("Cancelled").length },
+        ]}
+      />
       <Panel flush>
         <DataTable
           key={view}
           rows={rows ? bucket(view) : undefined}
           loading={loading}
-          columns={view === "requests" ? reqColumns : columns}
+          columns={viewColumns}
           rowKey={(r) => r.id}
           searchText={(r) =>
-            `${employeeById(r.employeeId)?.fullName} ${employeeById(r.employeeId)?.employeeId} ${r.number}`
+            `${emp(r.employeeId)?.fullName} ${emp(r.employeeId)?.employeeId} ${r.number}`
           }
-          searchPlaceholder="Search employee"
+          searchPlaceholder="Search employees"
           onRowClick={(r) => open(r.id)}
           exportName="offboarding"
           initialSort={
@@ -324,11 +317,8 @@ function Page() {
               ? { key: "last", dir: "desc" }
               : { key: "last", dir: "asc" }
           }
-          emptyTitle={view === "requests" ? "No resignation requests waiting" : "Nobody here"}
-          emptyDescription={
-            view === "requests"
-              ? "Resignations submitted through ESS appear here for approval."
-              : "Resignations move through Ready, In progress and Completed."
+          emptyTitle={
+            view === "requests" ? "No resignation requests waiting" : "No resignations here"
           }
         />
       </Panel>
@@ -407,16 +397,14 @@ function OffboardingSheet({
                 {r.source === "ESS" ? "employee self-service" : "HR"}
               </SheetDescription>
             </SheetHeader>
-            <div className="grid gap-5 px-6 py-5">
-              <EmployeeCell
-                employee={e}
-                sub={`${e.employeeId}, ${positionName(e.positionId)}, ${branchName(e.branchId)}`}
-                size={40}
-              />
+            <div className="grid min-w-0 grid-cols-1 gap-5 px-6 py-5">
+              <EmployeeCell employee={e} size={36} />
               <DetailList
                 items={[
                   { label: "Last working day", value: fmtDate(r.lastDay) },
                   { label: "Join date", value: fmtDate(e.joinDate) },
+                  { label: "Position", value: positionName(e.positionId) },
+                  { label: "Site", value: branchName(e.branchId) },
                   { label: "Reason", value: reasonByKey(r.reasonKey).label },
                   { label: "Final pay", value: r.payPeriod },
                   { label: "Employee note", value: r.note || "-" },
@@ -471,7 +459,7 @@ function OffboardingSheet({
                   />
                 </div>
               ) : r.status === "approved" && !off && canEdit ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
                   <p className="text-sm text-muted-foreground">No offboarding checklist yet.</p>
                   <Button
                     size="sm"
