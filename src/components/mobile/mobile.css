@@ -1,0 +1,321 @@
+/*
+ * SBP People employee app (routes under /app): design tokens and motion.
+ * Every token is prefixed `app-` so nothing here changes the dashboard.
+ * See APP-GUIDELINES.md for how to use them.
+ */
+
+@theme {
+  /* Surfaces and ink */
+  --color-app-canvas: #f5f1f4;
+  --color-app-surface: #ffffff;
+  --color-app-sunken: #efe9ee;
+  --color-app-line: #e9e1e7;
+  --color-app-ink: #1e1220;
+  --color-app-ink-2: #6a5b68;
+  --color-app-ink-3: #a093a0;
+
+  /* Brand */
+  --color-app-plum: #652761;
+  --color-app-plum-deep: #3a1236;
+  --color-app-plum-night: #2a0d27;
+  --color-app-plum-tint: #f4eaf3;
+  --color-app-magenta: #c4007a;
+  --color-app-magenta-press: #a50067;
+  --color-app-magenta-tint: #fce8f3;
+  --color-app-amber: #f3b719;
+  --color-app-amber-tint: #fef4d6;
+
+  /* Status */
+  --color-app-success: #12805c;
+  --color-app-success-tint: #e2f4ec;
+  --color-app-warning: #a35f00;
+  --color-app-warning-tint: #fff0d4;
+  --color-app-danger: #c8322a;
+  --color-app-danger-tint: #fdeae8;
+  --color-app-info: #2a5db0;
+  --color-app-info-tint: #e7effc;
+
+  /* Radii */
+  --radius-app-hero: 28px;
+  --radius-app-card: 24px;
+  --radius-app-tile: 18px;
+  --radius-app-field: 16px;
+  --radius-app-chip: 12px;
+  --radius-app-sheet: 32px;
+
+  /* Shadows: soft, layered, tinted with plum (never flat grey) */
+  --shadow-app-card: 0 1px 2px rgb(42 13 39 / 0.04), 0 8px 24px -14px rgb(42 13 39 / 0.16);
+  --shadow-app-raised: 0 2px 6px rgb(42 13 39 / 0.06), 0 18px 36px -18px rgb(42 13 39 / 0.28);
+  --shadow-app-hero: 0 2px 6px rgb(42 13 39 / 0.18), 0 28px 48px -22px rgb(58 18 54 / 0.65);
+  --shadow-app-fab: 0 2px 4px rgb(196 0 122 / 0.25), 0 12px 24px -8px rgb(196 0 122 / 0.6);
+  --shadow-app-sheet: 0 -10px 40px -12px rgb(42 13 39 / 0.3);
+
+  /* Type scale (Plus Jakarta Sans). Minimum 13px for anything people read. */
+  --text-app-display: 44px;
+  --text-app-display--line-height: 48px;
+  --text-app-display--letter-spacing: -0.035em;
+  --text-app-display--font-weight: 750;
+  --text-app-title1: 28px;
+  --text-app-title1--line-height: 34px;
+  --text-app-title1--letter-spacing: -0.025em;
+  --text-app-title1--font-weight: 750;
+  --text-app-title2: 22px;
+  --text-app-title2--line-height: 28px;
+  --text-app-title2--letter-spacing: -0.02em;
+  --text-app-title2--font-weight: 700;
+  --text-app-title3: 18px;
+  --text-app-title3--line-height: 24px;
+  --text-app-title3--letter-spacing: -0.015em;
+  --text-app-title3--font-weight: 700;
+  --text-app-headline: 16px;
+  --text-app-headline--line-height: 22px;
+  --text-app-headline--letter-spacing: -0.01em;
+  --text-app-headline--font-weight: 650;
+  --text-app-body: 16px;
+  --text-app-body--line-height: 24px;
+  --text-app-callout: 15px;
+  --text-app-callout--line-height: 21px;
+  --text-app-subhead: 14px;
+  --text-app-subhead--line-height: 20px;
+  --text-app-footnote: 13px;
+  --text-app-footnote--line-height: 18px;
+  --text-app-caption: 12px;
+  --text-app-caption--line-height: 16px;
+
+  /* Motion */
+  --ease-app-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-app-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-app-push: app-push 360ms var(--ease-app-out) both;
+  --animate-app-pop: app-pop 360ms var(--ease-app-out) both;
+  --animate-app-fade: app-fade 240ms var(--ease-app-out) both;
+  --animate-app-rise: app-rise 420ms var(--ease-app-out) both;
+  --animate-app-scale-in: app-scale-in 420ms var(--ease-app-spring) both;
+  --animate-app-shimmer: app-shimmer 1.4s linear infinite;
+  --animate-app-live: app-live 1.8s ease-out infinite;
+  --animate-app-shake: app-shake 420ms ease-in-out both;
+
+  @keyframes app-push {
+    from {
+      opacity: 0;
+      transform: translateX(28px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes app-pop {
+    from {
+      opacity: 0;
+      transform: translateX(-20px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes app-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes app-rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes app-scale-in {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes app-shimmer {
+    from {
+      background-position: 150% 0;
+    }
+    to {
+      background-position: -50% 0;
+    }
+  }
+  @keyframes app-live {
+    0% {
+      box-shadow: 0 0 0 0 currentColor;
+      opacity: 1;
+    }
+    70% {
+      box-shadow: 0 0 0 6px transparent;
+    }
+    100% {
+      box-shadow: 0 0 0 0 transparent;
+    }
+  }
+  @keyframes app-shake {
+    0%,
+    100% {
+      transform: none;
+    }
+    20% {
+      transform: translateX(-10px);
+    }
+    40% {
+      transform: translateX(9px);
+    }
+    60% {
+      transform: translateX(-6px);
+    }
+    80% {
+      transform: translateX(3px);
+    }
+  }
+}
+
+@layer components {
+  /* The app root: font, smoothing and the canvas. */
+  .sbp-app {
+    font-family: var(--font-sans);
+    color: var(--color-app-ink);
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "ss01", "cv11";
+  }
+
+  /* Haptic-feeling press: every tappable thing gets this. */
+  .app-press {
+    transition:
+      transform 180ms var(--ease-app-spring),
+      background-color 160ms ease,
+      opacity 160ms ease,
+      box-shadow 180ms ease;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    user-select: none;
+  }
+  .app-press:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .app-press-row:active:not(:disabled) {
+    background-color: var(--color-app-sunken);
+  }
+
+  .app-no-scrollbar {
+    scrollbar-width: none;
+  }
+  .app-no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app-skeleton {
+    background: linear-gradient(
+      100deg,
+      var(--color-app-sunken) 30%,
+      #f8f4f7 50%,
+      var(--color-app-sunken) 70%
+    );
+    background-size: 200% 100%;
+    animation: var(--animate-app-shimmer);
+  }
+
+  /* Hero glow: the one place the brand gradient lives. */
+  .app-hero-surface {
+    background:
+      radial-gradient(120% 90% at 100% 0%, rgb(196 0 122 / 0.55) 0%, transparent 55%),
+      radial-gradient(80% 70% at 0% 110%, rgb(243 183 25 / 0.22) 0%, transparent 60%),
+      linear-gradient(160deg, #4a1745 0%, #2a0d27 70%);
+  }
+
+  /* Sign-in / PIN backdrop. */
+  .app-night-surface {
+    background:
+      radial-gradient(90% 55% at 85% 0%, rgb(196 0 122 / 0.5) 0%, transparent 60%),
+      radial-gradient(70% 45% at 0% 45%, rgb(101 39 97 / 0.9) 0%, transparent 70%),
+      radial-gradient(60% 40% at 100% 100%, rgb(243 183 25 / 0.16) 0%, transparent 70%), #2a0d27;
+  }
+
+  /* Bottom sheet enter / exit (Radix data-state). */
+  .app-sheet[data-state="open"] {
+    animation: app-sheet-in 460ms var(--ease-app-spring) backwards;
+  }
+  .app-sheet[data-state="closed"] {
+    animation: app-sheet-out 240ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+  .app-sheet[data-dragged][data-state="closed"] {
+    animation: none;
+  }
+  .app-overlay[data-state="open"] {
+    animation: app-fade 300ms ease-out both;
+  }
+  .app-overlay[data-state="closed"] {
+    animation: app-fade 240ms ease-in reverse both;
+  }
+  @keyframes app-sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+  @keyframes app-sheet-out {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(100%);
+    }
+  }
+
+  /* Check mark drawing on the success screen. */
+  .app-draw {
+    stroke-dasharray: var(--len, 100);
+    stroke-dashoffset: var(--len, 100);
+    animation: app-draw 620ms var(--ease-app-out) forwards;
+    animation-delay: var(--delay, 0ms);
+  }
+  @keyframes app-draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .app-burst > i {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 3px;
+    opacity: 0;
+    animation: app-burst 900ms var(--ease-app-out) forwards;
+    animation-delay: 260ms;
+  }
+  @keyframes app-burst {
+    0% {
+      opacity: 1;
+      transform: translate(-50%, -50%) rotate(0deg) translateY(0) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -50%) rotate(var(--r)) translateY(var(--d)) scale(0.6);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-press:active:not(:disabled) {
+    transform: none;
+  }
+}

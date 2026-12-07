@@ -1,6 +1,8 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+/* Employee app (/app) tokens, all prefixed `app-`: no effect on the dashboard. */
+@import "./components/mobile/mobile.css";
 
 @custom-variant dark (&:is(.dark *));
 

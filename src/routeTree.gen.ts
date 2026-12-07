@@ -10,11 +10,19 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as Char91appChar93RouteImport } from './routes/[app]'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppInboxRouteImport } from './routes/_app.inbox'
 import { Route as AppReportsRouteImport } from './routes/_app.reports'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
+import { Route as Char91appChar93IndexRouteImport } from './routes/[app].index'
+import { Route as AppAjukanRouteImport } from './routes/app.ajukan'
+import { Route as AppDokumenRouteImport } from './routes/app.dokumen'
+import { Route as AppKalenderRouteImport } from './routes/app.kalender'
+import { Route as AppMasukRouteImport } from './routes/app.masuk'
+import { Route as AppMenuRouteImport } from './routes/app.menu'
+import { Route as AppPinRouteImport } from './routes/app.pin'
 import { Route as AppEmployeesIndexRouteImport } from './routes/_app.employees.index'
 import { Route as AppEmployeesEmployeeIdRouteImport } from './routes/_app.employees.$employeeId'
 import { Route as AppEmployeesManpowerPlanningRouteImport } from './routes/_app.employees.manpower-planning'
@@ -49,15 +57,86 @@ import { Route as AppTimeLiveAttendanceRouteImport } from './routes/_app.time.li
 import { Route as AppTimeOvertimeRouteImport } from './routes/_app.time.overtime'
 import { Route as AppTimeSchedulesRouteImport } from './routes/_app.time.schedules'
 import { Route as AppTimeTimeOffRouteImport } from './routes/_app.time.time-off'
+import { Route as AppAkunIndexRouteImport } from './routes/app.akun.index'
+import { Route as AppAkunPengaturanRouteImport } from './routes/app.akun.pengaturan'
+import { Route as AppCutiIndexRouteImport } from './routes/app.cuti.index'
+import { Route as AppCutiIdRouteImport } from './routes/app.cuti.$id'
+import { Route as AppCutiBaruRouteImport } from './routes/app.cuti.baru'
+import { Route as AppCutiDelegasiRouteImport } from './routes/app.cuti.delegasi'
+import { Route as AppCutiSaldoRouteImport } from './routes/app.cuti.saldo'
+import { Route as AppJadwalIndexRouteImport } from './routes/app.jadwal.index'
+import { Route as AppJadwalTukarRouteImport } from './routes/app.jadwal.tukar'
+import { Route as AppKasbonIndexRouteImport } from './routes/app.kasbon.index'
+import { Route as AppKasbonBaruRouteImport } from './routes/app.kasbon.baru'
+import { Route as AppKehadiranIndexRouteImport } from './routes/app.kehadiran.index'
+import { Route as AppKehadiranHasilRouteImport } from './routes/app.kehadiran.hasil'
+import { Route as AppKehadiranKirimRouteImport } from './routes/app.kehadiran.kirim'
+import { Route as AppKehadiranScanRouteImport } from './routes/app.kehadiran.scan'
+import { Route as AppKehadiranSelfieRouteImport } from './routes/app.kehadiran.selfie'
+import { Route as AppKotakMasukIndexRouteImport } from './routes/app.kotak-masuk.index'
+import { Route as AppKotakMasukIdRouteImport } from './routes/app.kotak-masuk.$id'
+import { Route as AppLemburIndexRouteImport } from './routes/app.lembur.index'
+import { Route as AppLemburIdRouteImport } from './routes/app.lembur.$id'
+import { Route as AppLemburBaruRouteImport } from './routes/app.lembur.baru'
+import { Route as AppOnboardingIndexRouteImport } from './routes/app.onboarding.index'
+import { Route as AppOnboardingTaskIdRouteImport } from './routes/app.onboarding.$taskId'
+import { Route as AppOnboardingFormulirRouteImport } from './routes/app.onboarding.formulir'
+import { Route as AppOrgIndexRouteImport } from './routes/app.org.index'
+import { Route as AppOrgEmployeeIdRouteImport } from './routes/app.org.$employeeId'
+import { Route as AppOrgRekanKerjaRouteImport } from './routes/app.org.rekan-kerja'
+import { Route as AppPengumumanIndexRouteImport } from './routes/app.pengumuman.index'
+import { Route as AppPengumumanIdRouteImport } from './routes/app.pengumuman.$id'
+import { Route as AppPersetujuanIndexRouteImport } from './routes/app.persetujuan.index'
+import { Route as AppPersetujuanIdRouteImport } from './routes/app.persetujuan.$id'
+import { Route as AppPinjamanIndexRouteImport } from './routes/app.pinjaman.index'
+import { Route as AppPinjamanIdRouteImport } from './routes/app.pinjaman.$id'
+import { Route as AppProfilFotoRouteImport } from './routes/app.profil.foto'
+import { Route as AppProfilGajiRouteImport } from './routes/app.profil.gaji'
+import { Route as AppProfilKeluargaRouteImport } from './routes/app.profil.keluarga'
+import { Route as AppProfilKontakDaruratRouteImport } from './routes/app.profil.kontak-darurat'
+import { Route as AppProfilPekerjaanRouteImport } from './routes/app.profil.pekerjaan'
+import { Route as AppProfilPendidikanRouteImport } from './routes/app.profil.pendidikan'
+import { Route as AppProfilPribadiRouteImport } from './routes/app.profil.pribadi'
+import { Route as AppProfilUbahDataRouteImport } from './routes/app.profil.ubah-data'
+import { Route as AppReimburseIndexRouteImport } from './routes/app.reimburse.index'
+import { Route as AppReimburseIdRouteImport } from './routes/app.reimburse.$id'
+import { Route as AppReimburseBaruRouteImport } from './routes/app.reimburse.baru'
+import { Route as AppResignIndexRouteImport } from './routes/app.resign.index'
+import { Route as AppResignOffboardingRouteImport } from './routes/app.resign.offboarding'
+import { Route as AppResignStatusRouteImport } from './routes/app.resign.status'
+import { Route as AppSlipGajiIndexRouteImport } from './routes/app.slip-gaji.index'
+import { Route as AppSlipGajiRunIdRouteImport } from './routes/app.slip-gaji.$runId'
+import { Route as AppSlipGajiPajakRouteImport } from './routes/app.slip-gaji.pajak'
+import { Route as AppTimIndexRouteImport } from './routes/app.tim.index'
+import { Route as AppTimEmployeeIdRouteImport } from './routes/app.tim.$employeeId'
+import { Route as AppTimKalenderRouteImport } from './routes/app.tim.kalender'
 import { Route as CareersApplyTokenRouteImport } from './routes/careers.apply.$token'
 import { Route as CareersAssessmentTokenRouteImport } from './routes/careers.assessment.$token'
 import { Route as CareersOfferTokenRouteImport } from './routes/careers.offer.$token'
 import { Route as CareersOnboardingTokenRouteImport } from './routes/careers.onboarding.$token'
 import { Route as AppPayrollRunRunIdRouteImport } from './routes/_app.payroll.run.$runId'
 import { Route as AppRecruitmentJobsJobIdRouteImport } from './routes/_app.recruitment.jobs.$jobId'
+import { Route as AppAkunSuratPeringatanIndexRouteImport } from './routes/app.akun.surat-peringatan.index'
+import { Route as AppAkunSuratPeringatanIdRouteImport } from './routes/app.akun.surat-peringatan.$id'
+import { Route as AppJadwalPengajuanIndexRouteImport } from './routes/app.jadwal.pengajuan.index'
+import { Route as AppJadwalPengajuanIdRouteImport } from './routes/app.jadwal.pengajuan.$id'
+import { Route as AppKasbonIdIndexRouteImport } from './routes/app.kasbon.$id.index'
+import { Route as AppKasbonIdPertanggungjawabanRouteImport } from './routes/app.kasbon.$id.pertanggungjawaban'
+import { Route as AppKehadiranKoreksiIndexRouteImport } from './routes/app.kehadiran.koreksi.index'
+import { Route as AppKehadiranKoreksiIdRouteImport } from './routes/app.kehadiran.koreksi.$id'
+import { Route as AppKehadiranKoreksiBaruRouteImport } from './routes/app.kehadiran.koreksi.baru'
+import { Route as AppKehadiranRiwayatIndexRouteImport } from './routes/app.kehadiran.riwayat.index'
+import { Route as AppKehadiranRiwayatTanggalRouteImport } from './routes/app.kehadiran.riwayat.$tanggal'
+import { Route as AppLemburDitugaskanIndexRouteImport } from './routes/app.lembur.ditugaskan.index'
+import { Route as AppLemburDitugaskanPlanIdRouteImport } from './routes/app.lembur.ditugaskan.$planId'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const Char91appChar93Route = Char91appChar93RouteImport.update({
+  id: '/app',
+  path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignInRoute = SignInRouteImport.update({
@@ -84,6 +163,41 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => AppRoute,
+} as any)
+const Char91appChar93IndexRoute = Char91appChar93IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppAjukanRoute = AppAjukanRouteImport.update({
+  id: '/ajukan',
+  path: '/ajukan',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppDokumenRoute = AppDokumenRouteImport.update({
+  id: '/dokumen',
+  path: '/dokumen',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppKalenderRoute = AppKalenderRouteImport.update({
+  id: '/kalender',
+  path: '/kalender',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppMasukRoute = AppMasukRouteImport.update({
+  id: '/masuk',
+  path: '/masuk',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppMenuRoute = AppMenuRouteImport.update({
+  id: '/menu',
+  path: '/menu',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppPinRoute = AppPinRouteImport.update({
+  id: '/pin',
+  path: '/pin',
+  getParentRoute: () => Char91appChar93Route,
 } as any)
 const AppEmployeesIndexRoute = AppEmployeesIndexRouteImport.update({
   id: '/employees/',
@@ -258,6 +372,271 @@ const AppTimeTimeOffRoute = AppTimeTimeOffRouteImport.update({
   path: '/time/time-off',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAkunIndexRoute = AppAkunIndexRouteImport.update({
+  id: '/akun/',
+  path: '/akun/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppAkunPengaturanRoute = AppAkunPengaturanRouteImport.update({
+  id: '/akun/pengaturan',
+  path: '/akun/pengaturan',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppCutiIndexRoute = AppCutiIndexRouteImport.update({
+  id: '/cuti/',
+  path: '/cuti/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppCutiIdRoute = AppCutiIdRouteImport.update({
+  id: '/cuti/$id',
+  path: '/cuti/$id',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppCutiBaruRoute = AppCutiBaruRouteImport.update({
+  id: '/cuti/baru',
+  path: '/cuti/baru',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppCutiDelegasiRoute = AppCutiDelegasiRouteImport.update({
+  id: '/cuti/delegasi',
+  path: '/cuti/delegasi',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppCutiSaldoRoute = AppCutiSaldoRouteImport.update({
+  id: '/cuti/saldo',
+  path: '/cuti/saldo',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppJadwalIndexRoute = AppJadwalIndexRouteImport.update({
+  id: '/jadwal/',
+  path: '/jadwal/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppJadwalTukarRoute = AppJadwalTukarRouteImport.update({
+  id: '/jadwal/tukar',
+  path: '/jadwal/tukar',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppKasbonIndexRoute = AppKasbonIndexRouteImport.update({
+  id: '/kasbon/',
+  path: '/kasbon/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppKasbonBaruRoute = AppKasbonBaruRouteImport.update({
+  id: '/kasbon/baru',
+  path: '/kasbon/baru',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppKehadiranIndexRoute = AppKehadiranIndexRouteImport.update({
+  id: '/kehadiran/',
+  path: '/kehadiran/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppKehadiranHasilRoute = AppKehadiranHasilRouteImport.update({
+  id: '/kehadiran/hasil',
+  path: '/kehadiran/hasil',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppKehadiranKirimRoute = AppKehadiranKirimRouteImport.update({
+  id: '/kehadiran/kirim',
+  path: '/kehadiran/kirim',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppKehadiranScanRoute = AppKehadiranScanRouteImport.update({
+  id: '/kehadiran/scan',
+  path: '/kehadiran/scan',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppKehadiranSelfieRoute = AppKehadiranSelfieRouteImport.update({
+  id: '/kehadiran/selfie',
+  path: '/kehadiran/selfie',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppKotakMasukIndexRoute = AppKotakMasukIndexRouteImport.update({
+  id: '/kotak-masuk/',
+  path: '/kotak-masuk/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppKotakMasukIdRoute = AppKotakMasukIdRouteImport.update({
+  id: '/kotak-masuk/$id',
+  path: '/kotak-masuk/$id',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppLemburIndexRoute = AppLemburIndexRouteImport.update({
+  id: '/lembur/',
+  path: '/lembur/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppLemburIdRoute = AppLemburIdRouteImport.update({
+  id: '/lembur/$id',
+  path: '/lembur/$id',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppLemburBaruRoute = AppLemburBaruRouteImport.update({
+  id: '/lembur/baru',
+  path: '/lembur/baru',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppOnboardingIndexRoute = AppOnboardingIndexRouteImport.update({
+  id: '/onboarding/',
+  path: '/onboarding/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppOnboardingTaskIdRoute = AppOnboardingTaskIdRouteImport.update({
+  id: '/onboarding/$taskId',
+  path: '/onboarding/$taskId',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppOnboardingFormulirRoute = AppOnboardingFormulirRouteImport.update({
+  id: '/onboarding/formulir',
+  path: '/onboarding/formulir',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppOrgIndexRoute = AppOrgIndexRouteImport.update({
+  id: '/org/',
+  path: '/org/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppOrgEmployeeIdRoute = AppOrgEmployeeIdRouteImport.update({
+  id: '/org/$employeeId',
+  path: '/org/$employeeId',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppOrgRekanKerjaRoute = AppOrgRekanKerjaRouteImport.update({
+  id: '/org/rekan-kerja',
+  path: '/org/rekan-kerja',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppPengumumanIndexRoute = AppPengumumanIndexRouteImport.update({
+  id: '/pengumuman/',
+  path: '/pengumuman/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppPengumumanIdRoute = AppPengumumanIdRouteImport.update({
+  id: '/pengumuman/$id',
+  path: '/pengumuman/$id',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppPersetujuanIndexRoute = AppPersetujuanIndexRouteImport.update({
+  id: '/persetujuan/',
+  path: '/persetujuan/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppPersetujuanIdRoute = AppPersetujuanIdRouteImport.update({
+  id: '/persetujuan/$id',
+  path: '/persetujuan/$id',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppPinjamanIndexRoute = AppPinjamanIndexRouteImport.update({
+  id: '/pinjaman/',
+  path: '/pinjaman/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppPinjamanIdRoute = AppPinjamanIdRouteImport.update({
+  id: '/pinjaman/$id',
+  path: '/pinjaman/$id',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppProfilFotoRoute = AppProfilFotoRouteImport.update({
+  id: '/profil/foto',
+  path: '/profil/foto',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppProfilGajiRoute = AppProfilGajiRouteImport.update({
+  id: '/profil/gaji',
+  path: '/profil/gaji',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppProfilKeluargaRoute = AppProfilKeluargaRouteImport.update({
+  id: '/profil/keluarga',
+  path: '/profil/keluarga',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppProfilKontakDaruratRoute = AppProfilKontakDaruratRouteImport.update({
+  id: '/profil/kontak-darurat',
+  path: '/profil/kontak-darurat',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppProfilPekerjaanRoute = AppProfilPekerjaanRouteImport.update({
+  id: '/profil/pekerjaan',
+  path: '/profil/pekerjaan',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppProfilPendidikanRoute = AppProfilPendidikanRouteImport.update({
+  id: '/profil/pendidikan',
+  path: '/profil/pendidikan',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppProfilPribadiRoute = AppProfilPribadiRouteImport.update({
+  id: '/profil/pribadi',
+  path: '/profil/pribadi',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppProfilUbahDataRoute = AppProfilUbahDataRouteImport.update({
+  id: '/profil/ubah-data',
+  path: '/profil/ubah-data',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppReimburseIndexRoute = AppReimburseIndexRouteImport.update({
+  id: '/reimburse/',
+  path: '/reimburse/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppReimburseIdRoute = AppReimburseIdRouteImport.update({
+  id: '/reimburse/$id',
+  path: '/reimburse/$id',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppReimburseBaruRoute = AppReimburseBaruRouteImport.update({
+  id: '/reimburse/baru',
+  path: '/reimburse/baru',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppResignIndexRoute = AppResignIndexRouteImport.update({
+  id: '/resign/',
+  path: '/resign/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppResignOffboardingRoute = AppResignOffboardingRouteImport.update({
+  id: '/resign/offboarding',
+  path: '/resign/offboarding',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppResignStatusRoute = AppResignStatusRouteImport.update({
+  id: '/resign/status',
+  path: '/resign/status',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppSlipGajiIndexRoute = AppSlipGajiIndexRouteImport.update({
+  id: '/slip-gaji/',
+  path: '/slip-gaji/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppSlipGajiRunIdRoute = AppSlipGajiRunIdRouteImport.update({
+  id: '/slip-gaji/$runId',
+  path: '/slip-gaji/$runId',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppSlipGajiPajakRoute = AppSlipGajiPajakRouteImport.update({
+  id: '/slip-gaji/pajak',
+  path: '/slip-gaji/pajak',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppTimIndexRoute = AppTimIndexRouteImport.update({
+  id: '/tim/',
+  path: '/tim/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppTimEmployeeIdRoute = AppTimEmployeeIdRouteImport.update({
+  id: '/tim/$employeeId',
+  path: '/tim/$employeeId',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppTimKalenderRoute = AppTimKalenderRouteImport.update({
+  id: '/tim/kalender',
+  path: '/tim/kalender',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
 const CareersApplyTokenRoute = CareersApplyTokenRouteImport.update({
   id: '/careers/apply/$token',
   path: '/careers/apply/$token',
@@ -288,13 +667,94 @@ const AppRecruitmentJobsJobIdRoute = AppRecruitmentJobsJobIdRouteImport.update({
   path: '/recruitment/jobs/$jobId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAkunSuratPeringatanIndexRoute =
+  AppAkunSuratPeringatanIndexRouteImport.update({
+    id: '/akun/surat-peringatan/',
+    path: '/akun/surat-peringatan/',
+    getParentRoute: () => Char91appChar93Route,
+  } as any)
+const AppAkunSuratPeringatanIdRoute =
+  AppAkunSuratPeringatanIdRouteImport.update({
+    id: '/akun/surat-peringatan/$id',
+    path: '/akun/surat-peringatan/$id',
+    getParentRoute: () => Char91appChar93Route,
+  } as any)
+const AppJadwalPengajuanIndexRoute = AppJadwalPengajuanIndexRouteImport.update({
+  id: '/jadwal/pengajuan/',
+  path: '/jadwal/pengajuan/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppJadwalPengajuanIdRoute = AppJadwalPengajuanIdRouteImport.update({
+  id: '/jadwal/pengajuan/$id',
+  path: '/jadwal/pengajuan/$id',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppKasbonIdIndexRoute = AppKasbonIdIndexRouteImport.update({
+  id: '/kasbon/$id/',
+  path: '/kasbon/$id/',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppKasbonIdPertanggungjawabanRoute =
+  AppKasbonIdPertanggungjawabanRouteImport.update({
+    id: '/kasbon/$id/pertanggungjawaban',
+    path: '/kasbon/$id/pertanggungjawaban',
+    getParentRoute: () => Char91appChar93Route,
+  } as any)
+const AppKehadiranKoreksiIndexRoute =
+  AppKehadiranKoreksiIndexRouteImport.update({
+    id: '/kehadiran/koreksi/',
+    path: '/kehadiran/koreksi/',
+    getParentRoute: () => Char91appChar93Route,
+  } as any)
+const AppKehadiranKoreksiIdRoute = AppKehadiranKoreksiIdRouteImport.update({
+  id: '/kehadiran/koreksi/$id',
+  path: '/kehadiran/koreksi/$id',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppKehadiranKoreksiBaruRoute = AppKehadiranKoreksiBaruRouteImport.update({
+  id: '/kehadiran/koreksi/baru',
+  path: '/kehadiran/koreksi/baru',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
+const AppKehadiranRiwayatIndexRoute =
+  AppKehadiranRiwayatIndexRouteImport.update({
+    id: '/kehadiran/riwayat/',
+    path: '/kehadiran/riwayat/',
+    getParentRoute: () => Char91appChar93Route,
+  } as any)
+const AppKehadiranRiwayatTanggalRoute =
+  AppKehadiranRiwayatTanggalRouteImport.update({
+    id: '/kehadiran/riwayat/$tanggal',
+    path: '/kehadiran/riwayat/$tanggal',
+    getParentRoute: () => Char91appChar93Route,
+  } as any)
+const AppLemburDitugaskanIndexRoute =
+  AppLemburDitugaskanIndexRouteImport.update({
+    id: '/lembur/ditugaskan/',
+    path: '/lembur/ditugaskan/',
+    getParentRoute: () => Char91appChar93Route,
+  } as any)
+const AppLemburDitugaskanPlanIdRoute =
+  AppLemburDitugaskanPlanIdRouteImport.update({
+    id: '/lembur/ditugaskan/$planId',
+    path: '/lembur/ditugaskan/$planId',
+    getParentRoute: () => Char91appChar93Route,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/app': typeof Char91appChar93RouteWithChildren
   '/sign-in': typeof SignInRoute
   '/inbox': typeof AppInboxRoute
   '/reports': typeof AppReportsRoute
   '/settings': typeof AppSettingsRouteWithChildren
+  '/app/ajukan': typeof AppAjukanRoute
+  '/app/dokumen': typeof AppDokumenRoute
+  '/app/kalender': typeof AppKalenderRoute
+  '/app/masuk': typeof AppMasukRoute
+  '/app/menu': typeof AppMenuRoute
+  '/app/pin': typeof AppPinRoute
+  '/app/': typeof Char91appChar93IndexRoute
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/employees/manpower-planning': typeof AppEmployeesManpowerPlanningRoute
   '/employees/new': typeof AppEmployeesNewRoute
@@ -325,6 +785,43 @@ export interface FileRoutesByFullPath {
   '/time/overtime': typeof AppTimeOvertimeRoute
   '/time/schedules': typeof AppTimeSchedulesRoute
   '/time/time-off': typeof AppTimeTimeOffRoute
+  '/app/akun/pengaturan': typeof AppAkunPengaturanRoute
+  '/app/cuti/$id': typeof AppCutiIdRoute
+  '/app/cuti/baru': typeof AppCutiBaruRoute
+  '/app/cuti/delegasi': typeof AppCutiDelegasiRoute
+  '/app/cuti/saldo': typeof AppCutiSaldoRoute
+  '/app/jadwal/tukar': typeof AppJadwalTukarRoute
+  '/app/kasbon/baru': typeof AppKasbonBaruRoute
+  '/app/kehadiran/hasil': typeof AppKehadiranHasilRoute
+  '/app/kehadiran/kirim': typeof AppKehadiranKirimRoute
+  '/app/kehadiran/scan': typeof AppKehadiranScanRoute
+  '/app/kehadiran/selfie': typeof AppKehadiranSelfieRoute
+  '/app/kotak-masuk/$id': typeof AppKotakMasukIdRoute
+  '/app/lembur/$id': typeof AppLemburIdRoute
+  '/app/lembur/baru': typeof AppLemburBaruRoute
+  '/app/onboarding/$taskId': typeof AppOnboardingTaskIdRoute
+  '/app/onboarding/formulir': typeof AppOnboardingFormulirRoute
+  '/app/org/$employeeId': typeof AppOrgEmployeeIdRoute
+  '/app/org/rekan-kerja': typeof AppOrgRekanKerjaRoute
+  '/app/pengumuman/$id': typeof AppPengumumanIdRoute
+  '/app/persetujuan/$id': typeof AppPersetujuanIdRoute
+  '/app/pinjaman/$id': typeof AppPinjamanIdRoute
+  '/app/profil/foto': typeof AppProfilFotoRoute
+  '/app/profil/gaji': typeof AppProfilGajiRoute
+  '/app/profil/keluarga': typeof AppProfilKeluargaRoute
+  '/app/profil/kontak-darurat': typeof AppProfilKontakDaruratRoute
+  '/app/profil/pekerjaan': typeof AppProfilPekerjaanRoute
+  '/app/profil/pendidikan': typeof AppProfilPendidikanRoute
+  '/app/profil/pribadi': typeof AppProfilPribadiRoute
+  '/app/profil/ubah-data': typeof AppProfilUbahDataRoute
+  '/app/reimburse/$id': typeof AppReimburseIdRoute
+  '/app/reimburse/baru': typeof AppReimburseBaruRoute
+  '/app/resign/offboarding': typeof AppResignOffboardingRoute
+  '/app/resign/status': typeof AppResignStatusRoute
+  '/app/slip-gaji/$runId': typeof AppSlipGajiRunIdRoute
+  '/app/slip-gaji/pajak': typeof AppSlipGajiPajakRoute
+  '/app/tim/$employeeId': typeof AppTimEmployeeIdRoute
+  '/app/tim/kalender': typeof AppTimKalenderRoute
   '/careers/apply/$token': typeof CareersApplyTokenRoute
   '/careers/assessment/$token': typeof CareersAssessmentTokenRoute
   '/careers/offer/$token': typeof CareersOfferTokenRoute
@@ -333,14 +830,50 @@ export interface FileRoutesByFullPath {
   '/payroll/': typeof AppPayrollIndexRoute
   '/recruitment/': typeof AppRecruitmentIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
+  '/app/akun/': typeof AppAkunIndexRoute
+  '/app/cuti/': typeof AppCutiIndexRoute
+  '/app/jadwal/': typeof AppJadwalIndexRoute
+  '/app/kasbon/': typeof AppKasbonIndexRoute
+  '/app/kehadiran/': typeof AppKehadiranIndexRoute
+  '/app/kotak-masuk/': typeof AppKotakMasukIndexRoute
+  '/app/lembur/': typeof AppLemburIndexRoute
+  '/app/onboarding/': typeof AppOnboardingIndexRoute
+  '/app/org/': typeof AppOrgIndexRoute
+  '/app/pengumuman/': typeof AppPengumumanIndexRoute
+  '/app/persetujuan/': typeof AppPersetujuanIndexRoute
+  '/app/pinjaman/': typeof AppPinjamanIndexRoute
+  '/app/reimburse/': typeof AppReimburseIndexRoute
+  '/app/resign/': typeof AppResignIndexRoute
+  '/app/slip-gaji/': typeof AppSlipGajiIndexRoute
+  '/app/tim/': typeof AppTimIndexRoute
   '/payroll/run/$runId': typeof AppPayrollRunRunIdRoute
   '/recruitment/jobs/$jobId': typeof AppRecruitmentJobsJobIdRoute
+  '/app/akun/surat-peringatan/$id': typeof AppAkunSuratPeringatanIdRoute
+  '/app/jadwal/pengajuan/$id': typeof AppJadwalPengajuanIdRoute
+  '/app/kasbon/$id/pertanggungjawaban': typeof AppKasbonIdPertanggungjawabanRoute
+  '/app/kehadiran/koreksi/$id': typeof AppKehadiranKoreksiIdRoute
+  '/app/kehadiran/koreksi/baru': typeof AppKehadiranKoreksiBaruRoute
+  '/app/kehadiran/riwayat/$tanggal': typeof AppKehadiranRiwayatTanggalRoute
+  '/app/lembur/ditugaskan/$planId': typeof AppLemburDitugaskanPlanIdRoute
+  '/app/akun/surat-peringatan/': typeof AppAkunSuratPeringatanIndexRoute
+  '/app/jadwal/pengajuan/': typeof AppJadwalPengajuanIndexRoute
+  '/app/kasbon/$id/': typeof AppKasbonIdIndexRoute
+  '/app/kehadiran/koreksi/': typeof AppKehadiranKoreksiIndexRoute
+  '/app/kehadiran/riwayat/': typeof AppKehadiranRiwayatIndexRoute
+  '/app/lembur/ditugaskan/': typeof AppLemburDitugaskanIndexRoute
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/inbox': typeof AppInboxRoute
   '/reports': typeof AppReportsRoute
+  '/app/ajukan': typeof AppAjukanRoute
+  '/app/dokumen': typeof AppDokumenRoute
+  '/app/kalender': typeof AppKalenderRoute
+  '/app/masuk': typeof AppMasukRoute
+  '/app/menu': typeof AppMenuRoute
+  '/app/pin': typeof AppPinRoute
   '/': typeof AppIndexRoute
+  '/app': typeof Char91appChar93IndexRoute
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/employees/manpower-planning': typeof AppEmployeesManpowerPlanningRoute
   '/employees/new': typeof AppEmployeesNewRoute
@@ -371,6 +904,43 @@ export interface FileRoutesByTo {
   '/time/overtime': typeof AppTimeOvertimeRoute
   '/time/schedules': typeof AppTimeSchedulesRoute
   '/time/time-off': typeof AppTimeTimeOffRoute
+  '/app/akun/pengaturan': typeof AppAkunPengaturanRoute
+  '/app/cuti/$id': typeof AppCutiIdRoute
+  '/app/cuti/baru': typeof AppCutiBaruRoute
+  '/app/cuti/delegasi': typeof AppCutiDelegasiRoute
+  '/app/cuti/saldo': typeof AppCutiSaldoRoute
+  '/app/jadwal/tukar': typeof AppJadwalTukarRoute
+  '/app/kasbon/baru': typeof AppKasbonBaruRoute
+  '/app/kehadiran/hasil': typeof AppKehadiranHasilRoute
+  '/app/kehadiran/kirim': typeof AppKehadiranKirimRoute
+  '/app/kehadiran/scan': typeof AppKehadiranScanRoute
+  '/app/kehadiran/selfie': typeof AppKehadiranSelfieRoute
+  '/app/kotak-masuk/$id': typeof AppKotakMasukIdRoute
+  '/app/lembur/$id': typeof AppLemburIdRoute
+  '/app/lembur/baru': typeof AppLemburBaruRoute
+  '/app/onboarding/$taskId': typeof AppOnboardingTaskIdRoute
+  '/app/onboarding/formulir': typeof AppOnboardingFormulirRoute
+  '/app/org/$employeeId': typeof AppOrgEmployeeIdRoute
+  '/app/org/rekan-kerja': typeof AppOrgRekanKerjaRoute
+  '/app/pengumuman/$id': typeof AppPengumumanIdRoute
+  '/app/persetujuan/$id': typeof AppPersetujuanIdRoute
+  '/app/pinjaman/$id': typeof AppPinjamanIdRoute
+  '/app/profil/foto': typeof AppProfilFotoRoute
+  '/app/profil/gaji': typeof AppProfilGajiRoute
+  '/app/profil/keluarga': typeof AppProfilKeluargaRoute
+  '/app/profil/kontak-darurat': typeof AppProfilKontakDaruratRoute
+  '/app/profil/pekerjaan': typeof AppProfilPekerjaanRoute
+  '/app/profil/pendidikan': typeof AppProfilPendidikanRoute
+  '/app/profil/pribadi': typeof AppProfilPribadiRoute
+  '/app/profil/ubah-data': typeof AppProfilUbahDataRoute
+  '/app/reimburse/$id': typeof AppReimburseIdRoute
+  '/app/reimburse/baru': typeof AppReimburseBaruRoute
+  '/app/resign/offboarding': typeof AppResignOffboardingRoute
+  '/app/resign/status': typeof AppResignStatusRoute
+  '/app/slip-gaji/$runId': typeof AppSlipGajiRunIdRoute
+  '/app/slip-gaji/pajak': typeof AppSlipGajiPajakRoute
+  '/app/tim/$employeeId': typeof AppTimEmployeeIdRoute
+  '/app/tim/kalender': typeof AppTimKalenderRoute
   '/careers/apply/$token': typeof CareersApplyTokenRoute
   '/careers/assessment/$token': typeof CareersAssessmentTokenRoute
   '/careers/offer/$token': typeof CareersOfferTokenRoute
@@ -379,17 +949,54 @@ export interface FileRoutesByTo {
   '/payroll': typeof AppPayrollIndexRoute
   '/recruitment': typeof AppRecruitmentIndexRoute
   '/settings': typeof AppSettingsIndexRoute
+  '/app/akun': typeof AppAkunIndexRoute
+  '/app/cuti': typeof AppCutiIndexRoute
+  '/app/jadwal': typeof AppJadwalIndexRoute
+  '/app/kasbon': typeof AppKasbonIndexRoute
+  '/app/kehadiran': typeof AppKehadiranIndexRoute
+  '/app/kotak-masuk': typeof AppKotakMasukIndexRoute
+  '/app/lembur': typeof AppLemburIndexRoute
+  '/app/onboarding': typeof AppOnboardingIndexRoute
+  '/app/org': typeof AppOrgIndexRoute
+  '/app/pengumuman': typeof AppPengumumanIndexRoute
+  '/app/persetujuan': typeof AppPersetujuanIndexRoute
+  '/app/pinjaman': typeof AppPinjamanIndexRoute
+  '/app/reimburse': typeof AppReimburseIndexRoute
+  '/app/resign': typeof AppResignIndexRoute
+  '/app/slip-gaji': typeof AppSlipGajiIndexRoute
+  '/app/tim': typeof AppTimIndexRoute
   '/payroll/run/$runId': typeof AppPayrollRunRunIdRoute
   '/recruitment/jobs/$jobId': typeof AppRecruitmentJobsJobIdRoute
+  '/app/akun/surat-peringatan/$id': typeof AppAkunSuratPeringatanIdRoute
+  '/app/jadwal/pengajuan/$id': typeof AppJadwalPengajuanIdRoute
+  '/app/kasbon/$id/pertanggungjawaban': typeof AppKasbonIdPertanggungjawabanRoute
+  '/app/kehadiran/koreksi/$id': typeof AppKehadiranKoreksiIdRoute
+  '/app/kehadiran/koreksi/baru': typeof AppKehadiranKoreksiBaruRoute
+  '/app/kehadiran/riwayat/$tanggal': typeof AppKehadiranRiwayatTanggalRoute
+  '/app/lembur/ditugaskan/$planId': typeof AppLemburDitugaskanPlanIdRoute
+  '/app/akun/surat-peringatan': typeof AppAkunSuratPeringatanIndexRoute
+  '/app/jadwal/pengajuan': typeof AppJadwalPengajuanIndexRoute
+  '/app/kasbon/$id': typeof AppKasbonIdIndexRoute
+  '/app/kehadiran/koreksi': typeof AppKehadiranKoreksiIndexRoute
+  '/app/kehadiran/riwayat': typeof AppKehadiranRiwayatIndexRoute
+  '/app/lembur/ditugaskan': typeof AppLemburDitugaskanIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/app': typeof Char91appChar93RouteWithChildren
   '/sign-in': typeof SignInRoute
   '/_app/inbox': typeof AppInboxRoute
   '/_app/reports': typeof AppReportsRoute
   '/_app/settings': typeof AppSettingsRouteWithChildren
+  '/app/ajukan': typeof AppAjukanRoute
+  '/app/dokumen': typeof AppDokumenRoute
+  '/app/kalender': typeof AppKalenderRoute
+  '/app/masuk': typeof AppMasukRoute
+  '/app/menu': typeof AppMenuRoute
+  '/app/pin': typeof AppPinRoute
   '/_app/': typeof AppIndexRoute
+  '/app/': typeof Char91appChar93IndexRoute
   '/_app/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/_app/employees/manpower-planning': typeof AppEmployeesManpowerPlanningRoute
   '/_app/employees/new': typeof AppEmployeesNewRoute
@@ -420,6 +1027,43 @@ export interface FileRoutesById {
   '/_app/time/overtime': typeof AppTimeOvertimeRoute
   '/_app/time/schedules': typeof AppTimeSchedulesRoute
   '/_app/time/time-off': typeof AppTimeTimeOffRoute
+  '/app/akun/pengaturan': typeof AppAkunPengaturanRoute
+  '/app/cuti/$id': typeof AppCutiIdRoute
+  '/app/cuti/baru': typeof AppCutiBaruRoute
+  '/app/cuti/delegasi': typeof AppCutiDelegasiRoute
+  '/app/cuti/saldo': typeof AppCutiSaldoRoute
+  '/app/jadwal/tukar': typeof AppJadwalTukarRoute
+  '/app/kasbon/baru': typeof AppKasbonBaruRoute
+  '/app/kehadiran/hasil': typeof AppKehadiranHasilRoute
+  '/app/kehadiran/kirim': typeof AppKehadiranKirimRoute
+  '/app/kehadiran/scan': typeof AppKehadiranScanRoute
+  '/app/kehadiran/selfie': typeof AppKehadiranSelfieRoute
+  '/app/kotak-masuk/$id': typeof AppKotakMasukIdRoute
+  '/app/lembur/$id': typeof AppLemburIdRoute
+  '/app/lembur/baru': typeof AppLemburBaruRoute
+  '/app/onboarding/$taskId': typeof AppOnboardingTaskIdRoute
+  '/app/onboarding/formulir': typeof AppOnboardingFormulirRoute
+  '/app/org/$employeeId': typeof AppOrgEmployeeIdRoute
+  '/app/org/rekan-kerja': typeof AppOrgRekanKerjaRoute
+  '/app/pengumuman/$id': typeof AppPengumumanIdRoute
+  '/app/persetujuan/$id': typeof AppPersetujuanIdRoute
+  '/app/pinjaman/$id': typeof AppPinjamanIdRoute
+  '/app/profil/foto': typeof AppProfilFotoRoute
+  '/app/profil/gaji': typeof AppProfilGajiRoute
+  '/app/profil/keluarga': typeof AppProfilKeluargaRoute
+  '/app/profil/kontak-darurat': typeof AppProfilKontakDaruratRoute
+  '/app/profil/pekerjaan': typeof AppProfilPekerjaanRoute
+  '/app/profil/pendidikan': typeof AppProfilPendidikanRoute
+  '/app/profil/pribadi': typeof AppProfilPribadiRoute
+  '/app/profil/ubah-data': typeof AppProfilUbahDataRoute
+  '/app/reimburse/$id': typeof AppReimburseIdRoute
+  '/app/reimburse/baru': typeof AppReimburseBaruRoute
+  '/app/resign/offboarding': typeof AppResignOffboardingRoute
+  '/app/resign/status': typeof AppResignStatusRoute
+  '/app/slip-gaji/$runId': typeof AppSlipGajiRunIdRoute
+  '/app/slip-gaji/pajak': typeof AppSlipGajiPajakRoute
+  '/app/tim/$employeeId': typeof AppTimEmployeeIdRoute
+  '/app/tim/kalender': typeof AppTimKalenderRoute
   '/careers/apply/$token': typeof CareersApplyTokenRoute
   '/careers/assessment/$token': typeof CareersAssessmentTokenRoute
   '/careers/offer/$token': typeof CareersOfferTokenRoute
@@ -428,17 +1072,54 @@ export interface FileRoutesById {
   '/_app/payroll/': typeof AppPayrollIndexRoute
   '/_app/recruitment/': typeof AppRecruitmentIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
+  '/app/akun/': typeof AppAkunIndexRoute
+  '/app/cuti/': typeof AppCutiIndexRoute
+  '/app/jadwal/': typeof AppJadwalIndexRoute
+  '/app/kasbon/': typeof AppKasbonIndexRoute
+  '/app/kehadiran/': typeof AppKehadiranIndexRoute
+  '/app/kotak-masuk/': typeof AppKotakMasukIndexRoute
+  '/app/lembur/': typeof AppLemburIndexRoute
+  '/app/onboarding/': typeof AppOnboardingIndexRoute
+  '/app/org/': typeof AppOrgIndexRoute
+  '/app/pengumuman/': typeof AppPengumumanIndexRoute
+  '/app/persetujuan/': typeof AppPersetujuanIndexRoute
+  '/app/pinjaman/': typeof AppPinjamanIndexRoute
+  '/app/reimburse/': typeof AppReimburseIndexRoute
+  '/app/resign/': typeof AppResignIndexRoute
+  '/app/slip-gaji/': typeof AppSlipGajiIndexRoute
+  '/app/tim/': typeof AppTimIndexRoute
   '/_app/payroll/run/$runId': typeof AppPayrollRunRunIdRoute
   '/_app/recruitment/jobs/$jobId': typeof AppRecruitmentJobsJobIdRoute
+  '/app/akun/surat-peringatan/$id': typeof AppAkunSuratPeringatanIdRoute
+  '/app/jadwal/pengajuan/$id': typeof AppJadwalPengajuanIdRoute
+  '/app/kasbon/$id/pertanggungjawaban': typeof AppKasbonIdPertanggungjawabanRoute
+  '/app/kehadiran/koreksi/$id': typeof AppKehadiranKoreksiIdRoute
+  '/app/kehadiran/koreksi/baru': typeof AppKehadiranKoreksiBaruRoute
+  '/app/kehadiran/riwayat/$tanggal': typeof AppKehadiranRiwayatTanggalRoute
+  '/app/lembur/ditugaskan/$planId': typeof AppLemburDitugaskanPlanIdRoute
+  '/app/akun/surat-peringatan/': typeof AppAkunSuratPeringatanIndexRoute
+  '/app/jadwal/pengajuan/': typeof AppJadwalPengajuanIndexRoute
+  '/app/kasbon/$id/': typeof AppKasbonIdIndexRoute
+  '/app/kehadiran/koreksi/': typeof AppKehadiranKoreksiIndexRoute
+  '/app/kehadiran/riwayat/': typeof AppKehadiranRiwayatIndexRoute
+  '/app/lembur/ditugaskan/': typeof AppLemburDitugaskanIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/app'
     | '/sign-in'
     | '/inbox'
     | '/reports'
     | '/settings'
+    | '/app/ajukan'
+    | '/app/dokumen'
+    | '/app/kalender'
+    | '/app/masuk'
+    | '/app/menu'
+    | '/app/pin'
+    | '/app/'
     | '/employees/$employeeId'
     | '/employees/manpower-planning'
     | '/employees/new'
@@ -469,6 +1150,43 @@ export interface FileRouteTypes {
     | '/time/overtime'
     | '/time/schedules'
     | '/time/time-off'
+    | '/app/akun/pengaturan'
+    | '/app/cuti/$id'
+    | '/app/cuti/baru'
+    | '/app/cuti/delegasi'
+    | '/app/cuti/saldo'
+    | '/app/jadwal/tukar'
+    | '/app/kasbon/baru'
+    | '/app/kehadiran/hasil'
+    | '/app/kehadiran/kirim'
+    | '/app/kehadiran/scan'
+    | '/app/kehadiran/selfie'
+    | '/app/kotak-masuk/$id'
+    | '/app/lembur/$id'
+    | '/app/lembur/baru'
+    | '/app/onboarding/$taskId'
+    | '/app/onboarding/formulir'
+    | '/app/org/$employeeId'
+    | '/app/org/rekan-kerja'
+    | '/app/pengumuman/$id'
+    | '/app/persetujuan/$id'
+    | '/app/pinjaman/$id'
+    | '/app/profil/foto'
+    | '/app/profil/gaji'
+    | '/app/profil/keluarga'
+    | '/app/profil/kontak-darurat'
+    | '/app/profil/pekerjaan'
+    | '/app/profil/pendidikan'
+    | '/app/profil/pribadi'
+    | '/app/profil/ubah-data'
+    | '/app/reimburse/$id'
+    | '/app/reimburse/baru'
+    | '/app/resign/offboarding'
+    | '/app/resign/status'
+    | '/app/slip-gaji/$runId'
+    | '/app/slip-gaji/pajak'
+    | '/app/tim/$employeeId'
+    | '/app/tim/kalender'
     | '/careers/apply/$token'
     | '/careers/assessment/$token'
     | '/careers/offer/$token'
@@ -477,14 +1195,50 @@ export interface FileRouteTypes {
     | '/payroll/'
     | '/recruitment/'
     | '/settings/'
+    | '/app/akun/'
+    | '/app/cuti/'
+    | '/app/jadwal/'
+    | '/app/kasbon/'
+    | '/app/kehadiran/'
+    | '/app/kotak-masuk/'
+    | '/app/lembur/'
+    | '/app/onboarding/'
+    | '/app/org/'
+    | '/app/pengumuman/'
+    | '/app/persetujuan/'
+    | '/app/pinjaman/'
+    | '/app/reimburse/'
+    | '/app/resign/'
+    | '/app/slip-gaji/'
+    | '/app/tim/'
     | '/payroll/run/$runId'
     | '/recruitment/jobs/$jobId'
+    | '/app/akun/surat-peringatan/$id'
+    | '/app/jadwal/pengajuan/$id'
+    | '/app/kasbon/$id/pertanggungjawaban'
+    | '/app/kehadiran/koreksi/$id'
+    | '/app/kehadiran/koreksi/baru'
+    | '/app/kehadiran/riwayat/$tanggal'
+    | '/app/lembur/ditugaskan/$planId'
+    | '/app/akun/surat-peringatan/'
+    | '/app/jadwal/pengajuan/'
+    | '/app/kasbon/$id/'
+    | '/app/kehadiran/koreksi/'
+    | '/app/kehadiran/riwayat/'
+    | '/app/lembur/ditugaskan/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/sign-in'
     | '/inbox'
     | '/reports'
+    | '/app/ajukan'
+    | '/app/dokumen'
+    | '/app/kalender'
+    | '/app/masuk'
+    | '/app/menu'
+    | '/app/pin'
     | '/'
+    | '/app'
     | '/employees/$employeeId'
     | '/employees/manpower-planning'
     | '/employees/new'
@@ -515,6 +1269,43 @@ export interface FileRouteTypes {
     | '/time/overtime'
     | '/time/schedules'
     | '/time/time-off'
+    | '/app/akun/pengaturan'
+    | '/app/cuti/$id'
+    | '/app/cuti/baru'
+    | '/app/cuti/delegasi'
+    | '/app/cuti/saldo'
+    | '/app/jadwal/tukar'
+    | '/app/kasbon/baru'
+    | '/app/kehadiran/hasil'
+    | '/app/kehadiran/kirim'
+    | '/app/kehadiran/scan'
+    | '/app/kehadiran/selfie'
+    | '/app/kotak-masuk/$id'
+    | '/app/lembur/$id'
+    | '/app/lembur/baru'
+    | '/app/onboarding/$taskId'
+    | '/app/onboarding/formulir'
+    | '/app/org/$employeeId'
+    | '/app/org/rekan-kerja'
+    | '/app/pengumuman/$id'
+    | '/app/persetujuan/$id'
+    | '/app/pinjaman/$id'
+    | '/app/profil/foto'
+    | '/app/profil/gaji'
+    | '/app/profil/keluarga'
+    | '/app/profil/kontak-darurat'
+    | '/app/profil/pekerjaan'
+    | '/app/profil/pendidikan'
+    | '/app/profil/pribadi'
+    | '/app/profil/ubah-data'
+    | '/app/reimburse/$id'
+    | '/app/reimburse/baru'
+    | '/app/resign/offboarding'
+    | '/app/resign/status'
+    | '/app/slip-gaji/$runId'
+    | '/app/slip-gaji/pajak'
+    | '/app/tim/$employeeId'
+    | '/app/tim/kalender'
     | '/careers/apply/$token'
     | '/careers/assessment/$token'
     | '/careers/offer/$token'
@@ -523,16 +1314,53 @@ export interface FileRouteTypes {
     | '/payroll'
     | '/recruitment'
     | '/settings'
+    | '/app/akun'
+    | '/app/cuti'
+    | '/app/jadwal'
+    | '/app/kasbon'
+    | '/app/kehadiran'
+    | '/app/kotak-masuk'
+    | '/app/lembur'
+    | '/app/onboarding'
+    | '/app/org'
+    | '/app/pengumuman'
+    | '/app/persetujuan'
+    | '/app/pinjaman'
+    | '/app/reimburse'
+    | '/app/resign'
+    | '/app/slip-gaji'
+    | '/app/tim'
     | '/payroll/run/$runId'
     | '/recruitment/jobs/$jobId'
+    | '/app/akun/surat-peringatan/$id'
+    | '/app/jadwal/pengajuan/$id'
+    | '/app/kasbon/$id/pertanggungjawaban'
+    | '/app/kehadiran/koreksi/$id'
+    | '/app/kehadiran/koreksi/baru'
+    | '/app/kehadiran/riwayat/$tanggal'
+    | '/app/lembur/ditugaskan/$planId'
+    | '/app/akun/surat-peringatan'
+    | '/app/jadwal/pengajuan'
+    | '/app/kasbon/$id'
+    | '/app/kehadiran/koreksi'
+    | '/app/kehadiran/riwayat'
+    | '/app/lembur/ditugaskan'
   id:
     | '__root__'
     | '/_app'
+    | '/app'
     | '/sign-in'
     | '/_app/inbox'
     | '/_app/reports'
     | '/_app/settings'
+    | '/app/ajukan'
+    | '/app/dokumen'
+    | '/app/kalender'
+    | '/app/masuk'
+    | '/app/menu'
+    | '/app/pin'
     | '/_app/'
+    | '/app/'
     | '/_app/employees/$employeeId'
     | '/_app/employees/manpower-planning'
     | '/_app/employees/new'
@@ -563,6 +1391,43 @@ export interface FileRouteTypes {
     | '/_app/time/overtime'
     | '/_app/time/schedules'
     | '/_app/time/time-off'
+    | '/app/akun/pengaturan'
+    | '/app/cuti/$id'
+    | '/app/cuti/baru'
+    | '/app/cuti/delegasi'
+    | '/app/cuti/saldo'
+    | '/app/jadwal/tukar'
+    | '/app/kasbon/baru'
+    | '/app/kehadiran/hasil'
+    | '/app/kehadiran/kirim'
+    | '/app/kehadiran/scan'
+    | '/app/kehadiran/selfie'
+    | '/app/kotak-masuk/$id'
+    | '/app/lembur/$id'
+    | '/app/lembur/baru'
+    | '/app/onboarding/$taskId'
+    | '/app/onboarding/formulir'
+    | '/app/org/$employeeId'
+    | '/app/org/rekan-kerja'
+    | '/app/pengumuman/$id'
+    | '/app/persetujuan/$id'
+    | '/app/pinjaman/$id'
+    | '/app/profil/foto'
+    | '/app/profil/gaji'
+    | '/app/profil/keluarga'
+    | '/app/profil/kontak-darurat'
+    | '/app/profil/pekerjaan'
+    | '/app/profil/pendidikan'
+    | '/app/profil/pribadi'
+    | '/app/profil/ubah-data'
+    | '/app/reimburse/$id'
+    | '/app/reimburse/baru'
+    | '/app/resign/offboarding'
+    | '/app/resign/status'
+    | '/app/slip-gaji/$runId'
+    | '/app/slip-gaji/pajak'
+    | '/app/tim/$employeeId'
+    | '/app/tim/kalender'
     | '/careers/apply/$token'
     | '/careers/assessment/$token'
     | '/careers/offer/$token'
@@ -571,12 +1436,42 @@ export interface FileRouteTypes {
     | '/_app/payroll/'
     | '/_app/recruitment/'
     | '/_app/settings/'
+    | '/app/akun/'
+    | '/app/cuti/'
+    | '/app/jadwal/'
+    | '/app/kasbon/'
+    | '/app/kehadiran/'
+    | '/app/kotak-masuk/'
+    | '/app/lembur/'
+    | '/app/onboarding/'
+    | '/app/org/'
+    | '/app/pengumuman/'
+    | '/app/persetujuan/'
+    | '/app/pinjaman/'
+    | '/app/reimburse/'
+    | '/app/resign/'
+    | '/app/slip-gaji/'
+    | '/app/tim/'
     | '/_app/payroll/run/$runId'
     | '/_app/recruitment/jobs/$jobId'
+    | '/app/akun/surat-peringatan/$id'
+    | '/app/jadwal/pengajuan/$id'
+    | '/app/kasbon/$id/pertanggungjawaban'
+    | '/app/kehadiran/koreksi/$id'
+    | '/app/kehadiran/koreksi/baru'
+    | '/app/kehadiran/riwayat/$tanggal'
+    | '/app/lembur/ditugaskan/$planId'
+    | '/app/akun/surat-peringatan/'
+    | '/app/jadwal/pengajuan/'
+    | '/app/kasbon/$id/'
+    | '/app/kehadiran/koreksi/'
+    | '/app/kehadiran/riwayat/'
+    | '/app/lembur/ditugaskan/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
+  Char91appChar93Route: typeof Char91appChar93RouteWithChildren
   SignInRoute: typeof SignInRoute
   CareersApplyTokenRoute: typeof CareersApplyTokenRoute
   CareersAssessmentTokenRoute: typeof CareersAssessmentTokenRoute
@@ -591,6 +1486,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app': {
+      id: '/app'
+      path: '/app'
+      fullPath: '/app'
+      preLoaderRoute: typeof Char91appChar93RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sign-in': {
@@ -627,6 +1529,55 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/app/': {
+      id: '/app/'
+      path: '/'
+      fullPath: '/app/'
+      preLoaderRoute: typeof Char91appChar93IndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/ajukan': {
+      id: '/app/ajukan'
+      path: '/ajukan'
+      fullPath: '/app/ajukan'
+      preLoaderRoute: typeof AppAjukanRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/dokumen': {
+      id: '/app/dokumen'
+      path: '/dokumen'
+      fullPath: '/app/dokumen'
+      preLoaderRoute: typeof AppDokumenRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/kalender': {
+      id: '/app/kalender'
+      path: '/kalender'
+      fullPath: '/app/kalender'
+      preLoaderRoute: typeof AppKalenderRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/masuk': {
+      id: '/app/masuk'
+      path: '/masuk'
+      fullPath: '/app/masuk'
+      preLoaderRoute: typeof AppMasukRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/menu': {
+      id: '/app/menu'
+      path: '/menu'
+      fullPath: '/app/menu'
+      preLoaderRoute: typeof AppMenuRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/pin': {
+      id: '/app/pin'
+      path: '/pin'
+      fullPath: '/app/pin'
+      preLoaderRoute: typeof AppPinRouteImport
+      parentRoute: typeof Char91appChar93Route
     }
     '/_app/employees/': {
       id: '/_app/employees/'
@@ -866,6 +1817,377 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTimeTimeOffRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/akun/': {
+      id: '/app/akun/'
+      path: '/akun'
+      fullPath: '/app/akun/'
+      preLoaderRoute: typeof AppAkunIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/akun/pengaturan': {
+      id: '/app/akun/pengaturan'
+      path: '/akun/pengaturan'
+      fullPath: '/app/akun/pengaturan'
+      preLoaderRoute: typeof AppAkunPengaturanRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/cuti/': {
+      id: '/app/cuti/'
+      path: '/cuti'
+      fullPath: '/app/cuti/'
+      preLoaderRoute: typeof AppCutiIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/cuti/$id': {
+      id: '/app/cuti/$id'
+      path: '/cuti/$id'
+      fullPath: '/app/cuti/$id'
+      preLoaderRoute: typeof AppCutiIdRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/cuti/baru': {
+      id: '/app/cuti/baru'
+      path: '/cuti/baru'
+      fullPath: '/app/cuti/baru'
+      preLoaderRoute: typeof AppCutiBaruRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/cuti/delegasi': {
+      id: '/app/cuti/delegasi'
+      path: '/cuti/delegasi'
+      fullPath: '/app/cuti/delegasi'
+      preLoaderRoute: typeof AppCutiDelegasiRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/cuti/saldo': {
+      id: '/app/cuti/saldo'
+      path: '/cuti/saldo'
+      fullPath: '/app/cuti/saldo'
+      preLoaderRoute: typeof AppCutiSaldoRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/jadwal/': {
+      id: '/app/jadwal/'
+      path: '/jadwal'
+      fullPath: '/app/jadwal/'
+      preLoaderRoute: typeof AppJadwalIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/jadwal/tukar': {
+      id: '/app/jadwal/tukar'
+      path: '/jadwal/tukar'
+      fullPath: '/app/jadwal/tukar'
+      preLoaderRoute: typeof AppJadwalTukarRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/kasbon/': {
+      id: '/app/kasbon/'
+      path: '/kasbon'
+      fullPath: '/app/kasbon/'
+      preLoaderRoute: typeof AppKasbonIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/kasbon/baru': {
+      id: '/app/kasbon/baru'
+      path: '/kasbon/baru'
+      fullPath: '/app/kasbon/baru'
+      preLoaderRoute: typeof AppKasbonBaruRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/kehadiran/': {
+      id: '/app/kehadiran/'
+      path: '/kehadiran'
+      fullPath: '/app/kehadiran/'
+      preLoaderRoute: typeof AppKehadiranIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/kehadiran/hasil': {
+      id: '/app/kehadiran/hasil'
+      path: '/kehadiran/hasil'
+      fullPath: '/app/kehadiran/hasil'
+      preLoaderRoute: typeof AppKehadiranHasilRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/kehadiran/kirim': {
+      id: '/app/kehadiran/kirim'
+      path: '/kehadiran/kirim'
+      fullPath: '/app/kehadiran/kirim'
+      preLoaderRoute: typeof AppKehadiranKirimRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/kehadiran/scan': {
+      id: '/app/kehadiran/scan'
+      path: '/kehadiran/scan'
+      fullPath: '/app/kehadiran/scan'
+      preLoaderRoute: typeof AppKehadiranScanRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/kehadiran/selfie': {
+      id: '/app/kehadiran/selfie'
+      path: '/kehadiran/selfie'
+      fullPath: '/app/kehadiran/selfie'
+      preLoaderRoute: typeof AppKehadiranSelfieRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/kotak-masuk/': {
+      id: '/app/kotak-masuk/'
+      path: '/kotak-masuk'
+      fullPath: '/app/kotak-masuk/'
+      preLoaderRoute: typeof AppKotakMasukIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/kotak-masuk/$id': {
+      id: '/app/kotak-masuk/$id'
+      path: '/kotak-masuk/$id'
+      fullPath: '/app/kotak-masuk/$id'
+      preLoaderRoute: typeof AppKotakMasukIdRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/lembur/': {
+      id: '/app/lembur/'
+      path: '/lembur'
+      fullPath: '/app/lembur/'
+      preLoaderRoute: typeof AppLemburIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/lembur/$id': {
+      id: '/app/lembur/$id'
+      path: '/lembur/$id'
+      fullPath: '/app/lembur/$id'
+      preLoaderRoute: typeof AppLemburIdRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/lembur/baru': {
+      id: '/app/lembur/baru'
+      path: '/lembur/baru'
+      fullPath: '/app/lembur/baru'
+      preLoaderRoute: typeof AppLemburBaruRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/onboarding/': {
+      id: '/app/onboarding/'
+      path: '/onboarding'
+      fullPath: '/app/onboarding/'
+      preLoaderRoute: typeof AppOnboardingIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/onboarding/$taskId': {
+      id: '/app/onboarding/$taskId'
+      path: '/onboarding/$taskId'
+      fullPath: '/app/onboarding/$taskId'
+      preLoaderRoute: typeof AppOnboardingTaskIdRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/onboarding/formulir': {
+      id: '/app/onboarding/formulir'
+      path: '/onboarding/formulir'
+      fullPath: '/app/onboarding/formulir'
+      preLoaderRoute: typeof AppOnboardingFormulirRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/org/': {
+      id: '/app/org/'
+      path: '/org'
+      fullPath: '/app/org/'
+      preLoaderRoute: typeof AppOrgIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/org/$employeeId': {
+      id: '/app/org/$employeeId'
+      path: '/org/$employeeId'
+      fullPath: '/app/org/$employeeId'
+      preLoaderRoute: typeof AppOrgEmployeeIdRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/org/rekan-kerja': {
+      id: '/app/org/rekan-kerja'
+      path: '/org/rekan-kerja'
+      fullPath: '/app/org/rekan-kerja'
+      preLoaderRoute: typeof AppOrgRekanKerjaRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/pengumuman/': {
+      id: '/app/pengumuman/'
+      path: '/pengumuman'
+      fullPath: '/app/pengumuman/'
+      preLoaderRoute: typeof AppPengumumanIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/pengumuman/$id': {
+      id: '/app/pengumuman/$id'
+      path: '/pengumuman/$id'
+      fullPath: '/app/pengumuman/$id'
+      preLoaderRoute: typeof AppPengumumanIdRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/persetujuan/': {
+      id: '/app/persetujuan/'
+      path: '/persetujuan'
+      fullPath: '/app/persetujuan/'
+      preLoaderRoute: typeof AppPersetujuanIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/persetujuan/$id': {
+      id: '/app/persetujuan/$id'
+      path: '/persetujuan/$id'
+      fullPath: '/app/persetujuan/$id'
+      preLoaderRoute: typeof AppPersetujuanIdRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/pinjaman/': {
+      id: '/app/pinjaman/'
+      path: '/pinjaman'
+      fullPath: '/app/pinjaman/'
+      preLoaderRoute: typeof AppPinjamanIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/pinjaman/$id': {
+      id: '/app/pinjaman/$id'
+      path: '/pinjaman/$id'
+      fullPath: '/app/pinjaman/$id'
+      preLoaderRoute: typeof AppPinjamanIdRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/profil/foto': {
+      id: '/app/profil/foto'
+      path: '/profil/foto'
+      fullPath: '/app/profil/foto'
+      preLoaderRoute: typeof AppProfilFotoRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/profil/gaji': {
+      id: '/app/profil/gaji'
+      path: '/profil/gaji'
+      fullPath: '/app/profil/gaji'
+      preLoaderRoute: typeof AppProfilGajiRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/profil/keluarga': {
+      id: '/app/profil/keluarga'
+      path: '/profil/keluarga'
+      fullPath: '/app/profil/keluarga'
+      preLoaderRoute: typeof AppProfilKeluargaRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/profil/kontak-darurat': {
+      id: '/app/profil/kontak-darurat'
+      path: '/profil/kontak-darurat'
+      fullPath: '/app/profil/kontak-darurat'
+      preLoaderRoute: typeof AppProfilKontakDaruratRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/profil/pekerjaan': {
+      id: '/app/profil/pekerjaan'
+      path: '/profil/pekerjaan'
+      fullPath: '/app/profil/pekerjaan'
+      preLoaderRoute: typeof AppProfilPekerjaanRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/profil/pendidikan': {
+      id: '/app/profil/pendidikan'
+      path: '/profil/pendidikan'
+      fullPath: '/app/profil/pendidikan'
+      preLoaderRoute: typeof AppProfilPendidikanRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/profil/pribadi': {
+      id: '/app/profil/pribadi'
+      path: '/profil/pribadi'
+      fullPath: '/app/profil/pribadi'
+      preLoaderRoute: typeof AppProfilPribadiRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/profil/ubah-data': {
+      id: '/app/profil/ubah-data'
+      path: '/profil/ubah-data'
+      fullPath: '/app/profil/ubah-data'
+      preLoaderRoute: typeof AppProfilUbahDataRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/reimburse/': {
+      id: '/app/reimburse/'
+      path: '/reimburse'
+      fullPath: '/app/reimburse/'
+      preLoaderRoute: typeof AppReimburseIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/reimburse/$id': {
+      id: '/app/reimburse/$id'
+      path: '/reimburse/$id'
+      fullPath: '/app/reimburse/$id'
+      preLoaderRoute: typeof AppReimburseIdRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/reimburse/baru': {
+      id: '/app/reimburse/baru'
+      path: '/reimburse/baru'
+      fullPath: '/app/reimburse/baru'
+      preLoaderRoute: typeof AppReimburseBaruRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/resign/': {
+      id: '/app/resign/'
+      path: '/resign'
+      fullPath: '/app/resign/'
+      preLoaderRoute: typeof AppResignIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/resign/offboarding': {
+      id: '/app/resign/offboarding'
+      path: '/resign/offboarding'
+      fullPath: '/app/resign/offboarding'
+      preLoaderRoute: typeof AppResignOffboardingRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/resign/status': {
+      id: '/app/resign/status'
+      path: '/resign/status'
+      fullPath: '/app/resign/status'
+      preLoaderRoute: typeof AppResignStatusRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/slip-gaji/': {
+      id: '/app/slip-gaji/'
+      path: '/slip-gaji'
+      fullPath: '/app/slip-gaji/'
+      preLoaderRoute: typeof AppSlipGajiIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/slip-gaji/$runId': {
+      id: '/app/slip-gaji/$runId'
+      path: '/slip-gaji/$runId'
+      fullPath: '/app/slip-gaji/$runId'
+      preLoaderRoute: typeof AppSlipGajiRunIdRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/slip-gaji/pajak': {
+      id: '/app/slip-gaji/pajak'
+      path: '/slip-gaji/pajak'
+      fullPath: '/app/slip-gaji/pajak'
+      preLoaderRoute: typeof AppSlipGajiPajakRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/tim/': {
+      id: '/app/tim/'
+      path: '/tim'
+      fullPath: '/app/tim/'
+      preLoaderRoute: typeof AppTimIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/tim/$employeeId': {
+      id: '/app/tim/$employeeId'
+      path: '/tim/$employeeId'
+      fullPath: '/app/tim/$employeeId'
+      preLoaderRoute: typeof AppTimEmployeeIdRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/tim/kalender': {
+      id: '/app/tim/kalender'
+      path: '/tim/kalender'
+      fullPath: '/app/tim/kalender'
+      preLoaderRoute: typeof AppTimKalenderRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
     '/careers/apply/$token': {
       id: '/careers/apply/$token'
       path: '/careers/apply/$token'
@@ -907,6 +2229,97 @@ declare module '@tanstack/react-router' {
       fullPath: '/recruitment/jobs/$jobId'
       preLoaderRoute: typeof AppRecruitmentJobsJobIdRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/app/akun/surat-peringatan/': {
+      id: '/app/akun/surat-peringatan/'
+      path: '/akun/surat-peringatan'
+      fullPath: '/app/akun/surat-peringatan/'
+      preLoaderRoute: typeof AppAkunSuratPeringatanIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/akun/surat-peringatan/$id': {
+      id: '/app/akun/surat-peringatan/$id'
+      path: '/akun/surat-peringatan/$id'
+      fullPath: '/app/akun/surat-peringatan/$id'
+      preLoaderRoute: typeof AppAkunSuratPeringatanIdRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/jadwal/pengajuan/': {
+      id: '/app/jadwal/pengajuan/'
+      path: '/jadwal/pengajuan'
+      fullPath: '/app/jadwal/pengajuan/'
+      preLoaderRoute: typeof AppJadwalPengajuanIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/jadwal/pengajuan/$id': {
+      id: '/app/jadwal/pengajuan/$id'
+      path: '/jadwal/pengajuan/$id'
+      fullPath: '/app/jadwal/pengajuan/$id'
+      preLoaderRoute: typeof AppJadwalPengajuanIdRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/kasbon/$id/': {
+      id: '/app/kasbon/$id/'
+      path: '/kasbon/$id'
+      fullPath: '/app/kasbon/$id/'
+      preLoaderRoute: typeof AppKasbonIdIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/kasbon/$id/pertanggungjawaban': {
+      id: '/app/kasbon/$id/pertanggungjawaban'
+      path: '/kasbon/$id/pertanggungjawaban'
+      fullPath: '/app/kasbon/$id/pertanggungjawaban'
+      preLoaderRoute: typeof AppKasbonIdPertanggungjawabanRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/kehadiran/koreksi/': {
+      id: '/app/kehadiran/koreksi/'
+      path: '/kehadiran/koreksi'
+      fullPath: '/app/kehadiran/koreksi/'
+      preLoaderRoute: typeof AppKehadiranKoreksiIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/kehadiran/koreksi/$id': {
+      id: '/app/kehadiran/koreksi/$id'
+      path: '/kehadiran/koreksi/$id'
+      fullPath: '/app/kehadiran/koreksi/$id'
+      preLoaderRoute: typeof AppKehadiranKoreksiIdRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/kehadiran/koreksi/baru': {
+      id: '/app/kehadiran/koreksi/baru'
+      path: '/kehadiran/koreksi/baru'
+      fullPath: '/app/kehadiran/koreksi/baru'
+      preLoaderRoute: typeof AppKehadiranKoreksiBaruRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/kehadiran/riwayat/': {
+      id: '/app/kehadiran/riwayat/'
+      path: '/kehadiran/riwayat'
+      fullPath: '/app/kehadiran/riwayat/'
+      preLoaderRoute: typeof AppKehadiranRiwayatIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/kehadiran/riwayat/$tanggal': {
+      id: '/app/kehadiran/riwayat/$tanggal'
+      path: '/kehadiran/riwayat/$tanggal'
+      fullPath: '/app/kehadiran/riwayat/$tanggal'
+      preLoaderRoute: typeof AppKehadiranRiwayatTanggalRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/lembur/ditugaskan/': {
+      id: '/app/lembur/ditugaskan/'
+      path: '/lembur/ditugaskan'
+      fullPath: '/app/lembur/ditugaskan/'
+      preLoaderRoute: typeof AppLemburDitugaskanIndexRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
+    '/app/lembur/ditugaskan/$planId': {
+      id: '/app/lembur/ditugaskan/$planId'
+      path: '/lembur/ditugaskan/$planId'
+      fullPath: '/app/lembur/ditugaskan/$planId'
+      preLoaderRoute: typeof AppLemburDitugaskanPlanIdRouteImport
+      parentRoute: typeof Char91appChar93Route
     }
   }
 }
@@ -1009,8 +2422,165 @@ const AppRouteChildren: AppRouteChildren = {
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
+interface Char91appChar93RouteChildren {
+  AppAjukanRoute: typeof AppAjukanRoute
+  AppDokumenRoute: typeof AppDokumenRoute
+  AppKalenderRoute: typeof AppKalenderRoute
+  AppMasukRoute: typeof AppMasukRoute
+  AppMenuRoute: typeof AppMenuRoute
+  AppPinRoute: typeof AppPinRoute
+  Char91appChar93IndexRoute: typeof Char91appChar93IndexRoute
+  AppAkunPengaturanRoute: typeof AppAkunPengaturanRoute
+  AppCutiIdRoute: typeof AppCutiIdRoute
+  AppCutiBaruRoute: typeof AppCutiBaruRoute
+  AppCutiDelegasiRoute: typeof AppCutiDelegasiRoute
+  AppCutiSaldoRoute: typeof AppCutiSaldoRoute
+  AppJadwalTukarRoute: typeof AppJadwalTukarRoute
+  AppKasbonBaruRoute: typeof AppKasbonBaruRoute
+  AppKehadiranHasilRoute: typeof AppKehadiranHasilRoute
+  AppKehadiranKirimRoute: typeof AppKehadiranKirimRoute
+  AppKehadiranScanRoute: typeof AppKehadiranScanRoute
+  AppKehadiranSelfieRoute: typeof AppKehadiranSelfieRoute
+  AppKotakMasukIdRoute: typeof AppKotakMasukIdRoute
+  AppLemburIdRoute: typeof AppLemburIdRoute
+  AppLemburBaruRoute: typeof AppLemburBaruRoute
+  AppOnboardingTaskIdRoute: typeof AppOnboardingTaskIdRoute
+  AppOnboardingFormulirRoute: typeof AppOnboardingFormulirRoute
+  AppOrgEmployeeIdRoute: typeof AppOrgEmployeeIdRoute
+  AppOrgRekanKerjaRoute: typeof AppOrgRekanKerjaRoute
+  AppPengumumanIdRoute: typeof AppPengumumanIdRoute
+  AppPersetujuanIdRoute: typeof AppPersetujuanIdRoute
+  AppPinjamanIdRoute: typeof AppPinjamanIdRoute
+  AppProfilFotoRoute: typeof AppProfilFotoRoute
+  AppProfilGajiRoute: typeof AppProfilGajiRoute
+  AppProfilKeluargaRoute: typeof AppProfilKeluargaRoute
+  AppProfilKontakDaruratRoute: typeof AppProfilKontakDaruratRoute
+  AppProfilPekerjaanRoute: typeof AppProfilPekerjaanRoute
+  AppProfilPendidikanRoute: typeof AppProfilPendidikanRoute
+  AppProfilPribadiRoute: typeof AppProfilPribadiRoute
+  AppProfilUbahDataRoute: typeof AppProfilUbahDataRoute
+  AppReimburseIdRoute: typeof AppReimburseIdRoute
+  AppReimburseBaruRoute: typeof AppReimburseBaruRoute
+  AppResignOffboardingRoute: typeof AppResignOffboardingRoute
+  AppResignStatusRoute: typeof AppResignStatusRoute
+  AppSlipGajiRunIdRoute: typeof AppSlipGajiRunIdRoute
+  AppSlipGajiPajakRoute: typeof AppSlipGajiPajakRoute
+  AppTimEmployeeIdRoute: typeof AppTimEmployeeIdRoute
+  AppTimKalenderRoute: typeof AppTimKalenderRoute
+  AppAkunIndexRoute: typeof AppAkunIndexRoute
+  AppCutiIndexRoute: typeof AppCutiIndexRoute
+  AppJadwalIndexRoute: typeof AppJadwalIndexRoute
+  AppKasbonIndexRoute: typeof AppKasbonIndexRoute
+  AppKehadiranIndexRoute: typeof AppKehadiranIndexRoute
+  AppKotakMasukIndexRoute: typeof AppKotakMasukIndexRoute
+  AppLemburIndexRoute: typeof AppLemburIndexRoute
+  AppOnboardingIndexRoute: typeof AppOnboardingIndexRoute
+  AppOrgIndexRoute: typeof AppOrgIndexRoute
+  AppPengumumanIndexRoute: typeof AppPengumumanIndexRoute
+  AppPersetujuanIndexRoute: typeof AppPersetujuanIndexRoute
+  AppPinjamanIndexRoute: typeof AppPinjamanIndexRoute
+  AppReimburseIndexRoute: typeof AppReimburseIndexRoute
+  AppResignIndexRoute: typeof AppResignIndexRoute
+  AppSlipGajiIndexRoute: typeof AppSlipGajiIndexRoute
+  AppTimIndexRoute: typeof AppTimIndexRoute
+  AppAkunSuratPeringatanIdRoute: typeof AppAkunSuratPeringatanIdRoute
+  AppJadwalPengajuanIdRoute: typeof AppJadwalPengajuanIdRoute
+  AppKasbonIdPertanggungjawabanRoute: typeof AppKasbonIdPertanggungjawabanRoute
+  AppKehadiranKoreksiIdRoute: typeof AppKehadiranKoreksiIdRoute
+  AppKehadiranKoreksiBaruRoute: typeof AppKehadiranKoreksiBaruRoute
+  AppKehadiranRiwayatTanggalRoute: typeof AppKehadiranRiwayatTanggalRoute
+  AppLemburDitugaskanPlanIdRoute: typeof AppLemburDitugaskanPlanIdRoute
+  AppAkunSuratPeringatanIndexRoute: typeof AppAkunSuratPeringatanIndexRoute
+  AppJadwalPengajuanIndexRoute: typeof AppJadwalPengajuanIndexRoute
+  AppKasbonIdIndexRoute: typeof AppKasbonIdIndexRoute
+  AppKehadiranKoreksiIndexRoute: typeof AppKehadiranKoreksiIndexRoute
+  AppKehadiranRiwayatIndexRoute: typeof AppKehadiranRiwayatIndexRoute
+  AppLemburDitugaskanIndexRoute: typeof AppLemburDitugaskanIndexRoute
+}
+
+const Char91appChar93RouteChildren: Char91appChar93RouteChildren = {
+  AppAjukanRoute: AppAjukanRoute,
+  AppDokumenRoute: AppDokumenRoute,
+  AppKalenderRoute: AppKalenderRoute,
+  AppMasukRoute: AppMasukRoute,
+  AppMenuRoute: AppMenuRoute,
+  AppPinRoute: AppPinRoute,
+  Char91appChar93IndexRoute: Char91appChar93IndexRoute,
+  AppAkunPengaturanRoute: AppAkunPengaturanRoute,
+  AppCutiIdRoute: AppCutiIdRoute,
+  AppCutiBaruRoute: AppCutiBaruRoute,
+  AppCutiDelegasiRoute: AppCutiDelegasiRoute,
+  AppCutiSaldoRoute: AppCutiSaldoRoute,
+  AppJadwalTukarRoute: AppJadwalTukarRoute,
+  AppKasbonBaruRoute: AppKasbonBaruRoute,
+  AppKehadiranHasilRoute: AppKehadiranHasilRoute,
+  AppKehadiranKirimRoute: AppKehadiranKirimRoute,
+  AppKehadiranScanRoute: AppKehadiranScanRoute,
+  AppKehadiranSelfieRoute: AppKehadiranSelfieRoute,
+  AppKotakMasukIdRoute: AppKotakMasukIdRoute,
+  AppLemburIdRoute: AppLemburIdRoute,
+  AppLemburBaruRoute: AppLemburBaruRoute,
+  AppOnboardingTaskIdRoute: AppOnboardingTaskIdRoute,
+  AppOnboardingFormulirRoute: AppOnboardingFormulirRoute,
+  AppOrgEmployeeIdRoute: AppOrgEmployeeIdRoute,
+  AppOrgRekanKerjaRoute: AppOrgRekanKerjaRoute,
+  AppPengumumanIdRoute: AppPengumumanIdRoute,
+  AppPersetujuanIdRoute: AppPersetujuanIdRoute,
+  AppPinjamanIdRoute: AppPinjamanIdRoute,
+  AppProfilFotoRoute: AppProfilFotoRoute,
+  AppProfilGajiRoute: AppProfilGajiRoute,
+  AppProfilKeluargaRoute: AppProfilKeluargaRoute,
+  AppProfilKontakDaruratRoute: AppProfilKontakDaruratRoute,
+  AppProfilPekerjaanRoute: AppProfilPekerjaanRoute,
+  AppProfilPendidikanRoute: AppProfilPendidikanRoute,
+  AppProfilPribadiRoute: AppProfilPribadiRoute,
+  AppProfilUbahDataRoute: AppProfilUbahDataRoute,
+  AppReimburseIdRoute: AppReimburseIdRoute,
+  AppReimburseBaruRoute: AppReimburseBaruRoute,
+  AppResignOffboardingRoute: AppResignOffboardingRoute,
+  AppResignStatusRoute: AppResignStatusRoute,
+  AppSlipGajiRunIdRoute: AppSlipGajiRunIdRoute,
+  AppSlipGajiPajakRoute: AppSlipGajiPajakRoute,
+  AppTimEmployeeIdRoute: AppTimEmployeeIdRoute,
+  AppTimKalenderRoute: AppTimKalenderRoute,
+  AppAkunIndexRoute: AppAkunIndexRoute,
+  AppCutiIndexRoute: AppCutiIndexRoute,
+  AppJadwalIndexRoute: AppJadwalIndexRoute,
+  AppKasbonIndexRoute: AppKasbonIndexRoute,
+  AppKehadiranIndexRoute: AppKehadiranIndexRoute,
+  AppKotakMasukIndexRoute: AppKotakMasukIndexRoute,
+  AppLemburIndexRoute: AppLemburIndexRoute,
+  AppOnboardingIndexRoute: AppOnboardingIndexRoute,
+  AppOrgIndexRoute: AppOrgIndexRoute,
+  AppPengumumanIndexRoute: AppPengumumanIndexRoute,
+  AppPersetujuanIndexRoute: AppPersetujuanIndexRoute,
+  AppPinjamanIndexRoute: AppPinjamanIndexRoute,
+  AppReimburseIndexRoute: AppReimburseIndexRoute,
+  AppResignIndexRoute: AppResignIndexRoute,
+  AppSlipGajiIndexRoute: AppSlipGajiIndexRoute,
+  AppTimIndexRoute: AppTimIndexRoute,
+  AppAkunSuratPeringatanIdRoute: AppAkunSuratPeringatanIdRoute,
+  AppJadwalPengajuanIdRoute: AppJadwalPengajuanIdRoute,
+  AppKasbonIdPertanggungjawabanRoute: AppKasbonIdPertanggungjawabanRoute,
+  AppKehadiranKoreksiIdRoute: AppKehadiranKoreksiIdRoute,
+  AppKehadiranKoreksiBaruRoute: AppKehadiranKoreksiBaruRoute,
+  AppKehadiranRiwayatTanggalRoute: AppKehadiranRiwayatTanggalRoute,
+  AppLemburDitugaskanPlanIdRoute: AppLemburDitugaskanPlanIdRoute,
+  AppAkunSuratPeringatanIndexRoute: AppAkunSuratPeringatanIndexRoute,
+  AppJadwalPengajuanIndexRoute: AppJadwalPengajuanIndexRoute,
+  AppKasbonIdIndexRoute: AppKasbonIdIndexRoute,
+  AppKehadiranKoreksiIndexRoute: AppKehadiranKoreksiIndexRoute,
+  AppKehadiranRiwayatIndexRoute: AppKehadiranRiwayatIndexRoute,
+  AppLemburDitugaskanIndexRoute: AppLemburDitugaskanIndexRoute,
+}
+
+const Char91appChar93RouteWithChildren = Char91appChar93Route._addFileChildren(
+  Char91appChar93RouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  Char91appChar93Route: Char91appChar93RouteWithChildren,
   SignInRoute: SignInRoute,
   CareersApplyTokenRoute: CareersApplyTokenRoute,
   CareersAssessmentTokenRoute: CareersAssessmentTokenRoute,
