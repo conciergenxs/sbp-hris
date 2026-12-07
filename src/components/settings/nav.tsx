@@ -49,13 +49,12 @@ export function SettingsNav() {
               key={s.to}
               to={s.to}
               className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
+                "inline-flex shrink-0 items-center rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
                 active
                   ? "border-primary/30 bg-magenta-soft text-primary"
                   : "bg-card text-muted-foreground hover:text-foreground",
               )}
             >
-              <s.icon className="h-3.5 w-3.5" />
               {s.label}
             </Link>
           );
@@ -63,16 +62,11 @@ export function SettingsNav() {
       </nav>
       {/* Desktop: left rail */}
       <nav className="hidden lg:block" aria-label="Settings sections">
-        <div className="sticky top-20 space-y-5">
-          <div>
-            <h1 className="text-[1.35rem] font-bold tracking-[-0.02em] text-foreground">
-              Settings
-            </h1>
-            <p className="mt-0.5 text-xs text-muted-foreground">Super Admin workspace</p>
-          </div>
+        <div className="sticky top-20 space-y-6">
+          <p className="px-2.5 pt-1.5 text-[15px] font-semibold text-foreground">Settings</p>
           {groups.map((g) => (
             <div key={g}>
-              <p className="mb-1.5 px-2.5 text-xs font-medium text-muted-foreground">{g}</p>
+              <p className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">{g}</p>
               <ul className="space-y-0.5">
                 {SETTINGS_SECTIONS.filter((s) => s.group === g).map((s) => {
                   const active = isActive(pathname, s.to);
@@ -81,13 +75,12 @@ export function SettingsNav() {
                       <Link
                         to={s.to}
                         className={cn(
-                          "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
+                          "flex h-8 items-center rounded-lg px-2.5 text-sm transition-colors",
                           active
-                            ? "bg-card text-foreground shadow-[0_1px_2px_rgba(58,18,54,0.08)] ring-1 ring-border"
+                            ? "bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(58,18,54,0.08)] ring-1 ring-border"
                             : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
                         )}
                       >
-                        <s.icon className={cn("h-4 w-4", active ? "text-primary" : "opacity-70")} />
                         {s.label}
                       </Link>
                     </li>
@@ -112,14 +105,7 @@ export function SettingsHeader({
   description?: ReactNode;
   actions?: ReactNode;
 }) {
-  return (
-    <PageHeader
-      title={title}
-      description={description}
-      actions={actions}
-      breadcrumb={[{ label: "Settings", to: "/settings" }, { label: title }]}
-    />
-  );
+  return <PageHeader title={title} description={description} actions={actions} />;
 }
 
 /** A labelled setting with its control on the right. */
@@ -145,7 +131,7 @@ export function SettingRow({
         className,
       )}
     >
-      <div className="min-w-0 sm:max-w-xl">
+      <div className="min-w-0 sm:max-w-lg">
         <div className="text-sm font-medium text-foreground">{title}</div>
         {description ? (
           <div className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</div>

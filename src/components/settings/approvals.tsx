@@ -3,14 +3,17 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronRight,
-  Clock,
   Loader2,
-  Pencil,
+  MoreHorizontal,
   Plus,
   Trash2,
-  UserRound,
-  Zap,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useApi, useMutation } from "@/lib/use-api";
 import {
   APPROVER_KINDS,
@@ -35,7 +38,6 @@ import { entities, positionById, branchById } from "@/mocks/data/company";
 import { employeeById, employees } from "@/mocks/data/employees";
 import { LoadingBlock, Panel } from "@/components/app/page";
 import { StatusBadge } from "@/components/app/status-badge";
-import { PersonAvatar } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -120,7 +122,7 @@ export function ApprovalRulesPage() {
     <div>
       <SettingsHeader
         title="Approval rules"
-        description="Who approves each type of request, in what order, and when requests approve themselves or escalate. When several rules match, the most specific one wins. Rules apply to new requests; requests in progress keep their chain."
+        description="Who approves each request type, in what order. The most specific matching rule wins."
         actions={
           <Button onClick={() => setEditing("new")}>
             <Plus /> Add rule
@@ -130,12 +132,12 @@ export function ApprovalRulesPage() {
       {loading && !data ? (
         <LoadingBlock />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
-          <Panel bodyClassName="p-2">
-            <div className="flex gap-1 overflow-x-auto lg:block lg:space-y-3">
+        <div className="grid gap-6 lg:grid-cols-[12rem_minmax(0,1fr)]">
+          <nav aria-label="Request types">
+            <div className="flex gap-1 overflow-x-auto pb-1 lg:block lg:space-y-4 lg:pb-0">
               {GROUPS.map((g) => (
                 <div key={g.label} className="flex shrink-0 gap-1 lg:block">
-                  <p className="hidden px-2 pb-1 pt-1 text-xs font-medium text-muted-foreground lg:block">
+                  <p className="hidden px-2.5 pb-1 text-xs font-medium text-muted-foreground lg:block">
                     {g.label}
                   </p>
                   {g.types.map((t) => (
@@ -144,10 +146,10 @@ export function ApprovalRulesPage() {
                       type="button"
                       onClick={() => setType(t)}
                       className={cn(
-                        "flex w-full shrink-0 cursor-pointer items-center justify-between gap-3 whitespace-nowrap rounded-md px-2.5 py-1.5 text-left text-sm transition-colors",
+                        "flex h-8 w-full shrink-0 cursor-pointer items-center justify-between gap-3 whitespace-nowrap rounded-lg px-2.5 text-left text-sm transition-colors",
                         type === t
-                          ? "bg-magenta-soft font-medium text-primary"
-                          : "text-foreground hover:bg-muted",
+                          ? "bg-card font-medium text-foreground shadow-sm ring-1 ring-border"
+                          : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
                       )}
                     >
                       {t}
@@ -159,7 +161,7 @@ export function ApprovalRulesPage() {
                 </div>
               ))}
             </div>
-          </Panel>
+          </nav>
           <div className="grid content-start gap-4">
             {rules.map((r) => (
               <RuleCard
@@ -199,37 +201,30 @@ function ChainPreview({ steps, type }: { steps: ApprovalRule["steps"]; type: Req
   const requester = sampleRequester(type);
   const chain = resolveChain(steps, requester.id);
   return (
-    <ol className="flex flex-wrap items-stretch gap-1.5">
-      <li className="flex items-center gap-2 rounded-lg border border-dashed bg-background px-2.5 py-1.5">
-        <UserRound className="h-4 w-4 text-muted-foreground" />
-        <div className="leading-tight">
-          <div className="text-xs text-muted-foreground">Requester</div>
-          <div className="text-xs font-medium">{requester.fullName}</div>
-        </div>
-      </li>
+    <ol
+      className="flex flex-wrap items-center gap-1.5"
+      aria-label={`Approval chain for a request from ${requester.fullName}`}
+    >
       {chain.map((c, i) => {
         const p = employeeById(c.approverId);
         return (
           <li key={c.step.id} className="flex items-center gap-1.5">
-            <ChevronRight className="h-4 w-4 text-muted-foreground" />
-            <div
+            {i > 0 ? <ChevronRight className="h-4 w-4 text-muted-foreground" /> : null}
+            <span
               className={cn(
-                "flex items-center gap-2 rounded-lg border bg-card px-2.5 py-1.5",
+                "flex h-8 items-center gap-2 rounded-lg border bg-card pl-1.5 pr-3 text-[13px]",
                 c.skipped && "opacity-50",
               )}
+              title={p ? `${p.fullName}, for a request from ${requester.fullName}` : undefined}
             >
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-secondary text-[11px] font-semibold text-plum">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground">
                 {i + 1}
               </span>
-              {p ? <PersonAvatar name={p.fullName} hue={p.avatarHue} size={22} /> : null}
-              <div className="leading-tight">
-                <div className="text-xs text-muted-foreground">
-                  {stepLabel(c.step)}
-                  {c.skipped ? ", skipped" : ""}
-                </div>
-                <div className="text-xs font-medium">{p?.fullName ?? "Not resolved"}</div>
-              </div>
-            </div>
+              <span className="font-medium">{stepLabel(c.step)}</span>
+              <span className="text-muted-foreground">
+                {c.skipped ? "skipped" : (p?.fullName ?? "Not resolved")}
+              </span>
+            </span>
           </li>
         );
       })}
@@ -251,63 +246,59 @@ function RuleCard({
   const auto = autoText(r);
   return (
     <Panel bodyClassName="p-0" className={cn(!r.active && "opacity-75")}>
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b px-5 py-3.5">
+      <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-semibold">{r.name}</h3>
+            <h3 className="text-[15px] font-semibold">{r.name}</h3>
             {!r.active ? <StatusBadge tone="neutral">Paused</StatusBadge> : null}
           </div>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <p
+            className="mt-0.5 text-[13px] text-muted-foreground"
+            title={`Updated ${fmtDate(r.updatedAt)} by ${employeeById(r.updatedById)?.fullName}`}
+          >
             {conditionText(r)},{" "}
             {r.entityIds === "all"
               ? "all companies"
               : r.entityIds.map((id) => entities.find((e) => e.id === id)?.code).join(", ")}
-            . Updated {fmtDate(r.updatedAt)} by {employeeById(r.updatedById)?.fullName}.
           </p>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <Switch checked={r.active} onCheckedChange={onToggle} aria-label={`${r.name} active`} />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            aria-label="Edit rule"
-            onClick={onEdit}
-          >
-            <Pencil />
+          <Button variant="outline" size="sm" onClick={onEdit}>
+            Edit
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            aria-label="Delete rule"
-            onClick={onDelete}
-          >
-            <Trash2 />
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                aria-label={`More actions for ${r.name}`}
+              >
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem className="text-danger focus:text-danger" onSelect={onDelete}>
+                <Trash2 /> Delete rule
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
-      <div className="space-y-3 px-5 py-4">
+      <div className="space-y-3 px-5 pb-4 pt-3">
         <ChainPreview steps={r.steps} type={r.requestType} />
-        <div className="flex flex-wrap gap-2 text-xs">
-          {auto ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-soft px-2.5 py-1 font-medium text-warning">
-              <Zap className="h-3 w-3" /> {auto}
-            </span>
-          ) : null}
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
-            <Clock className="h-3 w-3" /> Escalates after {r.escalateAfterDays} day
-            {r.escalateAfterDays > 1 ? "s" : ""}
-          </span>
-          {r.skipDuplicateApprover ? (
-            <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
-              Same approver twice approves once
-            </span>
-          ) : null}
-          <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
-            {r.allowDelegation ? "Delegation allowed" : "No delegation"}
-          </span>
-        </div>
+        <p className="text-[13px] text-muted-foreground">
+          {[
+            auto,
+            `Escalates after ${r.escalateAfterDays} day${r.escalateAfterDays > 1 ? "s" : ""}`,
+            r.skipDuplicateApprover ? "Same approver twice approves once" : null,
+            r.allowDelegation ? "Delegation allowed" : "No delegation",
+          ]
+            .filter(Boolean)
+            .join(". ")}
+          .
+        </p>
       </div>
     </Panel>
   );

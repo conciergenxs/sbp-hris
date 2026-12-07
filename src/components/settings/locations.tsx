@@ -149,7 +149,7 @@ export function LocationsPage() {
     <div>
       <SettingsHeader
         title="Locations"
-        description="Work sites with their address, live-attendance geofence and the UMK that sets the minimum wage check in payroll."
+        description="Work sites with their geofence for attendance and the UMK used in payroll."
         actions={
           <Button onClick={() => setEditing("new")}>
             <Plus /> Add location

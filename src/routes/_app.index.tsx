@@ -1,23 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, type ReactNode } from "react";
+import { ArrowRight } from "lucide-react";
 import {
-  ArrowRight,
-  BriefcaseBusiness,
-  Cake,
-  CalendarDays,
-  FileClock,
-  Inbox,
-  UserPlus,
-  Users,
-  Wallet,
-  Clock,
-  Megaphone,
-  Video,
-  FileSignature,
-} from "lucide-react";
-import {
-  Bar,
-  BarChart,
   CartesianGrid,
   Line,
   LineChart,
@@ -32,31 +16,19 @@ import { StatusBadge } from "@/components/app/status-badge";
 import { useApi } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
 import { listInbox } from "@/lib/api/inbox";
-import {
-  contractEvents,
-  birthdaysThisMonth,
-  newJoiners,
-  headcountSummary,
-} from "@/lib/api/employees";
+import { contractEvents, birthdaysThisMonth, headcountSummary } from "@/lib/api/employees";
 import { attendanceSummaryToday, whosOff, upcomingHolidays } from "@/lib/api/time";
 import { currentPayrollStatus, payrollCostTrend } from "@/lib/api/payroll";
-import { recruitmentSummary, type RecruitmentSummary } from "@/lib/api/recruitment";
+import {
+  recruitmentSummary,
+  type HiringTodo,
+  type RecruitmentSummary,
+} from "@/lib/api/recruitment";
 import { employeeById } from "@/mocks/data/employees";
-import { positionById } from "@/mocks/data/company";
 import { day, weekStart, addDays, ymd, monthKey } from "@/mocks/dates";
 import { entities } from "@/mocks/data/company";
 import { CHART, axisProps } from "@/lib/chart-colors";
-import {
-  fmtDate,
-  fmtDateDay,
-  fmtDayMonth,
-  fmtRelative,
-  idr,
-  idrShort,
-  num,
-  pct,
-} from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { fmtDateDay, fmtDayMonth, fmtRelative, idr, idrShort, num } from "@/lib/format";
 
 export const Route = createFileRoute("/_app/")({
   component: HomePage,
@@ -73,6 +45,7 @@ function greeting() {
 function HomePage() {
   const s = useSession();
   const scope = useScope();
+  const navigate = useNavigate();
   const ents = scope.entityIds;
   const entKey = ents.join(",");
 
@@ -85,7 +58,6 @@ function HomePage() {
   const off = useApi(() => whosOff(weekFrom, weekTo), [weekFrom]);
   const holidays = useApi(() => upcomingHolidays(4), []);
   const birthdays = useApi(() => birthdaysThisMonth(ents), [entKey]);
-  const joiners = useApi(() => newJoiners(30, ents), [entKey]);
   const payroll = useApi(
     () => (s.can("payroll") ? currentPayrollStatus(ents) : Promise.resolve(null)),
     [entKey],
@@ -105,240 +77,183 @@ function HomePage() {
   );
 
   const pending = useMemo(
-    () => scope.byEmployee(inbox.data ?? []).filter((i) => i.status === "pending"),
+    () =>
+      scope
+        .byEmployee(inbox.data ?? [])
+        .filter((i) => i.status === "pending")
+        .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt)),
     [inbox.data, scope],
   );
-  const pendingByCat = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const i of pending) m.set(i.category, (m.get(i.category) ?? 0) + 1);
-    return [...m.entries()].sort((a, b) => b[1] - a[1]);
-  }, [pending]);
 
   const contractRows = (contracts.data ?? []).filter((c) =>
     scope.visibleEmployee(employeeById(c.employeeId)!),
   );
+  const openContracts = contractRows.filter((c) => !c.actionTaken);
   const offRows = (off.data ?? []).filter((o) => {
     const e = employeeById(o.employeeId);
     return e && scope.visibleEmployee(e);
   });
   const todayOff = offRows.filter((o) => o.startDate <= day(0) && o.endDate >= day(0));
 
-  const scopeLabel =
-    s.entityId === "all"
-      ? "SBP Group, all companies"
-      : (s.allowedEntities.find((e) => e.id === s.entityId)?.legalName ?? "");
+  const upcoming = useMemo(() => {
+    const items: { key: string; date: string; label: ReactNode; kind: string }[] = [];
+    for (const h of holidays.data ?? [])
+      items.push({ key: h.id, date: h.date, label: h.name, kind: "Holiday" });
+    for (const b of birthdays.data ?? []) {
+      const e = employeeById(b.employeeId);
+      if (!e || !scope.visibleEmployee(e) || b.date < day(0)) continue;
+      items.push({ key: `bd-${b.employeeId}`, date: b.date, label: e.fullName, kind: "Birthday" });
+    }
+    return items.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6);
+  }, [holidays.data, birthdays.data, scope]);
+
+  const oldest = pending[0];
+  const urgentContracts = openContracts.filter((c) => c.daysLeft <= 7).length;
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-sm text-muted-foreground">{fmtDateDay(day(0))}</p>
-          <h1 className="mt-0.5 text-[1.75rem] font-bold tracking-[-0.025em]">
-            {greeting()}, {s.employee.firstName}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {s.teamIds ? `Your team of ${num(s.teamIds.size)} people` : scopeLabel}
-          </p>
-        </div>
+      <header>
+        <h1 className="text-2xl font-bold leading-tight tracking-[-0.02em]">
+          {greeting()}, {s.employee.firstName}
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {fmtDateDay(day(0))}
+          {s.teamIds ? `, your team of ${num(s.teamIds.size)} people` : ""}
+        </p>
       </header>
 
-      {/* Needs attention */}
-      <Panel
-        title="Needs your attention"
-        description="Decisions and deadlines across HR, attendance and payroll."
-        actions={
-          <Link
-            to="/inbox"
-            className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-          >
-            Open Inbox <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        }
-        flush
-      >
-        <div className="grid divide-y md:grid-cols-2 md:divide-x md:divide-y-0 xl:grid-cols-4">
-          <AttentionCell
-            icon={Inbox}
-            to="/inbox"
-            value={num(pending.length)}
-            label="Requests waiting for approval"
-            detail={
-              pendingByCat
-                .slice(0, 3)
-                .map(([c, n]) => `${c} ${n}`)
-                .join(", ") || "No pending requests"
-            }
-            urgent={pending.length > 0}
-          />
-          <AttentionCell
-            icon={FileClock}
-            to="/employees/transfers"
-            value={num(contractRows.filter((c) => !c.actionTaken).length)}
-            label="Contracts and probations ending in 30 days"
-            detail={
-              contractRows.length
-                ? `${num(contractRows.filter((c) => c.kind === "Contract").length)} contracts, ${num(contractRows.filter((c) => c.kind !== "Contract").length)} probation or internship`
-                : "Nothing ending soon"
-            }
-            urgent={contractRows.some((c) => c.daysLeft <= 7 && !c.actionTaken)}
-          />
-          {s.can("payroll") && payroll.data ? (
-            <AttentionCell
-              icon={Wallet}
-              to="/payroll"
-              value={payroll.data.stage}
-              label={`${payroll.data.label} payroll`}
-              detail={`${num(payroll.data.companies.filter((c) => c.status !== "Not started").length)} of ${num(payroll.data.companies.length)} companies started, payday ${fmtDayMonth(payroll.data.paymentDate)}`}
-              urgent={payroll.data.daysToPayday <= 7 && payroll.data.stage !== "Paid"}
-            />
-          ) : (
-            <AttentionCell
-              icon={Clock}
-              to="/time/attendance"
-              value={attendance.data ? num(attendance.data.absent) : "-"}
-              label="Absent today without leave"
-              detail={attendance.data ? `${num(attendance.data.late)} late so far` : ""}
-              urgent={(attendance.data?.absent ?? 0) > 0}
-            />
-          )}
-          {s.can("recruitment") && recruit.data ? (
-            <AttentionCell
-              icon={BriefcaseBusiness}
-              to="/recruitment"
-              value={num(recruit.data.todos.length)}
-              label="Hiring decisions waiting for you"
-              detail={`${num(recruit.data.offersAwaitingHr)} offers to approve, ${num(recruit.data.interviewsUpcoming)} interviews booked`}
-              urgent={recruit.data.offersAwaitingHr > 0}
-            />
-          ) : null}
-        </div>
-      </Panel>
-
-      {/* Metrics */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {/* What needs attention: one number per decision, each opens the work. */}
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Metric
-          label="Active employees"
-          icon={Users}
-          value={head.data ? num(head.data.total) : "-"}
-          foot={
-            head.data
-              ? `${num(head.data.newThisMonth)} joined this month, ${num(head.data.leavingSoon)} leaving`
-              : " "
-          }
+          label="Approvals"
+          value={inbox.data ? num(pending.length) : "-"}
+          foot={oldest ? `Oldest waiting ${waitedFor(oldest.submittedAt)}` : "All caught up"}
+          tone={pending.length ? "brand" : "default"}
+          onClick={() => navigate({ to: "/inbox" })}
         />
         <Metric
-          label="Present today"
-          icon={Clock}
-          value={attendance.data ? num(attendance.data.present) : "-"}
+          label="Contracts ending"
+          value={contracts.data ? num(openContracts.length) : "-"}
           foot={
-            attendance.data
-              ? attendance.data.present
-                ? `${pct(attendance.data.attendanceRate)} attendance rate`
-                : `${num(attendance.data.scheduled)} scheduled today`
-              : " "
+            urgentContracts ? `Next 30 days, ${num(urgentContracts)} within a week` : "Next 30 days"
           }
+          tone={urgentContracts ? "warning" : "default"}
+          onClick={() => navigate({ to: "/employees", search: { view: "ending" } })}
         />
-        {s.can("payroll") ? (
+        {s.can("payroll") && payroll.data ? (
           <Metric
-            label={
-              trend.data?.length
-                ? `Net payroll, ${trend.data[trend.data.length - 1]!.label}`
-                : "Net payroll"
+            label="Payroll"
+            value={payroll.data.stage}
+            foot={`${payroll.data.label}, payday ${fmtDayMonth(payroll.data.paymentDate)}`}
+            tone={
+              payroll.data.daysToPayday <= 7 && payroll.data.stage !== "Paid"
+                ? "warning"
+                : "default"
             }
-            icon={Wallet}
-            value={trend.data?.length ? idrShort(trend.data[trend.data.length - 1]!.net) : "-"}
-            foot={
-              trend.data?.length
-                ? `${num(trend.data[trend.data.length - 1]!.headcount)} employees paid`
-                : " "
-            }
+            onClick={() => navigate({ to: "/payroll" })}
           />
         ) : (
           <Metric
-            label="On time off today"
-            icon={CalendarDays}
-            value={num(todayOff.length)}
-            foot={`${num(offRows.length)} this week`}
+            label="Absent today"
+            value={attendance.data ? num(attendance.data.absent) : "-"}
+            foot={attendance.data ? `${num(attendance.data.late)} late so far` : " "}
+            tone={(attendance.data?.absent ?? 0) > 0 ? "warning" : "default"}
+            onClick={() => navigate({ to: "/time/attendance" })}
           />
         )}
-        {s.can("recruitment") ? (
+        {s.can("recruitment") && recruit.data ? (
           <Metric
-            label="Open recruitments"
-            icon={BriefcaseBusiness}
-            value={recruit.data ? num(recruit.data.openRuns) : "-"}
-            foot={
-              recruit.data
-                ? `${num(recruit.data.newApplicantsThisWeek)} new JobStreet applicants this week`
-                : " "
-            }
+            label="Hiring decisions"
+            value={num(recruit.data.todos.length)}
+            foot={`${num(recruit.data.offersAwaitingHr)} offers to approve`}
+            tone={recruit.data.offersAwaitingHr > 0 ? "brand" : "default"}
+            onClick={() => navigate({ to: "/recruitment" })}
           />
         ) : (
           <Metric
-            label="Upcoming holiday"
-            icon={CalendarDays}
-            value={holidays.data?.[0] ? fmtDayMonth(holidays.data[0].date) : "-"}
-            foot={holidays.data?.[0]?.name ?? " "}
+            label="Off today"
+            value={off.data ? num(todayOff.length) : "-"}
+            foot={`${num(offRows.length)} this week`}
+            onClick={() => navigate({ to: "/time/time-off" })}
           />
         )}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <div className="space-y-6 xl:col-span-2">
+        <div className="min-w-0 space-y-6 xl:col-span-2">
+          <Panel
+            title="Waiting for your approval"
+            actions={<PanelLink to="/inbox">Open Inbox</PanelLink>}
+            flush
+          >
+            {!inbox.data ? (
+              <div className="h-[264px]" />
+            ) : pending.length ? (
+              <>
+                <ul className="divide-y">
+                  {pending.slice(0, 6).map((i) => {
+                    const e = employeeById(i.employeeId);
+                    return (
+                      <li key={i.id}>
+                        <Link
+                          to="/inbox"
+                          search={{ item: i.id }}
+                          className="flex h-11 items-center gap-3 px-5 text-sm hover:bg-muted/50"
+                        >
+                          {e ? (
+                            <PersonAvatar name={e.fullName} hue={e.avatarHue} size={24} />
+                          ) : null}
+                          <span className="w-40 shrink-0 truncate font-medium">{e?.fullName}</span>
+                          <span className="min-w-0 flex-1 truncate">{i.title}</span>
+                          <span className="hidden w-28 shrink-0 truncate text-muted-foreground md:block">
+                            {i.category}
+                          </span>
+                          <span className="hidden w-24 shrink-0 text-right text-muted-foreground tabular sm:block">
+                            {fmtRelative(i.submittedAt)}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {pending.length > 6 ? (
+                  <PanelFoot to="/inbox">View all {num(pending.length)} requests</PanelFoot>
+                ) : null}
+              </>
+            ) : (
+              <EmptyState title="You're all caught up" className="py-10" />
+            )}
+          </Panel>
+
           <AttendancePanel data={attendance.data} />
+
           {s.can("payroll") && trend.data && trend.data.length ? (
             <PayrollTrendPanel data={trend.data} />
           ) : null}
+
           {head.data ? (
             <HeadcountPanel
+              total={head.data.total}
               data={head.data.byEntity.length > 1 ? head.data.byEntity : head.data.byBranch}
               byEntity={head.data.byEntity.length > 1}
             />
           ) : null}
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           {s.can("recruitment") && recruit.data ? <HiringPanel data={recruit.data} /> : null}
+
           <Panel
-            title="Who's off this week"
+            title="Ending soon"
             actions={
               <Link
-                to="/time/time-off"
-                className="text-xs font-medium text-primary hover:underline"
+                to="/employees"
+                search={{ view: "ending" }}
+                className="text-sm font-medium text-primary hover:underline"
               >
                 View all
               </Link>
             }
-            flush
-          >
-            {offRows.length ? (
-              <ul className="divide-y">
-                {offRows.slice(0, 6).map((o) => (
-                  <li
-                    key={o.requestId}
-                    className="flex items-center justify-between gap-3 px-5 py-2.5"
-                  >
-                    <EmployeeCell employeeId={o.employeeId} sub={o.policyName} size={30} />
-                    <span className="shrink-0 text-xs text-muted-foreground tabular">
-                      {o.startDate === o.endDate
-                        ? fmtDayMonth(o.startDate)
-                        : `${fmtDayMonth(o.startDate)} to ${fmtDayMonth(o.endDate)}`}
-                    </span>
-                  </li>
-                ))}
-                {offRows.length > 6 ? (
-                  <li className="px-5 py-2 text-xs text-muted-foreground">
-                    and {num(offRows.length - 6)} more
-                  </li>
-                ) : null}
-              </ul>
-            ) : (
-              <EmptyState title="Everyone's in this week" className="py-8" />
-            )}
-          </Panel>
-
-          <Panel
-            title="Ending soon"
-            description="Contracts and probation in the next 30 days"
             flush
           >
             {contractRows.length ? (
@@ -346,105 +261,84 @@ function HomePage() {
                 {contractRows.slice(0, 5).map((c) => (
                   <li
                     key={c.employeeId + c.kind}
-                    className="flex items-center justify-between gap-3 px-5 py-2.5"
+                    className="flex h-11 items-center gap-3 px-5 text-sm"
                   >
-                    <EmployeeCell
-                      employeeId={c.employeeId}
-                      sub={`${c.kind} ends ${fmtDayMonth(c.endDate)}`}
-                      size={30}
-                    />
-                    {c.actionTaken ? (
-                      <StatusBadge tone="info">{c.actionTaken}</StatusBadge>
-                    ) : (
-                      <StatusBadge tone={c.daysLeft <= 7 ? "danger" : "warning"}>
-                        {c.daysLeft <= 0
-                          ? "Today"
-                          : c.daysLeft === 1
-                            ? "Tomorrow"
-                            : `${c.daysLeft} days`}
-                      </StatusBadge>
-                    )}
+                    <EmployeeCell employeeId={c.employeeId} size={24} className="flex-1" />
+                    <span className="shrink-0 text-muted-foreground">{c.kind}</span>
+                    <span className="w-[4.5rem] shrink-0 text-right">
+                      {c.actionTaken ? (
+                        <span className="text-muted-foreground">{c.actionTaken}</span>
+                      ) : c.daysLeft <= 7 ? (
+                        <StatusBadge tone="warning">
+                          {c.daysLeft <= 0
+                            ? "Today"
+                            : c.daysLeft === 1
+                              ? "Tomorrow"
+                              : `${c.daysLeft} days`}
+                        </StatusBadge>
+                      ) : (
+                        <span className="text-muted-foreground tabular">
+                          {fmtDayMonth(c.endDate)}
+                        </span>
+                      )}
+                    </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <EmptyState title="No contracts ending soon" className="py-8" />
+              <EmptyState title="No contracts ending in the next 30 days." className="py-8" />
             )}
-            <div className="border-t px-5 py-2.5">
-              <Link
-                to="/employees/transfers"
-                className="text-xs font-medium text-primary hover:underline"
-              >
-                Renew or make permanent
-              </Link>
-            </div>
           </Panel>
 
-          <Panel title="Upcoming holidays" flush>
-            <ul className="divide-y">
-              {(holidays.data ?? []).map((h) => (
-                <li key={h.id} className="flex items-center gap-3 px-5 py-2.5">
-                  <DateChip date={h.date} />
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-medium">{h.name}</div>
-                    <div className="text-xs text-muted-foreground">{fmtDateDay(h.date)}</div>
-                  </div>
-                </li>
-              ))}
-            </ul>
+          <Panel
+            title="Off this week"
+            actions={<PanelLink to="/time/time-off">Time off</PanelLink>}
+            flush
+          >
+            {offRows.length ? (
+              <>
+                <ul className="divide-y">
+                  {offRows.slice(0, 5).map((o) => (
+                    <li key={o.requestId} className="flex h-11 items-center gap-3 px-5 text-sm">
+                      <EmployeeCell employeeId={o.employeeId} size={24} className="flex-1" />
+                      <span className="hidden max-w-[7rem] shrink-0 truncate text-muted-foreground sm:block xl:hidden 2xl:block">
+                        {o.policyName}
+                      </span>
+                      <span className="shrink-0 text-right text-muted-foreground tabular">
+                        {o.startDate === o.endDate
+                          ? fmtDayMonth(o.startDate)
+                          : `${fmtDayMonth(o.startDate)} to ${fmtDayMonth(o.endDate)}`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {offRows.length > 5 ? (
+                  <PanelFoot to="/time/time-off">
+                    {num(offRows.length - 5)} more this week
+                  </PanelFoot>
+                ) : null}
+              </>
+            ) : (
+              <EmptyState title="Everyone is in this week." className="py-8" />
+            )}
           </Panel>
 
-          <Panel title="Celebrations" flush>
-            <div className="px-5 pb-1 pt-3 text-xs font-medium text-muted-foreground">
-              <Cake className="mr-1 inline h-3.5 w-3.5" /> Birthdays this month
-            </div>
-            <ul className="divide-y">
-              {(birthdays.data ?? [])
-                .filter((b) => scope.visibleEmployee(employeeById(b.employeeId)!))
-                .slice(0, 4)
-                .map((b) => (
-                  <li
-                    key={b.employeeId}
-                    className="flex items-center justify-between gap-3 px-5 py-2"
-                  >
-                    <EmployeeCell employeeId={b.employeeId} size={28} />
-                    <span
-                      className={cn(
-                        "shrink-0 text-xs tabular",
-                        b.isToday ? "font-semibold text-primary" : "text-muted-foreground",
-                      )}
-                    >
-                      {b.isToday ? "Today" : fmtDayMonth(b.date)}
+          <Panel title="Coming up" flush>
+            {upcoming.length ? (
+              <ul className="divide-y">
+                {upcoming.map((u) => (
+                  <li key={u.key} className="flex h-11 items-center gap-3 px-5 text-sm">
+                    <span className="w-14 shrink-0 text-muted-foreground tabular">
+                      {u.date === day(0) ? "Today" : fmtDayMonth(u.date)}
                     </span>
+                    <span className="min-w-0 flex-1 truncate">{u.label}</span>
+                    <span className="shrink-0 text-muted-foreground">{u.kind}</span>
                   </li>
                 ))}
-            </ul>
-            <div className="border-t px-5 pb-1 pt-3 text-xs font-medium text-muted-foreground">
-              <UserPlus className="mr-1 inline h-3.5 w-3.5" /> New joiners, last 30 days
-            </div>
-            <div className="flex flex-wrap gap-1.5 px-5 pb-4 pt-2">
-              {(joiners.data ?? [])
-                .filter((e) => scope.visibleEmployee(e))
-                .slice(0, 12)
-                .map((e) => (
-                  <Link
-                    key={e.id}
-                    to="/employees/$employeeId"
-                    params={{ employeeId: e.id }}
-                    title={`${e.fullName}, ${positionById(e.positionId)?.name}`}
-                  >
-                    <PersonAvatar
-                      name={e.fullName}
-                      hue={e.avatarHue}
-                      size={32}
-                      className="ring-2 ring-card hover:ring-primary/40"
-                    />
-                  </Link>
-                ))}
-              {joiners.data && !joiners.data.length ? (
-                <span className="text-sm text-muted-foreground">No new joiners</span>
-              ) : null}
-            </div>
+              </ul>
+            ) : (
+              <EmptyState title="No holidays or birthdays coming up." className="py-8" />
+            )}
           </Panel>
         </div>
       </div>
@@ -452,50 +346,28 @@ function HomePage() {
   );
 }
 
-function AttentionCell({
-  icon: Icon,
-  value,
-  label,
-  detail,
-  to,
-  urgent,
-}: {
-  icon: typeof Inbox;
-  value: ReactNode;
-  label: string;
-  detail: string;
-  to: string;
-  urgent: boolean;
-}) {
+function waitedFor(at: string) {
+  const days = Math.floor((Date.now() - new Date(at).getTime()) / 86_400_000);
+  if (days < 1) return "less than a day";
+  return days === 1 ? "1 day" : `${num(days)} days`;
+}
+
+function PanelLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to} className="group flex gap-3 px-5 py-4 transition-colors hover:bg-accent/40">
-      <span
-        className={cn(
-          "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
-          urgent ? "bg-magenta-soft text-primary" : "bg-secondary text-plum",
-        )}
-      >
-        <Icon className="h-[18px] w-[18px]" />
-      </span>
-      <div className="min-w-0">
-        <div className="text-xl font-bold tracking-[-0.02em] tabular">{value}</div>
-        <div className="text-sm font-medium text-foreground group-hover:text-primary">{label}</div>
-        <div className="mt-0.5 truncate text-xs text-muted-foreground">{detail}</div>
-      </div>
+    <Link to={to} className="text-sm font-medium text-primary hover:underline">
+      {children}
     </Link>
   );
 }
 
-function DateChip({ date }: { date: string }) {
-  const [, m, d] = date.split("-");
-  const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][
-    Number(m) - 1
-  ];
+function PanelFoot({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg border bg-amber-soft/60 leading-none">
-      <span className="text-[10px] font-semibold text-warning">{mon}</span>
-      <span className="text-base font-bold tabular">{Number(d)}</span>
-    </span>
+    <Link
+      to={to}
+      className="flex h-10 items-center gap-1 border-t px-5 text-sm text-muted-foreground hover:text-foreground"
+    >
+      {children} <ArrowRight className="h-3.5 w-3.5" />
+    </Link>
   );
 }
 
@@ -522,67 +394,58 @@ function AttendancePanel({ data }: { data: AttendanceData | undefined }) {
         { key: "Early out", value: data.earlyOut, color: CHART.blue },
         { key: "Absent", value: data.absent, color: "#C4320A" },
         { key: "Time off", value: data.timeOff, color: CHART.plum },
-        { key: "Not clocked in yet", value: data.notClockedInYet, color: "#D9CCD5" },
+        { key: "Not in yet", value: data.notClockedInYet, color: "#D9CCD5" },
       ]
     : [];
   const total = segments.reduce((a, b) => a + b.value, 0) || 1;
   return (
     <Panel
       title="Attendance today"
-      description={data ? `${num(data.scheduled)} people scheduled to work today` : "Loading"}
-      actions={
-        <Link
-          to="/time/attendance"
-          className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-        >
-          Daily attendance <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-      }
+      actions={<PanelLink to="/time/attendance">Daily attendance</PanelLink>}
     >
       {data ? (
         <>
-          <div className="flex items-baseline gap-3">
-            <span className="text-3xl font-bold tracking-[-0.02em] tabular">
+          <div className="flex items-baseline gap-2">
+            <span className="text-2xl font-semibold tracking-[-0.02em] tabular">
               {num(data.present)}
             </span>
             <span className="text-sm text-muted-foreground">
-              {data.present === 0 && data.notClockedInYet > 0
-                ? "clocked in. The first shifts of the day haven't started yet."
-                : `clocked in, ${pct(data.attendanceRate)} of those expected so far`}
+              of {num(data.scheduled)} scheduled have clocked in
             </span>
           </div>
           <div
-            className="mt-4 flex h-3 w-full gap-[2px] overflow-hidden rounded-full"
+            className="mt-4 flex h-2 w-full gap-[2px] overflow-hidden rounded-full"
             role="img"
             aria-label="Attendance breakdown"
           >
             {segments
-              .filter((s) => s.value > 0)
-              .map((s) => (
+              .filter((x) => x.value > 0)
+              .map((x) => (
                 <div
-                  key={s.key}
-                  title={`${s.key}: ${s.value}`}
-                  style={{ width: `${(s.value / total) * 100}%`, background: s.color }}
-                  className="h-full first:rounded-l-full last:rounded-r-full"
+                  key={x.key}
+                  title={`${x.key}: ${x.value}`}
+                  style={{ width: `${(x.value / total) * 100}%`, background: x.color }}
+                  className="h-full"
                 />
               ))}
           </div>
-          <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
-            {segments.map((s) => (
-              <div key={s.key} className="flex items-center justify-between gap-2 text-sm">
-                <dt className="flex items-center gap-2 text-muted-foreground">
-                  <span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />
-                  {s.key}
-                </dt>
-                <dd className="font-semibold tabular">{num(s.value)}</dd>
+          <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            {segments.map((x) => (
+              <div key={x.key} className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full" style={{ background: x.color }} />
+                <dt className="text-muted-foreground">{x.key}</dt>
+                <dd className="font-medium tabular">{num(x.value)}</dd>
               </div>
             ))}
           </dl>
           {data.outsideGeofence ? (
-            <p className="mt-4 rounded-md bg-warning-soft px-3 py-2 text-xs text-warning">
-              {num(data.outsideGeofence)} clock-ins were outside the site geofence. Review them in
-              Live attendance.
-            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm">
+              <span className="flex items-center gap-2 text-muted-foreground">
+                <span className="h-1.5 w-1.5 rounded-full bg-warning" />
+                {num(data.outsideGeofence)} clock-ins were outside the site geofence
+              </span>
+              <PanelLink to="/time/live-attendance">Review clock-ins</PanelLink>
+            </div>
           ) : null}
         </>
       ) : (
@@ -603,28 +466,20 @@ function PayrollTrendPanel({
   return (
     <Panel
       title="Employer payroll cost"
-      description="Gross pay plus company BPJS contributions, last 12 closed months"
-      actions={
-        <Link
-          to="/payroll/reports"
-          className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-        >
-          Payroll reports <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-      }
+      actions={<PanelLink to="/payroll/reports">Payroll reports</PanelLink>}
     >
-      <div className="mb-3 flex items-baseline gap-3">
-        <span className="text-2xl font-bold tracking-[-0.02em] tabular">
+      <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="text-2xl font-semibold tracking-[-0.02em] tabular">
           {idr(last.employerCost)}
         </span>
-        <span className={cn("text-sm", change > 0 ? "text-warning" : "text-success")}>
-          {change >= 0 ? "+" : ""}
-          {change.toFixed(1)}% vs the month before
+        <span className="text-sm text-muted-foreground">
+          {last.label}, {change >= 0 ? "+" : ""}
+          {change.toFixed(1)}% on the month before
         </span>
       </div>
-      <div className="h-56">
+      <div className="h-48">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 6, right: 12, left: 0, bottom: 0 }}>
+          <LineChart data={data} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke={CHART.grid} />
             <XAxis
               dataKey="label"
@@ -633,7 +488,7 @@ function PayrollTrendPanel({
             />
             <YAxis
               {...axisProps}
-              width={64}
+              width={56}
               domain={[
                 (min: number) => Math.floor((min * 0.94) / 1e8) * 1e8,
                 (max: number) => Math.ceil((max * 1.03) / 1e8) * 1e8,
@@ -650,8 +505,9 @@ function PayrollTrendPanel({
               dataKey="employerCost"
               stroke={CHART.plum}
               strokeWidth={2}
-              dot={{ r: 3, fill: CHART.plum, strokeWidth: 0 }}
-              activeDot={{ r: 5, strokeWidth: 2, stroke: "#fff" }}
+              dot={false}
+              isAnimationActive={false}
+              activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
             />
           </LineChart>
         </ResponsiveContainer>
@@ -661,9 +517,11 @@ function PayrollTrendPanel({
 }
 
 function HeadcountPanel({
+  total,
   data,
   byEntity,
 }: {
+  total: number;
   data: { id: string; label: string; count: number }[];
   byEntity: boolean;
 }) {
@@ -671,119 +529,75 @@ function HeadcountPanel({
     .sort((a, b) => b.count - a.count)
     .map((d) => ({
       ...d,
-      short: (entities.find((e) => e.id === d.id)?.shortName ?? d.label).replace(/^PT /, ""),
+      short: entities.find((e) => e.id === d.id)?.legalName ?? d.label,
     }));
+  const max = Math.max(1, ...rows.map((r) => r.count));
   return (
     <Panel
       title={byEntity ? "Headcount by company" : "Headcount by site"}
-      actions={
-        <Link
-          to="/employees"
-          className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-        >
-          Directory <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-      }
+      actions={<PanelLink to="/employees">Directory</PanelLink>}
+      flush
     >
-      <div style={{ height: Math.max(140, rows.length * 44) }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={rows}
-            layout="vertical"
-            margin={{ top: 0, right: 40, left: 0, bottom: 0 }}
-            barCategoryGap={10}
-          >
-            <XAxis type="number" hide />
-            <YAxis type="category" dataKey="short" {...axisProps} width={180} />
-            <Tooltip
-              cursor={{ fill: "#f6eef4" }}
-              contentStyle={{ borderRadius: 10, border: "1px solid #ebe2e8", fontSize: 12 }}
-              formatter={(v) => [num(Number(v)), "Employees"]}
-            />
-            <Bar
-              dataKey="count"
-              fill={CHART.magenta}
-              radius={[0, 4, 4, 0]}
-              label={{ position: "right", fill: "#241a22", fontSize: 12 }}
-            />
-          </BarChart>
-        </ResponsiveContainer>
+      <ul className="divide-y">
+        {rows.map((r) => (
+          <li key={r.id} className="flex h-11 items-center gap-4 px-5 text-sm">
+            <span className="w-56 shrink-0 truncate">{r.short}</span>
+            <span className="hidden h-1.5 flex-1 overflow-hidden rounded-full bg-muted sm:block">
+              <span
+                className="block h-full rounded-full bg-plum/70"
+                style={{ width: `${(r.count / max) * 100}%` }}
+              />
+            </span>
+            <span className="ml-auto w-12 shrink-0 text-right font-medium tabular">
+              {num(r.count)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="flex h-10 items-center justify-between border-t px-5 text-sm text-muted-foreground">
+        <span>Active employees</span>
+        <span className="font-medium text-foreground tabular">{num(total)}</span>
       </div>
     </Panel>
   );
 }
 
-const HIRING_ICON = {
-  ad: Megaphone,
-  sourced: Users,
-  assessment: Video,
-  offer: FileSignature,
-} as const;
+const HIRING_KIND: Record<HiringTodo["kind"], string> = {
+  ad: "Job ad",
+  sourced: "Sourced",
+  assessment: "Assessment",
+  offer: "Offer",
+};
 
-/** Hiring work waiting for HR, and the latest automated steps. */
+/** Hiring work waiting for HR, one line each. */
 function HiringPanel({ data }: { data: RecruitmentSummary }) {
   return (
-    <Panel
-      title="Hiring"
-      description={`${num(data.openRuns)} open recruitments, ${num(data.inPipeline)} candidates in progress`}
-      actions={
-        <Link to="/recruitment" className="text-xs font-medium text-primary hover:underline">
-          Open hiring
-        </Link>
-      }
-      flush
-    >
+    <Panel title="Hiring" actions={<PanelLink to="/recruitment">Recruitment</PanelLink>} flush>
       {data.todos.length ? (
-        <ul className="divide-y">
-          {data.todos.slice(0, 5).map((t) => {
-            const Icon = HIRING_ICON[t.kind];
-            return (
+        <>
+          <ul className="divide-y">
+            {data.todos.slice(0, 5).map((t) => (
               <li key={t.id}>
                 <Link
                   to="/recruitment/jobs/$jobId"
                   params={{ jobId: t.recruitmentId }}
                   search={{ candidate: t.candidateId }}
-                  className="flex items-start gap-3 px-5 py-2.5 hover:bg-muted/40"
+                  title={`${t.title}. ${t.detail}`}
+                  className="flex h-11 items-center gap-3 px-5 text-sm hover:bg-muted/50"
                 >
-                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-magenta-soft text-primary">
-                    <Icon className="h-3.5 w-3.5" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium leading-snug">{t.title}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{t.detail}</span>
-                  </span>
+                  <span className="min-w-0 flex-1 truncate">{t.title}</span>
+                  <span className="shrink-0 text-muted-foreground">{HIRING_KIND[t.kind]}</span>
                 </Link>
-              </li>
-            );
-          })}
-          {data.todos.length > 5 ? (
-            <li className="px-5 py-2 text-xs text-muted-foreground">
-              and {num(data.todos.length - 5)} more
-            </li>
-          ) : null}
-        </ul>
-      ) : (
-        <EmptyState title="Nothing waiting for you in hiring" className="py-8" />
-      )}
-      {data.activity.length ? (
-        <>
-          <div className="border-t px-5 pb-1 pt-3 text-xs font-medium text-muted-foreground">
-            Latest activity
-          </div>
-          <ul className="space-y-2 px-5 pb-4 pt-1.5">
-            {data.activity.slice(0, 4).map((a) => (
-              <li key={a.id} className="flex items-start gap-2 text-xs">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-plum" />
-                <span className="min-w-0">
-                  <span className="font-medium text-foreground">{a.title}</span>
-                  <span className="block truncate text-muted-foreground">{a.detail}</span>
-                </span>
-                <span className="ml-auto shrink-0 text-muted-foreground">{fmtRelative(a.at)}</span>
               </li>
             ))}
           </ul>
+          {data.todos.length > 5 ? (
+            <PanelFoot to="/recruitment">{num(data.todos.length - 5)} more decisions</PanelFoot>
+          ) : null}
         </>
-      ) : null}
+      ) : (
+        <EmptyState title="Nothing waiting for you in hiring." className="py-8" />
+      )}
     </Panel>
   );
 }

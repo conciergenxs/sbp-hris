@@ -10,9 +10,6 @@ import {
   Plus,
   RotateCcw,
   Send,
-  ShieldCheck,
-  ShieldOff,
-  Smartphone,
   Trash2,
   UserCheck,
   UserCog,
@@ -41,11 +38,11 @@ import {
   type PermAction,
 } from "@/lib/api/settings-access";
 import { getSecurity } from "@/lib/api/settings-security";
-import { fmtDate, fmtRelative, num } from "@/lib/format";
+import { fmtDate, fmtRelative } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { employeeById } from "@/mocks/data/employees";
 import { entities } from "@/mocks/data/company";
-import { Metric, Panel, Segmented, LoadingBlock, EmptyState } from "@/components/app/page";
+import { Panel, Segmented, LoadingBlock, EmptyState } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { StatusBadge } from "@/components/app/status-badge";
 import { EmployeeCell } from "@/components/app/person";
@@ -93,7 +90,7 @@ export function UsersPage() {
     <div>
       <SettingsHeader
         title="Users and roles"
-        description="Who can sign in to SBP People as an admin, which companies they can see, and what each role may do."
+        description="Who can sign in as an admin, which companies they see, and what each role may do."
         actions={
           view === "users" ? (
             <Button onClick={() => setInviting(true)}>
@@ -107,7 +104,7 @@ export function UsersPage() {
         }
       />
       <Segmented
-        className="mb-4"
+        className="mb-6"
         value={view}
         onChange={setView}
         options={[
@@ -148,37 +145,38 @@ function UsersView() {
     [data, session.entityIdsInView],
   );
   const roleName = (k: string) => roles?.find((r) => r.key === k)?.name ?? k;
-  const active = rows.filter((u) => u.status === "Active");
-  const with2fa = active.filter((u) => u.twoFactor !== "Not set up").length;
 
   const columns: Column<AdminUser>[] = [
     {
       key: "user",
       header: "User",
       cell: (u) => (
-        <div className="flex items-center gap-2">
-          <EmployeeCell employeeId={u.employeeId} sub={employeeById(u.employeeId)?.email} />
+        <div className="flex items-center gap-1.5 whitespace-nowrap">
+          <EmployeeCell employeeId={u.employeeId} />
           {u.employeeId === session.employee.id ? (
-            <StatusBadge tone="brand" dot={false}>
-              You
-            </StatusBadge>
+            <span className="text-muted-foreground">(you)</span>
           ) : null}
         </div>
       ),
       sort: (u) => employeeById(u.employeeId)?.fullName ?? "",
-      csv: (u) => `${employeeById(u.employeeId)?.fullName} <${employeeById(u.employeeId)?.email}>`,
+      csv: (u) => employeeById(u.employeeId)?.fullName,
+    },
+    {
+      key: "email",
+      header: "Email",
+      cell: (u) => (
+        <span className="block max-w-[15rem] truncate text-muted-foreground">
+          {employeeById(u.employeeId)?.email}
+        </span>
+      ),
+      sort: (u) => employeeById(u.employeeId)?.email ?? "",
+      headClassName: "hidden 2xl:table-cell",
+      className: "hidden 2xl:table-cell",
     },
     {
       key: "role",
       header: "Role",
-      cell: (u) => (
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium">
-          {u.roleKey === "super-admin" ? (
-            <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-          ) : null}
-          {roleName(u.roleKey)}
-        </span>
-      ),
+      cell: (u) => <span className="whitespace-nowrap">{roleName(u.roleKey)}</span>,
       sort: (u) => roleName(u.roleKey),
     },
     {
@@ -193,16 +191,9 @@ function UsersView() {
       header: "Two-factor",
       cell: (u) =>
         u.twoFactor === "Not set up" ? (
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm text-warning">
-            <ShieldOff className="h-3.5 w-3.5" /> Not set up
-          </span>
+          <StatusBadge tone="warning">Not set up</StatusBadge>
         ) : (
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm">
-            {u.twoFactor === "SMS" ? (
-              <Smartphone className="h-3.5 w-3.5 text-muted-foreground" />
-            ) : (
-              <KeyRound className="h-3.5 w-3.5 text-success" />
-            )}
+          <span className="whitespace-nowrap">
             {u.twoFactor === "Authenticator app" ? "Authenticator" : u.twoFactor}
           </span>
         ),
@@ -212,13 +203,12 @@ function UsersView() {
     {
       key: "status",
       header: "Status",
-      cell: (u) => (
-        <StatusBadge
-          tone={u.status === "Active" ? "success" : u.status === "Invited" ? "info" : "neutral"}
-        >
-          {u.status}
-        </StatusBadge>
-      ),
+      cell: (u) =>
+        u.status === "Invited" ? (
+          <StatusBadge tone="info">Invited</StatusBadge>
+        ) : (
+          <span className={u.status === "Active" ? "" : "text-muted-foreground"}>{u.status}</span>
+        ),
       sort: (u) => u.status,
     },
     {
@@ -226,9 +216,9 @@ function UsersView() {
       header: "Last sign-in",
       cell: (u) =>
         u.lastLoginAt ? (
-          <span className="whitespace-nowrap text-sm">{fmtRelative(u.lastLoginAt)}</span>
+          <span className="whitespace-nowrap">{fmtRelative(u.lastLoginAt)}</span>
         ) : (
-          <span className="whitespace-nowrap text-xs text-muted-foreground">
+          <span className="whitespace-nowrap text-muted-foreground">
             Invited {fmtDate(u.invitedAt)}
           </span>
         ),
@@ -315,28 +305,6 @@ function UsersView() {
 
   return (
     <>
-      <div className="mb-4 grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Metric label="Active users" value={num(active.length)} icon={Users} />
-        <Metric
-          label="Pending invitations"
-          value={num(rows.filter((u) => u.status === "Invited").length)}
-          icon={MailPlus}
-          foot="Links expire after 72 hours"
-        />
-        <Metric
-          label="Two-factor coverage"
-          value={`${active.length ? Math.round((with2fa / active.length) * 100) : 0}%`}
-          icon={ShieldCheck}
-          tone={with2fa === active.length ? "success" : "warning"}
-          foot={`${with2fa} of ${active.length} active users`}
-        />
-        <Metric
-          label="Super Admins"
-          value={num(active.filter((u) => u.roleKey === "super-admin").length)}
-          icon={Lock}
-          foot="Keep this number small"
-        />
-      </div>
       <Panel flush>
         <DataTable
           rows={data ? rows : undefined}

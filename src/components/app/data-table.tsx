@@ -180,7 +180,9 @@ export function DataTable<T>({
     toast.success(`Exported ${num(filtered.length)} rows`);
   };
 
-  const showToolbar = searchText || filters?.length || toolbar || exportName;
+  // Export alone doesn't earn a toolbar row; it moves to the footer instead.
+  const showToolbar = searchText || filters?.length || toolbar;
+  const exportInFooter = !!exportName && !showToolbar;
 
   return (
     <div className={cn("min-w-0", className)}>
@@ -423,8 +425,15 @@ export function DataTable<T>({
           </div>
         </div>
       ) : rows && filtered.length > 0 ? (
-        <div className="border-t px-4 py-2.5 text-xs text-muted-foreground tabular">
-          {num(filtered.length)} {filtered.length === 1 ? "row" : "rows"}
+        <div className="flex items-center justify-between border-t px-4 py-2 text-xs text-muted-foreground tabular">
+          <span>
+            {num(filtered.length)} {filtered.length === 1 ? "row" : "rows"}
+          </span>
+          {exportInFooter ? (
+            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={exportCsv}>
+              <Download /> Export
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </div>

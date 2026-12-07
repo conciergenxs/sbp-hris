@@ -96,7 +96,7 @@ export function OrganizationPage() {
     <div>
       <SettingsHeader
         title="Organization"
-        description="Departments and cost centers, job levels with salary bands, positions and employment statuses. Changes apply to every module straight away."
+        description="Departments, job levels, positions and employment statuses. Changes apply everywhere."
         actions={
           <Button onClick={() => setDialog({ kind: view })}>
             <Plus /> {addLabel}
@@ -104,14 +104,14 @@ export function OrganizationPage() {
         }
       />
       <Segmented
-        className="mb-4"
+        className="mb-6"
         value={view}
         onChange={setView}
         options={[
-          { value: "departments", label: "Departments", count: deps.length },
-          { value: "levels", label: "Job levels and grades", count: data?.levels.length },
-          { value: "positions", label: "Job positions", count: positions.length },
-          { value: "statuses", label: "Employment statuses", count: data?.statuses.length },
+          { value: "departments", label: "Departments" },
+          { value: "levels", label: "Job levels" },
+          { value: "positions", label: "Positions" },
+          { value: "statuses", label: "Employment statuses" },
         ]}
       />
       {!data ? (
@@ -215,7 +215,7 @@ function DepartmentTree({
       <div
         key={r.id}
         className={cn(
-          "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b px-4 py-2.5 last:border-b-0 hover:bg-muted/20 md:grid-cols-[minmax(0,1.6fr)_6rem_minmax(0,1.2fr)_8rem_6rem_2.5rem]",
+          "grid h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b px-4 last:border-b-0 hover:bg-muted/20 md:grid-cols-[minmax(0,1.6fr)_5.5rem_5rem_minmax(0,1.2fr)_8rem_5rem_2.5rem]",
           !r.active && "opacity-60",
         )}
       >
@@ -248,17 +248,10 @@ function DepartmentTree({
                 </StatusBadge>
               ) : null}
             </div>
-            <div className="text-xs text-muted-foreground md:hidden">
-              {r.costCenter}, {num(r.totalHeadcount)} people
-            </div>
           </div>
         </div>
-        <div className="hidden md:block">
-          <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs">
-            {r.costCenter}
-          </span>
-          <div className="mt-0.5 text-[11px] text-muted-foreground">{r.costType}</div>
-        </div>
+        <div className="hidden font-mono text-[13px] md:block">{r.costCenter}</div>
+        <div className="hidden text-sm text-muted-foreground md:block">{r.costType}</div>
         <div className="hidden min-w-0 items-center gap-2 md:flex">
           {head ? (
             <>
@@ -266,19 +259,19 @@ function DepartmentTree({
               <span className="truncate text-sm">{head.fullName}</span>
             </>
           ) : (
-            <span className="text-xs text-muted-foreground">No head assigned</span>
+            <span className="text-sm text-muted-foreground">No head assigned</span>
           )}
         </div>
-        <div className="hidden text-xs text-muted-foreground md:block">
+        <div className="hidden truncate text-sm text-muted-foreground md:block">
           {r.entityIds.length === entities.length
             ? "All companies"
             : r.entityIds.map((id) => entities.find((e) => e.id === id)?.code).join(", ")}
         </div>
-        <div className="hidden text-right text-sm tabular md:block">
+        <div
+          className="hidden text-right text-sm tabular md:block"
+          title={kids.length ? `${num(r.headcount)} directly in ${r.name}` : undefined}
+        >
           {num(r.totalHeadcount)}
-          {kids.length ? (
-            <div className="text-[11px] text-muted-foreground">{num(r.headcount)} direct</div>
-          ) : null}
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -324,14 +317,11 @@ function DepartmentTree({
   };
 
   return (
-    <Panel
-      flush
-      title="Department structure"
-      description="Each department carries a cost center for payroll journals and headcount reports."
-    >
-      <div className="hidden grid-cols-[minmax(0,1.6fr)_6rem_minmax(0,1.2fr)_8rem_6rem_2.5rem] gap-3 border-b bg-muted/30 px-4 py-2 text-xs font-medium text-muted-foreground md:grid">
+    <Panel flush title="Department structure">
+      <div className="hidden grid-cols-[minmax(0,1.6fr)_5.5rem_5rem_minmax(0,1.2fr)_8rem_5rem_2.5rem] gap-3 border-b bg-muted/30 px-4 py-2 text-xs font-medium text-muted-foreground md:grid">
         <span className="pl-7">Department</span>
         <span>Cost center</span>
+        <span>Type</span>
         <span>Head</span>
         <span>Companies</span>
         <span className="text-right">Headcount</span>
@@ -547,7 +537,7 @@ function Levels({ rows, onEdit }: { rows: LevelRow[]; onEdit: (r: LevelRow) => v
     <Panel
       flush
       title="Job levels and salary bands"
-      description="Bands guide offers and increments. The marker shows the actual salary range of current employees."
+      description="Bands guide offers and increments."
     >
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm">
@@ -559,6 +549,7 @@ function Levels({ rows, onEdit }: { rows: LevelRow[]; onEdit: (r: LevelRow) => v
               <th className="w-[30%] px-3 py-2.5 text-left font-medium">
                 <span className="sr-only">Band chart</span>
               </th>
+              <th className="px-3 py-2.5 text-right font-medium">Positions</th>
               <th className="px-3 py-2.5 text-right font-medium">Employees</th>
               <th className="px-3 py-2.5 text-right font-medium">Outside band</th>
               <th className="w-10" />
@@ -566,21 +557,14 @@ function Levels({ rows, onEdit }: { rows: LevelRow[]; onEdit: (r: LevelRow) => v
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="border-b last:border-b-0 hover:bg-muted/20">
-                <td className="px-4 py-3">
-                  <div className="font-medium">{r.name}</div>
-                  <div className="text-xs text-muted-foreground">{r.positions} positions</div>
-                </td>
-                <td className="px-3 py-3">
-                  <span className="rounded-md bg-secondary px-1.5 py-0.5 text-xs font-semibold text-plum">
-                    {r.grade}
-                  </span>
-                </td>
-                <td className="whitespace-nowrap px-3 py-3 tabular">
+              <tr key={r.id} className="h-11 border-b last:border-b-0 hover:bg-muted/20">
+                <td className="whitespace-nowrap px-4 font-medium">{r.name}</td>
+                <td className="px-3 text-muted-foreground">{r.grade}</td>
+                <td className="whitespace-nowrap px-3 tabular">
                   {idrShort(r.salaryMin)} to {idrShort(r.salaryMax)}
                 </td>
-                <td className="px-3 py-3">
-                  <div className="relative h-3 rounded-full bg-muted">
+                <td className="px-3">
+                  <div className="relative h-2 rounded-full bg-muted">
                     <div
                       className="absolute inset-y-0 rounded-full bg-plum/25"
                       style={{
@@ -600,18 +584,19 @@ function Levels({ rows, onEdit }: { rows: LevelRow[]; onEdit: (r: LevelRow) => v
                     ) : null}
                   </div>
                 </td>
-                <td className="px-3 py-3 text-right tabular">{num(r.headcount)}</td>
-                <td className="px-3 py-3 text-right">
+                <td className="px-3 text-right tabular">{num(r.positions)}</td>
+                <td className="px-3 text-right tabular">{num(r.headcount)}</td>
+                <td className="whitespace-nowrap px-3 text-right">
                   {r.belowBand + r.aboveBand ? (
                     <StatusBadge
                       tone="warning"
                       dot={false}
                     >{`${r.belowBand} below, ${r.aboveBand} above`}</StatusBadge>
                   ) : (
-                    <span className="text-xs text-muted-foreground">None</span>
+                    <span className="text-muted-foreground">None</span>
                   )}
                 </td>
-                <td className="px-2 py-3">
+                <td className="px-2">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
@@ -838,7 +823,7 @@ function Positions({
     {
       key: "cc",
       header: "Cost center",
-      cell: (p) => <span className="font-mono text-xs">{dep(p.departmentId)?.costCenter}</span>,
+      cell: (p) => <span className="font-mono text-[13px]">{dep(p.departmentId)?.costCenter}</span>,
       csv: (p) => dep(p.departmentId)?.costCenter,
       hideOnMobile: true,
     },
@@ -848,7 +833,7 @@ function Positions({
       cell: (p) => (
         <span>
           {lv(p.levelId)?.name}{" "}
-          <span className="text-xs text-muted-foreground">{lv(p.levelId)?.grade}</span>
+          <span className="text-muted-foreground">{lv(p.levelId)?.grade}</span>
         </span>
       ),
       sort: (p) => lv(p.levelId)?.rank ?? 99,
@@ -1047,78 +1032,76 @@ function Statuses({ rows, onEdit }: { rows: StatusRow[]; onEdit: (r: StatusRow) 
   const del = useMutation(deleteEmploymentStatus);
   return (
     <>
-      <div className="grid gap-4 md:grid-cols-2">
-        {rows.map((s) => (
-          <Panel key={s.id} bodyClassName="p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-semibold">{s.name}</h3>
-                  <StatusBadge
-                    tone={
-                      s.agreement === "PKWTT"
-                        ? "plum"
-                        : s.agreement === "PKWT"
-                          ? "info"
-                          : s.agreement === "Probation"
-                            ? "warning"
-                            : "neutral"
-                    }
-                    dot={false}
-                  >
-                    {s.agreement}
-                  </StatusBadge>
-                  {s.system ? <span className="text-xs text-muted-foreground">Default</span> : null}
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {s.hasEndDate ? `Ends after ${s.defaultMonths} months by default` : "No end date"}
-                  {s.probationMonths ? `, starts with ${s.probationMonths} months probation` : ""}
-                </p>
-              </div>
-              <div className="flex gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8"
-                  aria-label={`Edit ${s.name}`}
-                  onClick={() => onEdit(s)}
-                >
-                  <Pencil />
-                </Button>
-                {!s.system ? (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8"
-                    aria-label={`Delete ${s.name}`}
-                    onClick={() => setDeleting(s)}
-                  >
-                    <Trash2 />
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-            <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t pt-3">
-              <span className="mr-1 text-xs text-muted-foreground">Reminders</span>
-              {s.reminderDays.length ? (
-                s.reminderDays.map((d) => (
-                  <span
-                    key={d}
-                    className="rounded-full bg-amber-soft px-2 py-0.5 text-xs font-medium text-warning tabular"
-                  >
-                    {d} days before
-                  </span>
-                ))
-              ) : (
-                <span className="text-xs text-muted-foreground">None</span>
-              )}
-              <span className="ml-auto text-xs text-muted-foreground tabular">
-                {s.headcount ? `${num(s.headcount)} employees` : ""}
-              </span>
-            </div>
-          </Panel>
-        ))}
-      </div>
+      <Panel flush>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-sm">
+            <thead>
+              <tr className="border-b bg-muted/30 text-xs text-muted-foreground">
+                <th className="px-4 py-2.5 text-left font-medium">Status</th>
+                <th className="px-3 py-2.5 text-left font-medium">Agreement</th>
+                <th className="px-3 py-2.5 text-left font-medium">Term</th>
+                <th className="px-3 py-2.5 text-left font-medium">Reminders</th>
+                <th className="px-3 py-2.5 text-right font-medium">Employees</th>
+                <th className="w-10" />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((s) => (
+                <tr key={s.id} className="h-11 border-b last:border-b-0 hover:bg-muted/20">
+                  <td className="whitespace-nowrap px-4">
+                    <span className="font-medium">{s.name}</span>
+                    {s.system ? <span className="ml-2 text-muted-foreground">Default</span> : null}
+                  </td>
+                  <td className="px-3 text-muted-foreground">{s.agreement}</td>
+                  <td className="whitespace-nowrap px-3">
+                    {s.hasEndDate ? `${s.defaultMonths} months` : "No end date"}
+                    {s.probationMonths ? (
+                      <span className="text-muted-foreground">
+                        , {s.probationMonths} months probation
+                      </span>
+                    ) : null}
+                  </td>
+                  <td className="whitespace-nowrap px-3 tabular">
+                    {s.reminderDays.length ? (
+                      `${s.reminderDays.join(", ")} days before`
+                    ) : (
+                      <span className="text-muted-foreground">None</span>
+                    )}
+                  </td>
+                  <td className="px-3 text-right tabular">{num(s.headcount)}</td>
+                  <td className="px-2">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          aria-label={`Actions for ${s.name}`}
+                        >
+                          <MoreHorizontal />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => onEdit(s)}>
+                          <Pencil /> Edit
+                        </DropdownMenuItem>
+                        {!s.system ? (
+                          <DropdownMenuItem
+                            className="text-danger focus:text-danger"
+                            onSelect={() => setDeleting(s)}
+                          >
+                            <Trash2 /> Delete
+                          </DropdownMenuItem>
+                        ) : null}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}

@@ -6,7 +6,6 @@ import {
   Check,
   ChevronDown,
   ChevronsUpDown,
-  CircleHelp,
   LogOut,
   Menu,
   Plus,
@@ -160,11 +159,10 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
-        <div className="flex h-16 items-center gap-2.5 px-5">
-          <img src="/brand/sbp-mark.png" alt="" className="h-8 w-8" />
-          <div className="leading-tight">
-            <div className="text-[0.95rem] font-bold tracking-[-0.01em] text-white">SBP People</div>
-            <div className="text-[11px] text-sidebar-muted">SBP Group HRIS</div>
+        <div className="flex h-14 items-center gap-2.5 px-5">
+          <img src="/brand/sbp-mark.png" alt="" className="h-7 w-7" />
+          <div className="text-[0.95rem] font-semibold tracking-[-0.01em] text-white">
+            SBP People
           </div>
           <button
             className="ml-auto rounded p-1 text-sidebar-muted hover:text-white lg:hidden"
@@ -174,7 +172,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
             <X className="h-5 w-5" />
           </button>
         </div>
-        <nav className="scrollbar-thin flex-1 space-y-0.5 overflow-y-auto px-3 pb-6 pt-2 [scrollbar-color:#5c2557_transparent]">
+        <nav className="scrollbar-thin flex-1 space-y-0.5 overflow-y-auto px-3 pb-6 pt-3 [scrollbar-color:#5c2557_transparent]">
           {groups.map((g) => (
             <SidebarGroup
               key={g.key}
@@ -185,9 +183,6 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
             />
           ))}
         </nav>
-        <div className="border-t border-sidebar-border px-5 py-3 text-[11px] text-sidebar-muted">
-          © SBP Group, Ciptakan Cantikmu
-        </div>
       </aside>
     </>
   );
@@ -207,7 +202,7 @@ function EntitySwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className="flex min-w-0 max-w-[8.5rem] cursor-pointer items-center gap-2 rounded-lg border bg-card px-2.5 py-1.5 text-sm hover:border-primary/30 sm:max-w-[18rem] sm:px-3">
+        <button className="flex h-9 min-w-0 max-w-[8.5rem] cursor-pointer items-center gap-2 rounded-lg border bg-card px-2.5 text-sm hover:border-primary/30 sm:max-w-[18rem] sm:px-3">
           <Building2 className="h-4 w-4 shrink-0 text-plum" />
           <span className="truncate font-medium">
             {current ? current.legalName : "SBP Group, all companies"}
@@ -276,7 +271,7 @@ function QuickActions() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" className="h-9 gap-1.5">
+        <Button variant="outline" size="sm" className="h-9 gap-1.5" aria-label="Create">
           <Plus /> <span className="hidden md:inline">Create</span>
         </Button>
       </DropdownMenuTrigger>
@@ -298,19 +293,20 @@ function ProfileMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className="flex cursor-pointer items-center gap-2 rounded-full py-1 pl-1 pr-2 hover:bg-accent">
-          <PersonAvatar name={s.employee.fullName} hue={s.employee.avatarHue} size={32} />
-          <div className="hidden text-left leading-tight md:block">
-            <div className="text-sm font-semibold">{s.employee.fullName}</div>
-            <div className="text-[11px] text-muted-foreground">{s.role.name}</div>
-          </div>
+        <button
+          className="flex cursor-pointer items-center gap-2 rounded-full py-1 pl-1 pr-1 hover:bg-accent md:pr-2"
+          aria-label={`${s.employee.fullName}, ${s.role.name}`}
+        >
+          <PersonAvatar name={s.employee.fullName} hue={s.employee.avatarHue} size={30} />
+          <span className="hidden text-sm font-medium md:inline">{s.employee.firstName}</span>
           <ChevronDown className="hidden h-4 w-4 text-muted-foreground md:block" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel className="font-normal">
           <div className="text-sm font-semibold">{s.employee.fullName}</div>
-          <div className="text-xs text-muted-foreground">{s.employee.email}</div>
+          <div className="text-xs text-muted-foreground">{s.role.name}</div>
+          <div className="truncate text-xs text-muted-foreground">{s.employee.email}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem
@@ -391,7 +387,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="lg:pl-[248px]">
         <header className="sticky top-0 z-20 bg-card/95 backdrop-blur">
           <div className="brand-hairline" />
-          <div className="flex h-[60px] items-center gap-2 border-b px-3 sm:gap-3 sm:px-4 lg:px-6">
+          <div className="flex h-14 items-center gap-2 border-b px-3 sm:gap-3 sm:px-4 lg:px-8">
             <button
               className="rounded-md p-1.5 hover:bg-accent lg:hidden"
               onClick={() => setNavOpen(true)}
@@ -402,13 +398,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             <EntitySwitcher />
             <button
               onClick={() => setPaletteOpen(true)}
-              className="ml-1 hidden h-9 w-full max-w-xs cursor-pointer items-center gap-2 rounded-lg border bg-muted/60 px-3 text-sm text-muted-foreground hover:border-primary/30 md:flex"
+              className="hidden h-9 w-full max-w-xs cursor-pointer items-center gap-2 rounded-lg border bg-muted/60 px-3 text-sm text-muted-foreground hover:border-primary/30 md:flex"
             >
               <Search className="h-4 w-4" />
               <span className="flex-1 text-left">Search employees or pages</span>
               <kbd className="rounded border bg-card px-1.5 text-[10px] font-medium">⌘K</kbd>
             </button>
-            <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
               <button
                 className="rounded-md p-2 hover:bg-accent md:hidden"
                 onClick={() => setPaletteOpen(true)}
@@ -419,25 +415,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               <QuickActions />
               <button
                 onClick={() => navigate({ to: "/inbox" })}
-                className="relative cursor-pointer rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
+                className="relative cursor-pointer rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden"
                 aria-label={`Inbox, ${pending} pending`}
               >
                 <Bell className="h-5 w-5" />
                 {pending ? (
-                  <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white tabular">
-                    {pending > 99 ? "99+" : pending}
-                  </span>
+                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary ring-2 ring-card" />
                 ) : null}
               </button>
-              <a
-                href="#"
-                onClick={(e) => e.preventDefault()}
-                className="hidden rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground sm:block"
-                aria-label="Help"
-              >
-                <CircleHelp className="h-5 w-5" />
-              </a>
-              <div className="mx-1 hidden h-6 w-px bg-border sm:block" />
               <ProfileMenu />
             </div>
           </div>

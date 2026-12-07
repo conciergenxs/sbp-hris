@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Bell, Lock, Mail, MessageCircle, Pencil } from "lucide-react";
+import { Lock, Pencil } from "lucide-react";
 import { useApi, useMutation } from "@/lib/use-api";
 import {
   RECIPIENTS,
@@ -47,19 +47,18 @@ export function NotificationsPage() {
     <div>
       <SettingsHeader
         title="Notifications"
-        description="Which events notify whom, and through which channel. Employees without a company email are reached in the app and on WhatsApp."
+        description="Which events notify whom, and through which channel."
       />
       {!data && loading ? (
         <LoadingBlock />
       ) : data ? (
         <div className="grid gap-4">
           {!data.whatsappConnected ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/20 bg-warning-soft px-4 py-3 text-sm text-warning">
-              <MessageCircle className="h-4 w-4" /> WhatsApp is not connected, so WhatsApp delivery
-              is off.
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warning-soft px-4 py-3 text-sm">
+              <span>WhatsApp is not connected, so WhatsApp delivery is off.</span>
               <Link
                 to="/settings/integrations"
-                className="font-medium underline underline-offset-2"
+                className="font-medium text-primary hover:underline"
               >
                 Connect WhatsApp
               </Link>
@@ -68,46 +67,46 @@ export function NotificationsPage() {
           {groups.map((g) => (
             <Panel key={g} title={g} flush>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] text-sm">
+                <table className="w-full min-w-[720px] table-fixed text-sm">
+                  <colgroup>
+                    <col />
+                    <col className="w-[13rem]" />
+                    <col className="w-20" />
+                    <col className="w-20" />
+                    <col className="w-24" />
+                  </colgroup>
                   <thead>
                     <tr className="border-b bg-muted/30 text-xs text-muted-foreground">
                       <th className="px-5 py-2.5 text-left font-medium">Event</th>
                       <th className="px-3 py-2.5 text-left font-medium">Who is notified</th>
-                      <th className="w-20 px-2 py-2.5 text-center font-medium">
-                        <span className="inline-flex items-center gap-1">
-                          <Mail className="h-3.5 w-3.5" /> Email
-                        </span>
-                      </th>
-                      <th className="w-20 px-2 py-2.5 text-center font-medium">
-                        <span className="inline-flex items-center gap-1">
-                          <Bell className="h-3.5 w-3.5" /> App
-                        </span>
-                      </th>
-                      <th className="w-24 px-2 py-2.5 text-center font-medium">
-                        <span className="inline-flex items-center gap-1">
-                          <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
-                        </span>
-                      </th>
+                      <th className="px-2 py-2.5 text-center font-medium">Email</th>
+                      <th className="px-2 py-2.5 text-center font-medium">App</th>
+                      <th className="px-2 py-2.5 text-center font-medium">WhatsApp</th>
                     </tr>
                   </thead>
                   <tbody>
                     {rules
                       .filter((r) => r.group === g)
                       .map((r) => (
-                        <tr key={r.id} className="border-b last:border-b-0 hover:bg-muted/20">
-                          <td className="px-5 py-3">
-                            <div className="flex items-center gap-1.5 font-medium">
-                              {r.event}
+                        <tr key={r.id} className="h-11 border-b last:border-b-0 hover:bg-muted/20">
+                          <td className="px-5">
+                            <div
+                              className="flex min-w-0 items-center gap-1.5"
+                              title={r.description}
+                            >
+                              <span className="shrink-0 font-medium">{r.event}</span>
                               {r.mandatory ? (
                                 <Lock
-                                  className="h-3 w-3 text-muted-foreground"
+                                  className="h-3 w-3 shrink-0 text-muted-foreground"
                                   aria-label="Required"
                                 />
                               ) : null}
+                              <span className="ml-1.5 hidden truncate text-muted-foreground lg:inline">
+                                {r.description}
+                              </span>
                             </div>
-                            <div className="text-xs text-muted-foreground">{r.description}</div>
                           </td>
-                          <td className="px-3 py-3">
+                          <td className="px-3">
                             <RecipientPicker
                               rule={r}
                               onChange={(rec) =>
@@ -116,7 +115,7 @@ export function NotificationsPage() {
                             />
                           </td>
                           {(["email", "app", "whatsapp"] as Channel[]).map((c) => (
-                            <td key={c} className="px-2 py-3 text-center">
+                            <td key={c} className="px-2 text-center">
                               <Switch
                                 checked={r[c] && (c !== "whatsapp" || data.whatsappConnected)}
                                 disabled={c === "whatsapp" && !data.whatsappConnected}
@@ -140,7 +139,7 @@ export function NotificationsPage() {
           ))}
           <p className="text-xs text-muted-foreground">
             <Lock className="mr-1 inline h-3 w-3" /> Security events always go out by email or in
-            the app; at least one of the two stays on.
+            the app. At least one of the two stays on.
           </p>
         </div>
       ) : null}
@@ -160,17 +159,12 @@ function RecipientPicker({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="group flex cursor-pointer flex-wrap items-center gap-1 text-left"
+          className="group flex max-w-full cursor-pointer items-center gap-1.5 rounded-md text-left hover:text-primary"
         >
-          {rule.recipients.map((r) => (
-            <span
-              key={r}
-              className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-plum"
-            >
-              {r}
-            </span>
-          ))}
-          <Pencil className="ml-0.5 h-3 w-3 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+          <span className="truncate">
+            {rule.recipients.length ? rule.recipients.join(", ") : "Nobody"}
+          </span>
+          <Pencil className="h-3 w-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-56 p-2">

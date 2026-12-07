@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  AlertTriangle,
   Banknote,
   BriefcaseBusiness,
   Calculator,
@@ -46,7 +45,6 @@ import {
 } from "@/components/ui/dialog";
 import { SettingsHeader } from "@/components/settings/nav";
 import { ConfirmDialog, Field, attempt } from "@/components/settings/shared";
-import { cn } from "@/lib/utils";
 
 const ICONS: Record<string, LucideIcon> = {
   "int-jobstreet": BriefcaseBusiness,
@@ -76,7 +74,7 @@ export function IntegrationsPage() {
     <div>
       <SettingsHeader
         title="Integrations"
-        description="Systems SBP People exchanges data with. Credentials are encrypted and every connection change is written to the audit log."
+        description="Systems SBP People exchanges data with. Credentials are stored encrypted."
       />
       {loading && !data ? (
         <LoadingBlock />
@@ -86,51 +84,45 @@ export function IntegrationsPage() {
             {data.integrations.map((i) => {
               const Icon = ICONS[i.id] ?? Plug;
               return (
-                <Panel key={i.id} bodyClassName="flex h-full flex-col p-4">
+                <Panel key={i.id} bodyClassName="flex h-full flex-col p-5">
                   <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-plum">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-plum">
                       <Icon className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-sm font-semibold">{i.name}</h3>
-                        <StatusBadge
-                          tone={
-                            i.status === "Connected"
-                              ? "success"
-                              : i.status === "Needs attention"
-                                ? "warning"
-                                : "neutral"
-                          }
-                        >
-                          {i.status}
-                        </StatusBadge>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="truncate text-[15px] font-semibold">{i.name}</h3>
+                        {i.status === "Needs attention" ? (
+                          <StatusBadge tone="warning">Needs attention</StatusBadge>
+                        ) : (
+                          <span className="shrink-0 text-xs text-muted-foreground">{i.status}</span>
+                        )}
                       </div>
-                      <p className="text-xs text-muted-foreground">{i.category}</p>
+                      <p className="text-[13px] text-muted-foreground">{i.category}</p>
                     </div>
                   </div>
                   <p className="mt-3 text-sm text-muted-foreground">{i.description}</p>
                   {i.status !== "Not connected" ? (
-                    <dl className="mt-3 grid gap-1.5 rounded-lg bg-muted/40 p-3 text-xs">
+                    <dl className="mt-4 grid gap-2 border-t pt-4 text-[13px]">
                       <div className="flex justify-between gap-3">
                         <dt className="text-muted-foreground">Account</dt>
-                        <dd className="truncate text-right font-medium">{i.account}</dd>
+                        <dd className="truncate text-right">{i.account}</dd>
                       </div>
                       {i.details.map((d) => (
                         <div key={d.label} className="flex justify-between gap-3">
                           <dt className="text-muted-foreground">{d.label}</dt>
-                          <dd className="text-right font-medium">{d.value}</dd>
+                          <dd className="text-right">{d.value}</dd>
                         </div>
                       ))}
                       <div className="flex justify-between gap-3">
                         <dt className="text-muted-foreground">Last sync</dt>
-                        <dd className="text-right font-medium">
+                        <dd className="text-right">
                           {i.lastSyncAt ? fmtRelative(i.lastSyncAt) : "-"}
                         </dd>
                       </div>
                     </dl>
                   ) : (
-                    <ul className="mt-3 space-y-1 text-xs text-muted-foreground">
+                    <ul className="mt-4 space-y-1.5 border-t pt-4 text-[13px] text-muted-foreground">
                       {i.scopes.map((s) => (
                         <li key={s} className="flex items-center gap-1.5">
                           <CheckCircle2 className="h-3 w-3" /> {s}
@@ -169,7 +161,7 @@ export function IntegrationsPage() {
                       </>
                     )}
                     {i.connectedById ? (
-                      <span className="ml-auto text-[11px] text-muted-foreground">
+                      <span className="ml-auto text-xs text-muted-foreground">
                         by {employeeById(i.connectedById)?.fullName}
                       </span>
                     ) : null}
@@ -285,50 +277,51 @@ function Devices({ devices }: { devices: AttendanceDevice[] }) {
     {
       key: "name",
       header: "Device",
-      cell: (d) => (
-        <div className="leading-tight">
-          <div className="font-medium">{d.name}</div>
-          <div className="text-xs text-muted-foreground">{branchById(d.branchId)?.name}</div>
-        </div>
-      ),
-      sort: (d) => `${branchById(d.branchId)?.name} ${d.name}`,
-      csv: (d) => `${branchById(d.branchId)?.name} ${d.name}`,
+      cell: (d) => <span className="whitespace-nowrap font-medium">{d.name}</span>,
+      sort: (d) => d.name,
+      csv: (d) => d.name,
+    },
+    {
+      key: "site",
+      header: "Site",
+      cell: (d) => <span className="whitespace-nowrap">{branchById(d.branchId)?.name}</span>,
+      sort: (d) => branchById(d.branchId)?.name ?? "",
     },
     {
       key: "model",
       header: "Model",
-      cell: (d) => (
-        <div className="leading-tight">
-          <div className="text-sm">{d.model}</div>
-          <div className="font-mono text-xs text-muted-foreground">
-            {d.serial}, {d.ip}
-          </div>
-        </div>
-      ),
-      csv: (d) => d.model,
+      cell: (d) => <span className="whitespace-nowrap text-muted-foreground">{d.model}</span>,
+      csv: (d) => `${d.model} (${d.serial})`,
+      headClassName: "hidden 2xl:table-cell",
+      className: "hidden 2xl:table-cell",
+    },
+    {
+      key: "ip",
+      header: "IP address",
+      cell: (d) => <span className="font-mono text-[13px]">{d.ip}</span>,
+      csv: (d) => d.ip,
       hideOnMobile: true,
     },
     {
       key: "status",
       header: "Status",
-      cell: (d) => (
-        <StatusBadge tone={d.status === "Online" ? "success" : "danger"}>{d.status}</StatusBadge>
-      ),
+      cell: (d) =>
+        d.status === "Online" ? (
+          <span className="whitespace-nowrap">
+            Online <span className="text-muted-foreground">{fmtRelative(d.lastSyncAt)}</span>
+          </span>
+        ) : (
+          <span className="flex items-center gap-2 whitespace-nowrap">
+            <StatusBadge tone="danger">Offline</StatusBadge>
+            <span className="text-muted-foreground">{fmtRelative(d.lastSyncAt)}</span>
+          </span>
+        ),
       sort: (d) => d.status,
-    },
-    {
-      key: "sync",
-      header: "Last sync",
-      cell: (d) => (
-        <span className={cn("text-sm", d.status === "Offline" && "font-medium text-danger")}>
-          {fmtRelative(d.lastSyncAt)}
-        </span>
-      ),
-      sort: (d) => d.lastSyncAt,
+      csv: (d) => `${d.status}, last sync ${fmtRelative(d.lastSyncAt)}`,
     },
     {
       key: "enrolled",
-      header: "Faces enrolled",
+      header: "Faces",
       align: "right",
       cell: (d) => num(d.enrolled),
       sort: (d) => d.enrolled,
@@ -336,7 +329,7 @@ function Devices({ devices }: { devices: AttendanceDevice[] }) {
     },
     {
       key: "punches",
-      header: "Punches today",
+      header: "Punches",
       align: "right",
       cell: (d) => num(d.punchesToday),
       sort: (d) => d.punchesToday,
@@ -359,10 +352,11 @@ function Devices({ devices }: { devices: AttendanceDevice[] }) {
           <Button
             size="sm"
             variant="ghost"
+            className="text-muted-foreground"
             disabled={busy === d.id}
             onClick={() => run(d.id, () => sync.run(d.id), `${d.name} synced`)}
           >
-            {busy === d.id ? <Loader2 className="animate-spin" /> : <RefreshCw />} Sync
+            {busy === d.id ? <Loader2 className="animate-spin" /> : null} Sync
           </Button>
         ),
     },
@@ -371,12 +365,10 @@ function Devices({ devices }: { devices: AttendanceDevice[] }) {
     <Panel
       flush
       title="Face recognition devices"
-      description="Clock-ins are pulled every 5 minutes. Face templates stay on the device and in SBP People, encrypted."
+      description="Clock-ins are pulled every 5 minutes."
       actions={
         offline.length ? (
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-danger">
-            <AlertTriangle className="h-3.5 w-3.5" /> {offline.length} offline
-          </span>
+          <StatusBadge tone="danger">{`${offline.length} offline`}</StatusBadge>
         ) : null
       }
     >

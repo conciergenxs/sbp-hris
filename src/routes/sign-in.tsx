@@ -83,8 +83,8 @@ function SignIn() {
               Every Gamechanger, one place.
             </h1>
             <p className="mt-4 text-base leading-relaxed text-sidebar-muted">
-              People data, attendance, payroll and hiring for every company in SBP
-              Group, from Asemka to Cikarang.
+              People data, attendance, payroll and hiring for every company in SBP Group, from
+              Asemka to Cikarang.
             </p>
           </div>
           <p className="text-xs text-sidebar-muted">
@@ -99,7 +99,6 @@ function SignIn() {
             <img src="/brand/sbp-mark.png" alt="" className="h-9 w-9" />
             <span className="text-lg font-bold">SBP People</span>
           </div>
-          <img src="/brand/sbp-logo.png" alt="SBP" className="mb-8 hidden h-9 lg:block" />
           <h2 className="text-2xl font-bold tracking-[-0.02em]">Sign in</h2>
           <p className="mt-1.5 text-sm text-muted-foreground">Use your SBP Group work email.</p>
 

@@ -3,17 +3,12 @@ import { toast } from "sonner";
 import {
   AlertTriangle,
   CheckCircle2,
-  Database,
   Download,
-  FileLock2,
   Fingerprint,
-  Globe2,
   KeyRound,
   Laptop,
   Loader2,
-  Lock,
   LogOut,
-  MapPin,
   Plus,
   ServerCog,
   ShieldCheck,
@@ -131,11 +126,11 @@ export function SecurityPage() {
     <div>
       <SettingsHeader
         title="Security"
-        description="Control how admins sign in, who can reach the console, and how employee data is protected. Every change here is written to the audit log."
+        description="Every change on this page is written to the audit log."
         actions={
           <Button variant="outline" asChild>
             <a href={securityReportPath()}>
-              <Download /> Security overview PDF
+              <Download /> Download overview
             </a>
           </Button>
         }
@@ -146,12 +141,12 @@ export function SecurityPage() {
         ) : null
       ) : (
         <>
-          <div className="mb-6 grid gap-4">
+          <div className="mb-8 grid gap-4">
             <PosturePanel score={data.score} checks={data.checks} onFix={fix} />
             <ProtectionSummary platform={data.platform} />
           </div>
           <Segmented
-            className="mb-4"
+            className="mb-6"
             value={view}
             onChange={setView}
             options={[
@@ -177,34 +172,6 @@ export function SecurityPage() {
 
 // ── Posture ────────────────────────────────────────────────────────────────
 
-function ScoreRing({ score }: { score: number }) {
-  const r = 42;
-  const c = 2 * Math.PI * r;
-  const color = score >= 85 ? "var(--success)" : score >= 60 ? "var(--amber)" : "var(--danger)";
-  return (
-    <div className="relative h-28 w-28 shrink-0">
-      <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
-        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--muted)" strokeWidth="9" />
-        <circle
-          cx="50"
-          cy="50"
-          r={r}
-          fill="none"
-          stroke={color}
-          strokeWidth="9"
-          strokeLinecap="round"
-          strokeDasharray={`${(score / 100) * c} ${c}`}
-          style={{ transition: "stroke-dasharray 600ms ease" }}
-        />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-3xl font-bold tabular tracking-[-0.03em]">{score}</span>
-        <span className="text-[11px] text-muted-foreground">of 100</span>
-      </div>
-    </div>
-  );
-}
-
 function PosturePanel({
   score,
   checks,
@@ -215,130 +182,94 @@ function PosturePanel({
   onFix: (c: PostureCheck) => void;
 }) {
   const open = checks.filter((c) => !c.ok);
+  const passing = checks.length - open.length;
   const label = score >= 85 ? "Strong" : score >= 60 ? "Fair" : "At risk";
+  const bar = score >= 85 ? "bg-success" : score >= 60 ? "bg-warning" : "bg-danger";
   return (
-    <Panel
-      title="Security posture"
-      description="Scored from the policies below. Recalculated on every change."
-    >
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-        <div className="flex items-center gap-4 sm:flex-col sm:items-center">
-          <ScoreRing score={score} />
-          <StatusBadge tone={score >= 85 ? "success" : score >= 60 ? "warning" : "danger"}>
-            {label}
-          </StatusBadge>
+    <section className="overflow-hidden rounded-xl border bg-card shadow-[0_1px_2px_rgba(58,18,54,0.04)]">
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-4 px-5 py-5">
+        <div className="flex items-baseline gap-2">
+          <span className="text-[2rem] font-semibold leading-none tracking-[-0.03em] tabular">
+            {score}
+          </span>
+          <span className="text-sm text-muted-foreground">of 100</span>
         </div>
-        <ul className="grid min-w-0 flex-1 gap-1.5 md:grid-cols-2">
-          {[...open, ...checks.filter((c) => c.ok)].map((c) => (
+        <div className="w-full flex-1 sm:w-auto sm:min-w-[12rem]">
+          <div className="flex items-center justify-between text-sm">
+            <span className="font-medium">Security posture: {label.toLowerCase()}</span>
+            <span className="text-muted-foreground tabular">
+              {passing} of {checks.length} checks pass
+            </span>
+          </div>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+            <div className={cn("h-full rounded-full", bar)} style={{ width: `${score}%` }} />
+          </div>
+        </div>
+      </div>
+      {open.map((c) => (
+        <div
+          key={c.key}
+          className="flex flex-wrap items-center gap-3 border-t bg-warning-soft/40 px-5 py-2.5 text-sm"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
+          <span className="min-w-0 flex-1">
+            <span className="font-medium">{c.label}.</span>{" "}
+            <span className="text-muted-foreground">{c.detail}</span>
+          </span>
+          <Button size="sm" variant="outline" className="h-8 bg-card" onClick={() => onFix(c)}>
+            Review
+          </Button>
+        </div>
+      ))}
+      <ul className="grid gap-px border-t bg-border md:grid-cols-2 md:[&>li:last-child:nth-child(odd)]:col-span-2">
+        {checks
+          .filter((c) => c.ok)
+          .map((c) => (
             <li
               key={c.key}
-              className="flex items-start gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-muted/40"
+              title={c.detail}
+              className="flex h-11 min-w-0 items-center gap-2.5 bg-card px-5 text-sm"
             >
-              {c.ok ? (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-              ) : (
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-              )}
-              <div className="min-w-0 flex-1">
-                <div className={cn("font-medium", c.ok ? "text-foreground" : "text-warning")}>
-                  {c.label}
-                </div>
-                <div className="text-xs text-muted-foreground">{c.detail}</div>
-              </div>
-              {!c.ok ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 shrink-0"
-                  onClick={() => onFix(c)}
-                >
-                  Review
-                </Button>
-              ) : null}
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+              <span className="truncate">{c.label}</span>
             </li>
           ))}
-        </ul>
-      </div>
-    </Panel>
+      </ul>
+    </section>
   );
 }
 
 type Platform = Awaited<ReturnType<typeof getSecurity>>["platform"];
 
-function Fact({
-  icon: Icon,
-  label,
-  value,
-  sub,
-  good = true,
-}: {
-  icon: typeof Lock;
-  label: string;
-  value: ReactNode;
-  sub?: ReactNode;
-  good?: boolean;
-}) {
-  return (
-    <div className="flex gap-3 rounded-lg border bg-background/60 p-3">
-      <div
-        className={cn(
-          "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
-          good ? "bg-success-soft text-success" : "bg-warning-soft text-warning",
-        )}
-      >
-        <Icon className="h-4 w-4" />
-      </div>
-      <div className="min-w-0">
-        <div className="text-xs text-muted-foreground">{label}</div>
-        <div className="text-sm font-semibold text-foreground">{value}</div>
-        {sub ? <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div> : null}
-      </div>
-    </div>
-  );
-}
-
 function ProtectionSummary({ platform }: { platform: Platform }) {
   const f = platform.pentest.findings;
+  const facts: [string, ReactNode, ReactNode][] = [
+    ["Data residency", platform.residency, "Personal data never leaves Indonesia"],
+    ["Encryption at rest", "AES-256", `Keys rotated ${fmtDate(platform.keyRotatedAt)}`],
+    ["Encryption in transit", "TLS 1.3", "HSTS on every domain"],
+    [
+      "Backups",
+      `Last ${fmtRelative(platform.lastBackupAt).toLowerCase()}`,
+      "Hourly, 35-day recovery",
+    ],
+    [
+      "Penetration test",
+      fmtDate(platform.pentest.date),
+      f.critical + f.high ? `${f.critical + f.high} high or critical open` : "No open findings",
+    ],
+    ["UU PDP (Law 27/2022)", "Aligned", "Breach notice within 3 x 24 hours"],
+  ];
   return (
-    <Panel title="Data protection" description="How SBP People stores and protects employee data.">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Fact
-          icon={MapPin}
-          label="Data residency"
-          value={platform.residency}
-          sub="Personal data never leaves Indonesia"
-        />
-        <Fact
-          icon={Lock}
-          label="Encryption at rest"
-          value="Active, AES-256"
-          sub={`Keys rotated ${fmtDate(platform.keyRotatedAt)}`}
-        />
-        <Fact
-          icon={Globe2}
-          label="Encryption in transit"
-          value="Active, TLS 1.3"
-          sub="HSTS enforced on every domain"
-        />
-        <Fact
-          icon={Database}
-          label="Backups"
-          value={`Last ${fmtRelative(platform.lastBackupAt).toLowerCase()}`}
-          sub="Hourly, 35-day point-in-time recovery"
-        />
-        <Fact
-          icon={ShieldCheck}
-          label="Last penetration test"
-          value={fmtDate(platform.pentest.date)}
-          sub={`${f.critical} critical, ${f.high} high, ${f.medium} medium. All ${platform.pentest.resolved} findings resolved.`}
-        />
-        <Fact
-          icon={FileLock2}
-          label="UU PDP (Law 27/2022)"
-          value="Aligned"
-          sub="Breach notice within 3 x 24 hours"
-        />
-      </div>
+    <Panel title="Platform safeguards" flush>
+      <dl className="grid gap-px overflow-hidden rounded-b-xl bg-border sm:grid-cols-2 lg:grid-cols-3">
+        {facts.map(([k, v, sub]) => (
+          <div key={k} className="bg-card px-5 py-4">
+            <dt className="text-xs text-muted-foreground">{k}</dt>
+            <dd className="mt-1 text-sm font-medium">{v}</dd>
+            <dd className="mt-0.5 text-xs text-muted-foreground">{sub}</dd>
+          </div>
+        ))}
+      </dl>
     </Panel>
   );
 }
@@ -842,7 +773,7 @@ function Protection({
     <div className="grid gap-4">
       <Panel
         title="Field-level masking"
-        description="Sensitive values are hidden on screens, exports and reports unless the role is allowed to see them in full."
+        description="Hidden on screens, exports and reports unless a role may see them in full."
         bodyClassName="px-5 py-1"
       >
         <div id="sec-masking" className="scroll-mt-24" />
@@ -912,7 +843,7 @@ function Protection({
 
       <Panel
         title="Hosting and encryption"
-        description="Managed by the SBP People platform team; shown here for audits."
+        description="Managed by the SBP People platform team, shown here for audits."
       >
         <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
           {[
@@ -939,24 +870,22 @@ function Protection({
       <Panel title="Compliance" bodyClassName="p-0">
         <ul className="divide-y">
           {platform.compliance.map((c) => (
-            <li key={c.label} className="flex flex-wrap items-center gap-3 px-5 py-3">
-              <CheckCircle2 className="h-4 w-4 text-success" />
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium">{c.label}</div>
-                <div className="text-xs text-muted-foreground">{c.note}</div>
-              </div>
-              <StatusBadge tone="success">{c.status}</StatusBadge>
+            <li key={c.label} className="flex h-11 items-center gap-3 px-5 text-sm">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+              <span className="shrink-0 font-medium">{c.label}</span>
+              <span
+                className="hidden min-w-0 flex-1 truncate text-muted-foreground md:block"
+                title={c.note}
+              >
+                {c.note}
+              </span>
+              <span className="ml-auto shrink-0 text-muted-foreground">{c.status}</span>
             </li>
           ))}
-          <li className="flex flex-wrap items-center gap-3 px-5 py-3">
-            <ShieldCheck className="h-4 w-4 text-plum" />
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium">Data protection officer</div>
-              <div className="text-xs text-muted-foreground">
-                Receives data subject requests and breach reports
-              </div>
-            </div>
-            <span className="text-sm font-medium">{employeeById(platform.dpo)?.fullName}</span>
+          <li className="flex h-11 items-center gap-3 px-5 text-sm">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-plum" />
+            <span className="shrink-0 font-medium">Data protection officer</span>
+            <span className="ml-auto shrink-0">{employeeById(platform.dpo)?.fullName}</span>
           </li>
         </ul>
       </Panel>
@@ -1011,38 +940,37 @@ function Sessions({ idle }: { idle: number }) {
       key: "device",
       header: "Device",
       cell: (s) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 whitespace-nowrap">
           {s.device.includes("app") ? (
             <Smartphone className="h-4 w-4 text-muted-foreground" />
           ) : (
             <Laptop className="h-4 w-4 text-muted-foreground" />
           )}
-          <div className="leading-tight">
-            <div className="text-sm">{s.device}</div>
-            <div className="text-xs text-muted-foreground">{s.method}</div>
-          </div>
+          <span>{s.device}</span>
           {s.current ? <StatusBadge tone="brand">This session</StatusBadge> : null}
         </div>
       ),
       csv: (s) => s.device,
     },
     {
-      key: "ip",
-      header: "IP and location",
-      cell: (s) => (
-        <div className="leading-tight">
-          <div className="font-mono text-sm">{s.ip}</div>
-          <div className="text-xs text-muted-foreground">{s.location}</div>
-        </div>
-      ),
-      csv: (s) => `${s.ip} ${s.location}`,
+      key: "method",
+      header: "Method",
+      cell: (s) => <span className="whitespace-nowrap text-muted-foreground">{s.method}</span>,
+      sort: (s) => s.method,
       hideOnMobile: true,
     },
     {
-      key: "started",
-      header: "Signed in",
-      cell: (s) => fmtDateTime(s.startedAt),
-      sort: (s) => s.startedAt,
+      key: "ip",
+      header: "IP address",
+      cell: (s) => <span className="font-mono text-[13px]">{s.ip}</span>,
+      csv: (s) => s.ip,
+      hideOnMobile: true,
+    },
+    {
+      key: "location",
+      header: "Location",
+      cell: (s) => <span className="whitespace-nowrap">{s.location}</span>,
+      sort: (s) => s.location,
       hideOnMobile: true,
     },
     {
@@ -1058,7 +986,7 @@ function Sessions({ idle }: { idle: number }) {
       cell: (s) =>
         s.current ? null : (
           <Button variant="outline" size="sm" onClick={() => setTarget(s)}>
-            <LogOut /> Revoke
+            Revoke
           </Button>
         ),
     },
@@ -1135,28 +1063,35 @@ function History() {
     {
       key: "user",
       header: "Account",
-      cell: (r) => <EmployeeCell employeeId={r.employeeId} sub={r.email} />,
+      cell: (r) =>
+        r.employeeId ? (
+          <EmployeeCell employeeId={r.employeeId} />
+        ) : (
+          <span className="text-muted-foreground">{r.email}</span>
+        ),
       sort: (r) => r.email,
       csv: (r) => r.email,
     },
     {
       key: "result",
       header: "Result",
-      cell: (r) => (
-        <StatusBadge
-          tone={r.result === "Success" ? "success" : r.result === "Failed" ? "warning" : "danger"}
-        >
-          {r.result}
-        </StatusBadge>
-      ),
+      cell: (r) =>
+        r.result === "Success" ? (
+          <span className="text-muted-foreground">Success</span>
+        ) : (
+          <StatusBadge tone={r.result === "Failed" ? "warning" : "danger"}>{r.result}</StatusBadge>
+        ),
       sort: (r) => r.result,
     },
     {
       key: "reason",
       header: "Detail",
-      cell: (r) => <span className="text-sm">{r.reason}</span>,
+      cell: (r) => (
+        <span className="block max-w-[16rem] truncate" title={r.reason}>
+          {r.reason}
+        </span>
+      ),
       csv: (r) => r.reason,
-      className: "max-w-[16rem]",
     },
     {
       key: "method",
@@ -1167,14 +1102,16 @@ function History() {
     },
     {
       key: "ip",
-      header: "IP and location",
-      cell: (r) => (
-        <div className="leading-tight">
-          <div className="font-mono text-sm">{r.ip}</div>
-          <div className="text-xs text-muted-foreground">{r.location}</div>
-        </div>
-      ),
-      csv: (r) => `${r.ip} ${r.location}`,
+      header: "IP address",
+      cell: (r) => <span className="font-mono text-[13px]">{r.ip}</span>,
+      csv: (r) => r.ip,
+      hideOnMobile: true,
+    },
+    {
+      key: "location",
+      header: "Location",
+      cell: (r) => <span className="whitespace-nowrap">{r.location}</span>,
+      sort: (r) => r.location,
       hideOnMobile: true,
     },
   ];

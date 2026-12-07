@@ -1,15 +1,6 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import {
-  Building2,
-  CalendarDays,
-  ImagePlus,
-  Loader2,
-  MapPin,
-  Pencil,
-  Trash2,
-  Users,
-} from "lucide-react";
+import { ImagePlus, Loader2, MoreHorizontal, Trash2 } from "lucide-react";
 import { useApi, useMutation } from "@/lib/use-api";
 import {
   listCompanies,
@@ -20,7 +11,13 @@ import {
 } from "@/lib/api/settings";
 import { fmtDate, num } from "@/lib/format";
 import { useSession } from "@/lib/session";
-import { Metric, LoadingBlock, Panel, DetailList } from "@/components/app/page";
+import { LoadingBlock, Panel, DetailList } from "@/components/app/page";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -53,62 +50,36 @@ export function CompanyProfilePage() {
     <div>
       <SettingsHeader
         title="Company profile"
-        description="Legal and statutory details of each PT in SBP Group. They appear on payslips, tax slips, BPJS reports and employment letters."
+        description="Legal details of each PT, used on payslips, tax slips, BPJS reports and letters."
       />
       {loading && !data ? (
         <LoadingBlock />
       ) : (
-        <>
-          <div className="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
-            <Metric
-              label="Companies"
-              value={rows.length}
-              icon={Building2}
-              foot="One group, separate NPWP and NPP"
-            />
-            <Metric
-              label="Active employees"
-              value={num(rows.reduce((s, c) => s + c.headcount, 0))}
-              icon={Users}
-            />
-            <Metric
-              label="Work locations"
-              value={rows.reduce((s, c) => s + c.sites, 0)}
-              icon={MapPin}
-            />
-            <Metric
-              label="Payroll date"
-              value={[...new Set(rows.map((c) => c.payrollDate))].map((d) => `${d}th`).join(", ")}
-              icon={CalendarDays}
-              foot="Salary credited each month"
-            />
-          </div>
-          <div className="grid gap-4 xl:grid-cols-2">
-            {rows.map((c) => (
-              <CompanyCard key={c.id} company={c} onEdit={() => setEditing(c)} />
-            ))}
-          </div>
-        </>
+        <div className="grid gap-4 xl:grid-cols-2">
+          {rows.map((c) => (
+            <CompanyCard key={c.id} company={c} onEdit={() => setEditing(c)} />
+          ))}
+        </div>
       )}
       <EditCompanySheet company={editing} onClose={() => setEditing(null)} />
     </div>
   );
 }
 
-function Logo({ company, size = 56 }: { company: CompanyProfile; size?: number }) {
+function Logo({ company, size = 40 }: { company: CompanyProfile; size?: number }) {
   if (company.profile.logoUrl) {
     return (
       <img
         src={company.profile.logoUrl}
         alt={`${company.legalName} logo`}
-        className="shrink-0 rounded-xl border bg-white object-contain p-1"
+        className="shrink-0 rounded-lg border bg-white object-contain p-1"
         style={{ width: size, height: size }}
       />
     );
   }
   return (
     <div
-      className="flex shrink-0 items-center justify-center rounded-xl text-base font-bold tracking-wide"
+      className="flex shrink-0 items-center justify-center rounded-lg text-xs font-semibold tracking-wide"
       style={{
         width: size,
         height: size,
@@ -138,60 +109,62 @@ function CompanyCard({ company: c, onEdit }: { company: CompanyProfile; onEdit: 
   };
   return (
     <Panel bodyClassName="p-0">
-      <div className="flex flex-wrap items-start gap-4 border-b p-5">
+      <div className="flex items-center gap-3 border-b px-5 py-4">
         <Logo company={c} />
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold text-foreground">{c.legalName}</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">{c.description}</p>
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span className="tabular">{num(c.headcount)} employees</span>
-            <span>
-              {c.sites} {c.sites === 1 ? "location" : "locations"}
-            </span>
-            <span>Established {fmtDate(c.profile.established)}</span>
-          </div>
+          <h2 className="truncate text-[15px] font-semibold text-foreground">{c.legalName}</h2>
+          <p className="truncate text-[13px] text-muted-foreground">{c.description}</p>
         </div>
-        <div className="flex gap-2">
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/png,image/jpeg,image/svg+xml"
-            className="hidden"
-            onChange={(e) => {
-              void onFile(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-          {c.profile.logoUrl ? (
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/png,image/jpeg,image/svg+xml"
+          className="hidden"
+          onChange={(e) => {
+            void onFile(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+        <Button variant="outline" size="sm" onClick={onEdit}>
+          Edit
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Remove logo"
+              className="h-8 w-8"
+              aria-label={`More actions for ${c.legalName}`}
               disabled={logo.pending}
-              onClick={async () => {
-                await logo.run(c.id, null);
-                toast.success("Logo removed");
-              }}
             >
-              <Trash2 />
+              <MoreHorizontal />
             </Button>
-          ) : null}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => fileRef.current?.click()}
-            disabled={logo.pending}
-          >
-            {logo.pending ? <Loader2 className="animate-spin" /> : <ImagePlus />} Logo
-          </Button>
-          <Button variant="outline" size="sm" onClick={onEdit}>
-            <Pencil /> Edit
-          </Button>
-        </div>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => fileRef.current?.click()}>
+              <ImagePlus /> {c.profile.logoUrl ? "Replace logo" : "Upload logo"}
+            </DropdownMenuItem>
+            {c.profile.logoUrl ? (
+              <DropdownMenuItem
+                onSelect={async () => {
+                  await logo.run(c.id, null);
+                  toast.success("Logo removed");
+                }}
+              >
+                <Trash2 /> Remove logo
+              </DropdownMenuItem>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       <div className="p-5">
         <DetailList
           items={[
+            { label: "Employees", value: num(c.headcount) },
+            {
+              label: "Locations",
+              value: `${c.sites} ${c.sites === 1 ? "site" : "sites"}, est. ${fmtDate(c.profile.established)}`,
+            },
             { label: "NPWP", value: <span className="tabular">{c.npwp}</span> },
             { label: "NIB", value: <span className="tabular">{c.profile.nib}</span> },
             { label: "NPP BPJS Ketenagakerjaan", value: <span className="tabular">{c.npp}</span> },
@@ -201,7 +174,7 @@ function CompanyCard({ company: c, onEdit }: { company: CompanyProfile; onEdit: 
             },
             { label: "JKK risk rate", value: `${c.jkkRate.toFixed(2)}%` },
             { label: "Payroll date", value: `${c.payrollDate}th of each month` },
-            { label: "KLU", value: `${c.profile.klu}, ${c.profile.industry}` },
+            { label: "KLU", value: c.profile.klu },
             { label: "Tax signatory", value: c.profile.taxPersonName },
             { label: "Address", value: c.address },
             {

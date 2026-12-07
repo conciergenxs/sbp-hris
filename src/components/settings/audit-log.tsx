@@ -1,14 +1,5 @@
 import { useMemo, useState } from "react";
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
-import {
-  ArrowRight,
-  FileText,
-  Fingerprint,
-  Lock,
-  ShieldAlert,
-  Activity,
-  Users,
-} from "lucide-react";
+import { ArrowRight, FileText, Fingerprint } from "lucide-react";
 import { useApi } from "@/lib/use-api";
 import {
   AUDIT_MODULES,
@@ -16,11 +7,10 @@ import {
   listAuditLog,
   type AuditEntry,
 } from "@/lib/api/settings-security";
-import { fmtDateTime, fmtDayMonth, num } from "@/lib/format";
-import { CHART, axisProps } from "@/lib/chart-colors";
+import { fmtDateTime } from "@/lib/format";
 import { accounts, roleByKey } from "@/mocks/data/users";
 import { employeeById } from "@/mocks/data/employees";
-import { DetailList, Metric, Panel } from "@/components/app/page";
+import { DetailList, Panel, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
 import { EmployeeCell } from "@/components/app/person";
@@ -75,8 +65,9 @@ export function AuditLogPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [open, setOpen] = useState<AuditEntry | null>(null);
+  const [view, setView] = useState<"all" | "critical" | "denied">("all");
 
-  const rows = useMemo(() => {
+  const inPeriod = useMemo(() => {
     const all = data ?? [];
     if (period === "custom") {
       return all.filter(
@@ -87,30 +78,23 @@ export function AuditLogPage() {
     return all.filter((e) => new Date(e.at).getTime() >= since);
   }, [data, period, from, to]);
 
-  const stats = useMemo(() => {
-    const byDay = new Map<
-      string,
-      { day: string; Info: number; Notice: number; Critical: number }
-    >();
-    const days = period === "1" ? 1 : period === "7" ? 7 : 30;
-    for (let i = days - 1; i >= 0; i--) {
-      const d = new Date(Date.now() - i * 86_400_000);
-      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      byDay.set(k, { day: k, Info: 0, Notice: 0, Critical: 0 });
-    }
-    for (const e of rows) {
-      const d = new Date(e.at);
-      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      const b = byDay.get(k);
-      if (b) b[e.severity] += 1;
-    }
-    return {
-      series: [...byDay.values()],
-      critical: rows.filter((e) => e.severity === "Critical").length,
-      denied: rows.filter((e) => e.result !== "Success").length,
-      actors: new Set(rows.map((e) => e.actorId)).size,
-    };
-  }, [rows, period]);
+  const rows = useMemo(
+    () =>
+      view === "critical"
+        ? inPeriod.filter((e) => e.severity === "Critical")
+        : view === "denied"
+          ? inPeriod.filter((e) => e.result !== "Success")
+          : inPeriod,
+    [inPeriod, view],
+  );
+
+  const stats = useMemo(
+    () => ({
+      critical: inPeriod.filter((e) => e.severity === "Critical").length,
+      denied: inPeriod.filter((e) => e.result !== "Success").length,
+    }),
+    [inPeriod],
+  );
 
   const actors = useMemo(() => {
     const ids = [...new Set((data ?? []).map((e) => e.actorId))];
@@ -123,14 +107,14 @@ export function AuditLogPage() {
     {
       key: "at",
       header: "Time",
-      cell: (e) => <span className="whitespace-nowrap text-sm">{fmtDateTime(e.at)}</span>,
+      cell: (e) => <span className="whitespace-nowrap tabular">{fmtDateTime(e.at)}</span>,
       sort: (e) => e.at,
     },
     {
       key: "actor",
       header: "Actor",
       cell: (e) => (
-        <EmployeeCell employeeId={e.actorId} sub={`${roleOf(e.actorId)}, ${e.ip}`} link={false} />
+        <EmployeeCell employeeId={e.actorId} link={false} className="whitespace-nowrap" />
       ),
       sort: (e) => employeeById(e.actorId)?.fullName ?? "",
       csv: (e) => employeeById(e.actorId)?.fullName ?? e.actorId,
@@ -138,52 +122,53 @@ export function AuditLogPage() {
     {
       key: "module",
       header: "Module",
-      cell: (e) => <span className="text-sm">{e.module}</span>,
+      cell: (e) => <span className="whitespace-nowrap">{e.module}</span>,
       sort: (e) => e.module,
-      headClassName: "hidden xl:table-cell",
-      className: "hidden xl:table-cell",
+      headClassName: "hidden 2xl:table-cell",
+      className: "hidden 2xl:table-cell",
     },
     {
       key: "action",
       header: "Activity",
       cell: (e) => (
-        <div className="min-w-[13rem] max-w-[22rem] leading-tight">
-          <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-            {e.action}
-            {e.result !== "Success" ? (
-              <StatusBadge
-                tone={RESULT_TONE[e.result]}
-                dot={false}
-                className="px-1.5 py-0 text-[11px]"
-              >
-                {e.result}
-              </StatusBadge>
-            ) : null}
-          </div>
-          <div className="truncate text-xs text-muted-foreground">{e.target}</div>
+        <div className="flex items-center gap-2 whitespace-nowrap">
+          <span className="font-medium">{e.action}</span>
+          {e.result !== "Success" ? (
+            <StatusBadge tone={RESULT_TONE[e.result]}>{e.result}</StatusBadge>
+          ) : null}
         </div>
       ),
       sort: (e) => e.action,
-      csv: (e) => `${e.action}: ${e.target}`,
+      csv: (e) => e.action,
+    },
+    {
+      key: "target",
+      header: "Target",
+      cell: (e) => (
+        <span className="block max-w-[14rem] truncate text-muted-foreground" title={e.target}>
+          {e.target}
+        </span>
+      ),
+      sort: (e) => e.target,
+      hideOnMobile: true,
     },
     {
       key: "changes",
       header: "Changes",
-      cell: (e) =>
-        e.changes.length ? (
-          <span className="whitespace-nowrap text-xs text-muted-foreground">
-            {e.changes.length} field{e.changes.length > 1 ? "s" : ""}
-          </span>
-        ) : (
-          <span className="text-xs text-muted-foreground">-</span>
-        ),
+      cell: () => null,
       csv: (e) => e.changes.map((c) => `${c.field}: ${c.before} -> ${c.after}`).join("; "),
-      hideOnMobile: true,
+      headClassName: "hidden",
+      className: "hidden",
     },
     {
       key: "severity",
       header: "Severity",
-      cell: (e) => <StatusBadge tone={SEVERITY_TONE[e.severity]}>{e.severity}</StatusBadge>,
+      cell: (e) =>
+        e.severity === "Info" ? (
+          <span className="text-muted-foreground">Info</span>
+        ) : (
+          <StatusBadge tone={SEVERITY_TONE[e.severity]}>{e.severity}</StatusBadge>
+        ),
       sort: (e) => e.severity,
     },
     {
@@ -223,7 +208,7 @@ export function AuditLogPage() {
     <div>
       <SettingsHeader
         title="Audit log"
-        description="Every admin action, with who did it, from where and what changed. Entries are append-only: no role, including Super Admin, can edit or delete them."
+        description="Every admin action. Entries are append-only and no role can edit or delete them."
         actions={
           <Button variant="outline" asChild>
             <a
@@ -237,70 +222,16 @@ export function AuditLogPage() {
           </Button>
         }
       />
-      <div className="mb-4 grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Metric label="Events" value={num(rows.length)} icon={Activity} foot={periodLabel} />
-        <Metric
-          label="Critical changes"
-          value={num(stats.critical)}
-          icon={ShieldAlert}
-          tone={stats.critical ? "brand" : "default"}
-          foot="Payroll locks, roles, security policy"
-        />
-        <Metric
-          label="Failed or blocked"
-          value={num(stats.denied)}
-          icon={Lock}
-          tone={stats.denied ? "warning" : "default"}
-          foot="Sign-ins and denied actions"
-        />
-        <Metric
-          label="Active admins"
-          value={num(stats.actors)}
-          icon={Users}
-          foot="People with recorded activity"
-        />
-      </div>
-
-      <Panel className="mb-4" bodyClassName="px-3 pb-2 pt-4">
-        <div className="mb-1 flex flex-wrap items-center justify-between gap-3 px-2">
-          <div className="text-sm font-semibold">Activity per day</div>
-          <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            {(
-              [
-                ["Info", "#C9BCC5"],
-                ["Notice", CHART.blue],
-                ["Critical", CHART.magenta],
-              ] as const
-            ).map(([k, c]) => (
-              <span key={k} className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-sm" style={{ background: c }} /> {k}
-              </span>
-            ))}
-          </div>
-        </div>
-        <div className="h-28">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={stats.series} margin={{ top: 6, right: 8, left: 8, bottom: 0 }}>
-              <XAxis
-                dataKey="day"
-                {...axisProps}
-                tickFormatter={(d: string) => fmtDayMonth(d)}
-                interval="preserveStartEnd"
-                minTickGap={24}
-              />
-              <Tooltip
-                cursor={{ fill: "rgba(101,39,97,0.06)" }}
-                labelFormatter={(d) => fmtDayMonth(String(d))}
-                contentStyle={{ borderRadius: 8, border: "1px solid var(--border)", fontSize: 12 }}
-              />
-              <Bar dataKey="Info" stackId="a" fill="#C9BCC5" />
-              <Bar dataKey="Notice" stackId="a" fill={CHART.blue} />
-              <Bar dataKey="Critical" stackId="a" fill={CHART.magenta} radius={[3, 3, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </Panel>
-
+      <Segmented
+        className="mb-6"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: "all", label: "All activity", count: inPeriod.length },
+          { value: "critical", label: "Critical changes", count: stats.critical },
+          { value: "denied", label: "Failed or blocked", count: stats.denied },
+        ]}
+      />
       <Panel flush>
         <DataTable
           rows={data ? rows : undefined}
@@ -320,18 +251,6 @@ export function AuditLogPage() {
               match: (e, v) => e.module === v,
             },
             { key: "actor", label: "Actors", options: actors, match: (e, v) => e.actorId === v },
-            {
-              key: "severity",
-              label: "Severities",
-              options: ["Info", "Notice", "Critical"].map((v) => ({ value: v, label: v })),
-              match: (e, v) => e.severity === v,
-            },
-            {
-              key: "result",
-              label: "Results",
-              options: ["Success", "Failed", "Blocked"].map((v) => ({ value: v, label: v })),
-              match: (e, v) => e.result === v,
-            },
           ]}
           toolbar={
             <div className="flex flex-wrap items-center gap-2">
@@ -371,7 +290,6 @@ export function AuditLogPage() {
           exportName="audit-log"
           initialSort={{ key: "at", dir: "desc" }}
           emptyTitle="No activity in this period"
-          dense
         />
       </Panel>
 
