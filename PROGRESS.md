@@ -53,6 +53,10 @@ This file is the hand-off point for a new session. Read it first, then read `CON
 - [x] Recruitment Calendar and Reports removed. Performance (phase 3) removed; LMS (phase 4) never built. Both phases are offered only.
 - [x] SBP Database is a sourcing platform next to JobStreet.
 
+## Reminders for the user
+
+- **Demo script.** The user postponed it on 2026-12-07 and asked to be reminded. Offer it again when the current UI work is done: a 10–15 minute click-through of phases 1 and 2.
+
 ## Open decisions
 
 - #5 HR reports: one central Reports menu, reports kept per module, or none.
