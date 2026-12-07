@@ -1,18 +1,281 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ScanFace } from "lucide-react";
-import { PlaceholderScreen } from "@/components/mobile/placeholder";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { ChevronLeft, MapPin, NotebookPen, RotateCcw } from "lucide-react";
+import { cn } from "@/lib/app/cn";
+import { useT } from "@/lib/app/i18n";
+import { useFmt } from "@/lib/app/format";
+import { useAppNow } from "@/lib/app/clock";
+import {
+  BottomSheet,
+  IconButton,
+  PillButton,
+  TextAreaField,
+  haptic,
+  useStatusBar,
+} from "@/components/mobile";
+import { ClockErrorSheet, type FlowError } from "@/components/mobile/attendance/error-sheet";
+import { captureFrame, useCamera } from "@/components/mobile/attendance/use-camera";
+import { SELFIE_SESSION_MS, getFlow, updateFlow } from "@/components/mobile/attendance/flow";
+import "@/components/mobile/attendance/attendance.css";
 
 /**
- * T3 Selfie camera. Owner: Attendance agent (see APP-GUIDELINES.md, route map).
- * Placeholder: replace this file with the real screen.
+ * T3 Selfie. Opens the front camera straight after a valid scan. Live only:
+ * no gallery, no file picker. The face guide is an outline, so the station
+ * behind the person stays visible (the background is checked too).
  */
 export const Route = createFileRoute("/app/kehadiran/selfie")({
-  component: () => (
-    <PlaceholderScreen
-      titleKey="screen.kehadiran.selfie"
-      icon={ScanFace}
-      tone="magenta"
-      backTo="/app/kehadiran"
-    />
-  ),
+  component: Selfie,
 });
+
+function Selfie() {
+  useStatusBar("light");
+  const { t } = useT();
+  const f = useFmt();
+  const navigate = useNavigate();
+  const now = useAppNow();
+  const [flow] = useState(getFlow);
+  const [shot, setShot] = useState(flow?.selfie ?? null);
+  const [flash, setFlash] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [note, setNote] = useState(flow?.note ?? "");
+  const [error, setError] = useState<FlowError | null>(null);
+  const cam = useCamera("user", !!flow?.station && !shot);
+
+  // Opened without a scan: start over.
+  useEffect(() => {
+    if (!flow?.station) navigate({ to: "/app/kehadiran/scan", replace: true });
+  }, [flow, navigate]);
+
+  useEffect(() => {
+    if (cam.state === "denied" || cam.state === "unavailable" || cam.state === "error")
+      setError("camera");
+  }, [cam.state]);
+
+  // Selfie session: 2 minutes from the scan.
+  const left = flow ? Math.ceil((flow.scannedMs + SELFIE_SESSION_MS - Date.now()) / 1000) : 0;
+  useEffect(() => {
+    if (flow && !shot && left <= 0 && !error) setError("timeout");
+  }, [left, flow, shot, error]);
+
+  if (!flow?.station) return <div className="app-night-surface absolute inset-0" />;
+  const station = flow.station;
+  const kind = flow.kind;
+
+  const capture = async () => {
+    const v = cam.videoRef.current;
+    if (!v || cam.state !== "live" || busy) return;
+    setBusy(true);
+    haptic("success");
+    setFlash((n) => n + 1);
+    const ratio = v.clientWidth / Math.max(1, v.clientHeight);
+    const { blob, dark } = await captureFrame(v, true, ratio);
+    const selfie = { blob, url: URL.createObjectURL(blob), dark };
+    updateFlow({ selfie });
+    setShot(selfie);
+    setBusy(false);
+  };
+
+  const retake = () => {
+    haptic();
+    updateFlow({ selfie: null });
+    setShot(null);
+  };
+
+  const send = () => {
+    haptic();
+    updateFlow({ note });
+    navigate({ to: "/app/kehadiran/kirim", replace: true });
+  };
+
+  return (
+    <div className="app-night-surface absolute inset-0 overflow-hidden text-white">
+      {shot ? (
+        <img
+          src={shot.url}
+          alt=""
+          className="absolute inset-0 h-full w-full animate-app-fade object-cover"
+        />
+      ) : (
+        <video
+          ref={cam.videoRef}
+          muted
+          playsInline
+          className={cn(
+            "absolute inset-0 h-full w-full -scale-x-100 object-cover transition-opacity duration-500",
+            cam.state === "live" ? "opacity-100" : "opacity-0",
+          )}
+        />
+      )}
+
+      {/* Soft vignette: the background stays visible, edges calm down. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_50%_40%,transparent_45%,rgb(20_4_18/0.55)_100%)]"
+      />
+
+      {/* Face guide */}
+      {!shot && <FaceGuide live={cam.state === "live"} />}
+      {flash > 0 && (
+        <span
+          key={flash}
+          aria-hidden
+          className="att-flash pointer-events-none absolute inset-0 z-30 bg-white"
+        />
+      )}
+
+      {/* Top bar */}
+      <div className="absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/50 to-transparent pt-[var(--app-sat)] pb-8">
+        <div className="flex h-[52px] items-center gap-2 px-4">
+          <IconButton
+            icon={ChevronLeft}
+            label={t("common.back")}
+            tone="glass"
+            onClick={() => navigate({ to: "/app/kehadiran/scan", replace: true })}
+          />
+          <div className="flex min-w-0 flex-1 justify-center">
+            <span className="inline-flex h-9 max-w-full items-center gap-1.5 rounded-full bg-white/14 pr-3.5 pl-2.5 text-[14px] font-semibold backdrop-blur-md">
+              <MapPin size={16} strokeWidth={2.4} className="shrink-0 text-app-amber" />
+              <span className="truncate">
+                {station.name}, {station.code}
+              </span>
+            </span>
+          </div>
+          <span className="flex w-10 justify-end">
+            {!shot && left <= 30 && left > 0 && (
+              <span className="flex h-9 min-w-9 items-center justify-center rounded-full bg-app-amber px-2 text-[14px] font-bold text-app-plum-night tabular-nums">
+                {left}
+              </span>
+            )}
+          </span>
+        </div>
+      </div>
+
+      {/* Bottom */}
+      <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/60 via-black/30 to-transparent px-4 pt-16 pb-[calc(var(--app-sab)+16px)]">
+        {!shot ? (
+          <div className="flex flex-col items-center">
+            <p className="mb-6 max-w-[280px] text-center text-[15px] leading-[21px] font-medium text-white/90">
+              {left <= 30 && left > 0 ? t("selfie.timeLeft", { s: left }) : t("selfie.hint")}
+            </p>
+            <button
+              type="button"
+              aria-label={t("selfie.shutter")}
+              disabled={cam.state !== "live" || busy}
+              onClick={capture}
+              className="app-press flex h-[84px] w-[84px] items-center justify-center rounded-full border-[5px] border-white/90 outline-none disabled:opacity-40"
+            >
+              <span className="h-[64px] w-[64px] rounded-full bg-white shadow-[0_6px_20px_-6px_rgb(0_0_0/0.5)] transition-transform duration-150 active:scale-90" />
+            </button>
+          </div>
+        ) : (
+          <div className="animate-app-rise rounded-[30px] bg-[#1c0619]/60 p-4 ring-1 ring-white/10 backdrop-blur-xl">
+            <div className="flex items-end justify-between gap-3 px-1">
+              <div className="min-w-0">
+                <p className="text-[13px] font-semibold text-white/60">{t("selfie.serverTime")}</p>
+                <p className="text-[40px] leading-[44px] font-[750] tracking-[-0.04em] tabular-nums">
+                  {f.time(now)}
+                </p>
+              </div>
+              <div className="min-w-0 pb-1 text-right">
+                <p className="truncate text-[15px] font-semibold">{station.name}</p>
+                <p className="truncate text-[13px] text-white/60">
+                  {t(kind === "in" ? "today.clockIn" : "today.clockOut")}, {station.siteName}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setNoteOpen(true)}
+              className="app-press mt-3 flex min-h-11 w-full items-center gap-2.5 rounded-[16px] bg-white/8 px-3.5 text-left text-[14px] font-medium text-white/80"
+            >
+              <NotebookPen size={18} className="shrink-0 text-white/60" />
+              <span className="min-w-0 flex-1 truncate">{note || t("selfie.note")}</span>
+            </button>
+            <div className="mt-3 flex gap-2">
+              <PillButton variant="glass" icon={RotateCcw} onClick={retake} className="px-5">
+                {t("selfie.retake")}
+              </PillButton>
+              <PillButton block onClick={send} className="flex-1">
+                {t(kind === "in" ? "selfie.sendIn" : "selfie.sendOut")}
+              </PillButton>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <BottomSheet
+        open={noteOpen}
+        onOpenChange={setNoteOpen}
+        title={t("selfie.noteTitle")}
+        footer={
+          <PillButton block onClick={() => setNoteOpen(false)}>
+            {t("selfie.noteSave")}
+          </PillButton>
+        }
+      >
+        <TextAreaField
+          value={note}
+          onChange={(e) => setNote(e.target.value.slice(0, 200))}
+          placeholder={t("selfie.notePlaceholder")}
+          maxLength={200}
+        />
+      </BottomSheet>
+
+      <ClockErrorSheet
+        error={error}
+        onClose={() => {
+          const e = error;
+          setError(null);
+          if (e === "timeout") navigate({ to: "/app/kehadiran/scan", replace: true });
+        }}
+        onRetry={() => {
+          setError(null);
+          cam.retry();
+        }}
+      />
+    </div>
+  );
+}
+
+/** Oval outline with marching dashes; the area around it stays clear. */
+function FaceGuide({ live }: { live: boolean }) {
+  const { t } = useT();
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-x-0 z-10 flex h-[40%] max-h-[320px] justify-center"
+      style={{ top: "calc(var(--app-sat) + 96px)" }}
+    >
+      <svg
+        viewBox="0 0 250 320"
+        className="h-full w-auto overflow-visible drop-shadow-[0_2px_10px_rgb(0_0_0/0.35)]"
+      >
+        <ellipse
+          cx="125"
+          cy="160"
+          rx="118"
+          ry="152"
+          fill="none"
+          stroke="white"
+          strokeOpacity={live ? 0.45 : 0.25}
+          strokeWidth="2"
+        />
+        <ellipse
+          cx="125"
+          cy="160"
+          rx="118"
+          ry="152"
+          fill="none"
+          stroke="white"
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeDasharray="16 18"
+          className={cn(live && "att-march", "transition-opacity duration-500")}
+          opacity={live ? 1 : 0.35}
+        />
+      </svg>
+      <p className="sr-only">{t("selfie.flip")}</p>
+    </div>
+  );
+}

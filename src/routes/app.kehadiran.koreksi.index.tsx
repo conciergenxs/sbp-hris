@@ -1,18 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarClock } from "lucide-react";
-import { PlaceholderScreen } from "@/components/mobile/placeholder";
+import { CorrectionList } from "@/components/mobile/attendance/correction-list";
 
-/**
- * T10 My corrections. Owner: Attendance agent (see APP-GUIDELINES.md, route map).
- * Placeholder: replace this file with the real screen.
- */
+/** T10 My attendance corrections. */
 export const Route = createFileRoute("/app/kehadiran/koreksi/")({
-  component: () => (
-    <PlaceholderScreen
-      titleKey="screen.kehadiran.koreksi"
-      icon={CalendarClock}
-      tone="orange"
-      backTo="/app/kehadiran"
-    />
-  ),
+  component: () => <CorrectionList />,
 });

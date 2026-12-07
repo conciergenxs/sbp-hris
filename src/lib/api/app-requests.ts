@@ -1,0 +1,971 @@
+/**
+ * Employee app (/app) API for the Ajukan area: time off, overtime,
+ * reimbursement, cash advance, loans and resignation.
+ *
+ * Every write goes through the owning module's store (time, finance,
+ * employees) the way the dashboard's create functions do, so a request sent
+ * from the phone lands in the dashboard Inbox under its category, and
+ * Beranda's "Menunggu persetujuan" picks it up through `myRequests`.
+ *
+ * Validation runs here first with app-friendly messages: errors thrown by
+ * this module carry an i18n key (`req.err.*`) as their message, so screens
+ * show them in the person's language (see `requestError`).
+ */
+import "@/mocks/inbox-sources";
+import { fail, mockRequest, must, newId } from "@/mocks/runtime";
+import { ApiError } from "@/lib/api-error";
+import { addDays, day, monthKey, parseYmd, today, ymd } from "@/mocks/dates";
+import { employeeById, employees, type Employee } from "@/mocks/data/employees";
+import { eventsBetween, isHolidayKind } from "@/mocks/time/holidays";
+import {
+  annualBalance,
+  leavePolicies,
+  leaveRequests,
+  policyById,
+  policyUsage,
+  type LeavePolicy,
+  type LeaveRequest,
+} from "@/mocks/time/leave";
+import {
+  calcOvertime,
+  dayTypeFor,
+  limitCheck,
+  overtimePlans,
+  overtimeRequests,
+  type OvertimePlan,
+  type OvertimeRequest,
+} from "@/mocks/time/overtime";
+import { overtimeEligible } from "@/mocks/time/overtime-source";
+import { shiftFor, type Shift } from "@/mocks/time/shifts";
+import { approvalLine, bumpVersion, dateRange, fromMin, toMin } from "@/mocks/time/util";
+import { lockedMonths } from "@/mocks/time/attendance";
+import {
+  cancelLeave as timeCancelLeave,
+  cancelOvertime as timeCancelOvertime,
+  createLeaveRequest,
+  createOvertime,
+  previewLeave,
+  previewOvertime,
+} from "@/lib/api/time";
+import {
+  cancelCashAdvance as finCancelCashAdvance,
+  cancelReimbursement as finCancelReimbursement,
+  createCashAdvance,
+  createReimbursement,
+  getLoan,
+  listCashAdvances,
+  listLoans,
+  listReimbursements,
+  submitSettlement,
+  type CashAdvanceCategory,
+  type CashAdvanceRow,
+  type ExpenseLine,
+  type LoanRow,
+  type ReimbursementRow,
+} from "@/lib/api/finance";
+import {
+  balancesFor,
+  cashAdvanceOverdue,
+  cashAdvances,
+  loanSummary,
+  loans,
+} from "@/mocks/finance/store";
+import {
+  SETTLEMENT_DUE_DAYS,
+  reimbursementPolicies,
+  reimbursementPolicyById,
+} from "@/mocks/finance/policies";
+import { openPayrollMonth } from "@/mocks/payroll/period";
+import {
+  familyOf,
+  hrFor,
+  managerOf,
+  nextNumber,
+  resignations,
+  type FamilyMember,
+  type Resignation,
+} from "@/mocks/employees/store";
+import { cancelResignation } from "@/lib/api/employees";
+import { seedRequestsState } from "@/mocks/app/requests";
+
+seedRequestsState();
+
+export type {
+  LeavePolicy,
+  LeaveRequest,
+  OvertimePlan,
+  OvertimeRequest,
+  ReimbursementRow,
+  CashAdvanceRow,
+  ExpenseLine,
+  LoanRow,
+  FamilyMember,
+  Resignation,
+  CashAdvanceCategory,
+  Shift,
+};
+export { previewLeave, previewOvertime, getLoan };
+export { CASH_ADVANCE_CATEGORIES, EXPENSE_LINE_TYPES } from "@/lib/api/finance";
+
+// ── Errors ─────────────────────────────────────────────────────────────────
+
+/** Fails with an i18n key the screen translates (see `requestError`). */
+function bad(key: string, vars?: Record<string, string | number>): never {
+  fail(vars ? `${key}|${JSON.stringify(vars)}` : key);
+}
+
+/**
+ * The text to show for an error from this module: our own keys are
+ * translated; anything else (a store message in English) falls back to the
+ * generic line in Indonesian, or the message itself in English.
+ */
+export function requestError(
+  e: unknown,
+  t: (k: string, v?: Record<string, string | number>) => string,
+  lang: string,
+): string {
+  const msg = e instanceof ApiError || e instanceof Error ? e.message : String(e);
+  if (msg.startsWith("req.err.")) {
+    const [key, vars] = msg.split("|");
+    return t(key!, vars ? (JSON.parse(vars) as Record<string, string | number>) : undefined);
+  }
+  return lang === "en" && msg ? msg : t("req.err.generic");
+}
+
+// ── People ─────────────────────────────────────────────────────────────────
+
+/** Who approves my requests, in order (the standard approval line). */
+export function myApprovers(employeeId: string): Employee[] {
+  return approvalLine(employeeId)
+    .map((id) => employeeById(id))
+    .filter((e): e is Employee => !!e);
+}
+
+/** Colleagues I can hand my approvals to while I'm away (peers and my manager). */
+export function delegateCandidates(employeeId: string): Employee[] {
+  const me = employeeById(employeeId);
+  if (!me) return [];
+  const peers = employees.filter(
+    (e) => e.active && e.id !== me.id && e.managerId && e.managerId === me.managerId,
+  );
+  const mgr = me.managerId ? employeeById(me.managerId) : undefined;
+  return [...(mgr ? [mgr] : []), ...peers].slice(0, 14);
+}
+
+/** True when the employee holds an approval step for someone (can delegate). */
+export function holdsApprovals(employeeId: string): boolean {
+  return employees.some((e) => e.active && e.managerId === employeeId);
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// Time off
+// ════════════════════════════════════════════════════════════════════════
+
+/** Block leave requests (stored beside the leave store, which has no flag yet). */
+const blockLeave = new Set<string>();
+
+export interface PolicyUse {
+  policy: LeavePolicy;
+  used: number;
+  pending: number;
+  limit: number | null;
+}
+
+function policiesFor(e: Employee): LeavePolicy[] {
+  return leavePolicies.filter((p) => !p.gender || p.gender === e.gender);
+}
+
+export function leaveOverview(employeeId: string) {
+  return mockRequest(() => {
+    const e = must(employeeById(employeeId), "Employee");
+    const annual = annualBalance(e.id);
+    const others: PolicyUse[] = policiesFor(e)
+      .filter((p) => p.id !== "lp-annual")
+      .map((p) => ({ policy: p, ...policyUsage(e.id, p) }));
+    const requests = leaveRequests
+      .filter((r) => r.employeeId === e.id)
+      .sort((a, b) => b.startDate.localeCompare(a.startDate))
+      .map((r) => ({ ...r, block: blockLeave.has(r.id) }));
+    return { annual, others, requests };
+  });
+}
+
+/** Policies I can request, with what's left of each. */
+export function leaveTypes(employeeId: string) {
+  return mockRequest(() => {
+    const e = must(employeeById(employeeId), "Employee");
+    const annual = annualBalance(e.id);
+    return policiesFor(e).map((p) => {
+      const u = policyUsage(e.id, p);
+      const available = p.tracksBalance
+        ? annual.remaining - annual.pending
+        : p.entitlement !== null && p.period !== "year"
+          ? Math.max(0, p.entitlement - (p.period === "event" ? 0 : u.used + u.pending))
+          : null;
+      return { policy: p, available, used: u.used };
+    });
+  });
+}
+
+export type DayMark =
+  | { kind: "holiday"; name: string }
+  | { kind: "off" }
+  | { kind: "leave"; status: "pending" | "approved"; policyId: string; requestId: string };
+
+/** What sits on each day in a range, for the leave calendar. */
+export function leaveCalendarSync(
+  employeeId: string,
+  from: string,
+  to: string,
+): Record<string, DayMark> {
+  const e = employeeById(employeeId);
+  if (!e) return {};
+  const out: Record<string, DayMark> = {};
+  for (const d of dateRange(from, to)) {
+    const s = shiftFor(e, d);
+    if (s.kind === "off") out[d] = { kind: "off" };
+  }
+  for (const ev of eventsBetween(from, to)) {
+    if (!isHolidayKind(ev.kind)) continue;
+    if (ev.branchIds && ev.branchIds.length && !ev.branchIds.includes(e.branchId)) continue;
+    for (const d of dateRange(ev.date, ev.endDate))
+      if (d >= from && d <= to) out[d] = { kind: "holiday", name: ev.name };
+  }
+  for (const r of leaveRequests) {
+    if (r.employeeId !== e.id) continue;
+    if (r.status !== "pending" && r.status !== "approved") continue;
+    if (r.endDate < from || r.startDate > to) continue;
+    for (const d of dateRange(r.startDate, r.endDate))
+      if (d >= from && d <= to && out[d]?.kind !== "holiday")
+        out[d] = { kind: "leave", status: r.status, policyId: r.policyId, requestId: r.id };
+  }
+  return out;
+}
+
+/** Workdays in a range for the employee (used for the block leave rule). */
+export function workdaysBetween(employeeId: string, from: string, to: string): number {
+  const e = employeeById(employeeId);
+  if (!e || to < from) return 0;
+  return dateRange(from, to).filter((d) => shiftFor(e, d).kind === "work").length;
+}
+
+export const BLOCK_LEAVE_MIN_DAYS = 5;
+
+export interface LeaveSubmit {
+  employeeId: string;
+  policyId: string;
+  startDate: string;
+  endDate: string;
+  halfDay: "morning" | "afternoon" | null;
+  reason: string;
+  delegateId: string | null;
+  attachmentName: string | null;
+  block: boolean;
+}
+
+export async function submitLeave(input: LeaveSubmit): Promise<LeaveRequest> {
+  await mockRequest(() => {
+    const e = must(employeeById(input.employeeId), "Employee");
+    const p = policyById(input.policyId);
+    if (!p) bad("req.err.leave.type");
+    if (!input.startDate || !input.endDate) bad("req.err.leave.dates");
+    const pv = previewLeave(e.id, p.id, input.startDate, input.endDate, !!input.halfDay);
+    if (!pv) bad("req.err.leave.dates");
+    if (pv.days <= 0) bad("req.err.leave.dayOff");
+    if (pv.overlap) bad("req.err.leave.overlap");
+    if (pv.overMax) bad("req.err.leave.max", { n: p.maxPerRequest ?? 0 });
+    if (!pv.enough) bad("req.err.leave.balance", { a: pv.available ?? 0, d: pv.days });
+    if (input.block) {
+      if (p.id !== "lp-annual") bad("req.err.leave.blockType");
+      if (workdaysBetween(e.id, input.startDate, input.endDate) < BLOCK_LEAVE_MIN_DAYS)
+        bad("req.err.leave.blockMin", { n: BLOCK_LEAVE_MIN_DAYS });
+    }
+    if (needsAttachment(p, pv.days) && !input.attachmentName) bad("req.err.leave.attachment");
+    if (!input.reason.trim()) bad("req.err.reason");
+  }, 0);
+  const r = await createLeaveRequest({ ...input, approveNow: false }, input.employeeId);
+  if (input.block) blockLeave.add(r.id);
+  return r;
+}
+
+export function needsAttachment(p: LeavePolicy, days: number): boolean {
+  return p.attachment === "required" || (p.attachment === "over-1-day" && days > 1);
+}
+
+export function getLeave(id: string) {
+  return mockRequest(() => {
+    const r = must(
+      leaveRequests.find((x) => x.id === id),
+      "Time off request",
+    );
+    return { request: { ...r, block: blockLeave.has(r.id) }, policy: policyById(r.policyId)! };
+  });
+}
+
+export function cancelLeave(id: string) {
+  return timeCancelLeave(id);
+}
+
+/** Requests whose approval was handed to me while the approver is away. */
+export function delegatedToMe(employeeId: string) {
+  return mockRequest(() =>
+    leaveRequests
+      .filter((r) => r.delegateId === employeeId && r.status !== "cancelled")
+      .sort((a, b) => b.startDate.localeCompare(a.startDate)),
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// Overtime
+// ════════════════════════════════════════════════════════════════════════
+
+export function canRequestOvertime(employeeId: string): boolean {
+  const e = employeeById(employeeId);
+  return !!e && overtimeEligible(e);
+}
+
+export interface OvertimeItem extends OvertimeRequest {
+  amount: number;
+}
+
+function otItem(r: OvertimeRequest): OvertimeItem {
+  const e = employeeById(r.employeeId)!;
+  return { ...r, amount: calcOvertime(e, r.date, r.minutes, r.dayType).total };
+}
+
+/** My overtime in a month, with the summary strip figures. */
+export function overtimeMonth(employeeId: string, month: string) {
+  return mockRequest(() => {
+    const items = overtimeRequests
+      .filter((r) => r.employeeId === employeeId && r.date.startsWith(month))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.submittedAt.localeCompare(a.submittedAt))
+      .map(otItem);
+    const live = items.filter((r) => r.status === "pending" || r.status === "approved");
+    const approved = items.filter((r) => r.status === "approved");
+    return {
+      items,
+      requestedMinutes: live.reduce((s, r) => s + r.minutes, 0),
+      approvedMinutes: approved.reduce((s, r) => s + r.minutes, 0),
+      approvedPay: approved.reduce((s, r) => s + r.amount, 0),
+      pendingPay: live.filter((r) => r.status === "pending").reduce((s, r) => s + r.amount, 0),
+    };
+  });
+}
+
+export function getOvertimeItem(id: string) {
+  return mockRequest(() => {
+    const r = must(
+      overtimeRequests.find((x) => x.id === id),
+      "Overtime request",
+    );
+    const e = employeeById(r.employeeId)!;
+    const plan = r.planId ? (overtimePlans.find((p) => p.id === r.planId) ?? null) : null;
+    return {
+      request: r,
+      calc: calcOvertime(e, r.date, r.minutes, r.dayType),
+      limits: limitCheck(e, r.date, r.minutes, r.dayType, r.id),
+      plan,
+    };
+  });
+}
+
+export const OVERTIME_AHEAD_DAYS = 7;
+
+export interface OvertimeSubmit {
+  employeeId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  breakMinutes: number;
+  reason: string;
+  attachmentName: string | null;
+}
+
+function checkOvertime(input: OvertimeSubmit, excludeDate = false) {
+  const e = must(employeeById(input.employeeId), "Employee");
+  if (!overtimeEligible(e)) bad("req.err.ot.eligible");
+  if (!input.date) bad("req.err.ot.date");
+  if (input.date > day(OVERTIME_AHEAD_DAYS)) bad("req.err.ot.ahead", { n: OVERTIME_AHEAD_DAYS });
+  const p = previewOvertime(e.id, input.date, input.startTime, input.endTime, input.breakMinutes);
+  if (!p) bad("req.err.ot.times");
+  if (p.minutes < 30) bad("req.err.ot.min");
+  if (!p.limits.dailyOk) bad("req.err.ot.daily");
+  if (!p.limits.weeklyOk) bad("req.err.ot.weekly");
+  if (p.dayType !== "Workday" && p.minutes > 11 * 60) bad("req.err.ot.rest");
+  if (lockedMonths.has(input.date.slice(0, 7))) bad("req.err.ot.locked");
+  if (
+    !excludeDate &&
+    overtimeRequests.some(
+      (r) =>
+        r.employeeId === e.id &&
+        r.date === input.date &&
+        (r.status === "pending" || r.status === "approved"),
+    )
+  )
+    bad("req.err.ot.duplicate");
+  if (!input.reason.trim()) bad("req.err.reason");
+  return { e, p };
+}
+
+export async function submitOvertime(input: OvertimeSubmit) {
+  await mockRequest(() => checkOvertime(input), 0);
+  const r = await createOvertime({ ...input, approveNow: false }, input.employeeId);
+  if (input.attachmentName) {
+    const live = overtimeRequests.find((x) => x.id === r.id);
+    if (live) live.attachmentName = input.attachmentName;
+  }
+  return r;
+}
+
+export function cancelOvertime(id: string) {
+  return timeCancelOvertime(id);
+}
+
+export type ClaimState = "unclaimed" | "claimed" | "approved" | "declined" | "upcoming";
+
+/** Declined plan assignments (the plan store has no state for it yet). */
+const declined = new Map<string, string>();
+
+export interface AssignedOvertime {
+  plan: OvertimePlan;
+  state: ClaimState;
+  requestId: string | null;
+  manager: Employee | null;
+  endTime: string;
+}
+
+function assigned(p: OvertimePlan, employeeId: string): AssignedOvertime {
+  const claim = p.claims[employeeId];
+  const req = overtimeRequests.find((r) => r.planId === p.id && r.employeeId === employeeId);
+  const key = `${p.id}|${employeeId}`;
+  const state: ClaimState = declined.has(key)
+    ? "declined"
+    : claim === "Approved" || req?.status === "approved"
+      ? "approved"
+      : claim === "Claimed"
+        ? "claimed"
+        : p.date > day(0)
+          ? "upcoming"
+          : "unclaimed";
+  return {
+    plan: p,
+    state,
+    requestId: req?.id ?? null,
+    manager: employeeById(p.createdBy) ?? null,
+    endTime: fromMin(toMin(p.startTime) + p.minutes),
+  };
+}
+
+/** Approved overtime plans I'm on (O3). */
+export function assignedOvertime(employeeId: string) {
+  return mockRequest(() =>
+    overtimePlans
+      .filter((p) => p.status === "approved" && p.employeeIds.includes(employeeId))
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .map((p) => assigned(p, employeeId)),
+  );
+}
+
+export function unclaimedCountSync(employeeId: string): number {
+  return overtimePlans.filter(
+    (p) =>
+      p.status === "approved" &&
+      p.employeeIds.includes(employeeId) &&
+      assigned(p, employeeId).state === "unclaimed",
+  ).length;
+}
+
+export function getAssignedOvertime(planId: string, employeeId: string) {
+  return mockRequest(() => {
+    const p = must(
+      overtimePlans.find((x) => x.id === planId),
+      "Overtime plan",
+    );
+    const e = must(employeeById(employeeId), "Employee");
+    return {
+      ...assigned(p, employeeId),
+      shift: shiftFor(e, p.date),
+      dayType: dayTypeFor(e, p.date),
+    };
+  });
+}
+
+/** Claim an assigned overtime after working it [N4]: creates the linked request. */
+export function claimPlanOvertime(input: {
+  planId: string;
+  employeeId: string;
+  minutes: number;
+  breakMinutes: number;
+  note: string;
+  attachmentName: string | null;
+}) {
+  return mockRequest(() => {
+    const p = must(
+      overtimePlans.find((x) => x.id === input.planId),
+      "Overtime plan",
+    );
+    const e = must(employeeById(input.employeeId), "Employee");
+    const a = assigned(p, e.id);
+    if (a.state === "upcoming") bad("req.err.ot.notYet");
+    if (a.state !== "unclaimed") bad("req.err.ot.claimed");
+    const endTime = fromMin((toMin(p.startTime) + input.minutes + input.breakMinutes) % 1440);
+    const { p: pv } = checkOvertime(
+      {
+        employeeId: e.id,
+        date: p.date,
+        startTime: p.startTime,
+        endTime,
+        breakMinutes: input.breakMinutes,
+        reason: input.note.trim() || p.name,
+        attachmentName: input.attachmentName,
+      },
+      false,
+    );
+    const req: OvertimeRequest = {
+      id: newId("ot"),
+      employeeId: e.id,
+      date: p.date,
+      dayType: pv.dayType,
+      startTime: p.startTime,
+      endTime,
+      breakMinutes: input.breakMinutes,
+      minutes: pv.minutes,
+      reason: input.note.trim() || p.name,
+      compensation: "Paid overtime",
+      attachmentName: input.attachmentName,
+      planId: p.id,
+      submittedAt: new Date().toISOString(),
+      status: "pending",
+      steps: approvalLine(e.id).map((approverId) => ({ approverId, status: "waiting" as const })),
+      filedBy: e.id,
+    };
+    overtimeRequests.unshift(req);
+    p.claims[e.id] = "Claimed";
+    bumpVersion();
+    return req;
+  });
+}
+
+/** Decline an assigned overtime before claiming it [N4]. */
+export function declinePlanOvertime(planId: string, employeeId: string, reason: string) {
+  return mockRequest(() => {
+    const p = must(
+      overtimePlans.find((x) => x.id === planId),
+      "Overtime plan",
+    );
+    const a = assigned(p, employeeId);
+    if (a.state !== "unclaimed" && a.state !== "upcoming") bad("req.err.ot.claimed");
+    declined.set(`${planId}|${employeeId}`, reason.trim());
+    bumpVersion();
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// Reimbursement
+// ════════════════════════════════════════════════════════════════════════
+
+/** Benefits that cover registered family members as well as the employee. */
+export const FAMILY_POLICIES = ["rp-medical", "rp-optical", "rp-dental"];
+
+interface ReceiptPhoto {
+  name: string;
+  type: string;
+  url: string;
+}
+
+/** Photos taken in the app and who the claim is for (no store fields yet [N5]). */
+const reimbMeta = new Map<string, { beneficiaryId: string | null; photos: ReceiptPhoto[] }>();
+
+export interface BenefitBalance {
+  policyId: string;
+  limit: number | null;
+  used: number;
+  pending: number;
+  remaining: number | null;
+  unlimited: boolean;
+  maxPerRequest: number | null;
+  family: boolean;
+}
+
+function myBenefits(employeeId: string): BenefitBalance[] {
+  return balancesFor(employeeId)
+    .map((b) => {
+      const p = reimbursementPolicyById(b.policyId)!;
+      return {
+        ...b,
+        unlimited: p.unlimited,
+        maxPerRequest: p.maxPerRequest,
+        family: FAMILY_POLICIES.includes(p.id),
+      };
+    })
+    .filter((b) => b.limit !== null || b.unlimited);
+}
+
+export function reimburseOverview(employeeId: string) {
+  return mockRequest(() => ({
+    balances: myBenefits(employeeId),
+    requests: [] as ReimbursementRow[],
+  })).then(async (o) => ({
+    ...o,
+    requests: (await listReimbursements())
+      .filter((r) => r.employeeId === employeeId)
+      .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)),
+  }));
+}
+
+export function benefitBalances(employeeId: string) {
+  return mockRequest(() => myBenefits(employeeId));
+}
+
+/** Spouse and children who can be named on a family claim. */
+export function claimableFamily(employeeId: string) {
+  return mockRequest(() => {
+    const e = must(employeeById(employeeId), "Employee");
+    return familyOf(e).filter((m) => m.relation === "Spouse" || m.relation === "Child");
+  });
+}
+
+export interface ReimburseSubmit {
+  employeeId: string;
+  policyId: string;
+  expenseDate: string;
+  amount: number;
+  merchant: string;
+  description: string;
+  beneficiaryId: string | null;
+  photos: ReceiptPhoto[];
+}
+
+export async function submitReimbursement(input: ReimburseSubmit) {
+  const beneficiary = await mockRequest(() => {
+    const e = must(employeeById(input.employeeId), "Employee");
+    const p = reimbursementPolicyById(input.policyId);
+    if (!p) bad("req.err.re.policy");
+    const bal = myBenefits(e.id).find((b) => b.policyId === p.id);
+    if (!bal) bad("req.err.re.eligible");
+    if (!input.photos.length) bad("req.err.re.receipt");
+    if (!(input.amount > 0)) bad("req.err.re.amount");
+    if (p.maxPerRequest && input.amount > p.maxPerRequest)
+      bad("req.err.re.max", { max: p.maxPerRequest });
+    if (bal.remaining !== null && input.amount > bal.remaining)
+      bad("req.err.re.balance", { left: bal.remaining });
+    if (!input.expenseDate) bad("req.err.re.date");
+    if (input.expenseDate > day(0)) bad("req.err.re.future");
+    if (!input.merchant.trim()) bad("req.err.re.merchant");
+    if (!input.description.trim()) bad("req.err.re.description");
+    if (input.beneficiaryId) {
+      if (!FAMILY_POLICIES.includes(p.id)) bad("req.err.re.family");
+      const m = familyOf(e).find((x) => x.id === input.beneficiaryId);
+      if (!m) bad("req.err.re.family");
+      return m;
+    }
+    return null;
+  }, 0);
+  const desc = beneficiary
+    ? `${input.description.trim()} (atas nama ${beneficiary.name})`
+    : input.description.trim();
+  const row = await createReimbursement({
+    employeeId: input.employeeId,
+    policyId: input.policyId,
+    expenseDate: input.expenseDate,
+    amount: input.amount,
+    description: desc,
+    merchant: input.merchant,
+    receiptCount: input.photos.length,
+  });
+  reimbMeta.set(row.id, { beneficiaryId: input.beneficiaryId, photos: input.photos });
+  return row;
+}
+
+export async function getReimbursement(id: string) {
+  const rows = await listReimbursements();
+  const r = rows.find((x) => x.id === id);
+  if (!r) throw new ApiError("Reimbursement not found.", 404);
+  const meta = reimbMeta.get(id);
+  const e = employeeById(r.employeeId);
+  const beneficiary =
+    meta?.beneficiaryId && e
+      ? (familyOf(e).find((m) => m.id === meta.beneficiaryId) ?? null)
+      : null;
+  return {
+    request: r,
+    policy: reimbursementPolicyById(r.policyId)!,
+    photos: meta?.photos ?? [],
+    beneficiary,
+    description: beneficiary
+      ? r.description.replace(` (atas nama ${beneficiary.name})`, "")
+      : r.description,
+  };
+}
+
+export function cancelReimbursement(id: string) {
+  return finCancelReimbursement(id);
+}
+
+export { reimbursementPolicies };
+
+// ════════════════════════════════════════════════════════════════════════
+// Cash advance
+// ════════════════════════════════════════════════════════════════════════
+
+/** Receipt photos attached to settlement lines, by advance id. */
+const settlementPhotos = new Map<string, ReceiptPhoto[][]>();
+
+export async function myCashAdvances(employeeId: string) {
+  return (await listCashAdvances())
+    .filter((c) => c.employeeId === employeeId)
+    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+}
+
+export async function getCashAdvance(id: string) {
+  const c = (await listCashAdvances()).find((x) => x.id === id);
+  if (!c) throw new ApiError("Cash advance not found.", 404);
+  return { advance: c, photos: settlementPhotos.get(id) ?? [] };
+}
+
+export function hasOverdueAdvance(employeeId: string): boolean {
+  return cashAdvances.some(
+    (c) => c.employeeId === employeeId && c.status === "Disbursed" && cashAdvanceOverdue(c),
+  );
+}
+
+export interface CashAdvanceSubmit {
+  employeeId: string;
+  category: CashAdvanceCategory;
+  purpose: string;
+  destination: string;
+  useDate: string;
+  lines: ExpenseLine[];
+}
+
+export async function submitCashAdvance(input: CashAdvanceSubmit) {
+  await mockRequest(() => {
+    if (hasOverdueAdvance(input.employeeId)) bad("req.err.ca.overdue");
+    if (!input.purpose.trim()) bad("req.err.ca.purpose");
+    if (!input.useDate) bad("req.err.ca.date");
+    if (input.useDate < day(0)) bad("req.err.ca.past");
+    const lines = input.lines.filter((l) => l.amount > 0);
+    if (!lines.length) bad("req.err.ca.lines");
+    if (lines.some((l) => !l.description.trim())) bad("req.err.ca.lineDesc");
+  }, 0);
+  return createCashAdvance(input);
+}
+
+/** Days after the date of use by which the settlement is due, per category. */
+export { SETTLEMENT_DUE_DAYS };
+
+/** The payroll month a deduction or top-up would land in now (`YYYY-MM`). */
+export function payrollMonthFor(employeeId: string): string {
+  const e = employeeById(employeeId);
+  return e ? openPayrollMonth(e.entityId) : monthKey(0);
+}
+
+export function cancelCashAdvance(id: string) {
+  return finCancelCashAdvance(id);
+}
+
+export async function settleCashAdvance(
+  id: string,
+  lines: (ExpenseLine & { photos: ReceiptPhoto[] })[],
+  returned: boolean,
+) {
+  await mockRequest(() => {
+    const used = lines.filter((l) => l.amount > 0);
+    if (!used.length) bad("req.err.ca.settleLines");
+    if (used.some((l) => !l.description.trim())) bad("req.err.ca.lineDesc");
+    if (used.some((l) => !l.photos.length)) bad("req.err.ca.settleReceipts");
+  }, 0);
+  const row = await submitSettlement(
+    id,
+    lines.map(({ photos: _p, ...l }) => l),
+    returned,
+  );
+  settlementPhotos.set(
+    id,
+    lines.map((l) => l.photos),
+  );
+  return row;
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// Loans (view only)
+// ════════════════════════════════════════════════════════════════════════
+
+export async function myLoans(employeeId: string): Promise<LoanRow[]> {
+  return (await listLoans())
+    .filter((l) => l.employeeId === employeeId)
+    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// Resignation
+// ════════════════════════════════════════════════════════════════════════
+
+export const NOTICE_DAYS = 30;
+
+export const RESIGN_REASONS = [
+  "newJob",
+  "study",
+  "family",
+  "relocation",
+  "health",
+  "career",
+  "other",
+] as const;
+export type ResignReason = (typeof RESIGN_REASONS)[number];
+
+const RESIGN_REASON_EN: Record<ResignReason, string> = {
+  newJob: "New job",
+  study: "Continuing studies",
+  family: "Family",
+  relocation: "Moving away",
+  health: "Health",
+  career: "Career change",
+  other: "Other",
+};
+
+/** The employee's own reason for leaving (the store keeps only the legal reason). */
+const resignMeta = new Map<
+  string,
+  { reason: ResignReason; note: string; earlyReason: string; letter: string | null }
+>();
+
+function currentResignation(employeeId: string): Resignation | null {
+  return (
+    resignations
+      .filter(
+        (r) =>
+          r.employeeId === employeeId &&
+          r.status !== "cancelled" &&
+          r.status !== "rejected" &&
+          r.offboarding?.status !== "Cancelled",
+      )
+      .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))[0] ?? null
+  );
+}
+
+export interface ResignationView {
+  resignation: Resignation;
+  reason: ResignReason | null;
+  note: string;
+  earlyReason: string;
+  letter: string | null;
+}
+
+function view(r: Resignation): ResignationView {
+  const m = resignMeta.get(r.id);
+  return {
+    resignation: r,
+    reason: m?.reason ?? null,
+    note: m?.note ?? r.note,
+    earlyReason: m?.earlyReason ?? "",
+    letter: m?.letter ?? null,
+  };
+}
+
+export function resignationInfo(employeeId: string) {
+  return mockRequest(() => {
+    const e = must(employeeById(employeeId), "Employee");
+    const cur = currentResignation(e.id);
+    const past = resignations
+      .filter((r) => r.employeeId === e.id && r !== cur)
+      .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
+      .map(view);
+    const bal = annualBalance(e.id);
+    const loansOpen = loans.filter(
+      (l) => l.employeeId === e.id && loanSummary(l).status === "Active",
+    ).length;
+    return {
+      current: cur ? view(cur) : null,
+      past,
+      noticeDays: NOTICE_DAYS,
+      earliest: day(NOTICE_DAYS),
+      status: e.status,
+      contractEnd: e.contractEnd,
+      leaveLeft: Math.max(0, bal.remaining - bal.pending),
+      approvers: [managerOf(e), hrFor(e)].filter(
+        (x, i, a): x is Employee =>
+          !!x && x.id !== e.id && a.findIndex((y) => y?.id === x.id) === i,
+      ),
+      openAdvances: cashAdvances.filter(
+        (c) => c.employeeId === e.id && (c.status === "Disbursed" || c.status === "Approved"),
+      ).length,
+      loansOpen,
+    };
+  });
+}
+
+export interface ResignSubmit {
+  employeeId: string;
+  lastDay: string;
+  reason: ResignReason;
+  note: string;
+  earlyReason: string;
+  letterName: string | null;
+}
+
+/** Resignation request from the app [N6]: pending, manager then site HR. */
+export function submitResignationRequest(input: ResignSubmit) {
+  return mockRequest(() => {
+    const e = must(employeeById(input.employeeId), "Employee");
+    if (!e.active) bad("req.err.rs.inactive");
+    if (currentResignation(e.id)) bad("req.err.rs.exists");
+    if (!input.lastDay) bad("req.err.rs.date");
+    if (input.lastDay <= day(0)) bad("req.err.rs.past");
+    if (input.lastDay < day(NOTICE_DAYS) && !input.earlyReason.trim())
+      bad("req.err.rs.early", { n: NOTICE_DAYS });
+    const ids = [managerOf(e)?.id, hrFor(e).id].filter(
+      (x, i, a): x is string => !!x && x !== e.id && a.indexOf(x) === i,
+    );
+    const note = [RESIGN_REASON_EN[input.reason], input.note.trim()].filter(Boolean).join(". ");
+    const r: Resignation = {
+      id: newId("rsg"),
+      number: nextNumber("RSG", 30),
+      employeeId: e.id,
+      submittedAt: new Date().toISOString(),
+      lastDay: input.lastDay,
+      reasonKey: "voluntary",
+      note: input.earlyReason.trim()
+        ? `${note} (early last day: ${input.earlyReason.trim()})`
+        : note,
+      status: "pending",
+      steps: ids.map((approverId) => ({ approverId, status: "waiting" as const })),
+      source: "ESS",
+      payPeriod: "This period",
+      leaveBalance: Math.max(0, annualBalance(e.id).remaining),
+      offboarding: null,
+    };
+    resignations.push(r);
+    resignMeta.set(r.id, {
+      reason: input.reason,
+      note: input.note.trim(),
+      earlyReason: input.earlyReason.trim(),
+      letter: input.letterName,
+    });
+    return view(r);
+  }, 300);
+}
+
+/** Last working day of a resignation (for list rows built from Inbox items). */
+export function resignationLastDay(id: string): string | null {
+  return resignations.find((r) => r.id === id)?.lastDay ?? null;
+}
+
+export function withdrawResignation(id: string, reason: string) {
+  return cancelResignation(id, reason);
+}
+
+// ── Small date helpers for the screens ───────────────────────────────────
+
+/** `YYYY-MM` of this month and the two before it. */
+export function recentMonths(n = 3): string[] {
+  return Array.from({ length: n }, (_, i) => monthKey(-i));
+}
+
+export function addDaysYmd(date: string, n: number): string {
+  return ymd(addDays(parseYmd(date), n));
+}
+
+export function todayYmd(): string {
+  return ymd(today());
+}

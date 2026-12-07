@@ -1,18 +1,269 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Phone } from "lucide-react";
-import { PlaceholderScreen } from "@/components/mobile/placeholder";
+import { useState } from "react";
+import { MessageCircle, Pencil, Phone, PhoneCall, Plus, Trash2 } from "lucide-react";
+import { useT } from "@/lib/app/i18n";
+import { useMe } from "@/lib/app/session";
+import { useApi, useMutation } from "@/lib/use-api";
+import {
+  myEmergencyContacts,
+  removeEmergencyContact,
+  saveEmergencyContact,
+  type EmergencyContact,
+} from "@/lib/api/app-account";
+import {
+  BottomSheet,
+  EmptyState,
+  Header,
+  PillButton,
+  Screen,
+  ScreenBody,
+  SelectField,
+  SkeletonCard,
+  TextField,
+  appToast,
+} from "@/components/mobile";
+import { LoadError, Note } from "@/components/mobile/account/bits";
+import { valueT } from "@/components/mobile/account/text";
 
-/**
- * U5 Emergency contacts. Owner: Money and profile agent (see APP-GUIDELINES.md, route map).
- * Placeholder: replace this file with the real screen.
- */
 export const Route = createFileRoute("/app/profil/kontak-darurat")({
-  component: () => (
-    <PlaceholderScreen
-      titleKey="screen.profil.kontak-darurat"
-      icon={Phone}
-      tone="rose"
-      backTo="/app"
-    />
-  ),
+  component: Contacts,
 });
+
+const RELATIONS = ["Spouse", "Parent", "Sibling", "Child", "Relative", "Friend"];
+
+function Contacts() {
+  const me = useMe();
+  const { t } = useT();
+  const q = useApi(() => myEmergencyContacts(me.id), [me.id]);
+  const [edit, setEdit] = useState<Partial<EmergencyContact> | null>(null);
+  const [remove, setRemove] = useState<EmergencyContact | null>(null);
+  const del = useMutation(removeEmergencyContact);
+  return (
+    <Screen
+      header={<Header title={t("screen.profil.kontak-darurat")} backTo="/app/akun" />}
+      footer={
+        <PillButton block icon={Plus} onClick={() => setEdit({})}>
+          {t("ec.add")}
+        </PillButton>
+      }
+    >
+      <ScreenBody className="gap-4 pt-3">
+        {q.error ? (
+          <LoadError onRetry={q.reload} />
+        ) : !q.data ? (
+          <SkeletonCard className="h-[168px]" />
+        ) : !q.data.length ? (
+          <EmptyState
+            icon={PhoneCall}
+            tone="orange"
+            title={t("ec.emptyTitle")}
+            body={t("ec.emptyBody")}
+          />
+        ) : (
+          q.data.map((c) => (
+            <ContactCard
+              key={c.id}
+              c={c}
+              onEdit={() => setEdit(c)}
+              onRemove={c.primary ? undefined : () => setRemove(c)}
+            />
+          ))
+        )}
+        <Note className="mt-3">{t("ec.note")}</Note>
+      </ScreenBody>
+
+      <EditSheet value={edit} onClose={() => setEdit(null)} />
+
+      <BottomSheet
+        open={!!remove}
+        onOpenChange={(o) => !o && setRemove(null)}
+        icon={Trash2}
+        tone="rose"
+        title={t("ec.removeTitle", { name: remove?.name ?? "" })}
+        description={t("ec.removeBody")}
+        footer={
+          <>
+            <PillButton
+              block
+              variant="destructive"
+              loading={del.pending}
+              onClick={async () => {
+                if (!remove) return;
+                await del.run(me.id, remove.id);
+                appToast.success(t("ec.removed"));
+                setRemove(null);
+              }}
+            >
+              {t("common.delete")}
+            </PillButton>
+            <PillButton block variant="ghost" onClick={() => setRemove(null)}>
+              {t("common.cancel")}
+            </PillButton>
+          </>
+        }
+      />
+    </Screen>
+  );
+}
+
+function ContactCard({
+  c,
+  onEdit,
+  onRemove,
+}: {
+  c: EmergencyContact;
+  onEdit: () => void;
+  onRemove?: () => void;
+}) {
+  const { t } = useT();
+  const wa = `https://wa.me/62${c.phone.replace(/^\+?62|^0/, "")}`;
+  return (
+    <section className="rounded-app-card bg-app-surface p-5 shadow-app-card">
+      <div className="flex items-start gap-3.5">
+        <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-[#ffeadb] text-[18px] font-bold text-[#bd4e0b]">
+          {c.name
+            .split(" ")
+            .slice(0, 2)
+            .map((p) => p[0])
+            .join("")}
+        </span>
+        <div className="min-w-0 flex-1 pt-0.5">
+          <p className="flex items-center gap-2 text-app-headline text-app-ink">
+            <span className="truncate">{c.name}</span>
+            {c.primary && (
+              <span className="shrink-0 rounded-full bg-app-plum-tint px-2 py-0.5 text-[12px] font-bold text-app-plum">
+                {t("ec.primary")}
+              </span>
+            )}
+          </p>
+          <p className="mt-0.5 text-app-subhead text-app-ink-2">
+            {valueT(t, "relation", c.relation)}
+          </p>
+          <p className="mt-1 text-[15px] font-semibold text-app-ink tabular-nums">{c.phone}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={t("ec.edit")}
+          className="app-press -mt-1 -mr-1 flex h-10 w-10 items-center justify-center rounded-full text-app-ink-2 active:bg-app-sunken"
+        >
+          <Pencil size={18} />
+        </button>
+      </div>
+      <div className="mt-4 flex gap-2.5">
+        <a
+          href={`tel:${c.phone}`}
+          className="app-press flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-app-plum-tint text-[15px] font-semibold text-app-plum"
+        >
+          <Phone size={17} />
+          {t("ec.call")}
+        </a>
+        <a
+          href={wa}
+          target="_blank"
+          rel="noreferrer"
+          className="app-press flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-app-success-tint text-[15px] font-semibold text-app-success"
+        >
+          <MessageCircle size={17} />
+          WhatsApp
+        </a>
+        {onRemove && (
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label={t("common.delete")}
+            className="app-press flex h-11 w-11 items-center justify-center rounded-full bg-app-danger-tint text-app-danger"
+          >
+            <Trash2 size={17} />
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function EditSheet({
+  value,
+  onClose,
+}: {
+  value: Partial<EmergencyContact> | null;
+  onClose: () => void;
+}) {
+  const me = useMe();
+  const { t } = useT();
+  const save = useMutation(saveEmergencyContact);
+  const [draft, setDraft] = useState<{ name: string; relation: string | null; phone: string }>({
+    name: "",
+    relation: null,
+    phone: "",
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [seen, setSeen] = useState<typeof value>(null);
+  if (value !== seen) {
+    setSeen(value);
+    setDraft({
+      name: value?.name ?? "",
+      relation: value?.relation ?? null,
+      phone: value?.phone ?? "",
+    });
+    setErrors({});
+  }
+  const submit = async () => {
+    const e: Record<string, string> = {};
+    if (!draft.name.trim()) e.name = t("ec.nameRequired");
+    if (!draft.relation) e.relation = t("ec.relationRequired");
+    if (draft.phone.replace(/\D/g, "").length < 9) e.phone = t("ec.phoneInvalid");
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    try {
+      await save.run(me.id, {
+        id: value?.id,
+        name: draft.name,
+        relation: draft.relation!,
+        phone: draft.phone,
+      });
+      appToast.success(value?.id ? t("ec.saved") : t("ec.added"));
+      onClose();
+    } catch (err) {
+      appToast.error((err as Error).message);
+    }
+  };
+  return (
+    <BottomSheet
+      open={!!value}
+      onOpenChange={(o) => !o && onClose()}
+      title={value?.id ? t("ec.edit") : t("ec.add")}
+      footer={
+        <PillButton block loading={save.pending} onClick={submit}>
+          {t("common.save")}
+        </PillButton>
+      }
+    >
+      <div className="flex flex-col gap-4 pb-2">
+        <TextField
+          label={t("ec.name")}
+          value={draft.name}
+          autoComplete="name"
+          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          error={errors.name}
+        />
+        <SelectField
+          label={t("ec.relation")}
+          value={draft.relation}
+          options={RELATIONS.map((r) => ({ value: r, label: valueT(t, "relation", r) }))}
+          onChange={(v) => setDraft({ ...draft, relation: v })}
+          error={errors.relation}
+        />
+        <TextField
+          label={t("ec.phone")}
+          type="tel"
+          inputMode="tel"
+          placeholder="08xx xxxx xxxx"
+          value={draft.phone}
+          onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
+          error={errors.phone}
+        />
+      </div>
+    </BottomSheet>
+  );
+}

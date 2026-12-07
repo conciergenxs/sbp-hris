@@ -30,6 +30,7 @@ import { addMockFileDescriber } from "@/mocks/files";
 import { sceneOf, seededStations, stationById } from "@/mocks/time/stations";
 import { type SceneSpec } from "@/mocks/time/scenes";
 import { fetchPhoto, selfiePhoto } from "@/mocks/time/photos";
+import { liveDay, liveFlagged } from "@/mocks/app/attendance";
 
 export type AttStatus =
   | "On time"
@@ -366,6 +367,9 @@ export const reviewDecisions = new Map<string, PunchReview>();
 /** Nobody clocks in later than 2 hours after shift start; past that it's an absence. */
 const NO_SHOW_AFTER_MS = 2 * 3_600_000;
 
+/** Days tracked in the employee app keep clock-in open until 4 hours after the shift. */
+const LIVE_GRACE_MS = 4 * 3_600_000;
+
 /** Flagged clock-ins this recent are still waiting for HR, unless decided. */
 const PENDING_WINDOW_MS = 18 * 3_600_000;
 
@@ -525,7 +529,15 @@ export function deriveRecord(
   let inMethod: Method;
   let outMethod: Method;
   const raw = rawFor(e, date);
-  if (override) {
+  // Punched in the employee app: those punches are the day.
+  const live = override ? null : liveDay(e.id, date);
+  if (live) {
+    inMin = null;
+    outMin = null;
+    inMethod = "QR and selfie";
+    outMethod = "QR and selfie";
+    rec.source = live.in || live.out ? "QR and selfie" : null;
+  } else if (override) {
     inMin = override.clockIn ? toMin(override.clockIn) : null;
     outMin = override.clockOut ? toMin(override.clockOut) : null;
     if (inMin !== null && span.end > 1440 && inMin < 12 * 60) inMin += 1440;
@@ -554,9 +566,14 @@ export function deriveRecord(
     rec.source = inMethod === "QR and selfie" ? "QR and selfie" : "Attendance machine";
   }
 
-  if (inMin !== null) rec.clockIn = punch(e, date, inMin, inMethod, raw, "in", nowMs);
-  if (outMin !== null) rec.clockOut = punch(e, date, outMin, outMethod, raw, "out", nowMs);
-  maskFuture(rec, nowMs);
+  if (live) {
+    rec.clockIn = live.in && livePunch(rec.id, live.in);
+    rec.clockOut = live.out;
+  } else {
+    if (inMin !== null) rec.clockIn = punch(e, date, inMin, inMethod, raw, "in", nowMs);
+    if (outMin !== null) rec.clockOut = punch(e, date, outMin, outMethod, raw, "out", nowMs);
+    maskFuture(rec, nowMs);
+  }
   dropRejected(rec);
 
   const startMs = new Date(isoAt(date, span.start)).getTime();
@@ -569,7 +586,8 @@ export function deriveRecord(
       rec.status = "No clock out";
       rec.note = rec.note ?? "Clock-out without a clock-in";
     } else if (nowMs < startMs) rec.status = "Scheduled";
-    else if (nowMs < Math.min(endMs, startMs + NO_SHOW_AFTER_MS)) rec.status = "Not clocked in";
+    else if (nowMs < (live ? endMs + LIVE_GRACE_MS : Math.min(endMs, startMs + NO_SHOW_AFTER_MS)))
+      rec.status = "Not clocked in";
     else rec.status = "Absent";
     if (rec.timeOff) rec.status = "Time off";
     return rec;
@@ -594,6 +612,12 @@ export function deriveRecord(
     rec.note = rec.note ?? "No clock-out recorded";
   if (rec.timeOff) rec.status = "Time off";
   return rec;
+}
+
+/** An app clock-in with HR's latest decision on it, if it was flagged. */
+function livePunch(id: string, p: Punch): Punch {
+  if (!p.flags.length) return p;
+  return { ...p, review: reviewDecisions.get(id) ?? p.review };
 }
 
 /** A rejected clock-in no longer counts; the record keeps it for reference. */
@@ -741,7 +765,7 @@ export function pendingReviews(list: Employee[] = employees): AttendanceRecord[]
     for (const d of [day(-1), day(0)]) {
       if (!employedOn(e, d)) continue;
       const raw = rawFor(e, d);
-      if (!raw.inFlag) continue;
+      if (!raw.inFlag && !liveFlagged(e.id, d)) continue;
       const rec = deriveRecord(e, d, now);
       if (rec.clockIn?.review?.status === "pending") out.push(rec);
     }

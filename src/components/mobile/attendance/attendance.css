@@ -1,0 +1,108 @@
+/*
+ * Motion for the clock-in flow (scanner, selfie, checks, result).
+ * Uses the app's easing tokens from mobile.css.
+ */
+
+/* The scan line sweeping the QR frame. */
+.att-sweep {
+  animation: att-sweep 2.2s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+@keyframes att-sweep {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(var(--att-sweep, 240px));
+  }
+}
+
+/* Frame corners breathing while searching. */
+.att-breathe {
+  animation: att-breathe 2.4s ease-in-out infinite;
+}
+@keyframes att-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.025);
+  }
+}
+
+/* The frame snaps tight when a QR is found. */
+.att-lock {
+  animation: att-lock 420ms var(--ease-app-spring) both;
+}
+@keyframes att-lock {
+  from {
+    transform: scale(1.08);
+  }
+  to {
+    transform: scale(0.94);
+  }
+}
+
+/* Shutter flash. */
+.att-flash {
+  animation: att-flash 420ms ease-out both;
+}
+@keyframes att-flash {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Marching dashes on the face guide. */
+.att-march {
+  animation: att-march 14s linear infinite;
+}
+@keyframes att-march {
+  to {
+    stroke-dashoffset: -400;
+  }
+}
+
+/* Rings pulsing out from the result badge. */
+.att-ripple {
+  animation: att-ripple 2.4s var(--ease-app-out) infinite;
+}
+@keyframes att-ripple {
+  from {
+    opacity: 0.55;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+/* Numbers rolling in on the result. */
+.att-rise {
+  animation: att-rise 620ms var(--ease-app-out) both;
+}
+@keyframes att-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .att-sweep,
+  .att-breathe,
+  .att-march,
+  .att-ripple {
+    animation: none;
+  }
+}

@@ -19,6 +19,7 @@ import { registerMockFile } from "@/mocks/files";
 import { FEATURED_ACCOUNTS, findEmployeeLogin } from "@/mocks/app/accounts";
 import { announcements, type Announcement } from "@/mocks/app/announcements";
 import { seedAppState } from "@/mocks/app/seed";
+import { liveDay } from "@/mocks/app/attendance";
 
 export type { Announcement, AnnouncementCategory } from "@/mocks/app/announcements";
 export { FEATURED_ACCOUNTS } from "@/mocks/app/accounts";
@@ -188,7 +189,11 @@ export function todayCardSync(employeeId: string): TodayCard {
     return { ...base, state: flagged ? "flagged" : "in" };
   }
   if (now < opens) return { ...base, state: "scheduled" };
-  if (now.getTime() > start.getTime() + 2 * 3_600_000) return { ...base, state: "missed" };
+  // App-tracked days stay open until 4 hours after the shift; elsewhere 2 hours after the start.
+  const closes = liveDay(employeeId, date)
+    ? at(date, shift.end).getTime() + 4 * 3_600_000
+    : start.getTime() + 2 * 3_600_000;
+  if (now.getTime() > closes) return { ...base, state: "missed" };
   return { ...base, state: "open" };
 }
 

@@ -1,27 +1,13 @@
 /**
- * Tab-bar badge counts. Kotak masuk = pending approvals + my requests decided
- * in the last 3 days (until the Inbox agent adds a real notification feed
- * with read state: replace `inboxBadge` then; the tab bar only calls the hook).
+ * Tab-bar badge counts. Kotak masuk = unread notifications in the feed
+ * (`src/lib/api/app-inbox.ts`), which include new requests waiting on a
+ * manager. The tab bar and Beranda's bell only call the hook.
  */
 import { useApi } from "@/lib/use-api";
-import { mockRequest } from "@/mocks/runtime";
-import "@/mocks/inbox-sources";
-import { inboxSources } from "@/mocks/inbox";
-import { myApprovalsSync } from "@/lib/api/app";
+import { unreadCount } from "@/lib/api/app-inbox";
 
 export function inboxBadge(employeeId: string) {
-  return mockRequest(() => {
-    const since = Date.now() - 3 * 86_400_000;
-    const decided = inboxSources()
-      .flatMap((s) => s.list())
-      .filter(
-        (i) =>
-          i.employeeId === employeeId &&
-          (i.status === "approved" || i.status === "rejected") &&
-          i.steps.some((s) => s.actedAt && new Date(s.actedAt).getTime() > since),
-      ).length;
-    return myApprovalsSync(employeeId).length + decided;
-  });
+  return unreadCount(employeeId);
 }
 
 export function useInboxBadge(employeeId: string | undefined): number {
