@@ -42,6 +42,16 @@ This file is the hand-off point for a new session. Read it first, then read `CON
 - [x] Time and Payroll now use one source of truth for overtime, absence and leave (`src/mocks/time/overtime-source.ts`, `src/mocks/time/payroll-feed.ts`).
 - [x] Smoke test (44 routes, 4 roles), README, production build. Typecheck is clean; lint has 0 errors.
 
+## Recruitment rework (2026-12-07)
+
+- [x] Recruitment now follows nxsync's flow and layout exactly, with JobStreet as the only channel. Spec: `../sbp-hris-research/07-recruitment-nxsync-flow.md`.
+- [x] SBP Careers candidate pages: `/careers/apply|assessment|offer|onboarding/$token`. They open in the same tab, so they share the in-memory store.
+
+## Open decisions
+
+- #5 HR reports: one central Reports menu, reports kept per module, or none.
+- The Inbox badge shows 99+ (46 pending overtime items after the Time–Payroll sync). Consider trimming it to 20–30.
+
 ## Next ideas
 
 - Employee mobile app (the second platform).
