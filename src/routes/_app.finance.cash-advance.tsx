@@ -1,32 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  AlertTriangle,
-  Banknote,
-  CheckCircle2,
-  Clock,
-  FileText,
-  HandCoins,
-  Plus,
-  ReceiptText,
-  ThumbsDown,
-  ThumbsUp,
-  XCircle,
-} from "lucide-react";
-import { PageHeader, Panel, Metric, DetailList } from "@/components/app/page";
+import { Banknote, Check, CheckCircle2, FileText, Plus, ReceiptText } from "lucide-react";
+import { PageHeader, Panel, Metric } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
-import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import {
   Dialog,
   DialogContent,
@@ -46,7 +26,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { invalidate, useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
-import { fmtDate, fmtDateTime, fmtMonth, idr, idrShort, num, plural } from "@/lib/format";
+import { fmtDate, fmtDateTime, fmtMonth, idr, num } from "@/lib/format";
 import {
   CASH_ADVANCE_CATEGORIES,
   cancelCashAdvance,
@@ -59,15 +39,17 @@ import {
   type CashAdvanceRow,
   type ExpenseLine,
 } from "@/lib/api/finance";
+import { ApprovalChain, EmployeePicker, Field, withToast } from "@/components/payroll/common";
+import { ConfirmDialog } from "@/components/payroll/decision-dialog";
 import {
-  ApprovalChain,
-  EmployeePicker,
-  Field,
-  PayrollStatus,
-  withToast,
-} from "@/components/payroll/common";
-import { ConfirmDialog, DecisionDialog } from "@/components/payroll/decision-dialog";
-import { ExpenseLinesEditor } from "@/components/finance/shared";
+  BulkDecision,
+  DetailSheet,
+  ExpenseLinesEditor,
+  FactList,
+  ReasonDialog,
+  RequestStatus,
+  RowAction,
+} from "@/components/finance/shared";
 import { employeeById } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
 
@@ -78,6 +60,8 @@ export const Route = createFileRoute("/_app/finance/cash-advance")({
 const STATUSES = ["Pending", "Approved", "Disbursed", "Settled", "Rejected", "Cancelled"] as const;
 const statusLabel = (s: string) => (s === "Pending" ? "Waiting approval" : s);
 
+type View = "all" | "Pending" | "Approved" | "Disbursed" | "overdue";
+
 function Page() {
   const scope = useScope();
   const actor = useSession().employee.id;
@@ -86,12 +70,11 @@ function Page() {
     () => (list.data ? scope.byEmployee(list.data) : undefined),
     [list.data, scope],
   );
+  const [view, setView] = useState<View>("all");
   const [creating, setCreating] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
-  const [decision, setDecision] = useState<{
-    row: CashAdvanceRow;
-    d: "approved" | "rejected";
-  } | null>(null);
+  const [rejecting, setRejecting] = useState<CashAdvanceRow | null>(null);
+  const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{
     row: CashAdvanceRow;
     kind: "disburse" | "cancel";
@@ -104,47 +87,63 @@ function Page() {
   const pending = (rows ?? []).filter((r) => r.status === "Pending");
   const toDisburse = (rows ?? []).filter((r) => r.status === "Approved");
   const sum = (xs: CashAdvanceRow[]) => xs.reduce((s, r) => s + r.amount, 0);
+  const shown = useMemo(
+    () =>
+      view === "all"
+        ? rows
+        : view === "overdue"
+          ? rows?.filter((r) => r.overdue)
+          : rows?.filter((r) => r.status === view),
+    [rows, view],
+  );
+  const toggle = (v: View) => setView((x) => (x === v ? "all" : v));
+
+  const advance = (from: CashAdvanceRow) => {
+    const next = pending.find((r) => r.id !== from.id);
+    setViewing(next ? next.id : null);
+  };
+  const approve = async (r: CashAdvanceRow) => {
+    setBusy(true);
+    const res = await withToast(
+      decideCashAdvanceRequest(r.id, actor, "approved").then(() => invalidate()),
+      `${r.code} approved`,
+    );
+    setBusy(false);
+    if (res.ok) advance(r);
+  };
 
   const columns: Column<CashAdvanceRow>[] = [
     {
       key: "code",
       header: "Request",
-      cell: (r) => (
-        <div className="whitespace-nowrap">
-          <p className="font-medium text-foreground">{r.code}</p>
-          <p className="text-xs text-muted-foreground">{fmtDate(r.submittedAt)}</p>
-        </div>
-      ),
+      cell: (r) => <span className="font-medium text-foreground">{r.code}</span>,
       sort: (r) => r.submittedAt,
       csv: (r) => r.code,
     },
     {
       key: "emp",
       header: "Employee",
-      cell: (r) => <EmployeeCell employeeId={r.employeeId} />,
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[12rem]",
     },
     {
       key: "purpose",
       header: "Purpose",
       cell: (r) => (
-        <div className="min-w-[12rem]">
-          <p className="line-clamp-1 text-foreground">{r.purpose}</p>
-          <p className="text-xs text-muted-foreground">
-            {r.category}, {r.destination}
-          </p>
-        </div>
+        <span className="block max-w-[16rem] truncate" title={`${r.category}, ${r.destination}`}>
+          {r.purpose}
+        </span>
       ),
-      sort: (r) => r.category,
+      sort: (r) => r.purpose,
       csv: (r) => r.purpose,
       hideOnMobile: true,
     },
     {
       key: "use",
       header: "Date of use",
-      cell: (r) => <span className="whitespace-nowrap">{fmtDate(r.useDate)}</span>,
+      align: "right",
+      cell: (r) => fmtDate(r.useDate),
       sort: (r) => r.useDate,
       hideOnMobile: true,
     },
@@ -152,75 +151,33 @@ function Page() {
       key: "amt",
       header: "Amount",
       align: "right",
-      className: "whitespace-nowrap",
-      cell: (r) => <span className="font-medium text-foreground">{idr(r.amount)}</span>,
+      cell: (r) => idr(r.amount),
       sort: (r) => r.amount,
     },
     {
       key: "status",
       header: "Status",
-      cell: (r) => (
-        <div className="whitespace-nowrap">
-          {r.overdue ? (
-            <StatusBadge tone="danger">Settlement overdue</StatusBadge>
-          ) : (
-            <PayrollStatus status={statusLabel(r.status)} />
-          )}
-          {r.status === "Disbursed" ? (
-            <p className="mt-0.5 text-xs text-muted-foreground">Settle by {fmtDate(r.dueDate)}</p>
-          ) : null}
-          {r.status === "Settled" && r.settlement && r.settlement.variance !== 0 ? (
-            <p className="mt-0.5 text-xs text-muted-foreground">{r.settlement.resolution}</p>
-          ) : null}
-        </div>
-      ),
+      cell: (r) =>
+        r.status === "Disbursed" && !r.overdue ? (
+          <span className="text-foreground">Settle by {fmtDate(r.dueDate)}</span>
+        ) : (
+          <RequestStatus status={r.status} overdue={r.overdue} />
+        ),
       sort: (r) => (r.overdue ? "0" : r.status),
       csv: (r) => (r.overdue ? "Settlement overdue" : r.status),
     },
     {
       key: "act",
       header: "",
-      cell: (r) => (
-        <div
-          className="flex justify-end gap-1 whitespace-nowrap"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {r.status === "Pending" ? (
-            <>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                aria-label="Reject"
-                onClick={() => setDecision({ row: r, d: "rejected" })}
-              >
-                <ThumbsDown />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 text-success"
-                aria-label="Approve"
-                onClick={() => setDecision({ row: r, d: "approved" })}
-              >
-                <ThumbsUp />
-              </Button>
-            </>
-          ) : r.status === "Approved" ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setConfirm({ row: r, kind: "disburse" })}
-            >
-              Disburse
-            </Button>
-          ) : r.status === "Disbursed" ? (
-            <Button variant="outline" size="sm" onClick={() => setSettling(r)}>
-              Settle
-            </Button>
-          ) : null}
-        </div>
-      ),
+      align: "right",
+      cell: (r) =>
+        r.status === "Pending" ? (
+          <RowAction onClick={() => setViewing(r.id)}>Review</RowAction>
+        ) : r.status === "Approved" ? (
+          <RowAction onClick={() => setConfirm({ row: r, kind: "disburse" })}>Disburse</RowAction>
+        ) : r.status === "Disbursed" ? (
+          <RowAction onClick={() => setSettling(r)}>Settle</RowAction>
+        ) : null,
     },
   ];
 
@@ -228,52 +185,65 @@ function Page() {
     <>
       <PageHeader
         title="Cash advance"
-        description="Advances for business trips, trade shows and purchases. Approved by the manager and finance, disbursed by finance, then settled with receipts. Differences go through payroll."
+        description="Advances are settled with receipts. Differences go through payroll."
         actions={
           <Button onClick={() => setCreating(true)}>
-            <Plus /> Request cash advance
+            <Plus /> New cash advance
           </Button>
         }
       />
-      <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Metric
-          label="Outstanding"
-          icon={HandCoins}
-          value={idrShort(sum(outstanding))}
-          foot={`${plural(outstanding.length, "advance")} not yet settled`}
-        />
-        <Metric
-          label="Settlement overdue"
-          icon={AlertTriangle}
-          tone={overdue.length ? "danger" : undefined}
-          value={num(overdue.length)}
-          foot={overdue.length ? idr(sum(overdue)) : "All within the due date"}
-        />
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Metric
           label="Waiting approval"
-          icon={Clock}
           tone={pending.length ? "warning" : undefined}
           value={num(pending.length)}
           foot={idr(sum(pending))}
+          onClick={() => toggle("Pending")}
+          active={view === "Pending"}
         />
         <Metric
           label="Ready to disburse"
-          icon={Banknote}
           value={num(toDisburse.length)}
           foot={idr(sum(toDisburse))}
+          onClick={() => toggle("Approved")}
+          active={view === "Approved"}
+        />
+        <Metric
+          label="Awaiting settlement"
+          value={num(outstanding.length)}
+          foot={`${idr(sum(outstanding))} outstanding`}
+          onClick={() => toggle("Disbursed")}
+          active={view === "Disbursed"}
+        />
+        <Metric
+          label="Settlement overdue"
+          tone={overdue.length ? "danger" : undefined}
+          value={num(overdue.length)}
+          foot={overdue.length ? idr(sum(overdue)) : "All within the due date"}
+          onClick={() => toggle("overdue")}
+          active={view === "overdue"}
         />
       </div>
       <Panel flush>
         <DataTable
-          rows={rows}
+          rows={shown}
           loading={list.loading}
           columns={columns}
           rowKey={(r) => r.id}
           onRowClick={(r) => setViewing(r.id)}
+          selectable
+          bulkActions={(sel, clear) => (
+            <BulkDecision
+              selected={sel}
+              clear={clear}
+              noun={["advance", "advances"]}
+              decide={(r, d, note) => decideCashAdvanceRequest(r.id, actor, d, note)}
+            />
+          )}
           searchText={(r) =>
             `${r.code} ${employeeById(r.employeeId)?.fullName} ${r.purpose} ${r.destination}`
           }
-          searchPlaceholder="Search request, employee or purpose"
+          searchPlaceholder="Search advances"
           filters={[
             {
               key: "status",
@@ -297,141 +267,135 @@ function Page() {
         />
       </Panel>
 
-      <Sheet open={!!current} onOpenChange={(v) => !v && setViewing(null)}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
-          {current ? (
-            <>
-              <SheetHeader>
-                <SheetTitle className="flex flex-wrap items-center gap-2">
-                  {current.code}{" "}
-                  {current.overdue ? (
-                    <StatusBadge tone="danger">Settlement overdue</StatusBadge>
-                  ) : (
-                    <PayrollStatus status={statusLabel(current.status)} />
-                  )}
-                </SheetTitle>
-                <SheetDescription>
-                  {current.category}, submitted {fmtDateTime(current.submittedAt)}
-                </SheetDescription>
-              </SheetHeader>
-              <div className="space-y-6 px-4 pb-6">
-                <EmployeeCell employeeId={current.employeeId} />
-                <DetailList
-                  items={[
-                    { label: "Purpose", value: current.purpose },
-                    { label: "Destination", value: current.destination },
-                    { label: "Date of use", value: fmtDate(current.useDate) },
-                    { label: "Settle by", value: fmtDate(current.dueDate) },
-                    {
-                      label: "Disbursed",
-                      value: current.disbursedAt
-                        ? `${fmtDateTime(current.disbursedAt)} by ${employeeById(current.disbursedBy ?? "")?.fullName ?? "Finance"}`
-                        : "-",
-                    },
-                  ]}
+      <DetailSheet
+        open={!!current}
+        onOpenChange={(v) => !v && setViewing(null)}
+        title={current?.code}
+        status={
+          current ? <RequestStatus status={current.status} overdue={current.overdue} /> : null
+        }
+        description={
+          current ? `${current.category}, submitted ${fmtDateTime(current.submittedAt)}` : null
+        }
+        primary={
+          current?.status === "Pending" ? (
+            <Button onClick={() => approve(current)} disabled={busy}>
+              <Check /> {busy ? "Approving" : "Approve"}
+            </Button>
+          ) : current?.status === "Approved" ? (
+            <Button onClick={() => setConfirm({ row: current, kind: "disburse" })}>
+              <Banknote /> Disburse
+            </Button>
+          ) : current?.status === "Disbursed" ? (
+            <Button onClick={() => setSettling(current)}>
+              <ReceiptText /> Submit settlement
+            </Button>
+          ) : null
+        }
+        secondary={
+          current?.status === "Pending" ? (
+            <Button variant="outline" onClick={() => setRejecting(current)} disabled={busy}>
+              Reject
+            </Button>
+          ) : null
+        }
+        menu={[
+          (current?.status === "Pending" || current?.status === "Approved") && {
+            label: "Cancel request",
+            destructive: true,
+            onSelect: () => setConfirm({ row: current!, kind: "cancel" }),
+          },
+        ]}
+      >
+        {current ? (
+          <>
+            <div className="flex items-center justify-between gap-4">
+              <EmployeeCell employeeId={current.employeeId} size={36} />
+              <p className="text-xl font-semibold text-foreground tabular">{idr(current.amount)}</p>
+            </div>
+            <FactList
+              items={[
+                { label: "Purpose", value: current.purpose },
+                { label: "Destination", value: current.destination },
+                { label: "Date of use", value: fmtDate(current.useDate) },
+                { label: "Settle by", value: fmtDate(current.dueDate) },
+                ...(current.disbursedAt
+                  ? [
+                      {
+                        label: "Disbursed",
+                        value: `${fmtDateTime(current.disbursedAt)} by ${employeeById(current.disbursedBy ?? "")?.fullName ?? "Finance"}`,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+            <LinesTable title="Requested" lines={current.lines} total={current.amount} />
+            {current.settlement ? (
+              <div className="space-y-3">
+                <LinesTable
+                  title="Actual expenses"
+                  lines={current.settlement.lines}
+                  total={current.settlement.actual}
                 />
-                <LinesTable title="Requested" lines={current.lines} total={current.amount} />
-                {current.settlement ? (
-                  <div className="space-y-3">
-                    <LinesTable
-                      title="Actual expenses"
-                      lines={current.settlement.lines}
-                      total={current.settlement.actual}
-                    />
-                    <div className="rounded-lg border bg-muted/30 px-4 py-3 text-sm">
-                      <p className="font-medium text-foreground">
-                        {current.settlement.variance === 0
-                          ? "Settled exactly"
-                          : current.settlement.variance > 0
-                            ? `${idr(current.settlement.variance)} unused`
-                            : `${idr(-current.settlement.variance)} spent over the advance`}
-                      </p>
-                      <p className="text-muted-foreground">
-                        {current.settlement.resolution}
-                        {current.settlement.payrollMonth
-                          ? ` in the ${fmtMonth(current.settlement.payrollMonth)} payroll`
-                          : ""}
-                        . Settled {fmtDateTime(current.settlement.submittedAt)}.
-                      </p>
-                    </div>
-                    <a
-                      href={current.settlement.receiptPath}
-                      className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted"
-                    >
-                      <FileText className="h-4 w-4 text-muted-foreground" /> Settlement report with
-                      receipts
-                    </a>
-                  </div>
-                ) : null}
-                <div>
-                  <h3 className="mb-3 text-sm font-semibold text-foreground">Approval</h3>
-                  <ApprovalChain steps={current.steps} roles={[]} />
-                </div>
-                <div className="flex flex-wrap gap-2 border-t pt-4">
-                  {current.status === "Pending" ? (
-                    <>
-                      <Button onClick={() => setDecision({ row: current, d: "approved" })}>
-                        <ThumbsUp /> Approve
-                      </Button>
-                      <Button
-                        variant="outline"
-                        onClick={() => setDecision({ row: current, d: "rejected" })}
-                      >
-                        <ThumbsDown /> Reject
-                      </Button>
-                    </>
-                  ) : null}
-                  {current.status === "Approved" ? (
-                    <Button onClick={() => setConfirm({ row: current, kind: "disburse" })}>
-                      <Banknote /> Disburse
-                    </Button>
-                  ) : null}
-                  {current.status === "Disbursed" ? (
-                    <Button onClick={() => setSettling(current)}>
-                      <ReceiptText /> Submit settlement
-                    </Button>
-                  ) : null}
-                  {current.status === "Pending" || current.status === "Approved" ? (
-                    <Button
-                      variant="ghost"
-                      className="ml-auto text-danger"
-                      onClick={() => setConfirm({ row: current, kind: "cancel" })}
-                    >
-                      <XCircle /> Cancel request
-                    </Button>
-                  ) : null}
-                </div>
+                <p className="text-sm text-muted-foreground">
+                  <span className="font-medium text-foreground">
+                    {current.settlement.variance === 0
+                      ? "Settled exactly."
+                      : current.settlement.variance > 0
+                        ? `${idr(current.settlement.variance)} unused.`
+                        : `${idr(-current.settlement.variance)} over the advance.`}
+                  </span>{" "}
+                  {current.settlement.resolution}
+                  {current.settlement.payrollMonth
+                    ? ` in the ${fmtMonth(current.settlement.payrollMonth)} payroll`
+                    : ""}
+                  , {fmtDate(current.settlement.submittedAt)}.
+                </p>
+                <a
+                  href={current.settlement.receiptPath}
+                  className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm hover:bg-muted"
+                >
+                  <FileText className="h-4 w-4 text-muted-foreground" /> Settlement report with
+                  receipts
+                </a>
               </div>
-            </>
-          ) : null}
-        </SheetContent>
-      </Sheet>
+            ) : null}
+            <section>
+              <h3 className="mb-3 text-sm font-semibold text-foreground">Approval</h3>
+              <ApprovalChain steps={current.steps} roles={[]} />
+            </section>
+          </>
+        ) : null}
+      </DetailSheet>
 
       <NewAdvanceDialog open={creating} onOpenChange={setCreating} />
       <SettlementDialog row={settling} onOpenChange={(v) => !v && setSettling(null)} />
-      <DecisionDialog
-        open={!!decision}
-        onOpenChange={(v) => !v && setDecision(null)}
-        decision={decision?.d ?? "approved"}
-        subject={decision ? `${decision.row.code}, ${idr(decision.row.amount)}` : ""}
-        onConfirm={async (note) =>
-          (
-            await withToast(
-              decideCashAdvanceRequest(decision!.row.id, actor, decision!.d, note).then(() =>
-                invalidate(),
-              ),
-              decision!.d === "approved" ? "Cash advance approved" : "Cash advance rejected",
-            )
-          ).ok
+      <ReasonDialog
+        open={!!rejecting}
+        onOpenChange={(v) => !v && setRejecting(null)}
+        title={`Reject ${rejecting?.code ?? ""}?`}
+        description={
+          rejecting ? `${employeeById(rejecting.employeeId)?.fullName} sees this reason.` : ""
         }
+        confirmLabel="Reject advance"
+        destructive
+        onConfirm={async (note) => {
+          const r = rejecting!;
+          const res = await withToast(
+            decideCashAdvanceRequest(r.id, actor, "rejected", note).then(() => invalidate()),
+            `${r.code} rejected`,
+          );
+          if (res.ok) advance(r);
+          return res.ok;
+        }}
       />
       <ConfirmDialog
         open={confirm?.kind === "disburse"}
         onOpenChange={(v) => !v && setConfirm(null)}
-        title="Disburse cash advance?"
+        title={`Disburse ${confirm?.row.code ?? ""}?`}
         description={
           confirm
-            ? `Confirm ${idr(confirm.row.amount)} has been transferred to ${employeeById(confirm.row.employeeId)?.fullName}. The settlement is due ${fmtDate(confirm.row.dueDate)}.`
+            ? `Confirm ${idr(confirm.row.amount)} has been transferred to ${employeeById(confirm.row.employeeId)?.fullName}. Settlement is due ${fmtDate(confirm.row.dueDate)}.`
             : ""
         }
         confirmLabel="Mark as disbursed"
@@ -439,7 +403,7 @@ function Page() {
           (
             await withToast(
               disburseCashAdvance(confirm!.row.id, actor).then(() => invalidate()),
-              "Cash advance disbursed",
+              `${confirm!.row.code} disbursed`,
             )
           ).ok
         }
@@ -447,17 +411,15 @@ function Page() {
       <ConfirmDialog
         open={confirm?.kind === "cancel"}
         onOpenChange={(v) => !v && setConfirm(null)}
-        title="Cancel this request?"
-        description={
-          confirm ? `${confirm.row.code} for ${idr(confirm.row.amount)} will be withdrawn.` : ""
-        }
+        title={`Cancel ${confirm?.row.code ?? ""}?`}
+        description={confirm ? `The ${idr(confirm.row.amount)} request is withdrawn.` : ""}
         confirmLabel="Cancel request"
         destructive
         onConfirm={async () =>
           (
             await withToast(
               cancelCashAdvance(confirm!.row.id).then(() => invalidate()),
-              "Request cancelled",
+              `${confirm!.row.code} cancelled`,
             )
           ).ok
         }
@@ -480,11 +442,10 @@ function LinesTable({
       <h3 className="mb-2 text-sm font-semibold text-foreground">{title}</h3>
       <div className="divide-y rounded-lg border text-sm">
         {lines.map((l, i) => (
-          <div key={i} className="flex items-start justify-between gap-3 px-3 py-2">
-            <div className="min-w-0">
-              <p className="text-foreground">{l.description}</p>
-              <p className="text-xs text-muted-foreground">{l.type}</p>
-            </div>
+          <div key={i} className="flex items-center justify-between gap-3 px-3 py-2">
+            <span className="min-w-0 truncate text-foreground" title={l.type}>
+              {l.description}
+            </span>
             <span className="whitespace-nowrap tabular-nums">{idr(l.amount)}</span>
           </div>
         ))}
@@ -532,10 +493,9 @@ function NewAdvanceDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Request cash advance</DialogTitle>
+          <DialogTitle>New cash advance</DialogTitle>
           <DialogDescription>
-            Approved by the employee's manager and the finance manager. Settle with receipts after
-            use.
+            Approved by the employee's manager and the finance manager.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">

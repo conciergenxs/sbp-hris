@@ -1,17 +1,17 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  Banknote,
-  Building2,
-  CalendarDays,
-  ClipboardCheck,
-  Play,
-  Wallet,
-} from "lucide-react";
-import { PageHeader, Panel, Metric, LoadingBlock } from "@/components/app/page";
+import { Check, Play, X } from "lucide-react";
+import { PageHeader, Panel, LoadingBlock } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   Select,
   SelectContent,
@@ -21,15 +21,17 @@ import {
 } from "@/components/ui/select";
 import { useApi } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
-import { fmtDate, fmtDateDay, fmtMonth, idr, idrShort, num, plural } from "@/lib/format";
+import { fmtDate, fmtDateDay, fmtMonth, idr, num, plural } from "@/lib/format";
+import { currentPayrollStatus, listRuns, runYears, type RunSummary } from "@/lib/api/payroll";
 import {
-  currentPayrollStatus,
-  listRuns,
-  nextPayday,
-  runYears,
-  type RunSummary,
-} from "@/lib/api/payroll";
-import { PayrollStatus, RUN_STAGES, entityCode } from "@/components/payroll/common";
+  PayrollStatus,
+  RUN_ACTION_LABEL,
+  RUN_STEPS,
+  RunStatusText,
+  entityCode,
+  runProgress,
+  type StepState,
+} from "@/components/payroll/common";
 import { RunPayrollDialog } from "@/components/payroll/run-payroll-dialog";
 import { entities } from "@/mocks/data/company";
 import { cn } from "@/lib/utils";
@@ -38,41 +40,28 @@ export const Route = createFileRoute("/_app/payroll/")({
   component: Page,
 });
 
+const shortName = (id: string) => entities.find((e) => e.id === id)?.shortName ?? id;
+
 function Page() {
   const scope = useScope();
   const navigate = useNavigate();
   const [year, setYear] = useState(String(new Date().getFullYear()));
-  const [runOpen, setRunOpen] = useState(false);
+  const [runFor, setRunFor] = useState<{ open: boolean; entityId?: string }>({ open: false });
   const years = useApi(() => runYears(), []);
   const runs = useApi(() => listRuns(Number(year)), [year]);
+  const allRuns = useApi(() => listRuns(), []);
   const current = useApi(() => currentPayrollStatus(scope.entityIds), [scope.entityIds.join()]);
-  const payday = useApi(() => nextPayday(), []);
 
   const rows = useMemo(
     () => runs.data?.filter((r) => scope.entityIds.includes(r.entityId)),
     [runs.data, scope.entityIds],
   );
-  const ytd = useMemo(
-    () =>
-      (rows ?? [])
-        .filter((r) => r.status === "Paid")
-        .reduce((s, r) => s + (r.totals?.employerCost ?? 0), 0),
-    [rows],
-  );
-  const waiting = (rows ?? []).filter((r) => r.status === "Waiting approval").length;
 
   const columns: Column<RunSummary>[] = [
     {
       key: "period",
       header: "Period",
-      cell: (r) => (
-        <div className="whitespace-nowrap">
-          <p className="font-medium text-foreground">{fmtMonth(r.month)}</p>
-          <p className="text-xs text-muted-foreground">
-            {r.status === "Paid" ? "Paid" : "Payday"} {fmtDate(r.paymentDate)}
-          </p>
-        </div>
-      ),
+      cell: (r) => <span className="font-medium text-foreground">{fmtMonth(r.month)}</span>,
       sort: (r) => r.month,
       csv: (r) => r.month,
     },
@@ -80,53 +69,41 @@ function Page() {
       key: "company",
       header: "Company",
       cell: (r) => (
-        <div className="whitespace-nowrap">
-          <p className="text-foreground">{entities.find((e) => e.id === r.entityId)?.shortName}</p>
-          <p className="text-xs text-muted-foreground">{entityCode(r.entityId)}</p>
-        </div>
+        <span className="text-foreground">
+          {shortName(r.entityId)}{" "}
+          <span className="text-muted-foreground">{entityCode(r.entityId)}</span>
+        </span>
       ),
-      sort: (r) => entityCode(r.entityId),
+      sort: (r) => shortName(r.entityId),
       csv: (r) => entities.find((e) => e.id === r.entityId)?.legalName,
+    },
+    {
+      key: "payday",
+      header: "Payday",
+      align: "right",
+      cell: (r) => fmtDate(r.paymentDate),
+      sort: (r) => r.paymentDate,
+      hideOnMobile: true,
     },
     {
       key: "headcount",
       header: "Employees",
       align: "right",
-      className: "whitespace-nowrap",
       cell: (r) => num(r.totals?.headcount ?? 0),
       sort: (r) => r.totals?.headcount ?? 0,
-    },
-    {
-      key: "gross",
-      header: "Gross earnings",
-      align: "right",
-      className: "whitespace-nowrap",
-      cell: (r) => idr(r.totals?.earnings),
-      sort: (r) => r.totals?.earnings ?? 0,
-      hideOnMobile: true,
-    },
-    {
-      key: "pph",
-      header: "PPh 21",
-      align: "right",
-      className: "whitespace-nowrap",
-      cell: (r) => idr(r.totals?.pph21),
-      sort: (r) => r.totals?.pph21 ?? 0,
       hideOnMobile: true,
     },
     {
       key: "net",
       header: "Net pay",
       align: "right",
-      className: "whitespace-nowrap",
-      cell: (r) => <span className="font-medium text-foreground">{idr(r.totals?.net)}</span>,
+      cell: (r) => idr(r.totals?.net),
       sort: (r) => r.totals?.net ?? 0,
     },
     {
       key: "cost",
       header: "Employer cost",
       align: "right",
-      className: "whitespace-nowrap",
       cell: (r) => idr(r.totals?.employerCost),
       sort: (r) => r.totals?.employerCost ?? 0,
       hideOnMobile: true,
@@ -134,152 +111,54 @@ function Page() {
     {
       key: "status",
       header: "Status",
-      cell: (r) => <PayrollStatus status={r.status} />,
+      cell: (r) => <RunStatusText status={r.status} />,
       sort: (r) => r.status,
     },
   ];
+
+  const c = current.data;
 
   return (
     <>
       <PageHeader
         title="Payroll runs"
-        description="Monthly payroll per company: calculate, approve, lock, publish payslips and pay."
         actions={
-          <>
-            <Select value={year} onValueChange={setYear}>
-              <SelectTrigger className="h-9 w-[7rem]" aria-label="Year">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(years.data ?? [Number(year)]).map((y) => (
-                  <SelectItem key={y} value={String(y)}>
-                    {y}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button onClick={() => setRunOpen(true)}>
-              <Play /> Run payroll
-            </Button>
-          </>
+          <Button onClick={() => setRunFor({ open: true })}>
+            <Play /> Run payroll
+          </Button>
         }
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Metric
-          label="Next payday"
-          icon={CalendarDays}
-          value={payday.data ? fmtDate(payday.data.date).replace(/ \d{4}$/, "") : "-"}
-          foot={
-            payday.data
-              ? payday.data.daysUntil === 0
-                ? "Today"
-                : `In ${plural(payday.data.daysUntil, "day")}, ${fmtDateDay(payday.data.date).split(",")[0]}`
-              : null
-          }
-        />
-        <Metric
-          label={`Net pay, ${current.data?.label ?? ""}`}
-          icon={Wallet}
-          value={current.data ? idrShort(current.data.totals.net) : "-"}
-          foot={current.data ? `${num(current.data.totals.headcount)} employees` : null}
-        />
-        <Metric
-          label="Waiting approval"
-          icon={ClipboardCheck}
-          tone={waiting ? "warning" : "default"}
-          value={num(waiting)}
-          foot="Runs this year"
-        />
-        <Metric
-          label={`Employer cost paid in ${year}`}
-          icon={Banknote}
-          value={idrShort(ytd)}
-          foot="Earnings plus company BPJS"
-        />
-      </div>
-
       <Panel
-        title={current.data ? `${current.data.label} payroll` : "This month"}
+        title={c ? `${c.label} payroll` : "This month"}
         description={
-          current.data
-            ? `Payday ${fmtDateDay(current.data.paymentDate)}. Cut-off for attendance and overtime is the 20th.`
+          c
+            ? `Payday ${fmtDateDay(c.paymentDate)}${c.daysToPayday > 0 ? `, in ${plural(c.daysToPayday, "day")}` : ""}`
             : undefined
         }
-        className="mb-4"
+        actions={
+          c ? (
+            <span className="text-sm text-muted-foreground tabular">
+              {num(c.totals.headcount)} employees, net{" "}
+              <span className="font-medium text-foreground">{idr(c.totals.net)}</span>
+            </span>
+          ) : null
+        }
+        className="mb-6"
+        flush
       >
-        {!current.data ? (
+        {!c ? (
           <LoadingBlock />
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {current.data.companies.map((c) => {
-              const idx =
-                c.status === "Not started"
-                  ? -1
-                  : RUN_STAGES.indexOf(c.status as (typeof RUN_STAGES)[number]);
-              return (
-                <div key={c.entityId} className="flex flex-col rounded-xl border p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Building2 className="h-3.5 w-3.5" /> {entityCode(c.entityId)}
-                      </p>
-                      <p
-                        className="mt-0.5 truncate text-sm font-semibold text-foreground"
-                        title={c.name}
-                      >
-                        {c.name.replace(/^PT /, "")}
-                      </p>
-                    </div>
-                    <PayrollStatus status={c.status} />
-                  </div>
-                  <div className="mt-3 flex gap-1" aria-hidden>
-                    {RUN_STAGES.map((s, i) => (
-                      <span
-                        key={s}
-                        className={cn(
-                          "h-1.5 flex-1 rounded-full",
-                          i <= idx
-                            ? c.status === "Rejected"
-                              ? "bg-danger"
-                              : "bg-primary"
-                            : "bg-muted",
-                        )}
-                      />
-                    ))}
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                    <div>
-                      <p className="text-xs text-muted-foreground">Employees</p>
-                      <p className="font-semibold tabular">{num(c.headcount)}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">Net pay</p>
-                      <p className="font-semibold tabular">
-                        {c.net === null ? "-" : idrShort(c.net)}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-4 flex-1" />
-                  {c.runId ? (
-                    <Button variant="outline" size="sm" asChild>
-                      <Link to="/payroll/run/$runId" params={{ runId: c.runId }}>
-                        Open run <ArrowRight />
-                      </Link>
-                    </Button>
-                  ) : (
-                    <Button size="sm" onClick={() => setRunOpen(true)}>
-                      <Play /> Run payroll
-                    </Button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          <CurrentRuns
+            companies={c.companies}
+            runs={allRuns.data?.filter((r) => r.month === c.month)}
+            onRun={(entityId) => setRunFor({ open: true, entityId })}
+          />
         )}
       </Panel>
 
-      <Panel title="Payroll history" description={`All runs in ${year}`} flush>
+      <Panel title="History" flush>
         <DataTable
           rows={rows}
           loading={runs.loading}
@@ -292,7 +171,7 @@ function Page() {
               label: "Companies",
               options: entities
                 .filter((e) => scope.entityIds.includes(e.id))
-                .map((e) => ({ value: e.id, label: e.legalName })),
+                .map((e) => ({ value: e.id, label: e.shortName })),
               match: (r, v) => r.entityId === v,
             },
             {
@@ -309,6 +188,20 @@ function Page() {
               match: (r, v) => r.status === v,
             },
           ]}
+          toolbar={
+            <Select value={year} onValueChange={setYear}>
+              <SelectTrigger className="h-9 w-[6.5rem]" aria-label="Year">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(years.data ?? [Number(year)]).map((y) => (
+                  <SelectItem key={y} value={String(y)}>
+                    {y}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          }
           exportName={`payroll-runs-${year}`}
           emptyTitle="No payroll runs in this year"
           emptyDescription="Run payroll to calculate the first period."
@@ -316,9 +209,135 @@ function Page() {
         />
       </Panel>
 
-      {runOpen ? (
-        <RunPayrollDialog open={runOpen} onOpenChange={setRunOpen} runs={runs.data} />
+      {runFor.open ? (
+        <RunPayrollDialog
+          open={runFor.open}
+          onOpenChange={(v) => setRunFor({ open: v })}
+          runs={allRuns.data}
+          initialEntityId={runFor.entityId}
+        />
       ) : null}
     </>
+  );
+}
+
+type CompanyRow = {
+  entityId: string;
+  name: string;
+  runId: string | null;
+  status: string;
+  headcount: number;
+  net: number | null;
+};
+
+/** One line per company: where its run is in the five steps, and the next thing to do. */
+function CurrentRuns({
+  companies,
+  runs,
+  onRun,
+}: {
+  companies: CompanyRow[];
+  runs: RunSummary[] | undefined;
+  onRun: (entityId: string) => void;
+}) {
+  const navigate = useNavigate();
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow className="hover:bg-transparent">
+          <TableHead className="pl-5">Company</TableHead>
+          {RUN_STEPS.map((s) => (
+            <TableHead key={s} className="hidden w-20 text-center md:table-cell">
+              {s}
+            </TableHead>
+          ))}
+          <TableHead className="md:hidden">Status</TableHead>
+          <TableHead className="hidden text-right lg:table-cell">Employees</TableHead>
+          <TableHead className="hidden text-right sm:table-cell">Net pay</TableHead>
+          <TableHead className="w-44 pr-5 text-right">
+            <span className="sr-only">Next step</span>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {companies.map((c) => {
+          const run = runs?.find((r) => r.id === c.runId) ?? null;
+          const p = runProgress(run ?? (c.runId ? { status: c.status } : null));
+          const open = () =>
+            c.runId
+              ? navigate({ to: "/payroll/run/$runId", params: { runId: c.runId } })
+              : onRun(c.entityId);
+          return (
+            <TableRow key={c.entityId} className="cursor-pointer" onClick={open}>
+              <TableCell className="pl-5">
+                <span className="font-medium text-foreground">
+                  {shortName(c.entityId)}{" "}
+                  <span className="font-normal text-muted-foreground">
+                    {entityCode(c.entityId)}
+                  </span>
+                </span>
+              </TableCell>
+              {p.states.map((st, i) => (
+                <TableCell key={i} className="hidden text-center md:table-cell">
+                  <StageMark state={st} label={`${RUN_STEPS[i]}: ${st}`} />
+                </TableCell>
+              ))}
+              <TableCell className="md:hidden">
+                <PayrollStatus status={c.status} />
+              </TableCell>
+              <TableCell className="hidden text-right tabular lg:table-cell">
+                {num(c.headcount)}
+              </TableCell>
+              <TableCell className="hidden text-right tabular sm:table-cell">
+                {c.net === null ? <span className="text-muted-foreground">-</span> : idr(c.net)}
+              </TableCell>
+              <TableCell className="pr-5 text-right" onClick={(e) => e.stopPropagation()}>
+                {p.action === "run" ? (
+                  <Button size="sm" variant="outline" onClick={() => onRun(c.entityId)}>
+                    Run payroll
+                  </Button>
+                ) : p.action && c.runId ? (
+                  <Button size="sm" variant="outline" asChild>
+                    <Link to="/payroll/run/$runId" params={{ runId: c.runId }}>
+                      {RUN_ACTION_LABEL[p.action]}
+                    </Link>
+                  </Button>
+                ) : c.runId ? (
+                  <Button size="sm" variant="ghost" asChild>
+                    <Link to="/payroll/run/$runId" params={{ runId: c.runId }}>
+                      View
+                    </Link>
+                  </Button>
+                ) : null}
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+}
+
+function StageMark({ state, label }: { state: StepState; label: string }) {
+  return (
+    <span
+      title={label}
+      aria-label={label}
+      className={cn(
+        "inline-flex h-5 w-5 items-center justify-center rounded-full",
+        state === "done" && "bg-primary text-primary-foreground",
+        state === "current" && "border-2 border-primary",
+        state === "rejected" && "bg-danger-soft text-danger",
+        state === "todo" && "border border-border",
+      )}
+    >
+      {state === "done" ? (
+        <Check className="h-3 w-3" strokeWidth={3} />
+      ) : state === "rejected" ? (
+        <X className="h-3 w-3" strokeWidth={3} />
+      ) : state === "current" ? (
+        <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+      ) : null}
+    </span>
   );
 }

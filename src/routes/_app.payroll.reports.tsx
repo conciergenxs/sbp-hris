@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import {
   Bar,
   BarChart,
@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { BookOpen, Landmark, TrendingDown, TrendingUp, Users, Wallet } from "lucide-react";
+import { BookOpen, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import {
   PageHeader,
   Panel,
@@ -34,13 +34,7 @@ import {
   type BreakdownRow,
   type CostPoint,
 } from "@/lib/api/payroll";
-import {
-  MonthSelect,
-  PayrollStatus,
-  downloadText,
-  entityCode,
-  withToast,
-} from "@/components/payroll/common";
+import { MonthSelect, downloadText, withToast } from "@/components/payroll/common";
 import { monthKey } from "@/mocks/dates";
 
 export const Route = createFileRoute("/_app/payroll/reports")({
@@ -103,7 +97,7 @@ function Page() {
     <>
       <PageHeader
         title="Payroll reports"
-        description="Payroll cost by month, department, company and grade, with the bank transfer recap and the journal for accounting."
+        description="Payroll cost by month, department, company and grade."
         actions={
           <>
             <MonthSelect
@@ -133,8 +127,6 @@ function Page() {
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <Metric
               label="Employer cost"
-              icon={Wallet}
-              tone="brand"
               value={idrShort(cur?.employerCost ?? 0)}
               foot={
                 change === null ? (
@@ -154,13 +146,11 @@ function Page() {
             />
             <Metric
               label="Net pay transferred"
-              icon={Landmark}
               value={idrShort(cur?.net ?? 0)}
               foot={`${num(r.byBank.reduce((s, b) => s + b.count, 0))} transfers`}
             />
             <Metric
               label="Employees paid"
-              icon={Users}
               value={num(cur?.headcount ?? 0)}
               foot={
                 prev
@@ -174,20 +164,6 @@ function Page() {
               foot="Employer cost ÷ employees paid"
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <span>Runs included:</span>
-            {r.runs.map((x) => (
-              <Link
-                key={x.id}
-                to="/payroll/run/$runId"
-                params={{ runId: x.id }}
-                className="inline-flex items-center gap-1.5 rounded-md border bg-card px-2 py-1 text-xs text-foreground hover:bg-muted"
-              >
-                {entityCode(x.entityId)} <PayrollStatus status={x.status} />
-              </Link>
-            ))}
-          </div>
-
           <Panel
             title="Employer cost by month"
             description={
@@ -197,6 +173,7 @@ function Page() {
             }
             actions={
               <Segmented
+                variant="pill"
                 value={trendView}
                 onChange={setTrendView}
                 options={[
@@ -325,6 +302,7 @@ function Page() {
             title={`Breakdown for ${fmtMonth(month)}`}
             actions={
               <Segmented
+                variant="pill"
                 value={view}
                 onChange={setView}
                 options={[
@@ -352,7 +330,7 @@ function Page() {
 
           <Panel
             title="Bank transfer recap"
-            description={`Net pay for ${fmtMonth(month)} by receiving bank. Transfers to other banks go through BI-FAST.`}
+            description={`Net pay for ${fmtMonth(month)} by receiving bank`}
             flush
           >
             <DataTable
@@ -511,14 +489,9 @@ function Breakdown({ view, rows, month }: { view: View; rows: BreakdownRow[]; mo
       key: "label",
       header: view === "department" ? "Department" : view === "company" ? "Company" : "Grade",
       cell: (x) => (
-        <div className="min-w-[10rem]">
-          <p className="font-medium text-foreground">{x.label}</p>
-          {x.sub ? (
-            <p className="text-xs text-muted-foreground">
-              {view === "department" ? `Cost center ${x.sub}` : x.sub}
-            </p>
-          ) : null}
-        </div>
+        <span className="text-foreground">
+          {x.label} {x.sub ? <span className="text-muted-foreground">{x.sub}</span> : null}
+        </span>
       ),
       sort: (x) => x.label,
       csv: (x) => (x.sub ? `${x.label} (${x.sub})` : x.label),
@@ -562,7 +535,7 @@ function Breakdown({ view, rows, month }: { view: View; rows: BreakdownRow[]; mo
       header: "Employer cost",
       align: "right",
       className: "whitespace-nowrap",
-      cell: (x) => <span className="font-medium text-foreground">{idr(x.employerCost)}</span>,
+      cell: (x) => idr(x.employerCost),
       sort: (x) => x.employerCost,
     },
     {
@@ -595,7 +568,7 @@ function Breakdown({ view, rows, month }: { view: View; rows: BreakdownRow[]; mo
       columns={columns}
       rowKey={(x) => x.key}
       searchText={view === "department" ? (x) => `${x.label} ${x.sub ?? ""}` : undefined}
-      searchPlaceholder="Search department or cost center"
+      searchPlaceholder="Search departments"
       exportName={`payroll-by-${view}-${month}`}
       pageSize={10}
     />

@@ -1,21 +1,11 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Download,
-  FileText,
-  HeartPulse,
-  Landmark,
-  Receipt,
-  ShieldCheck,
-} from "lucide-react";
-import { PageHeader, Panel, Metric, LoadingBlock } from "@/components/app/page";
+import { Landmark } from "lucide-react";
+import { PageHeader, Panel, Metric, LoadingBlock, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Sheet,
   SheetContent,
@@ -58,57 +48,62 @@ import {
   Field,
   MonthSelect,
   PayrollStatus,
+  RowMenu,
   downloadText,
   entityCode,
   entityName,
   withToast,
 } from "@/components/payroll/common";
 import { employeeById } from "@/mocks/data/employees";
+import { entities } from "@/mocks/data/company";
 import { day, monthKey } from "@/mocks/dates";
 
 export const Route = createFileRoute("/_app/payroll/compliance")({
   component: Page,
 });
 
-const TYPE_ICON = {
-  "PPh 21": Receipt,
-  "BPJS Ketenagakerjaan": ShieldCheck,
-  "BPJS Kesehatan": HeartPulse,
-} as const;
+const shortName = (id: string) => entities.find((e) => e.id === id)?.shortName ?? id;
+const fmtMonthShort = (m: string) =>
+  fmtMonth(m)
+    .replace(/ \d{4}$/, "")
+    .slice(0, 3);
 const TYPE_TO = {
   "PPh 21": "DJP Online (e-Billing)",
   "BPJS Ketenagakerjaan": "SIPP Online",
   "BPJS Kesehatan": "e-Dabu",
 } as const;
 
+type Tab = "monthly" | "a1";
+
 function Page() {
-  const [tab, setTab] = useState("monthly");
+  const [tab, setTab] = useState<Tab>("monthly");
   return (
     <>
       <PageHeader
         title="Tax and BPJS"
-        description="Monthly PPh 21 and BPJS obligations from locked payroll, deposit tracking, e-Bupot export and annual 1721-A1 forms."
+        description="PPh 21 is due on the 15th and BPJS on the 10th of the following month."
       />
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
-          <TabsTrigger value="monthly">Monthly obligations</TabsTrigger>
-          <TabsTrigger value="a1">1721-A1</TabsTrigger>
-        </TabsList>
-        <TabsContent value="monthly">
-          <Monthly />
-        </TabsContent>
-        <TabsContent value="a1">
-          <AnnualA1 />
-        </TabsContent>
-      </Tabs>
+      <Segmented
+        value={tab}
+        onChange={setTab}
+        className="mb-6"
+        options={[
+          { value: "monthly", label: "Monthly deposits" },
+          { value: "a1", label: "1721-A1" },
+        ]}
+      />
+      {tab === "monthly" ? <Monthly /> : <AnnualA1 />}
     </>
   );
 }
+
+type View = "all" | "open" | "Overdue" | "Paid";
 
 function Monthly() {
   const scope = useScope();
   const months = useApi(() => payrollMonths(), []);
   const [month, setMonth] = useState(monthKey(-1));
+  const [view, setView] = useState<View>("all");
   const data = useApi(() => statutorySummary(month), [month]);
   const [detail, setDetail] = useState<StatutoryRow | null>(null);
   const [paying, setPaying] = useState<StatutoryRow | null>(null);
@@ -118,10 +113,20 @@ function Monthly() {
     () => data.data?.filter((r) => scope.entityIds.includes(r.entityId)),
     [data.data, scope.entityIds],
   );
-  const sum = (t: StatutoryRow["type"]) =>
-    (rows ?? []).filter((r) => r.type === t).reduce((s, r) => s + r.amount, 0);
   const open = (rows ?? []).filter((r) => r.state === "Due" || r.state === "Overdue");
-  const overdue = open.filter((r) => r.state === "Overdue").length;
+  const overdue = open.filter((r) => r.state === "Overdue");
+  const paid = (rows ?? []).filter((r) => r.state === "Paid");
+  const sum = (xs: StatutoryRow[]) => xs.reduce((s, r) => s + r.amount, 0);
+  const shown = useMemo(
+    () =>
+      view === "all"
+        ? rows
+        : view === "open"
+          ? rows?.filter((r) => r.state === "Due" || r.state === "Overdue")
+          : rows?.filter((r) => r.state === view),
+    [rows, view],
+  );
+  const toggle = (v: View) => setView((x) => (x === v ? "all" : v));
 
   const downloadEBupot = async (r: StatutoryRow) => {
     const res = await withToast(
@@ -136,10 +141,10 @@ function Monthly() {
       key: "co",
       header: "Company",
       cell: (r) => (
-        <div className="whitespace-nowrap">
-          <p className="font-medium text-foreground">{entityCode(r.entityId)}</p>
-          <p className="hidden text-xs text-muted-foreground 2xl:block">{entityName(r.entityId)}</p>
-        </div>
+        <span className="text-foreground">
+          {shortName(r.entityId)}{" "}
+          <span className="text-muted-foreground">{entityCode(r.entityId)}</span>
+        </span>
       ),
       sort: (r) => entityCode(r.entityId),
       csv: (r) => entityName(r.entityId),
@@ -147,15 +152,7 @@ function Monthly() {
     {
       key: "type",
       header: "Obligation",
-      cell: (r) => {
-        const Icon = TYPE_ICON[r.type];
-        return (
-          <div className="flex items-center gap-2 whitespace-nowrap">
-            <Icon className="h-4 w-4 text-muted-foreground" />
-            <span className="text-foreground">{r.type}</span>
-          </div>
-        );
-      },
+      cell: (r) => r.type,
       sort: (r) => r.type,
     },
     {
@@ -170,120 +167,97 @@ function Monthly() {
       key: "amt",
       header: "Amount",
       align: "right",
-      className: "whitespace-nowrap",
       cell: (r) =>
-        r.runId && r.headcount ? (
-          <span className="font-medium text-foreground">{idr(r.amount)}</span>
-        ) : (
-          <span className="text-muted-foreground">-</span>
-        ),
+        r.runId && r.headcount ? idr(r.amount) : <span className="text-muted-foreground">-</span>,
       sort: (r) => r.amount,
     },
     {
       key: "due",
       header: "Due date",
-      cell: (r) => <span className="whitespace-nowrap">{fmtDate(r.dueDate)}</span>,
+      align: "right",
+      cell: (r) => fmtDate(r.dueDate),
       sort: (r) => r.dueDate,
       hideOnMobile: true,
     },
     {
       key: "state",
-      header: "Payment",
-      cell: (r) => (
-        <div className="whitespace-nowrap">
+      header: "Status",
+      cell: (r) =>
+        r.state === "Paid" ? (
+          <span className="text-muted-foreground" title={r.reference ?? undefined}>
+            Paid {r.paidAt ? fmtDate(r.paidAt) : ""}
+          </span>
+        ) : r.state === "Awaiting payroll" ? (
+          <span className="text-muted-foreground">Awaiting payroll</span>
+        ) : (
           <PayrollStatus status={r.state} />
-          {r.paidAt ? (
-            <p className="mt-0.5 text-xs text-muted-foreground">{fmtDate(r.paidAt)}</p>
-          ) : null}
-          {r.reference ? (
-            <p className="font-mono text-[11px] text-muted-foreground">{r.reference}</p>
-          ) : null}
-        </div>
-      ),
+        ),
       sort: (r) => r.state,
       csv: (r) => [r.state, r.paidAt?.slice(0, 10), r.reference].filter(Boolean).join(" "),
     },
     {
       key: "act",
       header: "",
+      align: "right",
       cell: (r) => (
-        <div
-          className="flex justify-end gap-1 whitespace-nowrap"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {r.type === "PPh 21" && (r.runStatus === "Locked" || r.runStatus === "Paid") ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => downloadEBupot(r)}
-              disabled={ebupot.pending}
-            >
-              <Download /> e-Bupot
-            </Button>
-          ) : null}
+        <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
           {r.state === "Due" || r.state === "Overdue" ? (
-            <Button variant="outline" size="sm" onClick={() => setPaying(r)} title="Record payment">
-              Record
+            <Button variant="outline" size="sm" onClick={() => setPaying(r)}>
+              Record payment
             </Button>
           ) : null}
+          <RowMenu
+            items={[
+              !!r.headcount && { label: "View breakdown", onSelect: () => setDetail(r) },
+              r.type === "PPh 21" &&
+                (r.runStatus === "Locked" || r.runStatus === "Paid") && {
+                  label: "Download e-Bupot",
+                  onSelect: () => downloadEBupot(r),
+                  disabled: ebupot.pending,
+                },
+            ]}
+          />
         </div>
       ),
     },
   ];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          PPh 21 is due on the 15th and BPJS on the 10th of the following month.
-        </p>
-        <MonthSelect
-          value={month}
-          onChange={setMonth}
-          months={months.data ?? [month]}
-          className="w-48"
-        />
-      </div>
+    <div className="space-y-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Metric
-          label="PPh 21 withheld"
-          icon={Receipt}
-          value={idrShort(sum("PPh 21"))}
-          foot={fmtMonth(month)}
-        />
-        <Metric
-          label="BPJS Ketenagakerjaan"
-          icon={ShieldCheck}
-          value={idrShort(sum("BPJS Ketenagakerjaan"))}
-          foot="JHT, JP, JKK and JKM"
-        />
-        <Metric
-          label="BPJS Kesehatan"
-          icon={HeartPulse}
-          value={idrShort(sum("BPJS Kesehatan"))}
-          foot="Company 4%, employee 1%"
-        />
-        <Metric
-          label="Open deposits"
-          icon={overdue ? AlertTriangle : CheckCircle2}
-          tone={overdue ? "danger" : undefined}
+          label="To deposit"
+          tone={open.length ? "warning" : undefined}
           value={num(open.length)}
           foot={
-            overdue
-              ? `${num(overdue)} past the due date`
-              : open.length
-                ? `Next due ${fmtDate(open.map((r) => r.dueDate).sort()[0])}`
-                : "All deposits recorded"
+            open.length
+              ? `${idr(sum(open))}, next due ${fmtDate(open.map((r) => r.dueDate).sort()[0])}`
+              : "All deposits recorded"
           }
+          onClick={() => toggle("open")}
+          active={view === "open"}
+        />
+        {overdue.length ? (
+          <Metric
+            label="Overdue"
+            tone="danger"
+            value={num(overdue.length)}
+            foot={idr(sum(overdue))}
+            onClick={() => toggle("Overdue")}
+            active={view === "Overdue"}
+          />
+        ) : null}
+        <Metric
+          label="Deposited"
+          value={num(paid.length)}
+          foot={`${idr(sum(paid))} of ${idr(sum(rows ?? []))}`}
+          onClick={() => toggle("Paid")}
+          active={view === "Paid"}
         />
       </div>
-      <Panel
-        title={`Obligations for ${fmtMonth(month)}`}
-        description="Select a row to see the per-employee breakdown"
-        flush
-      >
+      <Panel title={`Obligations for ${fmtMonth(month)}`} flush>
         <DataTable
-          rows={rows}
+          rows={shown}
           loading={data.loading}
           columns={columns}
           rowKey={(r) => `${r.entityId}-${r.type}`}
@@ -299,15 +273,20 @@ function Monthly() {
               match: (r, v) => r.type === v,
             },
             {
-              key: "state",
-              label: "Payment",
-              options: ["Paid", "Due", "Overdue", "Awaiting payroll"].map((v) => ({
-                value: v,
-                label: v,
-              })),
-              match: (r, v) => r.state === v,
+              key: "co",
+              label: "Companies",
+              options: scope.entityIds.map((id) => ({ value: id, label: shortName(id) })),
+              match: (r, v) => r.entityId === v,
             },
           ]}
+          toolbar={
+            <MonthSelect
+              value={month}
+              onChange={setMonth}
+              months={months.data ?? [month]}
+              className="w-44"
+            />
+          }
           exportName={`statutory-${month}`}
           emptyTitle="No payroll for this month"
         />
@@ -327,7 +306,7 @@ function DetailSheet({
 }) {
   return (
     <Sheet open={!!row} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-3xl">
+      <SheetContent className="w-full overflow-y-auto sm:max-w-4xl">
         {row ? (
           <>
             <SheetHeader>
@@ -351,7 +330,7 @@ function DetailSheet({
                 ) : null}
               </SheetDescription>
             </SheetHeader>
-            <div className="px-4 pb-6">
+            <div className="-mx-6 border-t">
               {row.type === "PPh 21" ? <TaxTable row={row} /> : <BpjsTable row={row} />}
             </div>
           </>
@@ -367,19 +346,20 @@ function TaxTable({ row }: { row: StatutoryRow }) {
     {
       key: "emp",
       header: "Employee",
-      cell: (r) => (
-        <EmployeeCell
-          employeeId={r.employeeId}
-          sub={
-            employeeById(r.employeeId)?.npwp
-              ? `NPWP ${employeeById(r.employeeId)?.npwp}`
-              : employeeById(r.employeeId)?.employeeId
-          }
-        />
-      ),
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[13rem]",
+    },
+    {
+      key: "npwp",
+      header: "NPWP",
+      cell: (r) => (
+        <span className="text-muted-foreground tabular">
+          {employeeById(r.employeeId)?.npwp ?? "-"}
+        </span>
+      ),
+      csv: (r) => employeeById(r.employeeId)?.npwp,
+      hideOnMobile: true,
     },
     { key: "ptkp", header: "PTKP", cell: (r) => r.ptkp, sort: (r) => r.ptkp },
     {
@@ -402,12 +382,7 @@ function TaxTable({ row }: { row: StatutoryRow }) {
       key: "pph",
       header: "PPh 21",
       align: "right",
-      className: "whitespace-nowrap",
-      cell: (r) => (
-        <span className={r.pph21 < 0 ? "text-success" : "font-medium text-foreground"}>
-          {idr(r.pph21)}
-        </span>
-      ),
+      cell: (r) => <span className="font-medium text-foreground">{idr(r.pph21)}</span>,
       sort: (r) => r.pph21,
     },
   ];
@@ -434,10 +409,16 @@ function BpjsTable({ row }: { row: StatutoryRow }) {
         {
           key: "emp",
           header: "Employee",
-          cell: (r) => <EmployeeCell employeeId={r.employeeId} sub={r.bpjsTk} />,
+          cell: (r) => <EmployeeCell employeeId={r.employeeId} />,
           sort: (r) => employeeById(r.employeeId)?.fullName,
           csv: (r) => employeeById(r.employeeId)?.fullName,
-          className: "min-w-[13rem]",
+        },
+        {
+          key: "no",
+          header: "KPJ number",
+          cell: (r) => <span className="text-muted-foreground tabular">{r.bpjsTk}</span>,
+          csv: (r) => r.bpjsTk,
+          hideOnMobile: true,
         },
         {
           key: "wage",
@@ -497,10 +478,16 @@ function BpjsTable({ row }: { row: StatutoryRow }) {
         {
           key: "emp",
           header: "Employee",
-          cell: (r) => <EmployeeCell employeeId={r.employeeId} sub={r.bpjsKes} />,
+          cell: (r) => <EmployeeCell employeeId={r.employeeId} />,
           sort: (r) => employeeById(r.employeeId)?.fullName,
           csv: (r) => employeeById(r.employeeId)?.fullName,
-          className: "min-w-[13rem]",
+        },
+        {
+          key: "no",
+          header: "Card number",
+          cell: (r) => <span className="text-muted-foreground tabular">{r.bpjsKes}</span>,
+          csv: (r) => r.bpjsKes,
+          hideOnMobile: true,
         },
         {
           key: "base",
@@ -539,17 +526,12 @@ function BpjsTable({ row }: { row: StatutoryRow }) {
         },
       ];
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 text-sm">
-        <div className="rounded-lg border bg-muted/30 px-4 py-3">
-          <p className="text-muted-foreground">Company share</p>
-          <p className="text-base font-semibold text-foreground">{idr(row.company)}</p>
-        </div>
-        <div className="rounded-lg border bg-muted/30 px-4 py-3">
-          <p className="text-muted-foreground">Employee share</p>
-          <p className="text-base font-semibold text-foreground">{idr(row.employee)}</p>
-        </div>
-      </div>
+    <div>
+      <p className="border-b px-6 py-3 text-sm text-muted-foreground">
+        Company share{" "}
+        <span className="font-medium text-foreground tabular">{idr(row.company)}</span>, employee
+        share <span className="font-medium text-foreground tabular">{idr(row.employee)}</span>
+      </p>
       <DataTable
         rows={d.data}
         loading={d.loading}
@@ -685,19 +667,21 @@ function AnnualA1() {
     {
       key: "emp",
       header: "Employee",
-      cell: (r) => <EmployeeCell employeeId={r.employeeId} sub={entityCode(r.entityId)} />,
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[13rem]",
+    },
+    {
+      key: "co",
+      header: "Company",
+      cell: (r) => entityCode(r.entityId),
+      sort: (r) => entityCode(r.entityId),
+      hideOnMobile: true,
     },
     {
       key: "period",
       header: "Period",
-      cell: (r) => (
-        <span className="whitespace-nowrap">
-          {fmtMonth(r.periodFrom)} to {fmtMonth(r.periodTo)}
-        </span>
-      ),
+      cell: (r) => `${fmtMonthShort(r.periodFrom)} to ${fmtMonthShort(r.periodTo)}`,
       sort: (r) => r.months,
       csv: (r) => `${r.periodFrom} ${r.periodTo}`,
       hideOnMobile: true,
@@ -709,15 +693,6 @@ function AnnualA1() {
       className: "whitespace-nowrap",
       cell: (r) => idr(r.gross),
       sort: (r) => r.gross,
-    },
-    {
-      key: "neto",
-      header: "Net income",
-      align: "right",
-      className: "whitespace-nowrap",
-      cell: (r) => idr(r.neto),
-      sort: (r) => r.neto,
-      hideOnMobile: true,
     },
     { key: "ptkp", header: "PTKP", cell: (r) => r.ptkp, sort: (r) => r.ptkp, hideOnMobile: true },
     {
@@ -740,45 +715,20 @@ function AnnualA1() {
     {
       key: "pdf",
       header: "",
-      cell: (r) => (
-        <Button variant="ghost" size="sm" asChild>
-          <a href={r.pdfPath} onClick={(e) => e.stopPropagation()}>
-            <FileText /> PDF
-          </a>
-        </Button>
-      ),
+      align: "right",
+      cell: (r) => <RowMenu items={[{ label: "Download 1721-A1 (PDF)", href: r.pdfPath }]} />,
     },
   ];
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          Bukti potong 1721-A1 for every employee paid during the year. Employees receive their form
-          by the end of January for their SPT Tahunan.
-        </p>
-        <Select value={year} onValueChange={setYear}>
-          <SelectTrigger className="w-32" aria-label="Tax year">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={String(lastYear)}>{lastYear}</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Metric
           label="Forms"
-          icon={FileText}
           value={rows ? num(rows.length) : "-"}
-          foot={`Tax year ${year}`}
+          foot={`Tax year ${year}, due to employees by 31 Jan`}
         />
-        <Metric label="Gross income" value={idrShort(totals.gross)} foot="All forms" />
-        <Metric
-          label="PPh 21 due"
-          value={idrShort(totals.tax)}
-          foot="Annual Pasal 17 calculation"
-        />
+        <Metric label="PPh 21 due" value={idrShort(totals.tax)} foot="Annual Pasal 17" />
         <Metric
           label="Withheld during the year"
           value={idrShort(totals.withheld)}
@@ -809,6 +759,16 @@ function AnnualA1() {
                 match: (r, v) => r.entityId === v,
               },
             ]}
+            toolbar={
+              <Select value={year} onValueChange={setYear}>
+                <SelectTrigger className="h-9 w-28" aria-label="Tax year">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={String(lastYear)}>{lastYear}</SelectItem>
+                </SelectContent>
+              </Select>
+            }
             exportName={`1721-a1-${year}`}
             emptyTitle="No forms for this year"
           />

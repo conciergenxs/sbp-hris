@@ -1,12 +1,11 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { History, Pencil, Plus, Trash2, TrendingUp } from "lucide-react";
-import { PageHeader, Panel, DetailList, LoadingBlock } from "@/components/app/page";
+import { Plus, TrendingUp } from "lucide-react";
+import { PageHeader, Panel, DetailList, LoadingBlock, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Sheet,
   SheetContent,
@@ -35,8 +34,8 @@ import {
   UpdateSalaryDialog,
 } from "@/components/payroll/component-dialogs";
 import { ConfirmDialog } from "@/components/payroll/decision-dialog";
-import { withToast } from "@/components/payroll/common";
-import { entities, jobLevels, levelById, positionById } from "@/mocks/data/company";
+import { RowMenu, withToast } from "@/components/payroll/common";
+import { entities, jobLevels, levelById } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
 import { POSITION_ALLOWANCE } from "@/mocks/payroll/config";
 
@@ -44,45 +43,47 @@ export const Route = createFileRoute("/_app/payroll/components")({
   component: Page,
 });
 
+type Tab = "components" | "structure" | "salaries" | "settings";
+
 function Page() {
-  const [tab, setTab] = useState("components");
+  const [tab, setTab] = useState<Tab>("components");
+  const [adding, setAdding] = useState(false);
   return (
     <>
       <PageHeader
         title="Salary and components"
-        description="Pay components, salary bands by job level, and each employee's basic salary with its history."
+        actions={
+          tab === "components" ? (
+            <Button onClick={() => setAdding(true)}>
+              <Plus /> Add component
+            </Button>
+          ) : null
+        }
       />
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="max-w-full justify-start overflow-x-auto">
-          <TabsTrigger value="components">Components</TabsTrigger>
-          <TabsTrigger value="structure">Salary structure</TabsTrigger>
-          <TabsTrigger value="salaries">Employee salaries</TabsTrigger>
-        </TabsList>
-        <TabsContent value="components">
-          <ComponentsTab />
-        </TabsContent>
-        <TabsContent value="structure">
-          <StructureTab />
-        </TabsContent>
-        <TabsContent value="salaries">
-          <SalariesTab />
-        </TabsContent>
-      </Tabs>
+      <Segmented
+        value={tab}
+        onChange={setTab}
+        className="mb-6"
+        options={[
+          { value: "components", label: "Components" },
+          { value: "structure", label: "Salary structure" },
+          { value: "salaries", label: "Employee salaries" },
+          { value: "settings", label: "Payroll settings" },
+        ]}
+      />
+      {tab === "components" ? <ComponentsTab /> : null}
+      {tab === "structure" ? <StructureTab /> : null}
+      {tab === "salaries" ? <SalariesTab /> : null}
+      {tab === "settings" ? <SettingsTab /> : null}
+      <NewComponentDialog open={adding} onOpenChange={setAdding} />
     </>
   );
 }
 
-function Flag({ on }: { on: boolean }) {
-  return (
-    <span className={cn("text-xs font-medium", on ? "text-foreground" : "text-muted-foreground")}>
-      {on ? "Yes" : "No"}
-    </span>
-  );
-}
+const yesNo = (on: boolean) => (on ? "Yes" : <span className="text-muted-foreground">No</span>);
 
 function ComponentsTab() {
   const list = useApi(() => listComponents(), []);
-  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<PayrollComponent | null>(null);
   const [removing, setRemoving] = useState<PayrollComponent | null>(null);
   const del = useMutation(deleteComponent);
@@ -92,32 +93,19 @@ function ComponentsTab() {
       key: "name",
       header: "Component",
       cell: (c) => (
-        <div className="min-w-[13rem]">
-          <p className="font-medium text-foreground">{c.name}</p>
-          <p className="text-xs text-muted-foreground">{c.rule}</p>
-        </div>
+        <span className="font-medium text-foreground" title={c.rule}>
+          {c.name}
+        </span>
       ),
       sort: (c) => c.name,
+      csv: (c) => c.name,
     },
-    {
-      key: "type",
-      header: "Type",
-      cell: (c) => (
-        <StatusBadge
-          tone={c.type === "Allowance" ? "info" : c.type === "Deduction" ? "warning" : "plum"}
-          dot={false}
-        >
-          {c.type}
-        </StatusBadge>
-      ),
-      sort: (c) => c.type,
-    },
+    { key: "type", header: "Type", cell: (c) => c.type, sort: (c) => c.type },
     { key: "basis", header: "Basis", cell: (c) => c.basis, sort: (c) => c.basis },
     {
       key: "amount",
       header: "Amount",
       align: "right",
-      className: "whitespace-nowrap",
       cell: (c) =>
         c.amount === null ? (
           <span className="text-muted-foreground">Formula</span>
@@ -129,161 +117,132 @@ function ComponentsTab() {
     {
       key: "tax",
       header: "Taxable",
-      cell: (c) => <Flag on={c.taxable} />,
+      cell: (c) => yesNo(c.taxable),
       hideOnMobile: true,
       csv: (c) => (c.taxable ? "Yes" : "No"),
     },
     {
       key: "bpjs",
       header: "BPJS base",
-      cell: (c) => <Flag on={c.bpjsBase} />,
+      cell: (c) => yesNo(c.bpjsBase),
       hideOnMobile: true,
       csv: (c) => (c.bpjsBase ? "Yes" : "No"),
     },
     {
-      key: "prorate",
-      header: "Prorate",
-      cell: (c) => <Flag on={c.prorate} />,
-      hideOnMobile: true,
-      csv: (c) => (c.prorate ? "Yes" : "No"),
-    },
-    {
       key: "gl",
       header: "GL account",
-      cell: (c) => <span className="tabular text-muted-foreground">{c.glAccount}</span>,
+      cell: (c) => <span className="text-muted-foreground tabular">{c.glAccount}</span>,
       hideOnMobile: true,
       csv: (c) => c.glAccount,
     },
     {
-      key: "status",
-      header: "Status",
-      cell: (c) => <StatusBadge>{c.active ? "Active" : "Inactive"}</StatusBadge>,
-      sort: (c) => (c.active ? 1 : 0),
-    },
-    {
       key: "act",
       header: "",
+      align: "right",
       cell: (c) => (
-        <div className="flex justify-end gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            aria-label={`Edit ${c.name}`}
-            onClick={() => setEditing(c)}
-          >
-            <Pencil />
-          </Button>
-          {!c.builtIn ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-muted-foreground hover:text-danger"
-              aria-label={`Delete ${c.name}`}
-              onClick={() => setRemoving(c)}
-            >
-              <Trash2 />
-            </Button>
-          ) : null}
+        <div className="flex items-center justify-end gap-2">
+          {!c.active ? <StatusBadge>Inactive</StatusBadge> : null}
+          <RowMenu
+            items={[
+              { label: "Edit component", onSelect: () => setEditing(c) },
+              !c.builtIn && {
+                label: "Delete component",
+                destructive: true,
+                onSelect: () => setRemoving(c),
+              },
+            ]}
+          />
         </div>
       ),
+      sort: (c) => (c.active ? 1 : 0),
+      csv: (c) => (c.active ? "Active" : "Inactive"),
     },
   ];
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
-      <Panel
-        title="Payroll components"
-        description="Allowances, deductions and company benefits the payroll engine calculates."
-        actions={
-          <Button size="sm" onClick={() => setAdding(true)}>
-            <Plus /> Add component
-          </Button>
-        }
-        flush
-      >
-        <DataTable
-          rows={list.data}
-          loading={list.loading}
-          columns={columns}
-          rowKey={(c) => c.id}
-          searchText={(c) => `${c.name} ${c.code}`}
-          searchPlaceholder="Search components"
-          filters={[
-            {
-              key: "type",
-              label: "Types",
-              options: ["Allowance", "Deduction", "Benefit"].map((v) => ({ value: v, label: v })),
-              match: (c, v) => c.type === v,
-            },
-            {
-              key: "basis",
-              label: "Bases",
-              options: ["Fixed", "Daily", "Variable", "Formula", "One-time"].map((v) => ({
-                value: v,
-                label: v,
-              })),
-              match: (c, v) => c.basis === v,
-            },
-          ]}
-          exportName="payroll-components"
-          pageSize={30}
-        />
-      </Panel>
-      <div className="space-y-4">
-        <Panel title="Payroll settings">
-          <DetailList
-            columns={1}
-            items={[
-              {
-                label: "Payday",
-                value: `${PAYROLL_SETTINGS.payday}th, earlier on weekends and holidays`,
-              },
-              {
-                label: "Attendance cut-off",
-                value: `${PAYROLL_SETTINGS.attendanceCutoff.startDay}th of last month to the ${PAYROLL_SETTINGS.attendanceCutoff.endDay}th`,
-              },
-              { label: "Payroll cut-off", value: PAYROLL_SETTINGS.payrollCutoff },
-              { label: "Prorate basis", value: PAYROLL_SETTINGS.prorate },
-              { label: "Tax method", value: PAYROLL_SETTINGS.taxMethod },
-              { label: "Approval", value: "Payroll supervisor, HC manager, finance manager" },
-            ]}
-          />
-        </Panel>
-        <Panel title="Position allowance by level">
-          <ul className="space-y-1.5 text-sm">
-            {jobLevels.map((l) => (
-              <PositionRow key={l.id} levelId={l.id} />
-            ))}
-          </ul>
-        </Panel>
-      </div>
-      <NewComponentDialog open={adding} onOpenChange={setAdding} />
+    <Panel flush>
+      <DataTable
+        rows={list.data}
+        loading={list.loading}
+        columns={columns}
+        rowKey={(c) => c.id}
+        onRowClick={setEditing}
+        searchText={(c) => `${c.name} ${c.code}`}
+        searchPlaceholder="Search components"
+        filters={[
+          {
+            key: "type",
+            label: "Types",
+            options: ["Allowance", "Deduction", "Benefit"].map((v) => ({ value: v, label: v })),
+            match: (c, v) => c.type === v,
+          },
+          {
+            key: "basis",
+            label: "Bases",
+            options: ["Fixed", "Daily", "Variable", "Formula", "One-time"].map((v) => ({
+              value: v,
+              label: v,
+            })),
+            match: (c, v) => c.basis === v,
+          },
+        ]}
+        exportName="payroll-components"
+        pageSize={30}
+      />
       <EditComponentDialog component={editing} onOpenChange={(v) => !v && setEditing(null)} />
       <ConfirmDialog
         open={!!removing}
         onOpenChange={(v) => !v && setRemoving(null)}
         title={`Delete ${removing?.name}?`}
-        description="It stops appearing in payroll from the next calculation. Payslips already locked keep it."
+        description="It's left out from the next calculation. Locked payslips keep it."
         confirmLabel="Delete component"
         destructive
-        onConfirm={async () => (await withToast(del.run(removing!.id), "Component deleted")).ok}
+        onConfirm={async () =>
+          (await withToast(del.run(removing!.id), `${removing!.name} deleted`)).ok
+        }
       />
-    </div>
+    </Panel>
   );
 }
 
-function PositionRow({ levelId }: { levelId: string }) {
-  const l = levelById(levelId)!;
+function SettingsTab() {
   return (
-    <li className="flex items-center justify-between gap-3">
-      <span className="text-muted-foreground">
-        {l.grade} {l.name}
-      </span>
-      <span className="tabular">
-        {POSITION_ALLOWANCE[levelId] ? idr(POSITION_ALLOWANCE[levelId]) : "-"}
-      </span>
-    </li>
+    <div className="grid gap-6 lg:grid-cols-2">
+      <Panel title="Payroll settings" flush>
+        <dl className="divide-y text-sm">
+          {[
+            ["Payday", `${PAYROLL_SETTINGS.payday}th, earlier on weekends and holidays`],
+            [
+              "Attendance cut-off",
+              `${PAYROLL_SETTINGS.attendanceCutoff.startDay}th of last month to the ${PAYROLL_SETTINGS.attendanceCutoff.endDay}th`,
+            ],
+            ["Payroll cut-off", PAYROLL_SETTINGS.payrollCutoff],
+            ["Prorate basis", PAYROLL_SETTINGS.prorate],
+            ["Tax method", PAYROLL_SETTINGS.taxMethod],
+            ["Approval", "Payroll supervisor, HC manager, finance manager"],
+          ].map(([label, value]) => (
+            <div key={label} className="flex justify-between gap-6 px-5 py-2.5">
+              <dt className="shrink-0 text-muted-foreground">{label}</dt>
+              <dd className="text-right text-foreground">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </Panel>
+      <Panel title="Position allowance by level" flush>
+        <dl className="divide-y text-sm">
+          {jobLevels.map((l) => (
+            <div key={l.id} className="flex justify-between gap-6 px-5 py-2.5">
+              <dt className="text-muted-foreground">
+                {l.grade} {l.name}
+              </dt>
+              <dd className="text-foreground tabular">
+                {POSITION_ALLOWANCE[l.id] ? idr(POSITION_ALLOWANCE[l.id]) : "-"}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Panel>
+    </div>
   );
 }
 
@@ -298,12 +257,12 @@ function StructureTab() {
       key: "level",
       header: "Job level",
       cell: (b) => (
-        <div className="whitespace-nowrap">
-          <p className="font-medium text-foreground">{b.name}</p>
-          <p className="text-xs text-muted-foreground">Grade {b.grade}</p>
-        </div>
+        <span className="font-medium text-foreground">
+          {b.name} <span className="font-normal text-muted-foreground">{b.grade}</span>
+        </span>
       ),
       sort: (b) => b.grade,
+      csv: (b) => `${b.grade} ${b.name}`,
     },
     {
       key: "min",
@@ -312,15 +271,6 @@ function StructureTab() {
       className: "whitespace-nowrap",
       cell: (b) => idr(b.min),
       sort: (b) => b.min,
-    },
-    {
-      key: "mid",
-      header: "Midpoint",
-      align: "right",
-      className: "whitespace-nowrap",
-      cell: (b) => idr(b.mid),
-      sort: (b) => b.mid,
-      hideOnMobile: true,
     },
     {
       key: "max",
@@ -338,14 +288,6 @@ function StructureTab() {
       sort: (b) => b.headcount,
     },
     {
-      key: "avg",
-      header: "Average basic",
-      align: "right",
-      className: "whitespace-nowrap",
-      cell: (b) => idr(b.average),
-      sort: (b) => b.average,
-    },
-    {
       key: "cr",
       header: "Compa-ratio",
       align: "right",
@@ -357,8 +299,8 @@ function StructureTab() {
       header: "Range",
       cell: (b) => (
         <div
-          className="relative h-5 w-48 min-w-[10rem]"
-          title={`Actual ${idr(b.lowest)} to ${idr(b.highest)}`}
+          className="relative h-5 w-40"
+          title={`Actual ${idr(b.lowest)} to ${idr(b.highest)}, average ${idr(b.average)}, midpoint ${idr(b.mid)}`}
         >
           <div className="absolute top-1/2 h-1 w-full -translate-y-1/2 rounded-full bg-muted" />
           <div
@@ -383,21 +325,16 @@ function StructureTab() {
       align: "right",
       cell: (b) =>
         b.belowBand + b.aboveBand ? (
-          <span className="text-warning">
-            {b.belowBand} below, {b.aboveBand} above
-          </span>
+          <StatusBadge tone="warning">{`${b.belowBand} below, ${b.aboveBand} above`}</StatusBadge>
         ) : (
           <span className="text-muted-foreground">None</span>
         ),
+      csv: (b) => `${b.belowBand} below, ${b.aboveBand} above`,
       sort: (b) => b.belowBand + b.aboveBand,
     },
   ];
   return (
-    <Panel
-      title="Salary structure"
-      description="Basic salary bands by grade (Permenaker 1/2017). The bar shows the band, the actual range and the average."
-      flush
-    >
+    <Panel title="Basic salary bands by grade" flush>
       <DataTable
         rows={data.data}
         columns={columns}
@@ -437,24 +374,14 @@ function SalariesTab() {
     {
       key: "emp",
       header: "Employee",
-      cell: (r) => (
-        <EmployeeCell
-          employeeId={r.employeeId}
-          sub={`${employeeById(r.employeeId)?.employeeId}, ${positionById(employeeById(r.employeeId)?.positionId ?? "")?.name}`}
-        />
-      ),
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[15rem]",
     },
     {
       key: "lvl",
       header: "Level",
-      cell: (r) => (
-        <span className="whitespace-nowrap">
-          {levelById(r.levelId)?.grade} {levelById(r.levelId)?.name}
-        </span>
-      ),
+      cell: (r) => levelById(r.levelId)?.name,
       sort: (r) => levelById(r.levelId)?.rank,
       hideOnMobile: true,
     },
@@ -469,8 +396,7 @@ function SalariesTab() {
       key: "basic",
       header: "Basic salary",
       align: "right",
-      className: "whitespace-nowrap",
-      cell: (r) => <span className="font-medium text-foreground">{idr(r.basic)}</span>,
+      cell: (r) => idr(r.basic),
       sort: (r) => r.basic,
     },
     {
@@ -494,11 +420,11 @@ function SalariesTab() {
       header: "Last change",
       cell: (r) =>
         r.pendingChange ? (
-          <span className="whitespace-nowrap text-xs text-info">
-            {idrShort(r.pendingChange.amount)} from {fmtMonth(r.pendingChange.effectiveMonth)}
-          </span>
+          <StatusBadge tone="info">
+            {`${idrShort(r.pendingChange.amount)} from ${fmtMonth(r.pendingChange.effectiveMonth)}`}
+          </StatusBadge>
         ) : r.lastChange ? (
-          <span className="whitespace-nowrap text-xs text-muted-foreground">
+          <span className="text-muted-foreground">
             {r.lastChange.reason}, {fmtMonth(r.lastChange.effectiveMonth)}
           </span>
         ) : null,
@@ -508,21 +434,14 @@ function SalariesTab() {
     {
       key: "act",
       header: "",
+      align: "right",
       cell: (r) => (
-        <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            aria-label="Salary history"
-            onClick={() => setViewing(r)}
-          >
-            <History />
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setUpdating(r)}>
-            <TrendingUp /> Update salary
-          </Button>
-        </div>
+        <RowMenu
+          items={[
+            { label: "Update salary", onSelect: () => setUpdating(r) },
+            { label: "Salary history", onSelect: () => setViewing(r) },
+          ]}
+        />
       ),
     },
   ];
@@ -537,7 +456,7 @@ function SalariesTab() {
         searchText={(r) =>
           `${employeeById(r.employeeId)?.fullName} ${employeeById(r.employeeId)?.employeeId}`
         }
-        searchPlaceholder="Search employee"
+        searchPlaceholder="Search employees"
         onRowClick={setViewing}
         filters={[
           {

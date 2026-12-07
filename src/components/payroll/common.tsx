@@ -1,8 +1,22 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Check, ChevronsUpDown, CircleCheck, CircleDashed, CircleX, Clock } from "lucide-react";
+import {
+  Check,
+  ChevronsUpDown,
+  CircleCheck,
+  CircleDashed,
+  CircleX,
+  MoreHorizontal,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Command,
   CommandEmpty,
@@ -26,8 +40,6 @@ import { useSession } from "@/lib/session";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import { entities, positionById } from "@/mocks/data/company";
 import type { InboxStep } from "@/mocks/inbox";
-
-export const RUN_STAGES = ["Calculated", "Waiting approval", "Approved", "Locked", "Paid"] as const;
 
 const STATUS_TONE: Record<string, Tone> = {
   Draft: "neutral",
@@ -56,55 +68,206 @@ const STATUS_TONE: Record<string, Tone> = {
 
 export function PayrollStatus({ status, className }: { status: string; className?: string }) {
   return (
-    <StatusBadge tone={STATUS_TONE[status]} className={className}>
+    <StatusBadge
+      tone={STATUS_TONE[status]}
+      dot={status === "Waiting approval"}
+      className={className}
+    >
       {status}
     </StatusBadge>
   );
 }
 
-/** Horizontal progress through the run lifecycle. */
-export function RunStepper({ status, className }: { status: string; className?: string }) {
-  const idx =
-    status === "Rejected"
-      ? 1
-      : status === "Draft"
-        ? -1
-        : RUN_STAGES.indexOf(status as (typeof RUN_STAGES)[number]);
+export type StepState = "done" | "current" | "todo" | "rejected";
+
+/** Horizontal numbered stepper. Exactly one step is current; meta is a short line under the label. */
+export function Stepper({
+  steps,
+  className,
+}: {
+  steps: { label: string; state: StepState; meta?: ReactNode }[];
+  className?: string;
+}) {
   return (
-    <ol className={cn("flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2", className)}>
-      {RUN_STAGES.map((s, i) => {
-        const done = i < idx || (i === idx && status === "Paid");
-        const current = i === idx && status !== "Paid";
-        const rejected = status === "Rejected" && i === 1;
-        return (
-          <li key={s} className="flex items-center gap-2">
+    <ol
+      className={cn("grid", className)}
+      style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
+    >
+      {steps.map((s, i) => (
+        <li
+          key={s.label}
+          className="min-w-0"
+          aria-current={s.state === "current" ? "step" : undefined}
+        >
+          <div className="flex items-center">
             <span
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
-                done && "border-success/20 bg-success-soft text-success",
-                current && !rejected && "border-primary/25 bg-magenta-soft text-primary",
-                rejected && "border-danger/20 bg-danger-soft text-danger",
-                !done && !current && !rejected && "text-muted-foreground",
+                "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular",
+                s.state === "done" && "bg-primary text-primary-foreground",
+                s.state === "current" && "border-2 border-primary bg-card text-primary",
+                s.state === "todo" && "border bg-card text-muted-foreground",
+                s.state === "rejected" && "bg-danger-soft text-danger",
               )}
             >
-              {done ? (
-                <Check className="h-3 w-3" />
-              ) : rejected ? (
-                <CircleX className="h-3 w-3" />
-              ) : current ? (
-                <Clock className="h-3 w-3" />
+              {s.state === "done" ? (
+                <Check className="h-3.5 w-3.5" strokeWidth={3} />
+              ) : s.state === "rejected" ? (
+                <X className="h-3.5 w-3.5" strokeWidth={3} />
               ) : (
-                <CircleDashed className="h-3 w-3" />
+                i + 1
               )}
-              {rejected ? "Rejected" : s}
             </span>
-            {i < RUN_STAGES.length - 1 ? (
-              <span className="hidden h-px w-4 bg-border sm:block" />
+            {i < steps.length - 1 ? (
+              <span
+                className={cn(
+                  "mx-2 h-px flex-1",
+                  s.state === "done" ? "bg-primary/60" : "bg-border",
+                )}
+              />
             ) : null}
-          </li>
-        );
-      })}
+          </div>
+          <p
+            className={cn(
+              "mt-2 truncate pr-2 text-[13px] font-medium",
+              s.state === "todo" ? "text-muted-foreground" : "text-foreground",
+              s.state === "rejected" && "text-danger",
+            )}
+          >
+            {s.label}
+          </p>
+          {s.meta ? (
+            <p className="hidden truncate pr-2 text-xs text-muted-foreground sm:block">{s.meta}</p>
+          ) : null}
+        </li>
+      ))}
     </ol>
+  );
+}
+
+export const RUN_STEPS = ["Calculate", "Approve", "Lock", "Publish", "Pay"] as const;
+
+export type RunAction =
+  "run" | "calculate" | "submit" | "approve" | "lock" | "publish" | "bank" | "paid" | null;
+
+export const RUN_ACTION_LABEL: Record<Exclude<RunAction, null>, string> = {
+  run: "Run payroll",
+  calculate: "Recalculate",
+  submit: "Submit for approval",
+  approve: "Approve",
+  lock: "Lock run",
+  publish: "Publish payslips",
+  bank: "Download bank file",
+  paid: "Mark as paid",
+};
+
+type RunLike = {
+  status: string;
+  stale?: boolean;
+  publishedAt?: string | null;
+  bankFileGeneratedAt?: string | null;
+};
+
+/** Where a run is in Calculate, Approve, Lock, Publish, Pay, and the one next action. */
+export function runProgress(r: RunLike | null): {
+  current: number;
+  states: StepState[];
+  action: RunAction;
+} {
+  const status = r?.status ?? "Not started";
+  let current: number;
+  let action: RunAction;
+  if (!r || status === "Not started") {
+    current = 0;
+    action = "run";
+  } else if (status === "Draft" || status === "Calculated" || status === "Rejected") {
+    current = 0;
+    action = status === "Calculated" && !r.stale ? "submit" : "calculate";
+  } else if (status === "Waiting approval") {
+    current = 1;
+    action = "approve";
+  } else if (status === "Approved") {
+    current = 2;
+    action = "lock";
+  } else if (status === "Locked") {
+    current = r.publishedAt ? 4 : 3;
+    action = r.publishedAt ? (r.bankFileGeneratedAt ? "paid" : "bank") : "publish";
+  } else {
+    current = 5;
+    action = null;
+  }
+  const states = RUN_STEPS.map((_, i): StepState =>
+    status === "Rejected" && i === 1
+      ? "rejected"
+      : i < current
+        ? "done"
+        : i === current
+          ? "current"
+          : "todo",
+  );
+  return { current, states, action };
+}
+
+/** Run status in tables: paid runs read as plain text, anything in flight gets a badge. */
+export function RunStatusText({ status }: { status: string }) {
+  if (status === "Paid") return <span className="text-muted-foreground">Paid</span>;
+  if (status === "Not started") return <span className="text-muted-foreground">Not started</span>;
+  return <PayrollStatus status={status} />;
+}
+
+export type MenuItem = {
+  label: string;
+  onSelect?: () => void;
+  href?: string;
+  destructive?: boolean;
+  disabled?: boolean;
+};
+
+/** The ⋯ overflow menu for secondary row or page actions. */
+export function RowMenu({
+  items,
+  label = "More actions",
+  variant = "ghost",
+  className,
+}: {
+  items: (MenuItem | null | false | undefined)[];
+  label?: string;
+  variant?: "ghost" | "outline";
+  className?: string;
+}) {
+  const list = items.filter(Boolean) as MenuItem[];
+  if (!list.length) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant={variant}
+          size="icon"
+          aria-label={label}
+          className={cn(variant === "ghost" ? "h-8 w-8" : "h-9 w-9", className)}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <MoreHorizontal />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+        {list.map((it) =>
+          it.href ? (
+            <DropdownMenuItem key={it.label} asChild disabled={it.disabled}>
+              <a href={it.href}>{it.label}</a>
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem
+              key={it.label}
+              disabled={it.disabled}
+              onSelect={it.onSelect}
+              className={it.destructive ? "text-danger focus:text-danger" : undefined}
+            >
+              {it.label}
+            </DropdownMenuItem>
+          ),
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

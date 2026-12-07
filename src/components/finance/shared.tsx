@@ -18,8 +18,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { MoneyInput } from "@/components/payroll/common";
-import { idr } from "@/lib/format";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { StatusBadge } from "@/components/app/status-badge";
+import { MoneyInput, RowMenu, type MenuItem } from "@/components/payroll/common";
+import { idr, num } from "@/lib/format";
+import { invalidate } from "@/lib/use-api";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { EXPENSE_LINE_TYPES, type ExpenseLine } from "@/lib/api/finance";
 
 /** Dialog that asks for a note before a consequential action. */
@@ -248,5 +253,163 @@ export function ExpenseLinesEditor({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Request status for finance lists. Only states worth noticing get a badge; settled, paid or
+ * active rows read as plain text.
+ */
+export function RequestStatus({ status, overdue }: { status: string; overdue?: boolean }) {
+  if (overdue) return <StatusBadge tone="danger">Settlement overdue</StatusBadge>;
+  if (status === "Pending")
+    return (
+      <StatusBadge tone="warning" dot>
+        Waiting approval
+      </StatusBadge>
+    );
+  if (status === "Rejected") return <StatusBadge tone="danger">Rejected</StatusBadge>;
+  const muted = ["Cancelled", "Terminated", "Paid off", "Settled", "Paid"].includes(status);
+  return <span className={muted ? "text-muted-foreground" : "text-foreground"}>{status}</span>;
+}
+
+/** The single text action on a row (Review, Disburse, Settle). Doesn't trigger the row click. */
+export function RowAction({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+    >
+      {children}
+    </Button>
+  );
+}
+
+/**
+ * Bulk approve or reject for the selected rows that are waiting approval. Rejecting asks once
+ * for a reason that goes on every request.
+ */
+export function BulkDecision<T extends { id: string; status: string }>({
+  selected,
+  clear,
+  decide,
+  noun,
+}: {
+  selected: T[];
+  clear: () => void;
+  decide: (row: T, d: "approved" | "rejected", note?: string) => Promise<void>;
+  /** Singular and plural, e.g. ["request", "requests"]. */
+  noun: [string, string];
+}) {
+  const [busy, setBusy] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const pending = selected.filter((r) => r.status === "Pending");
+  const word = (n: number) => `${num(n)} ${n === 1 ? noun[0] : noun[1]}`;
+  const run = async (d: "approved" | "rejected", note?: string) => {
+    setBusy(true);
+    const res = await Promise.allSettled(pending.map((r) => decide(r, d, note)));
+    const ok = res.filter((x) => x.status === "fulfilled").length;
+    const failed = res.length - ok;
+    setBusy(false);
+    invalidate();
+    if (ok) toast.success(`${word(ok)} ${d === "approved" ? "approved" : "rejected"}`);
+    if (failed) toast.error(`${word(failed)} couldn't be updated. Open them to check.`);
+    clear();
+    return ok > 0;
+  };
+  if (!pending.length)
+    return <span className="text-muted-foreground">None of these are waiting approval</span>;
+  return (
+    <>
+      <Button size="sm" disabled={busy} onClick={() => run("approved")}>
+        {busy ? "Saving" : `Approve ${word(pending.length)}`}
+      </Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => setRejecting(true)}>
+        Reject
+      </Button>
+      <ReasonDialog
+        open={rejecting}
+        onOpenChange={setRejecting}
+        title={`Reject ${word(pending.length)}?`}
+        description="Each employee sees this reason."
+        confirmLabel={`Reject ${word(pending.length)}`}
+        destructive
+        onConfirm={(note) => run("rejected", note)}
+      />
+    </>
+  );
+}
+
+/**
+ * Detail sheet with a fixed header and a footer for the actions, so Approve and Reject stay in
+ * reach however long the content is.
+ */
+export function DetailSheet({
+  open,
+  onOpenChange,
+  title,
+  status,
+  description,
+  children,
+  primary,
+  secondary,
+  menu,
+  wide,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  title: ReactNode;
+  status?: ReactNode;
+  description?: ReactNode;
+  children: ReactNode;
+  primary?: ReactNode;
+  secondary?: ReactNode;
+  menu?: (MenuItem | null | false | undefined)[];
+  wide?: boolean;
+}) {
+  const hasFooter = primary || secondary || menu?.some(Boolean);
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        className={cn("flex w-full flex-col gap-0 p-0", wide ? "sm:max-w-2xl" : "sm:max-w-lg")}
+      >
+        <div className="border-b px-6 py-5 pr-12">
+          <SheetTitle className="flex flex-wrap items-center gap-2 text-lg">
+            {title} {status}
+          </SheetTitle>
+          {description ? (
+            <SheetDescription className="mb-0 mt-1">{description}</SheetDescription>
+          ) : null}
+        </div>
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">{children}</div>
+        {hasFooter ? (
+          <div className="flex items-center gap-2 border-t bg-card px-6 py-3">
+            {primary}
+            {secondary}
+            <div className="ml-auto">
+              <RowMenu items={menu ?? []} variant="outline" />
+            </div>
+          </div>
+        ) : null}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/** Label and value rows divided by lines, for the top of a detail sheet. */
+export function FactList({ items }: { items: { label: string; value: ReactNode }[] }) {
+  return (
+    <dl className="divide-y rounded-lg border text-sm">
+      {items.map((it) => (
+        <div key={it.label} className="flex items-start justify-between gap-6 px-3 py-2">
+          <dt className="shrink-0 text-muted-foreground">{it.label}</dt>
+          <dd className="min-w-0 text-right text-foreground">{it.value ?? "-"}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
