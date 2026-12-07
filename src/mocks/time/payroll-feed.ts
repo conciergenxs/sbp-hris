@@ -4,8 +4,8 @@
  * - Overtime: the month's approved overtime requests, from the first month
  *   of Time history on. Before that, the shared overtime history the
  *   requests are built from (./overtime-source.ts).
- * - Attendance: the monthly recap (absence, time off, lateness, night
- *   shifts) and approved unpaid leave, for every closed month Time holds
+ * - Attendance: the monthly recap (absence, time off, lateness) and
+ *   approved unpaid leave, for every closed month Time holds
  *   complete records for.
  *
  * `lib/api/time.ts` (`payrollInputs`) and `mocks/payroll/inputs.ts` both read
@@ -67,7 +67,6 @@ export interface TimeAttendanceInput {
   unpaidLeaveDays: number;
   lateCount: number;
   lateMinutes: number;
-  nightShifts: number;
 }
 
 /** Approved unpaid leave on working days in a month. */
@@ -102,6 +101,5 @@ export function attendanceInput(employeeId: string, month: string): TimeAttendan
     unpaidLeaveDays: unpaidLeaveDays(employeeId, month),
     lateCount: rc.lateCount,
     lateMinutes: rc.lateMinutes,
-    nightShifts: rc.nightShifts,
   };
 }

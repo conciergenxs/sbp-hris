@@ -19,7 +19,7 @@ import {
 } from "@/components/time/clock-in-review";
 import { AdjustDialog, AttendanceSheet } from "@/components/time/attendance/record-sheet";
 import { cn } from "@/lib/utils";
-import { fmtRelative, num } from "@/lib/format";
+import { num } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
 import {
@@ -30,17 +30,23 @@ import {
 } from "@/lib/api/time";
 import { branches } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
-import { day, workDay } from "@/mocks/dates";
+import { attendanceNowMs, day } from "@/mocks/dates";
 
 export type LiveTab = "feed" | "review";
 
 const RESULTS = ["Passed", "Needs review", "Accepted", "Rejected"];
 
 function waitingLabel(iso: string): string {
-  const min = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+  const min = Math.max(1, Math.round((attendanceNowMs() - new Date(iso).getTime()) / 60_000));
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);
   return h < 24 ? `${h} h` : `${Math.floor(h / 24)} d`;
+}
+
+/** "just now" or "4 min ago", on the same clock as the feed. */
+function updatedLabel(iso: string): string {
+  const min = Math.round((attendanceNowMs() - new Date(iso).getTime()) / 60_000);
+  return min < 1 ? "just now" : `${min} min ago`;
 }
 
 export function LiveAttendancePage({
@@ -112,20 +118,20 @@ export function LiveAttendancePage({
     let scheduled = 0;
     let clockIns = 0;
     let missing = 0;
-    let onSite = (data?.lastNight ?? []).filter(visible).length;
+    let onSite = 0;
     for (const r of (data?.records ?? []).filter(visible)) {
       if (r.status === "Day off" || r.status === "Holiday" || r.status === "Time off") continue;
       scheduled++;
       if (r.clockIn) clockIns++;
       if (r.clockIn && !r.clockOut) onSite++;
-      if (r.status === "Not clocked in") missing++;
+      if (r.status === "Not clocked in" || r.status === "Absent") missing++;
     }
     const late = events.filter((e) => e.kind === "Clock in" && e.lateMinutes > 0).length;
     const flagged = events.filter((e) => e.punch.check === "flagged").length;
     return { scheduled, clockIns, missing, onSite, late, flagged };
   }, [data, scope, siteId, events]);
 
-  const allRecords = [...(data?.records ?? []), ...(data?.lastNight ?? [])];
+  const allRecords = data?.records ?? [];
   const record = allRecords.find((r) => r.id === recordId) ?? null;
   const adjustRecord = allRecords.find((r) => r.id === adjustId) ?? null;
 
@@ -197,7 +203,7 @@ export function LiveAttendancePage({
       key: "time",
       header: "Time",
       align: "right",
-      cell: (ev) => <PunchTime iso={ev.at} date={workDay()} />,
+      cell: (ev) => <PunchTime iso={ev.at} date={day(0)} />,
       sort: (ev) => ev.at,
       csv: (ev) => timeOf(ev.at),
     },
@@ -256,7 +262,7 @@ export function LiveAttendancePage({
       align: "right",
       cell: (r) => (
         <span className="whitespace-nowrap tabular">
-          {r.date !== workDay() ? <span className="text-muted-foreground">Yesterday </span> : null}
+          {r.date !== day(0) ? <span className="text-muted-foreground">Yesterday </span> : null}
           {timeOf(r.clockIn?.at)}
         </span>
       ),
@@ -313,7 +319,7 @@ export function LiveAttendancePage({
         title="Live attendance"
         description={
           data
-            ? `Updated ${fmtRelative(data.generatedAt).toLowerCase()}, at ${timeOf(data.generatedAt)}`
+            ? `Updated ${updatedLabel(data.generatedAt)}, at ${timeOf(data.generatedAt)}`
             : undefined
         }
         actions={
@@ -440,7 +446,7 @@ export function LiveAttendancePage({
               filterValues={filters}
               onFilterValuesChange={setFilters}
               onRowClick={openEvent}
-              exportName={`clock-ins-${workDay()}`}
+              exportName={`clock-ins-${day(0)}`}
               emptyTitle="No clock-ins match these filters"
               emptyDescription="Pick another site or station."
               initialSort={{ key: "time", dir: "desc" }}

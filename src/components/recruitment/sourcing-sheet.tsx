@@ -191,7 +191,7 @@ function AdCard({ rec }: { rec: RecruitmentRow }) {
             autoFocus
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="For example mention night shift allowance"
+            placeholder="For example mention the meal and transport allowance"
             className="min-h-[80px] text-sm"
           />
           <div className="flex justify-end gap-2">

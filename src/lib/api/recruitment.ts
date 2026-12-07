@@ -589,11 +589,7 @@ export async function createEmployeeProfile(id: string, workEmail: string): Prom
       ? ymd(addDays(start, o.probationMonths * 30))
       : ymd(addDays(start, (o.contractMonths ?? 12) * 30 - 1));
   const schedule: ScheduleId =
-    kind === "production"
-      ? "sch-factory-day"
-      : kind === "warehouse"
-        ? "sch-wh-2shift"
-        : "sch-office";
+    kind === "production" || kind === "warehouse" ? "sch-factory-day" : "sch-office";
   const employee = await createEmployee({
     firstName: first!,
     lastName: rest.join(" "),

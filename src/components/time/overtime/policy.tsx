@@ -45,7 +45,9 @@ const RULES: { title: string; rows: [string, string][] }[] = [
 export function PolicyView() {
   const options = useVisibleEmployees();
   const [employeeId, setEmployeeId] = useState(
-    options.find((e) => e.scheduleId === "sch-factory-3shift")?.id ?? options[0]?.id ?? "",
+    options.find((e) => ["pos-operator", "pos-sewing", "pos-plating"].includes(e.positionId))?.id ??
+      options[0]?.id ??
+      "",
   );
   const [dayType, setDayType] = useState<DayType>("Workday");
   const [hours, setHours] = useState(3);

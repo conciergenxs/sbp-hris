@@ -12,6 +12,7 @@ import {
   setAttendanceOverride,
   type AttendanceRecord,
 } from "@/mocks/time/attendance";
+import { overtimeHistory } from "@/mocks/time/overtime-source";
 import { setRosterShift, shiftByCode, shiftCodeFor, shiftFor } from "@/mocks/time/shifts";
 import { buildSteps, clampPast, employedOn } from "@/mocks/time/util";
 
@@ -194,29 +195,52 @@ export function applyCorrection(c: CorrectionRequest, by: string) {
 
 function seedShiftChanges(): ShiftChangeRequest[] {
   const rng = createRng(9191);
+  // Everyone works days, so a change is a half day on a weekday, or a full
+  // Saturday to make up hours. Days with overtime on file are left alone.
   const pool = employees.filter(
-    (e) => e.active && (e.scheduleId === "sch-factory-3shift" || e.scheduleId === "sch-wh-2shift"),
+    (e) => e.active && (e.scheduleId === "sch-factory-day" || e.scheduleId === "sch-office-sat"),
   );
   const out: ShiftChangeRequest[] = [];
-  const reasons = [
-    "Taking my child to the puskesmas in the morning.",
-    "Swapping with a colleague for a family event.",
-    "Evening class on this day.",
+  const shortDay = [
+    "Taking my child to the puskesmas in the afternoon.",
     "Accompanying my wife to her check-up.",
     "Moving house on this day.",
+    "Family event in the afternoon.",
+  ];
+  const fullSaturday = [
+    "Making up the hours from my half day last week.",
+    "Covering the Saturday stock count.",
   ];
   let tries = 0;
   while (out.length < 14 && tries++ < 400) {
     const e = rng.pick(pool);
     const offset = rng.int(-18, 10);
     const date = day(offset);
+    if (
+      overtimeHistory(date.slice(0, 7))
+        .get(e.id)
+        ?.some((o) => o.date === date)
+    )
+      continue;
     const from = shiftCodeFor(e, date);
-    if (!["P1", "P2", "P3", "W1", "W2"].includes(from)) continue;
-    const options = e.scheduleId === "sch-wh-2shift" ? ["W1", "W2"] : ["P1", "P2", "P3"];
-    const to = rng.pick(options.filter((o) => o !== from));
+    const half = e.scheduleId === "sch-factory-day" ? "FDS" : "OSAT";
+    const full = e.scheduleId === "sch-factory-day" ? "FD" : "OF6";
+    let to: string;
+    let reason: string;
+    if (from === full) {
+      to = half;
+      reason = rng.pick(shortDay);
+    } else if (from === half) {
+      to = full;
+      reason = rng.pick(fullSaturday);
+    } else continue;
     const swap = rng.chance(0.4)
       ? (pool.find(
-          (x) => x.id !== e.id && x.branchId === e.branchId && shiftCodeFor(x, date) === to,
+          (x) =>
+            x.id !== e.id &&
+            x.branchId === e.branchId &&
+            x.scheduleId === e.scheduleId &&
+            shiftCodeFor(x, date) === to,
         ) ?? null)
       : null;
     const past = offset < 0;
@@ -237,7 +261,7 @@ function seedShiftChanges(): ShiftChangeRequest[] {
       (i) => at(Math.min(subOffset + 1 + i, 0), rng.int(8, 16), rng.int(0, 59)),
       {
         approvedSteps: status === "pending" && rng.chance(0.3) ? 1 : 0,
-        note: status === "rejected" ? "Line 3 is short-staffed on that shift." : undefined,
+        note: status === "rejected" ? "The line is short-staffed on that day." : undefined,
       },
     );
     for (const st of steps)
@@ -249,7 +273,7 @@ function seedShiftChanges(): ShiftChangeRequest[] {
       date,
       fromShift: from,
       toShift: to,
-      reason: rng.pick(reasons),
+      reason,
       swapWithId: swap?.id ?? null,
       submittedAt:
         status === "pending" && rng.chance(0.5)

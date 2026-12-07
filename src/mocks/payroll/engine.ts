@@ -6,7 +6,7 @@
  *  2. Fixed earnings: basic salary (salary history), position and
  *     communication allowances, prorated.
  *  3. Attendance-based earnings from `payrollInputsFor(month)`: meal and
- *     transport per day present, night shift allowance, attendance
+ *     transport per day present, attendance
  *     incentive, overtime (1/173 × wage × statutory multipliers, the same
  *     per-entry calculation as Time's overtime summary).
  *  4. Finance: approved reimbursements (non-taxable), cash advance
@@ -125,7 +125,6 @@ export interface Payslip {
     | "unpaidLeaveDays"
     | "lateCount"
     | "lateMinutes"
-    | "nightShifts"
     | "overtimeHours"
     | "overtime"
   >;
@@ -244,16 +243,6 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
         taxable: true,
         note: `${input.presentDays} days × ${fmt(trans)}`,
       });
-  }
-  if (input.nightShifts > 0 && componentActive("cmp-shift")) {
-    const rate = componentAmount("cmp-shift", 20_000);
-    earnings.push({
-      code: "SHIFT",
-      label: "Night shift allowance",
-      amount: input.nightShifts * rate,
-      taxable: true,
-      note: `${input.nightShifts} night shifts × ${fmt(rate)}`,
-    });
   }
   if (
     rank >= 8 &&
@@ -519,7 +508,6 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
       absentDays: input.absentDays,
       leaveDays: input.leaveDays,
       lateCount: input.lateCount,
-      nightShifts: input.nightShifts,
       overtimeHours: input.overtimeHours,
       overtime: input.overtime,
     },

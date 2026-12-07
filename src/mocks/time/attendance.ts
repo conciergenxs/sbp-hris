@@ -4,9 +4,10 @@
  * always shows the same data. Everything that can change during the session
  * (shift overrides, leave approvals, overtime, manual adjustments, imports)
  * is applied when a record is read, so the view is always current. Today is
- * cut off at the current time: only punches that already happened show.
+ * cut off at the attendance clock (`attendanceNow()`): only punches that
+ * already happened show.
  */
-import { addDays, day, monthKey, parseYmd, today, workDay, ymd } from "@/mocks/dates";
+import { attendanceNow, attendanceNowMs, day, monthKey, parseYmd } from "@/mocks/dates";
 import { branchById, type Branch } from "@/mocks/data/company";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import { holidayOn } from "@/mocks/time/holidays";
@@ -140,8 +141,8 @@ interface Raw {
   device: string;
 }
 
-/** Share of QR clock-ins whose selfie fails a check: about 5 to 10 a day across the group. */
-const FLAG_RATE = 0.046;
+/** Share of QR clock-ins whose selfie fails a check: a handful a day across the group. */
+const FLAG_RATE = 0.03;
 
 /** The station someone normally clocks in at: stable per person. */
 const usualCache = new Map<string, string | null>();
@@ -338,7 +339,7 @@ export function setAttendanceOverride(
   const id = `${employeeId}|${date}`;
   attendanceOverrides.set(id, o);
   const log = attendanceLogs.get(id) ?? [];
-  log.push({ at: new Date().toISOString(), by, action });
+  log.push({ at: attendanceNow().toISOString(), by, action });
   attendanceLogs.set(id, log);
   bumpVersion();
 }
@@ -361,6 +362,9 @@ function otFor(employeeId: string, date: string): OvertimeRequest | undefined {
 // ── Clock-in reviews ───────────────────────────────────────────────────────
 /** HR decisions on flagged clock-ins taken during the session, by record id. */
 export const reviewDecisions = new Map<string, PunchReview>();
+
+/** Nobody clocks in later than 2 hours after shift start; past that it's an absence. */
+const NO_SHOW_AFTER_MS = 2 * 3_600_000;
 
 /** Flagged clock-ins this recent are still waiting for HR, unless decided. */
 const PENDING_WINDOW_MS = 18 * 3_600_000;
@@ -472,7 +476,11 @@ function base(e: Employee, date: string, s: Shift): AttendanceRecord {
   };
 }
 
-export function deriveRecord(e: Employee, date: string, nowMs = Date.now()): AttendanceRecord {
+export function deriveRecord(
+  e: Employee,
+  date: string,
+  nowMs = attendanceNowMs(),
+): AttendanceRecord {
   const s = shiftFor(e, date);
   const rec = base(e, date, s);
   const ot = otFor(e.id, date);
@@ -561,7 +569,7 @@ export function deriveRecord(e: Employee, date: string, nowMs = Date.now()): Att
       rec.status = "No clock out";
       rec.note = rec.note ?? "Clock-out without a clock-in";
     } else if (nowMs < startMs) rec.status = "Scheduled";
-    else if (nowMs < endMs) rec.status = "Not clocked in";
+    else if (nowMs < Math.min(endMs, startMs + NO_SHOW_AFTER_MS)) rec.status = "Not clocked in";
     else rec.status = "Absent";
     if (rec.timeOff) rec.status = "Time off";
     return rec;
@@ -609,7 +617,7 @@ export function attendanceForDate(date: string, list: Employee[] = employees): A
     // Future days only show the roster (scheduled shifts).
     return list.filter((e) => employedOn(e, date)).map((e) => deriveRecord(e, date));
   }
-  const now = Date.now();
+  const now = attendanceNowMs();
   return list.filter((e) => employedOn(e, date)).map((e) => deriveRecord(e, date, now));
 }
 
@@ -627,7 +635,7 @@ export function employeeMonth(employeeId: string, monthKey: string): AttendanceR
   const last = new Date(y!, m!, 0).getDate();
   const from = `${monthKey}-01`;
   const to = `${monthKey}-${String(last).padStart(2, "0")}`;
-  const now = Date.now();
+  const now = attendanceNowMs();
   return dateRange(from, to)
     .filter((d) => employedOn(e, d))
     .map((d) => deriveRecord(e, d, now));
@@ -647,8 +655,6 @@ export interface MonthlyRecap {
   leaveDays: number;
   workMinutes: number;
   overtimeMinutes: number;
-  /** Night shifts (P3) worked. */
-  nightShifts: number;
   /** QR clock-ins whose selfie failed a check and went to HR review. */
   flaggedClockIns: number;
   /** Flagged clock-ins HR rejected. */
@@ -672,7 +678,6 @@ export function recapFor(employeeId: string, monthKey: string): MonthlyRecap {
     leaveDays: 0,
     workMinutes: 0,
     overtimeMinutes: 0,
-    nightShifts: 0,
     flaggedClockIns: 0,
     rejectedClockIns: 0,
     attendanceRate: 0,
@@ -693,7 +698,6 @@ export function recapFor(employeeId: string, monthKey: string): MonthlyRecap {
     }
     if (a.status === "Not clocked in") continue;
     if (a.clockIn) r.presentDays++;
-    if (a.clockIn && a.shiftCode === "P3") r.nightShifts++;
     if (a.status === "On time") r.onTimeDays++;
     if (a.lateMinutes) {
       r.lateCount++;
@@ -708,34 +712,30 @@ export function recapFor(employeeId: string, monthKey: string): MonthlyRecap {
   return r;
 }
 
-/** Everything that punched today (and last night's overnight shifts) up to now. */
+/** Everything that punched today, up to the attendance clock. */
 export function todaysPunches() {
-  const t = workDay();
-  const y = ymd(addDays(parseYmd(t), -1));
-  const now = Date.now();
+  const t = day(0);
+  const now = attendanceNowMs();
   const startMs = parseYmd(t).getTime();
   const out: { record: AttendanceRecord; kind: "Clock in" | "Clock out"; punch: Punch }[] = [];
   for (const e of employees) {
-    for (const d of [y, t]) {
-      if (!employedOn(e, d)) continue;
-      const rec = deriveRecord(e, d, now);
-      for (const [kind, p] of [
-        ["Clock in", rec.clockIn],
-        ["Clock out", rec.clockOut],
-      ] as const) {
-        if (!p) continue;
-        const ms = new Date(p.at).getTime();
-        if (ms >= startMs && ms <= now) out.push({ record: rec, kind, punch: p });
-      }
+    if (!employedOn(e, t)) continue;
+    const rec = deriveRecord(e, t, now);
+    for (const [kind, p] of [
+      ["Clock in", rec.clockIn],
+      ["Clock out", rec.clockOut],
+    ] as const) {
+      if (!p) continue;
+      const ms = new Date(p.at).getTime();
+      if (ms >= startMs && ms <= now) out.push({ record: rec, kind, punch: p });
     }
   }
   return out.sort((a, b) => b.punch.at.localeCompare(a.punch.at));
 }
 
-/** Flagged clock-ins still waiting for HR, oldest first. Covers last night's
- *  shifts and today. */
+/** Flagged clock-ins still waiting for HR, oldest first: yesterday's and today's. */
 export function pendingReviews(list: Employee[] = employees): AttendanceRecord[] {
-  const now = Date.now();
+  const now = attendanceNowMs();
   const out: AttendanceRecord[] = [];
   for (const e of list) {
     for (const d of [day(-1), day(0)]) {
@@ -758,10 +758,11 @@ export function decideReview(
   by: string,
 ) {
   const id = `${employeeId}|${date}`;
-  reviewDecisions.set(id, { status, byId: by, at: new Date().toISOString(), note });
+  const at = attendanceNow().toISOString();
+  reviewDecisions.set(id, { status, byId: by, at, note });
   const log = attendanceLogs.get(id) ?? [];
   log.push({
-    at: new Date().toISOString(),
+    at,
     by,
     action:
       status === "accepted"

@@ -1,14 +1,14 @@
 /**
  * Time-and-attendance inputs to payroll, per employee per month: scheduled
- * days, days present, unpaid absence, paid leave, late arrivals, night
- * shifts and approved overtime.
+ * days, days present, unpaid absence, paid leave, late arrivals and
+ * approved overtime.
  *
  * `payrollInputsFor(monthKey)` is the single entry point the engine reads.
  * Every figure comes from the Time module where Time has the records:
  *  - Overtime is always Time's: the month's approved overtime requests, or,
  *    before Time's first month of history, the shared overtime history those
  *    requests are built from. Pay uses the same calculation as Time.
- *  - Attendance (absence, time off, lateness, night shifts) is Time's
+ *  - Attendance (absence, time off, lateness) is Time's
  *    monthly recap for every closed month Time holds complete records for.
  *    Older months, and the month still in progress, are estimated with the
  *    same per-person odds the daily attendance records are drawn from, so
@@ -45,7 +45,6 @@ export interface PayrollInput {
   unpaidLeaveDays: number;
   lateCount: number;
   lateMinutes: number;
-  nightShifts: number;
   overtime: OvertimeEntry[];
   /** Weighted overtime hours after statutory multipliers. */
   overtimeWeightedHours: number;
@@ -100,7 +99,6 @@ type Attendance = Pick<
   | "unpaidLeaveDays"
   | "lateCount"
   | "lateMinutes"
-  | "nightShifts"
 >;
 
 /** Months without complete Time records: drawn day by day with Time's own odds. */
@@ -114,7 +112,6 @@ function estimate(e: Employee, month: string, win: { from: string; to: string })
   let presentDays = 0;
   let lateCount = 0;
   let lateMinutes = 0;
-  let nightShifts = 0;
   for (const d of dates) {
     if (leave.has(d)) continue;
     const code = plannedShiftCode(e, d);
@@ -125,7 +122,6 @@ function estimate(e: Employee, month: string, win: { from: string; to: string })
       continue;
     }
     presentDays++;
-    if (code === "P3") nightShifts++;
     if (rng.chance(odds.late)) {
       lateCount++;
       lateMinutes +=
@@ -146,7 +142,6 @@ function estimate(e: Employee, month: string, win: { from: string; to: string })
     unpaidLeaveDays: unpaid,
     lateCount,
     lateMinutes,
-    nightShifts,
   };
 }
 

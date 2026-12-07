@@ -4,10 +4,9 @@
  * the roster holds an override for that day (edited in the scheduler or set
  * by an approved change-shift request).
  */
-import { parseYmd } from "@/mocks/dates";
 import { SCHEDULES, type Employee, type ScheduleId } from "@/mocks/data/employees";
 import { holidayOn } from "@/mocks/time/holidays";
-import { bumpVersion, dow, empNum, toMin } from "@/mocks/time/util";
+import { bumpVersion, dow, toMin } from "@/mocks/time/util";
 
 export type ShiftKind = "work" | "off" | "holiday";
 
@@ -81,7 +80,7 @@ export const shifts: Shift[] = [
     ["12:00", "13:00"],
     15,
     "#0F7C8A",
-    "Sales, e-commerce and warehouse admin on a 6-day week.",
+    "Sales and e-commerce on a 6-day week.",
   ),
   W(
     "OSAT",
@@ -97,11 +96,11 @@ export const shifts: Shift[] = [
     "FD",
     "Factory day",
     "07:30",
-    "15:30",
+    "16:30",
     ["11:30", "12:30"],
     5,
     "#12805C",
-    "Factory support, QC and maintenance, Monday to Friday.",
+    "Factory and warehouse floor, Monday to Friday.",
   ),
   W(
     "FDS",
@@ -111,57 +110,7 @@ export const shifts: Shift[] = [
     null,
     5,
     "#4DA584",
-    "Shortest working day for 6-day factory schedules.",
-  ),
-  W(
-    "P1",
-    "Production shift 1",
-    "07:00",
-    "15:00",
-    ["11:00", "11:30"],
-    5,
-    "#C4007A",
-    "Morning production shift.",
-  ),
-  W(
-    "P2",
-    "Production shift 2",
-    "15:00",
-    "23:00",
-    ["18:30", "19:00"],
-    5,
-    "#E0A100",
-    "Afternoon production shift.",
-  ),
-  W(
-    "P3",
-    "Production shift 3",
-    "23:00",
-    "07:00",
-    ["03:00", "03:30"],
-    5,
-    "#652761",
-    "Night production shift, ends the next morning.",
-  ),
-  W(
-    "W1",
-    "Warehouse morning",
-    "06:00",
-    "14:00",
-    ["10:00", "10:30"],
-    10,
-    "#7B4BB7",
-    "Distribution center inbound and picking.",
-  ),
-  W(
-    "W2",
-    "Warehouse afternoon",
-    "14:00",
-    "22:00",
-    ["18:00", "18:30"],
-    10,
-    "#A15C07",
-    "Distribution center outbound and dispatch.",
+    "Half day on Saturday for factory and warehouse schedules.",
   ),
   {
     code: "OFF",
@@ -252,7 +201,7 @@ export const patterns: SchedulePattern[] = [
   {
     id: "sch-office-sat",
     name: SCHEDULES.find((s) => s.id === "sch-office-sat")!.name,
-    description: "Sales, e-commerce and warehouse admin. 7 hours on weekdays and 5 on Saturday.",
+    description: "Sales and e-commerce. 7 hours on weekdays and 5 on Saturday.",
     workWeek: 6,
     shortestDay: "Saturday",
     rotation: "Fixed weekly",
@@ -263,7 +212,8 @@ export const patterns: SchedulePattern[] = [
   {
     id: "sch-factory-day",
     name: SCHEDULES.find((s) => s.id === "sch-factory-day")!.name,
-    description: "Factory support roles: QC, PPIC, maintenance and plant admin.",
+    description:
+      "Production, warehouse and plant support. 07:30–16:30 on weekdays and a half day to 12:30 on Saturday.",
     workWeek: 6,
     shortestDay: "Saturday",
     rotation: "Fixed weekly",
@@ -271,48 +221,10 @@ export const patterns: SchedulePattern[] = [
     observesHolidays: true,
     effectiveFrom: "2024-01-01",
   },
-  {
-    id: "sch-factory-3shift",
-    name: SCHEDULES.find((s) => s.id === "sch-factory-3shift")!.name,
-    description:
-      "Continuous production in three groups. Shifts rotate every Monday (1 → 3 → 2), and each operator has one staggered rest day a week so the lines run 7 days.",
-    workWeek: 6,
-    shortestDay: null,
-    rotation: "Weekly rotation, 3 groups",
-    preview: [
-      { label: "Week 1", days: ["P1", "P1", "P1", "P1", "P1", "P1", "OFF"] },
-      { label: "Week 2", days: ["P3", "P3", "P3", "P3", "P3", "P3", "OFF"] },
-      { label: "Week 3", days: ["P2", "P2", "P2", "P2", "P2", "P2", "OFF"] },
-    ],
-    observesHolidays: true,
-    effectiveFrom: "2025-07-01",
-  },
-  {
-    id: "sch-wh-2shift",
-    name: SCHEDULES.find((s) => s.id === "sch-wh-2shift")!.name,
-    description:
-      "Distribution center floor staff. A 7-day cycle of 3 mornings, 3 afternoons and a rest day, staggered across the team.",
-    workWeek: 6,
-    shortestDay: null,
-    rotation: "7-day cycle, staggered",
-    preview: [{ label: "Cycle", days: ["W1", "W1", "W1", "W2", "W2", "W2", "OFF"] }],
-    observesHolidays: true,
-    effectiveFrom: "2025-01-01",
-  },
 ];
 
 export function patternById(id: string): SchedulePattern | undefined {
   return patterns.find((p) => p.id === id);
-}
-
-const EPOCH = parseYmd("2024-01-01").getTime(); // a Monday
-function dayIndex(date: string): number {
-  return Math.round((parseYmd(date).getTime() - EPOCH) / 86_400_000);
-}
-
-/** Rotation group (A/B/C) for 3-shift operators. */
-export function shiftGroup(e: Employee): "A" | "B" | "C" {
-  return (["A", "B", "C"] as const)[empNum(e.id) % 3]!;
 }
 
 /** Shift code from the employee's pattern, before roster overrides and holidays. */
@@ -325,17 +237,6 @@ export function patternShift(e: Employee, date: string): string {
       return wd === 0 ? "OFF" : wd === 6 ? "OSAT" : "OF6";
     case "sch-factory-day":
       return wd === 0 ? "OFF" : wd === 6 ? "FDS" : "FD";
-    case "sch-factory-3shift": {
-      const n = empNum(e.id);
-      const restDay = (n * 5) % 7;
-      if (wd === restDay) return "OFF";
-      const week = Math.floor(dayIndex(date) / 7);
-      return ["P1", "P3", "P2"][(week + (n % 3)) % 3]!;
-    }
-    case "sch-wh-2shift": {
-      const cycle = ["W1", "W1", "W1", "W2", "W2", "W2", "OFF"];
-      return cycle[(dayIndex(date) + empNum(e.id)) % 7]!;
-    }
     default:
       return "OFC";
   }

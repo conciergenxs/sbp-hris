@@ -9,7 +9,17 @@
  * against approved plans. The pay calculation lives in the shared module.
  */
 import { createRng } from "@/mocks/rng";
-import { addDays, at, day, daysBetween, minutesAgo, parseYmd, ymd } from "@/mocks/dates";
+import {
+  addDays,
+  at,
+  day,
+  daysBetween,
+  minutesAgo,
+  parseYmd,
+  today,
+  weekday,
+  ymd,
+} from "@/mocks/dates";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import type { InboxStatus, InboxStep } from "@/mocks/inbox";
 import {
@@ -163,7 +173,7 @@ function reasonFor(
   pick: <T>(list: readonly T[]) => T,
 ): string {
   if (dayType !== "Workday") return pick(REST_REASONS);
-  if (e.branchId === "br-kapuk" && e.scheduleId === "sch-wh-2shift") return pick(WH_REASONS);
+  if (e.branchId === "br-kapuk" && FLOOR_SCHEDULES.includes(e.scheduleId)) return pick(WH_REASONS);
   if (FLOOR_SCHEDULES.includes(e.scheduleId)) return pick(PROD_REASONS);
   const d = parseYmd(date);
   if (d.getDate() >= new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - 3)
@@ -272,14 +282,7 @@ function seedRequests(): OvertimeRequest[] {
     for (let i = 0; i < n; i++) {
       const e = rng.pick(pool);
       const code = plannedShiftCode(e, date);
-      if (
-        !employedOn(e, date) ||
-        taken.has(`${e.id}|${date}`) ||
-        code === "OFF" ||
-        code === "HOL" ||
-        code === "P2" ||
-        code === "W2"
-      )
+      if (!employedOn(e, date) || taken.has(`${e.id}|${date}`) || code === "OFF" || code === "HOL")
         continue;
       const minutes = rng.pick([60, 120, 120, 180, 240]);
       const start = shiftSpan(shiftFor(e, date)).end;
@@ -332,7 +335,7 @@ export const overtimeRequests: OvertimeRequest[] = seedRequests();
 function seedPlans(): OvertimePlan[] {
   const rng = createRng(5151);
   const kapuk = employees
-    .filter((e) => e.active && e.branchId === "br-kapuk" && e.scheduleId === "sch-wh-2shift")
+    .filter((e) => e.active && e.branchId === "br-kapuk" && FLOOR_SCHEDULES.includes(e.scheduleId))
     .slice(0, 12);
   const cikarang = employees
     .filter((e) => e.active && e.branchId === "br-cikarang" && e.positionId === "pos-sewing")
@@ -381,12 +384,12 @@ function seedPlans(): OvertimePlan[] {
     plan(
       "otp-1",
       "Year-end stock opname, Distribution Center Kapuk",
-      day(22),
+      weekday(22),
       "br-kapuk",
-      "14:00",
+      "16:30",
       120,
       kapuk,
-      "Full count before closing the books. 2 hours after the morning shift.",
+      "Full count before closing the books. 2 hours after the day shift.",
       whSpv,
       "pending",
       0,
@@ -394,9 +397,9 @@ function seedPlans(): OvertimePlan[] {
     plan(
       "otp-2",
       "Export order for Ramayana, sewing line 2",
-      day(2),
+      weekday(2),
       "br-cikarang",
-      "15:30",
+      "16:30",
       120,
       cikarang,
       "Order 4,800 pcs ships on Friday.",
@@ -407,9 +410,9 @@ function seedPlans(): OvertimePlan[] {
     plan(
       "otp-3",
       "Plating line changeover",
-      day(-6),
+      pastWeekday(-6),
       "br-cikupa",
-      "15:00",
+      "16:30",
       180,
       cikupa,
       "Changeover to the new gold tone for the Lebaran collection.",
@@ -426,9 +429,9 @@ function seedPlans(): OvertimePlan[] {
     plan(
       "otp-4",
       "Marketplace twin-date sale (12.12)",
-      day(6),
+      weekday(6),
       "br-kapuk",
-      "14:00",
+      "16:30",
       180,
       kapuk.slice(4, 10),
       "Expected 3× normal order volume on 12.12.",
@@ -437,6 +440,13 @@ function seedPlans(): OvertimePlan[] {
       -1,
     ),
   ];
+}
+
+/** Latest weekday on or before `offset` days from today. */
+function pastWeekday(offset: number): string {
+  let d = addDays(today(), offset);
+  while (d.getDay() === 0 || d.getDay() === 6) d = addDays(d, -1);
+  return ymd(d);
 }
 
 export const overtimePlans: OvertimePlan[] = seedPlans();

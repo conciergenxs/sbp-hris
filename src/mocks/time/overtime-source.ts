@@ -48,7 +48,8 @@ export function overtimeEligible(e: Employee): boolean {
   return rankOf(e) >= 6;
 }
 
-export const FLOOR_SCHEDULES = ["sch-factory-day", "sch-factory-3shift", "sch-wh-2shift"];
+/** Factory and warehouse floor: the schedules that run overtime most. */
+export const FLOOR_SCHEDULES: string[] = ["sch-factory-day"];
 
 // ── Calendar without session edits ─────────────────────────────────────────
 const holidayCache = new Map<string, boolean>();
@@ -209,9 +210,6 @@ export function weekOf(date: string): string {
   return ymd(addDays(d, -shift));
 }
 
-/** Night-ending shifts are not extended: nobody stays past 22:00 on overtime. */
-const NO_EXTENSION = new Set(["P2", "W2"]);
-
 function entryFor(e: Employee, date: string, minutes: number, dayType: DayType): OvertimeEntry {
   let start: number;
   let breakMinutes = 0;
@@ -246,10 +244,12 @@ function generate(e: Employee, month: string): OvertimeEntry[] {
   const floor = FLOOR_SCHEDULES.includes(e.scheduleId);
   const workdays: string[] = [];
   const restDays: string[] = [];
+  const holidays: string[] = [];
   for (const d of dates) {
     const code = plannedShiftCode(e, d);
     if (code === "OFF") restDays.push(d);
-    else if (code !== "HOL" && !NO_EXTENSION.has(code)) workdays.push(d);
+    else if (code === "HOL") holidays.push(d);
+    else workdays.push(d);
   }
 
   const out: OvertimeEntry[] = [];
@@ -264,8 +264,12 @@ function generate(e: Employee, month: string): OvertimeEntry[] {
     out.push(entryFor(e, d, minutes, "Workday"));
   }
   if (floor && restDays.length && rng.chance(0.28)) {
-    // A rest-day stock-take or rush order.
+    // A Sunday stock-take or rush order.
     out.push(entryFor(e, rng.pick(restDays), rng.pick([300, 360, 420, 480]), "Rest day"));
+  }
+  if (floor && holidays.length && rng.chance(0.15)) {
+    // A stock-take while the lines are down for a public holiday.
+    out.push(entryFor(e, rng.pick(holidays), rng.pick([300, 360, 420]), "Public holiday"));
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }

@@ -63,15 +63,22 @@ export function addDays(d: Date, days: number): Date {
 }
 
 /**
- * Attendance runs on a work day that changes at 05:00, not midnight, the
- * way factories with night shifts count it: just after midnight, "today"
- * in attendance is still the day the night shift started.
+ * The clock today's attendance runs on. Before 10:30 local time it reads
+ * 10:30 today, so today always shows a working morning in progress (morning
+ * clock-ins in, nobody gone home yet); from 10:30 on it is the real time.
  */
-export const DAY_CHANGE_HOUR = 5;
+export const ATTENDANCE_MORNING = { hour: 10, minute: 30 };
 
-/** `YYYY-MM-DD` of the current attendance work day. */
-export function workDay(): string {
-  return new Date().getHours() < DAY_CHANGE_HOUR ? day(-1) : day(0);
+export function attendanceNow(): Date {
+  const now = new Date();
+  const morning = today();
+  morning.setHours(ATTENDANCE_MORNING.hour, ATTENDANCE_MORNING.minute, 0, 0);
+  return now < morning ? morning : now;
+}
+
+/** `attendanceNow()` in epoch milliseconds. */
+export function attendanceNowMs(): number {
+  return attendanceNow().getTime();
 }
 
 /** `YYYY-MM-DD`, `offset` days from today (negative = past). */

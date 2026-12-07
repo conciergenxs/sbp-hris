@@ -64,15 +64,12 @@ export interface Employee {
 }
 
 /** Work schedule patterns; the Time module defines their shifts. */
-export type ScheduleId =
-  "sch-office" | "sch-office-sat" | "sch-factory-day" | "sch-factory-3shift" | "sch-wh-2shift";
+export type ScheduleId = "sch-office" | "sch-office-sat" | "sch-factory-day";
 
 export const SCHEDULES: { id: ScheduleId; name: string }[] = [
   { id: "sch-office", name: "Office (Mon–Fri)" },
-  { id: "sch-office-sat", name: "Office (Mon–Sat, half Saturday)" },
-  { id: "sch-factory-day", name: "Factory day shift (Mon–Sat)" },
-  { id: "sch-factory-3shift", name: "Factory 3-shift rotation" },
-  { id: "sch-wh-2shift", name: "Warehouse 2-shift rotation" },
+  { id: "sch-office-sat", name: "Sales and e-commerce (Mon–Sat)" },
+  { id: "sch-factory-day", name: "Factory and warehouse (Mon–Sat)" },
 ];
 
 const rng = createRng(20261206);
@@ -512,32 +509,14 @@ function slug(s: string) {
   return s.toLowerCase().replace(/[^a-z]/g, "");
 }
 
-function scheduleFor(branchKind: string, positionId: string, rank: number): ScheduleId {
-  const officeRoles =
-    rank <= 5 ||
-    [
-      "pos-ap",
-      "pos-ar",
-      "pos-cashier",
-      "pos-hr-staff",
-      "pos-ga-staff",
-      "pos-designer",
-      "pos-merch",
-      "pos-buyer",
-      "pos-ppic",
-      "pos-wh-admin",
-      "pos-sales-admin",
-    ].includes(positionId);
+function scheduleFor(branchKind: string, positionId: string): ScheduleId {
   if (branchKind === "office")
     return positionId === "pos-sales-exec" ||
       positionId === "pos-live" ||
       positionId === "pos-ecom-cs"
       ? "sch-office-sat"
       : "sch-office";
-  if (branchKind === "warehouse") return officeRoles ? "sch-office-sat" : "sch-wh-2shift";
-  if (officeRoles) return "sch-factory-day";
-  if (["pos-operator", "pos-plating", "pos-sewing"].includes(positionId))
-    return "sch-factory-3shift";
+  // Factories and the warehouse all work the same day pattern, Mon–Sat.
   return "sch-factory-day";
 }
 
@@ -730,7 +709,7 @@ function build(): Employee[] {
           contractEnd,
           probationEnd,
           managerId: null,
-          scheduleId: scheduleFor(branch.kind, positionId, level.rank),
+          scheduleId: scheduleFor(branch.kind, positionId),
           basicSalary: salary,
           bank: {
             name: bankName,

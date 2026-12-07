@@ -55,7 +55,7 @@ import { cn } from "@/lib/utils";
 import { fmtDate, fmtDateDay, fmtDateTime, fmtMonth } from "@/lib/format";
 import { useScope } from "@/lib/session";
 import { employees, employeeById, type Employee } from "@/mocks/data/employees";
-import { addDays, monthKey, parseYmd, ymd, day, workDay } from "@/mocks/dates";
+import { addDays, monthKey, parseYmd, ymd, day } from "@/mocks/dates";
 import { shiftByCode, type AttStatus } from "@/lib/api/time";
 import type { InboxStatus, InboxStep } from "@/mocks/inbox";
 
@@ -388,7 +388,7 @@ export function DateStepper({
           >
             <CalendarDays className="h-4 w-4 text-muted-foreground" />
             <span className="flex-1 text-left">
-              {value === workDay() ? `Today, ${fmtDate(value)}` : fmtDateDay(value)}
+              {value === day(0) ? `Today, ${fmtDate(value)}` : fmtDateDay(value)}
             </span>
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
           </button>
@@ -414,9 +414,9 @@ export function DateStepper({
               size="sm"
               variant="ghost"
               className="h-7 text-xs"
-              disabled={value === workDay()}
+              disabled={value === day(0)}
               onClick={() => {
-                onChange(workDay());
+                onChange(day(0));
                 setOpen(false);
               }}
             >

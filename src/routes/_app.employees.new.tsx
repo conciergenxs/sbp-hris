@@ -103,11 +103,8 @@ function blank(branchId: string): Form {
   };
 }
 
-function scheduleFor(branchId: string, rank: number): ScheduleId {
-  const kind = branchById(branchId)?.kind;
-  if (kind === "office") return "sch-office";
-  if (kind === "warehouse") return rank <= 7 ? "sch-office-sat" : "sch-wh-2shift";
-  return rank <= 7 ? "sch-factory-day" : "sch-factory-3shift";
+function scheduleFor(branchId: string): ScheduleId {
+  return branchById(branchId)?.kind === "office" ? "sch-office" : "sch-factory-day";
 }
 
 function Page() {
@@ -498,11 +495,10 @@ function Page() {
                 value={f.positionId}
                 onChange={(v) => {
                   const p = positionById(v)!;
-                  const rank = levelById(p.levelId)?.rank ?? 9;
                   set({
                     positionId: v,
                     levelId: p.levelId,
-                    scheduleId: scheduleFor(f.branchId, rank),
+                    scheduleId: scheduleFor(f.branchId),
                   });
                 }}
                 options={jobPositions

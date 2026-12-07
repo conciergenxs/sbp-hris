@@ -53,7 +53,7 @@ const SPECIFIC: Record<string, Omit<RoleProfile, "kind">> = {
     requirements: [
       "At least 1 year as a sewing operator in a garment factory",
       "Comfortable with single-needle and overlock machines",
-      "Willing to work in shifts and meet line targets",
+      "Willing to work Saturdays and meet line targets",
       "Minimum SMP, SMA/SMK preferred",
     ],
     skills: ["Single-needle", "Overlock", "Bartack", "Line balancing", "5S", "Reading spec sheets"],
@@ -91,7 +91,7 @@ const SPECIFIC: Record<string, Omit<RoleProfile, "kind">> = {
     requirements: [
       "Experience in a warehouse or fulfilment center is a plus",
       "Physically fit and comfortable on your feet all shift",
-      "Willing to work in 2 shifts, including weekends on rotation",
+      "Willing to work Saturdays and overtime when needed",
       "Minimum SMA/SMK",
     ],
     skills: ["Handheld scanner", "Picking", "Packing", "Stock counting", "WMS", "FIFO"],
@@ -181,7 +181,7 @@ const GENERIC: Record<RoleKind, Omit<RoleProfile, "kind" | "intro">> = {
     ],
     requirements: [
       "Experience in a factory is a plus",
-      "Willing to work in shifts",
+      "Willing to work Saturdays and overtime when needed",
       "Careful, disciplined and a good team player",
       "Minimum SMA/SMK",
     ],
@@ -198,7 +198,7 @@ const GENERIC: Record<RoleKind, Omit<RoleProfile, "kind" | "intro">> = {
     ],
     requirements: [
       "Experience in a warehouse is a plus",
-      "Willing to work in shifts",
+      "Willing to work Saturdays and overtime when needed",
       "Careful with counts and paperwork",
       "Minimum SMA/SMK",
     ],
@@ -462,10 +462,10 @@ export function intakeQuestions(positionId: string): IntakeQuestion[] {
           options: ["On-site", "Hybrid"],
         }
       : {
-          label: "Are you willing to work rotating shifts?",
+          label: "Are you willing to work overtime when needed?",
           type: "select",
           required: true,
-          options: ["Yes", "Day shift only", "No"],
+          options: ["Yes", "Weekdays only", "No"],
         },
     {
       label: "Tell us about your most relevant work experience",
@@ -924,8 +924,8 @@ export function offerLetterLines(
       heading: "Working time",
       lines: [
         kind === "office"
-          ? "Monday to Friday, 08.00 to 17.00"
-          : "Six working days a week in shifts, 40 hours a week, overtime paid under PP 35/2021",
+          ? "Monday to Friday, 08.30 to 17.30"
+          : "Monday to Saturday, 07.30 to 16.30 with a half day to 12.30 on Saturday, overtime paid under PP 35/2021",
         "12 days of annual leave a year, accrued from your start date",
       ],
     },
