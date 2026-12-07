@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Download,
   Search,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 import {
@@ -18,6 +19,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -172,7 +174,7 @@ export function DataTable<T>({
       {showToolbar ? (
         <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
           {searchText ? (
-            <div className="relative w-full sm:w-64">
+            <div className="relative w-full sm:w-60">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={q}
@@ -182,32 +184,49 @@ export function DataTable<T>({
               />
             </div>
           ) : null}
-          {filters?.map((f) => (
-            <Select
+          {(filters ?? []).slice(0, filters && filters.length > 3 ? 2 : 3).map((f) => (
+            <FilterSelect
               key={f.key}
-              value={filterValues[f.key] ?? "__all"}
-              onValueChange={(v) => setFilterValues((s) => ({ ...s, [f.key]: v }))}
-            >
-              <SelectTrigger
-                className={cn(
-                  "h-9 w-auto min-w-[9rem] gap-2",
-                  filterValues[f.key] &&
-                    filterValues[f.key] !== "__all" &&
-                    "border-primary/40 bg-magenta-soft/40",
-                )}
-              >
-                <SelectValue placeholder={f.label} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__all">All {f.label.toLowerCase()}</SelectItem>
-                {f.options.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              filter={f}
+              value={filterValues[f.key]}
+              onChange={(v) => setFilterValues((s) => ({ ...s, [f.key]: v }))}
+            />
           ))}
+          {filters && filters.length > 3 ? (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-9 gap-1.5">
+                  <SlidersHorizontal /> More filters
+                  {filters
+                    .slice(2)
+                    .filter((f) => filterValues[f.key] && filterValues[f.key] !== "__all")
+                    .length ? (
+                    <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold text-white tabular">
+                      {
+                        filters
+                          .slice(2)
+                          .filter((f) => filterValues[f.key] && filterValues[f.key] !== "__all")
+                          .length
+                      }
+                    </span>
+                  ) : null}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-72 space-y-3">
+                {filters.slice(2).map((f) => (
+                  <div key={f.key} className="space-y-1">
+                    <div className="text-xs font-medium text-muted-foreground">{f.label}</div>
+                    <FilterSelect
+                      filter={f}
+                      value={filterValues[f.key]}
+                      onChange={(v) => setFilterValues((s) => ({ ...s, [f.key]: v }))}
+                      full
+                    />
+                  </div>
+                ))}
+              </PopoverContent>
+            </Popover>
+          ) : null}
           {activeFilters ? (
             <Button
               variant="ghost"
@@ -288,8 +307,9 @@ export function DataTable<T>({
                       type="button"
                       onClick={() => toggleSort(c.key)}
                       className={cn(
-                        "inline-flex cursor-pointer items-center gap-1 hover:text-foreground",
+                        "group/sort inline-flex cursor-pointer items-center gap-1 hover:text-foreground",
                         c.align === "right" && "flex-row-reverse",
+                        sort?.key === c.key && "text-foreground",
                       )}
                     >
                       {c.header}
@@ -300,7 +320,7 @@ export function DataTable<T>({
                           <ArrowDown className="h-3 w-3" />
                         )
                       ) : (
-                        <ArrowUpDown className="h-3 w-3 opacity-40" />
+                        <ArrowUpDown className="h-3 w-3 opacity-0 transition-opacity group-hover/sort:opacity-50" />
                       )}
                     </button>
                   ) : (
@@ -395,5 +415,40 @@ export function DataTable<T>({
         </div>
       ) : null}
     </div>
+  );
+}
+
+function FilterSelect<T>({
+  filter,
+  value,
+  onChange,
+  full,
+}: {
+  filter: Filter<T>;
+  value: string | undefined;
+  onChange: (v: string) => void;
+  full?: boolean;
+}) {
+  const on = value && value !== "__all";
+  return (
+    <Select value={value ?? "__all"} onValueChange={onChange}>
+      <SelectTrigger
+        className={cn(
+          "h-9 gap-2",
+          full ? "w-full" : "w-auto min-w-[8.5rem]",
+          on && "border-primary/40 bg-magenta-soft/40",
+        )}
+      >
+        <SelectValue placeholder={filter.label} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="__all">All {filter.label.toLowerCase()}</SelectItem>
+        {filter.options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

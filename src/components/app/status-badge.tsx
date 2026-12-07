@@ -3,13 +3,13 @@ import { cn } from "@/lib/utils";
 export type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "brand" | "plum";
 
 const TONES: Record<Tone, string> = {
-  neutral: "bg-muted text-muted-foreground border-border",
-  success: "bg-success-soft text-success border-success/15",
-  warning: "bg-warning-soft text-warning border-warning/15",
-  danger: "bg-danger-soft text-danger border-danger/15",
-  info: "bg-info-soft text-info border-info/15",
-  brand: "bg-magenta-soft text-primary border-primary/15",
-  plum: "bg-secondary text-plum border-plum/15",
+  neutral: "bg-muted text-muted-foreground",
+  success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
+  danger: "bg-danger-soft text-danger",
+  info: "bg-info-soft text-info",
+  brand: "bg-magenta-soft text-primary",
+  plum: "bg-secondary text-plum",
 };
 
 /** Common status words mapped to a tone, so every module colours them alike. */
@@ -58,7 +58,7 @@ export function toneFor(label: string): Tone {
 export function StatusBadge({
   children,
   tone,
-  dot = true,
+  dot = false,
   className,
 }: {
   children: string;
@@ -70,7 +70,7 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-4",
         TONES[t],
         className,
       )}

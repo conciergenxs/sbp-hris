@@ -1,0 +1,70 @@
+# SBP People: UI guidelines
+
+The people who use this app are HR admins, payroll staff and managers. They run the same tasks every day under time pressure, so every screen should answer two questions at a glance: what needs my attention, and what do I do next. Calm, dense and predictable beats decorative.
+
+These rules override earlier habits in the codebase. If a screen breaks one, fix the screen.
+
+## 1. Page structure
+
+- **Header.** The title goes left and **one** primary action goes right. Secondary actions go into an outline button or a `⋯` overflow menu, never as three or more equal buttons.
+  - The description is optional. Keep it to one short line (at most about 90 characters) and drop it when the title already says it all.
+- **Order.** The header comes first, then the view switch (tabs), then a filter row, then content. Nothing decorative sits between them.
+- **Metrics only when they drive an action.** Use at most 4. Hide a metric that would read 0 or "-" unless zero is the point, as in "0 pending".
+  - Clicking a metric should filter the table below.
+  - Prefer one slim summary strip over a row of big cards on list pages. Big metric cards belong on Home and on report or run-detail pages.
+- **Alerts.** Use at most one alert per page: a single sentence with one action. Compliance warnings go in the list itself, as a filterable view, rather than as a banner if possible.
+- **No nested cards.** A panel holds tables, lists or a grid divided by lines, not more bordered cards. Where items must be cards (for example per-company payroll), they sit directly on the page, not inside another panel.
+
+## 2. Tables
+
+- **One line per row.** Never stack two lines of text in a cell (name above email, position above department, request number above date). The fix is to:
+  - give the secondary fact its own column, if people scan or sort by it, or
+  - drop it, if it isn't needed to act on the row (it stays in the detail view), or
+  - merge it inline in muted text on the same line only when it is very short (for example "BKA-0012").
+- **Rows are 44px high.** Text is 14px. Muted text uses `text-muted-foreground`.
+- **Person column:** a 28px avatar and the full name, one line. Nothing under it.
+- **About 7 columns at most.** Put the most identifying column first and the status near the end. Actions come last and are right-aligned.
+- **Numbers and dates** are right-aligned and tabular. Dates use the short form ("20 Mar 2023"). Money uses the full rupiah format in tables (`idr`), and the short format (`idrShort`) only in metrics and charts.
+- **Sorting** works on click. The sort icon shows only on the active column or on hover.
+- **Row actions:**
+  - At most one clear text button per row, for the obvious next step (e.g. "Review").
+  - Everything else goes in a `⋯` menu.
+  - Never use ambiguous icon-only actions such as thumbs.
+  - Approve and reject happen in the detail sheet, or through bulk selection.
+- **Clicking a row opens its detail.** The pointer cursor and hover background signal that.
+- **Filters:** one row containing search plus up to 3 filters. Anything more goes behind a "Filters" button showing a count, and active filters appear as removable chips. The search placeholder must fit, e.g. "Search employees".
+
+## 3. Status and colour
+
+- **A badge marks a state worth noticing:** pending, late, rejected, overdue, ending soon. Normal or default states are plain text, or are omitted (Permanent, On time, Active, Paid on a past row).
+- **Badges are small and borderless:** 12px text and a soft background. Show a dot only when the status is live, for example "Waiting approval".
+- **Colour carries meaning, not decoration.** Magenta is for primary actions, the active nav and links. Status colours appear only on status. Plum and amber are brand accents for the shell and charts.
+- **Numbers are never coloured** unless they are a status (overdue amount, a negative delta).
+
+## 4. Typography and spacing
+
+- Page titles are 24px and 700 weight. Section titles are 15px and 600. Body text is 14px. Meta text is 12–13px muted.
+- Use at most two text weights in any one component.
+- Spacing follows an 8px rhythm:
+  - 24px between page sections
+  - 16px gaps in grids
+  - 20px panel padding
+- Panels have a 12px radius. Inputs and buttons have 8px. Badges are fully rounded.
+- Buttons come in two sizes:
+  - Default (36px) for page actions.
+  - Small (32px) inside tables and panels.
+  - Header actions are never larger than default.
+
+## 5. Copy
+
+- Use sentence case and active verbs. A button says exactly what happens ("Approve 3 requests", "Run payroll").
+- Don't explain the UI in prose. If a screen needs a paragraph to be usable, the screen is wrong.
+- Indonesian HR terms stay as they are: THR, BPJS, PPh 21, PKWT, SP, UMK.
+- Empty states are one sentence, plus the action that fills them.
+
+## 6. Interaction
+
+- Every list has a detail view (sheet or page) that carries the full information and the actions.
+- Destructive or irreversible actions ask for confirmation, and the confirmation names the object.
+- After an action, show a toast naming what happened and update the list in place. Don't make people navigate away.
+- Keyboard: Esc closes, Enter submits, and focus rings stay visible.

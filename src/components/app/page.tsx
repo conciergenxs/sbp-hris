@@ -18,7 +18,7 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-6 flex flex-wrap items-end justify-between gap-4", className)}>
+    <div className={cn("mb-6 flex flex-wrap items-center justify-between gap-4", className)}>
       <div className="min-w-0">
         {breadcrumb?.length ? (
           <nav className="mb-1.5 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
@@ -36,11 +36,11 @@ export function PageHeader({
             ))}
           </nav>
         ) : null}
-        <h1 className="text-[1.6rem] font-bold leading-tight tracking-[-0.02em] text-foreground">
+        <h1 className="text-2xl font-bold leading-tight tracking-[-0.02em] text-foreground">
           {title}
         </h1>
         {description ? (
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{description}</p>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>
         ) : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -94,35 +94,52 @@ export function Metric({
   label,
   value,
   foot,
-  icon: Icon,
+  icon: _icon,
   tone = "default",
+  onClick,
+  active,
   className,
 }: {
   label: string;
   value: ReactNode;
   foot?: ReactNode;
+  /** Kept for API compatibility; metrics no longer show icons. */
   icon?: LucideIcon;
+  /** Marks the metric as needing attention with a small coloured marker. Numbers stay neutral. */
   tone?: "default" | "brand" | "warning" | "danger" | "success";
+  /** Makes the metric a filter toggle for the content below. */
+  onClick?: () => void;
+  active?: boolean;
   className?: string;
 }) {
-  const toneCls = {
-    default: "text-foreground",
-    brand: "text-primary",
-    warning: "text-warning",
-    danger: "text-danger",
-    success: "text-success",
+  const marker = {
+    default: null,
+    brand: "bg-primary",
+    warning: "bg-warning",
+    danger: "bg-danger",
+    success: null,
   }[tone];
+  const Comp = onClick ? "button" : "div";
   return (
-    <div className={cn("rounded-xl border bg-card px-4 py-3.5", className)}>
-      <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
-        <span>{label}</span>
-        {Icon ? <Icon className="h-4 w-4 opacity-70" /> : null}
+    <Comp
+      type={onClick ? "button" : undefined}
+      onClick={onClick}
+      className={cn(
+        "rounded-xl border bg-card px-4 py-3 text-left",
+        onClick && "cursor-pointer transition-colors hover:border-primary/30",
+        active && "border-primary/50 ring-1 ring-primary/30",
+        className,
+      )}
+    >
+      <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+        {marker ? <span className={cn("h-1.5 w-1.5 rounded-full", marker)} /> : null}
+        <span className="truncate">{label}</span>
       </div>
-      <div className={cn("mt-1.5 text-2xl font-bold tracking-[-0.02em] tabular", toneCls)}>
+      <div className="mt-1 text-[1.4rem] font-semibold leading-tight tracking-[-0.02em] text-foreground tabular">
         {value}
       </div>
-      {foot ? <div className="mt-1 text-xs text-muted-foreground">{foot}</div> : null}
-    </div>
+      {foot ? <div className="mt-0.5 truncate text-xs text-muted-foreground">{foot}</div> : null}
+    </Comp>
   );
 }
 
@@ -216,44 +233,78 @@ export function Segmented<T extends string>({
   value,
   onChange,
   options,
+  variant = "tabs",
   className,
 }: {
   value: T;
   onChange: (v: T) => void;
   options: { value: T; label: ReactNode; count?: number }[];
+  /** "tabs": underlined view switch (default). "pill": compact toggle inside a panel or toolbar. */
+  variant?: "tabs" | "pill";
   className?: string;
 }) {
+  if (variant === "pill") {
+    return (
+      <div className={cn("inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5", className)}>
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors",
+              value === o.value
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {o.label}
+            {o.count !== undefined ? (
+              <span className="text-muted-foreground tabular">{o.count}</span>
+            ) : null}
+          </button>
+        ))}
+      </div>
+    );
+  }
   return (
     <div
-      className={cn("inline-flex flex-wrap items-center gap-1 rounded-lg bg-muted p-1", className)}
+      role="tablist"
+      className={cn(
+        "flex w-full items-center gap-6 overflow-x-auto border-b scrollbar-thin",
+        className,
+      )}
     >
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          onClick={() => onChange(o.value)}
-          className={cn(
-            "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-            value === o.value
-              ? "bg-card text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {o.label}
-          {o.count !== undefined ? (
-            <span
-              className={cn(
-                "rounded-full px-1.5 text-[11px] tabular",
-                value === o.value
-                  ? "bg-magenta-soft text-primary"
-                  : "bg-card/70 text-muted-foreground",
-              )}
-            >
-              {o.count}
-            </span>
-          ) : null}
-        </button>
-      ))}
+      {options.map((o) => {
+        const on = value === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "relative -mb-px inline-flex shrink-0 cursor-pointer items-center gap-1.5 border-b-2 pb-2.5 pt-1 text-sm font-medium transition-colors",
+              on
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {o.label}
+            {o.count !== undefined ? (
+              <span
+                className={cn(
+                  "rounded-full px-1.5 text-[11px] font-semibold tabular",
+                  on ? "bg-magenta-soft text-primary" : "bg-muted text-muted-foreground",
+                )}
+              >
+                {o.count}
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
     </div>
   );
 }

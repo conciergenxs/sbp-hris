@@ -41,7 +41,7 @@ export function EmployeeCell({
   employee,
   employeeId,
   sub,
-  size = 32,
+  size = 28,
   link = true,
   className,
 }: {
@@ -54,7 +54,7 @@ export function EmployeeCell({
 }) {
   const e = employee ?? employeeById(employeeId);
   if (!e) return <span className="text-muted-foreground">-</span>;
-  const secondary = sub === undefined ? `${positionById(e.positionId)?.name ?? ""}` : sub;
+  const secondary = sub ?? null;
   const name = (
     <span className="block truncate font-medium text-foreground group-hover:text-primary">
       {e.fullName}
