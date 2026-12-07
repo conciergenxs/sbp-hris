@@ -53,6 +53,14 @@ This file is the hand-off point for a new session. Read it first, then read `CON
 - [x] Recruitment Calendar and Reports removed. Performance (phase 3) removed; LMS (phase 4) never built. Both phases are offered only.
 - [x] SBP Database is a sourcing platform next to JobStreet.
 
+## Employee app (/app)
+
+- [x] Foundation, committed 09fcfb4. The design language and route map are in `APP-GUIDELINES.md`. Route files are `src/routes/[app].*.tsx`; never create `app.tsx`.
+- [ ] Attendance: QR then selfie clock-in, history, corrections, schedule, change shift.
+- [ ] Requests: time off, overtime, reimbursement, cash advance with settlement, loan view, resignation.
+- [ ] Money and profile: payslip with PIN, 1721-A1, account, data change, documents, calendar, announcements, org chart, onboarding.
+- [ ] Inbox and manager: notifications, my requests, approvals, team.
+
 ## Reminders for the user
 
 - **Demo script.** The user postponed it on 2026-12-07 and asked to be reminded. Offer it again when the current UI work is done: a 10–15 minute click-through of phases 1 and 2.
