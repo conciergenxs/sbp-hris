@@ -21,7 +21,6 @@ export type InboxCategory =
   | "Resignation"
   | "Manpower planning"
   | "Payroll"
-  | "Goals"
   | "Recruitment";
 
 export interface InboxStep {

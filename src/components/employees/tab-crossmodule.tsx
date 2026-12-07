@@ -1,6 +1,6 @@
 /**
- * Profile tabs that read other modules: Time (attendance and leave),
- * Payslips (payroll) and Performance (goals and review results).
+ * Profile tabs that read other modules: Time (attendance and leave) and
+ * Payslips (payroll).
  */
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -19,7 +19,6 @@ import {
 import { useApi } from "@/lib/use-api";
 import { employeeAttendance, employeeTimeOffBalances } from "@/lib/api/time";
 import { employeePayslips } from "@/lib/api/payroll";
-import { employeePerformance } from "@/lib/api/performance";
 import { fmtDate, fmtDateDay, fmtDuration, fmtMonth, fmtTime, idr, num, pct } from "@/lib/format";
 import { day, monthKey } from "@/mocks/dates";
 import { cn } from "@/lib/utils";
@@ -285,180 +284,6 @@ export function EmployeePayslipsTab({ profile }: ProfileTabContext) {
             title="No payslips yet"
             description="Payslips appear here after the first payroll run that includes this employee."
           />
-        )}
-      </Panel>
-    </div>
-  );
-}
-
-const HEALTH_TONE = { "On track": "success", "At risk": "warning", "Off track": "danger" } as const;
-
-function GOAL_STATE_LABEL(approval: string, state: string): string {
-  if (state !== "active") return state.charAt(0).toUpperCase() + state.slice(1);
-  if (approval === "approved") return "Active";
-  if (approval === "pending") return "Waiting approval";
-  return approval.charAt(0).toUpperCase() + approval.slice(1);
-}
-
-export function EmployeePerformanceTab({ profile }: ProfileTabContext) {
-  const id = profile.employee.id;
-  const { data, loading } = useApi(() => employeePerformance(id), [id]);
-  if (loading && !data) return <LoadingBlock />;
-  if (!data) return null;
-  const latest = data.latest;
-  return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Metric
-          label={latest ? `Final score, ${latest.cycleName}` : "Final score"}
-          value={latest ? latest.finalScore.toFixed(2) : "-"}
-          foot={latest ? latest.bandLabel : "No published review yet"}
-          tone="brand"
-        />
-        <Metric
-          label="Active goals"
-          value={num(data.goals.length)}
-          foot={`Weights total ${num(data.weightTotal)}%`}
-          tone={data.weightTotal !== 100 && data.goals.length ? "warning" : "default"}
-        />
-        <Metric
-          label="On track"
-          value={num(data.goals.filter((g) => g.health === "On track").length)}
-          tone="success"
-        />
-        <Metric
-          label="Off track"
-          value={num(data.goals.filter((g) => g.health === "Off track").length)}
-          tone={data.goals.some((g) => g.health === "Off track") ? "danger" : "default"}
-        />
-      </div>
-
-      <Panel
-        title="Goals and KPI"
-        actions={
-          <Link
-            to="/performance/goals"
-            className="text-sm font-medium text-primary hover:underline"
-          >
-            Open goals
-          </Link>
-        }
-        flush
-      >
-        {data.goals.length ? (
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead>Goal</TableHead>
-                <TableHead className="text-right">Target</TableHead>
-                <TableHead className="text-right">Actual</TableHead>
-                <TableHead className="text-right">Weight</TableHead>
-                <TableHead>Achievement</TableHead>
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.goals.map((g) => (
-                <TableRow key={g.id}>
-                  <TableCell className="max-w-[22rem]">
-                    <div className="truncate font-medium">{g.name}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {fmtDate(g.periodStart)} to {fmtDate(g.periodEnd)}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right tabular">
-                    {num(g.target, 2)} {g.unitLabel}
-                  </TableCell>
-                  <TableCell className="text-right tabular">
-                    {num(g.actual, 2)} {g.unitLabel}
-                  </TableCell>
-                  <TableCell className="text-right tabular">
-                    {g.weight !== null ? `${g.weight}%` : "-"}
-                  </TableCell>
-                  <TableCell className="min-w-[8rem]">
-                    <div className="flex items-center gap-2">
-                      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
-                        <div
-                          className={cn(
-                            "h-full rounded-full",
-                            g.achievement >= 100
-                              ? "bg-success"
-                              : g.achievement >= 80
-                                ? "bg-amber"
-                                : "bg-danger",
-                          )}
-                          style={{ width: `${Math.min(100, g.achievement)}%` }}
-                        />
-                      </div>
-                      <span className="text-xs tabular">{pct(g.achievement, 0)}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {g.health ? (
-                      <StatusBadge tone={HEALTH_TONE[g.health]}>{g.health}</StatusBadge>
-                    ) : (
-                      <StatusBadge tone={g.approval === "approved" ? "neutral" : "warning"}>
-                        {GOAL_STATE_LABEL(g.approval, g.state)}
-                      </StatusBadge>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : (
-          <EmptyState title="No goals set for this period" />
-        )}
-      </Panel>
-
-      <Panel title="Review history" flush>
-        {data.reviews.length ? (
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead>Cycle</TableHead>
-                <TableHead className="text-right">KPI score</TableHead>
-                <TableHead className="text-right">360 score</TableHead>
-                <TableHead className="text-right">Final score</TableHead>
-                <TableHead>Rating</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.reviews.map((r) => (
-                <TableRow key={r.cycleId}>
-                  <TableCell className="font-medium">
-                    <Link
-                      to="/performance/reviews/$cycleId"
-                      params={{ cycleId: r.cycleId }}
-                      className="hover:text-primary"
-                    >
-                      {r.cycleName}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="text-right tabular">
-                    {r.kpiScore?.toFixed(2) ?? "-"}
-                  </TableCell>
-                  <TableCell className="text-right tabular">
-                    {r.competencyScore?.toFixed(2) ?? "-"}
-                  </TableCell>
-                  <TableCell className="text-right font-semibold tabular">
-                    {r.finalScore?.toFixed(2) ?? "-"}
-                  </TableCell>
-                  <TableCell>
-                    {r.bandLabel ? (
-                      <StatusBadge tone="plum">
-                        {r.provisional ? `${r.bandLabel} (provisional)` : r.bandLabel}
-                      </StatusBadge>
-                    ) : (
-                      <StatusBadge>{r.status}</StatusBadge>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : (
-          <EmptyState title="Not part of a review cycle yet" />
         )}
       </Panel>
     </div>

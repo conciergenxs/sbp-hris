@@ -7,7 +7,6 @@ import {
   CalendarDays,
   FileClock,
   Inbox,
-  Target,
   UserPlus,
   Users,
   Wallet,
@@ -42,7 +41,6 @@ import {
 import { attendanceSummaryToday, whosOff, upcomingHolidays } from "@/lib/api/time";
 import { currentPayrollStatus, payrollCostTrend } from "@/lib/api/payroll";
 import { recruitmentSummary, type RecruitmentSummary } from "@/lib/api/recruitment";
-import { performanceSummary } from "@/lib/api/performance";
 import { employeeById } from "@/mocks/data/employees";
 import { positionById } from "@/mocks/data/company";
 import { day, weekStart, addDays, ymd, monthKey } from "@/mocks/dates";
@@ -103,10 +101,6 @@ function HomePage() {
   );
   const recruit = useApi(
     () => (s.can("recruitment") ? recruitmentSummary(ents) : Promise.resolve(null)),
-    [entKey],
-  );
-  const perf = useApi(
-    () => (s.can("performance") ? performanceSummary(ents) : Promise.resolve(null)),
     [entKey],
   );
 
@@ -207,28 +201,7 @@ function HomePage() {
               urgent={(attendance.data?.absent ?? 0) > 0}
             />
           )}
-          {s.can("performance") && perf.data ? (
-            <AttentionCell
-              icon={Target}
-              to="/performance"
-              value={
-                perf.data.activeCycle
-                  ? pct(perf.data.activeCycle.completion, 0)
-                  : num(perf.data.pendingGoalApprovals)
-              }
-              label={
-                perf.data.activeCycle
-                  ? `${perf.data.activeCycle.name} completed`
-                  : "Goals waiting for approval"
-              }
-              detail={
-                perf.data.activeCycle
-                  ? `${num(perf.data.activeCycle.reviewsSubmitted)} of ${num(perf.data.activeCycle.reviewsTotal)} reviews in, due ${fmtDate(perf.data.activeCycle.reviewEnd)}`
-                  : `${num(perf.data.goals.offTrack)} goals off track`
-              }
-              urgent={false}
-            />
-          ) : s.can("recruitment") && recruit.data ? (
+          {s.can("recruitment") && recruit.data ? (
             <AttentionCell
               icon={BriefcaseBusiness}
               to="/recruitment"

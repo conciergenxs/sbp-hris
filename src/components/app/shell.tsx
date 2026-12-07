@@ -114,13 +114,11 @@ function SidebarGroup({
               pathname === c.to ||
               (c.to !== "/payroll" &&
                 c.to !== "/recruitment" &&
-                c.to !== "/performance" &&
                 c.to !== "/employees" &&
                 pathname.startsWith(c.to + "/")) ||
               (c.to === "/employees" && /^\/employees\/(emp-|new)/.test(pathname)) ||
               (c.to === "/payroll" && /^\/payroll\/run/.test(pathname)) ||
-              (c.to === "/recruitment" && /^\/recruitment\/jobs/.test(pathname)) ||
-              (c.to === "/performance/reviews" && /^\/performance\/reviews\//.test(pathname));
+              (c.to === "/recruitment" && /^\/recruitment\/jobs/.test(pathname));
             return (
               <Link
                 key={c.to}

@@ -16,7 +16,6 @@ export type AuditModule =
   | "Payroll"
   | "Finance"
   | "Recruitment"
-  | "Performance"
   | "Settings"
   | "Security";
 
@@ -27,7 +26,6 @@ export const AUDIT_MODULES: AuditModule[] = [
   "Payroll",
   "Finance",
   "Recruitment",
-  "Performance",
   "Settings",
   "Security",
 ];
@@ -379,19 +377,6 @@ const TEMPLATES: [Template, number][] = [
       result: "Success",
     }),
     5,
-  ],
-  [
-    () => ({
-      actorId: rina.id,
-      module: "Performance",
-      action: "Review cycle updated",
-      target: "Year-end review",
-      summary: "Calibration deadline moved",
-      changes: [{ field: "Calibration deadline", before: "15 Dec", after: "19 Dec" }],
-      severity: "Info",
-      result: "Success",
-    }),
-    1,
   ],
   [
     () => ({

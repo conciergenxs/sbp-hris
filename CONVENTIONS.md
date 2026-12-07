@@ -8,10 +8,10 @@ The pitch scope is SBP's 4 phases:
 
 1. Core HR, Attendance and Payroll
 2. AI Recruitment with the JobStreet API
-3. 360 KPI Performance
-4. LMS, which is **on hold**
+3. 360 KPI Performance, **offered only** (not in the dashboard; the earlier build is in git history before the "Remove Performance" commit)
+4. LMS, **offered only**
 
-The sidebar has these modules: Home, Inbox, Employees, Time, Payroll, Finance (supports payroll), Recruitment, Performance and Settings. There is **no** Company module and **no** Insights module, so don't link to them.
+The sidebar has these modules: Home, Inbox, Employees, Time, Payroll, Finance (supports payroll), Recruitment and Settings. There is **no** Company module and **no** Insights module, so don't link to them.
 
 ## Non-negotiables
 

@@ -6,7 +6,6 @@ import {
   Wallet,
   Receipt,
   BriefcaseBusiness,
-  Target,
   Settings,
   type LucideIcon,
 } from "lucide-react";
@@ -86,18 +85,6 @@ export const NAV: NavGroup[] = [
     children: [
       { label: "Hiring end to end", to: "/recruitment" },
       { label: "Candidate database", to: "/recruitment/candidates" },
-    ],
-  },
-  {
-    key: "performance",
-    label: "Performance",
-    icon: Target,
-    children: [
-      { label: "Overview", to: "/performance" },
-      { label: "Goals & KPI", to: "/performance/goals" },
-      { label: "Review cycles", to: "/performance/reviews" },
-      { label: "Talent mapping", to: "/performance/talent" },
-      { label: "Reports", to: "/performance/reports" },
     ],
   },
   { key: "settings", label: "Settings", icon: Settings, to: "/settings" },

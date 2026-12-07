@@ -30,7 +30,7 @@ This file is the hand-off point for a new session. Read it first, then read `CON
 - [x] Time (attendance, live attendance, schedules, overtime, time off, calendar)
 - [x] Payroll and Finance (runs, components, THR, Tax & BPJS, reports, reimbursement, cash advance, loans)
 - [x] Recruitment (adapted from the nxsync hiring module, plus Talenta references and JobStreet)
-- [x] Performance (goals and KPI, 360 review cycles, calibration, 9-box, reports)
+- [x] ~~Performance~~ removed on 2026-12-07: phases 3 and 4 are offered only, not shown in the dashboard. The code is in git history, commit c25eb62 and earlier.
 - [x] Settings (Company module dropped: out of scope)
 
 ## Wave 2: cross-module

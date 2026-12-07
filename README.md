@@ -9,7 +9,6 @@ SBP People is the HR system for SBP Group. It is a web dashboard for HR, payroll
 | Payroll             | Monthly payroll runs with approval, lock and publish, payslips, BCA bulk transfer files, THR, PPh 21 (TER), BPJS, e-Bupot and 1721-A1, and payroll reports                        |
 | Finance             | Reimbursement, cash advance and employee loans, settled through payroll                                                                                                           |
 | AI recruitment      | Job openings published to JobStreet and the SBP career page, AI CV matching, assessments with video answers, interview scheduling, AI offer letters and the talent pool           |
-| 360 KPI performance | Cascading goals and KPIs, 360 review cycles, calibration, the 9-box and succession                                                                                                |
 | Inbox               | One place to approve requests from every module                                                                                                                                   |
 | Settings            | Companies, organization, locations, approval rules, users and roles, security, the audit log and integrations                                                                     |
 

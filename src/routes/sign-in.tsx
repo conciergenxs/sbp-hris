@@ -83,7 +83,7 @@ function SignIn() {
               Every Gamechanger, one place.
             </h1>
             <p className="mt-4 text-base leading-relaxed text-sidebar-muted">
-              People data, attendance, payroll, hiring and performance for every company in SBP
+              People data, attendance, payroll and hiring for every company in SBP
               Group, from Asemka to Cikarang.
             </p>
           </div>

@@ -61,20 +61,6 @@ export const PERM_MODULES: PermModule[] = [
     nav: "recruitment",
   },
   {
-    key: "performance",
-    label: "Performance",
-    description: "Goals, KPI and review cycles",
-    actions: ["view", "edit", "approve", "export"],
-    nav: "performance",
-  },
-  {
-    key: "insights",
-    label: "Insights",
-    description: "Workforce analytics and dashboards",
-    actions: ["view", "export"],
-    nav: "insights",
-  },
-  {
     key: "settings",
     label: "Settings",
     description: "Company setup, users, security and integrations",
@@ -171,7 +157,7 @@ export const roles: AccessRole[] = [
     locked: false,
     base: "manager",
     permissions: fromModules(sys("manager").modules, (m) => ({
-      edit: m.key === "performance" || m.key === "recruitment" ? true : false,
+      edit: m.key === "recruitment",
       export: false,
     })),
     unmasked: [],
