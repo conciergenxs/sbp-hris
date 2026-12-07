@@ -39,7 +39,6 @@ import { Route as AppRecruitmentIndexRouteImport } from './routes/_app.recruitme
 import { Route as AppRecruitmentCandidatesRouteImport } from './routes/_app.recruitment.candidates'
 import { Route as AppRecruitmentInterviewsRouteImport } from './routes/_app.recruitment.interviews'
 import { Route as AppRecruitmentReportsRouteImport } from './routes/_app.recruitment.reports'
-import { Route as AppRecruitmentTalentPoolRouteImport } from './routes/_app.recruitment.talent-pool'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app.settings.index'
 import { Route as AppSettingsApprovalsRouteImport } from './routes/_app.settings.approvals'
 import { Route as AppSettingsAuditLogRouteImport } from './routes/_app.settings.audit-log'
@@ -212,12 +211,6 @@ const AppRecruitmentReportsRoute = AppRecruitmentReportsRouteImport.update({
   path: '/recruitment/reports',
   getParentRoute: () => AppRoute,
 } as any)
-const AppRecruitmentTalentPoolRoute =
-  AppRecruitmentTalentPoolRouteImport.update({
-    id: '/recruitment/talent-pool',
-    path: '/recruitment/talent-pool',
-    getParentRoute: () => AppRoute,
-  } as any)
 const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -343,7 +336,6 @@ export interface FileRoutesByFullPath {
   '/recruitment/candidates': typeof AppRecruitmentCandidatesRoute
   '/recruitment/interviews': typeof AppRecruitmentInterviewsRoute
   '/recruitment/reports': typeof AppRecruitmentReportsRoute
-  '/recruitment/talent-pool': typeof AppRecruitmentTalentPoolRoute
   '/settings/approvals': typeof AppSettingsApprovalsRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
@@ -393,7 +385,6 @@ export interface FileRoutesByTo {
   '/recruitment/candidates': typeof AppRecruitmentCandidatesRoute
   '/recruitment/interviews': typeof AppRecruitmentInterviewsRoute
   '/recruitment/reports': typeof AppRecruitmentReportsRoute
-  '/recruitment/talent-pool': typeof AppRecruitmentTalentPoolRoute
   '/settings/approvals': typeof AppSettingsApprovalsRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
@@ -446,7 +437,6 @@ export interface FileRoutesById {
   '/_app/recruitment/candidates': typeof AppRecruitmentCandidatesRoute
   '/_app/recruitment/interviews': typeof AppRecruitmentInterviewsRoute
   '/_app/recruitment/reports': typeof AppRecruitmentReportsRoute
-  '/_app/recruitment/talent-pool': typeof AppRecruitmentTalentPoolRoute
   '/_app/settings/approvals': typeof AppSettingsApprovalsRoute
   '/_app/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/_app/settings/integrations': typeof AppSettingsIntegrationsRoute
@@ -499,7 +489,6 @@ export interface FileRouteTypes {
     | '/recruitment/candidates'
     | '/recruitment/interviews'
     | '/recruitment/reports'
-    | '/recruitment/talent-pool'
     | '/settings/approvals'
     | '/settings/audit-log'
     | '/settings/integrations'
@@ -549,7 +538,6 @@ export interface FileRouteTypes {
     | '/recruitment/candidates'
     | '/recruitment/interviews'
     | '/recruitment/reports'
-    | '/recruitment/talent-pool'
     | '/settings/approvals'
     | '/settings/audit-log'
     | '/settings/integrations'
@@ -601,7 +589,6 @@ export interface FileRouteTypes {
     | '/_app/recruitment/candidates'
     | '/_app/recruitment/interviews'
     | '/_app/recruitment/reports'
-    | '/_app/recruitment/talent-pool'
     | '/_app/settings/approvals'
     | '/_app/settings/audit-log'
     | '/_app/settings/integrations'
@@ -844,13 +831,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRecruitmentReportsRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/recruitment/talent-pool': {
-      id: '/_app/recruitment/talent-pool'
-      path: '/recruitment/talent-pool'
-      fullPath: '/recruitment/talent-pool'
-      preLoaderRoute: typeof AppRecruitmentTalentPoolRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/settings/': {
       id: '/_app/settings/'
       path: '/'
@@ -1040,7 +1020,6 @@ interface AppRouteChildren {
   AppRecruitmentCandidatesRoute: typeof AppRecruitmentCandidatesRoute
   AppRecruitmentInterviewsRoute: typeof AppRecruitmentInterviewsRoute
   AppRecruitmentReportsRoute: typeof AppRecruitmentReportsRoute
-  AppRecruitmentTalentPoolRoute: typeof AppRecruitmentTalentPoolRoute
   AppTimeAttendanceRoute: typeof AppTimeAttendanceRoute
   AppTimeCalendarRoute: typeof AppTimeCalendarRoute
   AppTimeLiveAttendanceRoute: typeof AppTimeLiveAttendanceRoute
@@ -1082,7 +1061,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppRecruitmentCandidatesRoute: AppRecruitmentCandidatesRoute,
   AppRecruitmentInterviewsRoute: AppRecruitmentInterviewsRoute,
   AppRecruitmentReportsRoute: AppRecruitmentReportsRoute,
-  AppRecruitmentTalentPoolRoute: AppRecruitmentTalentPoolRoute,
   AppTimeAttendanceRoute: AppTimeAttendanceRoute,
   AppTimeCalendarRoute: AppTimeCalendarRoute,
   AppTimeLiveAttendanceRoute: AppTimeLiveAttendanceRoute,

@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
-import { Sparkles, UserCheck, Users, UserPlus, XCircle } from "lucide-react";
-import { Metric, PageHeader, Segmented } from "@/components/app/page";
-import { DataTable, type Column, type Filter } from "@/components/app/data-table";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { ArrowDownUp, Plus, Search, Upload } from "lucide-react";
+import { PageHeader, Panel } from "@/components/app/page";
+import { DataTable, type Column } from "@/components/app/data-table";
 import { PersonAvatar } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,358 +12,324 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useApi, useMutation } from "@/lib/use-api";
+import { useApi } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
-import { cn } from "@/lib/utils";
-import { fmtRelative, num } from "@/lib/format";
+import { fmtDate, idr, num } from "@/lib/format";
 import {
-  listCandidates,
-  listJobs,
-  moveCandidates,
-  STAGE_LABEL,
   ACTIVE_STAGES,
-  type CandidateRow,
-  type Stage,
+  listCandidateDatabase,
+  listJobs,
+  STAGE_LABEL,
+  type CandidateSource,
+  type DatabaseRow,
+  type TalentProfile,
 } from "@/lib/api/recruitment";
 import {
   SOURCE_LABEL,
-  ScoreBadge,
   SourceBadge,
   StageBadge,
-  companyCode,
   scopeKey,
   useRecruitScope,
   useRecruitmentLive,
 } from "@/components/recruitment/shared";
-import { statusLine } from "@/components/recruitment/pipeline-board";
 import { CandidateSheet } from "@/components/recruitment/candidate-sheet";
-import { RejectDialog } from "@/components/recruitment/candidate-dialogs";
-
-type View = "active" | "new" | "hired" | "closed" | "all";
-const ORDER: Stage[] = [
-  "applied",
-  "screening",
-  "assessment",
-  "interview-hr",
-  "interview-user",
-  "offer",
-  "hired",
-  "rejected",
-  "withdrawn",
-];
-const MOVE_TARGETS: Stage[] = [
-  "screening",
-  "assessment",
-  "interview-hr",
-  "interview-user",
-  "offer",
-];
+import { AddToJobDialog, TalentSheet } from "@/components/recruitment/talent";
+import { ImportCsvDialog } from "@/components/recruitment/import-dialog";
 
 export const Route = createFileRoute("/_app/recruitment/candidates")({
-  validateSearch: (s: Record<string, unknown>): { candidate?: string } =>
-    typeof s.candidate === "string" ? { candidate: s.candidate } : {},
+  validateSearch: (s: Record<string, unknown>): { candidate?: string; talent?: string } => ({
+    candidate: typeof s.candidate === "string" ? s.candidate : undefined,
+    talent: typeof s.talent === "string" ? s.talent : undefined,
+  }),
   component: Page,
 });
+
+type StageFilter = "all" | DatabaseRow["stage"];
+type SortKey = "newest" | "name";
+
+const TRIGGER =
+  "h-10 rounded-lg border-0 bg-transparent px-3 text-sm shadow-none hover:bg-muted/60 focus-visible:ring-0";
+
+function Divider() {
+  return <div className="hidden h-6 w-px shrink-0 bg-border md:block" aria-hidden />;
+}
 
 function Page() {
   useRecruitmentLive();
   const scope = useRecruitScope();
   const session = useSession();
+  const canManage = session.role.key !== "manager";
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const { data: rows, loading } = useApi(() => listCandidates(scope), [scopeKey(scope)]);
+  const { data: rows, loading } = useApi(() => listCandidateDatabase(scope), [scopeKey(scope)]);
   const { data: jobs } = useApi(() => listJobs(scope), [scopeKey(scope)]);
-  const [view, setView] = useState<View>("active");
-  const [rejecting, setRejecting] = useState<CandidateRow[] | null>(null);
-  const move = useMutation(moveCandidates);
-  const canManage = session.role.key !== "manager";
+  const [q, setQ] = useState("");
+  const [stage, setStage] = useState<StageFilter>("all");
+  const [source, setSource] = useState<"all" | CandidateSource>("all");
+  const [city, setCity] = useState("all");
+  const [sort, setSort] = useState<SortKey>("newest");
+  const [importOpen, setImportOpen] = useState(false);
+  const [adding, setAdding] = useState<Pick<TalentProfile, "id" | "name" | "family"> | null>(null);
 
-  const all = rows ?? [];
-  const isActive = (c: CandidateRow) => (ACTIVE_STAGES as readonly Stage[]).includes(c.stage);
-  const weekAgo = Date.now() - 7 * 86_400_000;
-  const filtered = useMemo(
+  const all = useMemo(() => rows ?? [], [rows]);
+  const cities = useMemo(() => [...new Set(all.map((r) => r.city))].sort(), [all]);
+  const sources = useMemo(
     () =>
-      all.filter((c) => {
-        if (view === "active") return isActive(c);
-        if (view === "new") return !c.opened && isActive(c);
-        if (view === "hired") return c.stage === "hired";
-        if (view === "closed") return c.stage === "rejected" || c.stage === "withdrawn";
-        return true;
-      }),
-    [all, view], // eslint-disable-line react-hooks/exhaustive-deps
+      (Object.keys(SOURCE_LABEL) as CandidateSource[]).filter((s) =>
+        all.some((r) => r.source === s),
+      ),
+    [all],
   );
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    const digits = needle.replace(/\D/g, "");
+    const out = all.filter(
+      (r) =>
+        (!needle ||
+          `${r.name} ${r.email} ${r.role}`.toLowerCase().includes(needle) ||
+          (digits.length >= 3 && r.phone.replace(/\D/g, "").includes(digits))) &&
+        (stage === "all" || r.stage === stage) &&
+        (source === "all" || r.source === source) &&
+        (city === "all" || r.city === city),
+    );
+    return sort === "name"
+      ? [...out].sort((a, b) => a.name.localeCompare(b.name))
+      : [...out].sort((a, b) => b.appliedAt.localeCompare(a.appliedAt));
+  }, [all, q, stage, source, city, sort]);
 
-  const active = all.filter(isActive);
-  const shortlisted = active.filter((c) => c.ai.status === "done" && c.ai.score >= 75).length;
-  const fromJs = all.filter((c) => c.source === "jobstreet").length;
+  const openRow = (r: DatabaseRow) =>
+    navigate({
+      search: r.kind === "talent" ? { talent: r.id } : { candidate: r.id },
+      replace: true,
+    });
 
-  const columns: Column<CandidateRow>[] = [
+  const columns: Column<DatabaseRow>[] = [
     {
       key: "name",
       header: "Candidate",
-      sort: (r) => r.name,
       csv: (r) => r.name,
       cell: (r) => (
-        <div className="flex min-w-[12rem] items-center gap-2.5">
-          <PersonAvatar name={r.name} hue={r.hue} size={30} />
+        <div className="flex min-w-[11rem] max-w-[13rem] items-center gap-2.5">
+          <PersonAvatar name={r.name} hue={r.hue} size={32} />
           <div className="min-w-0 leading-tight">
-            <p className="flex items-center gap-1.5 truncate font-medium">
-              {r.name}
-              {!r.opened && isActive(r) ? (
-                <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="New" />
-              ) : null}
-            </p>
-            <p className="truncate text-xs text-muted-foreground">
-              {r.history[0]
-                ? `${r.history[0].role}, ${r.history[0].company}`
-                : `Fresh graduate, ${r.education.level}`}
-            </p>
+            <p className="truncate font-medium">{r.name}</p>
+            <p className="truncate text-xs text-muted-foreground">{r.role}</p>
           </div>
         </div>
       ),
     },
     {
-      key: "job",
-      header: "Applied for",
-      sort: (r) => r.jobTitle,
-      csv: (r) => r.jobTitle,
-      cell: (r) => (
-        <div className="min-w-[10rem] leading-tight">
-          <Link
-            to="/recruitment/jobs/$jobId"
-            params={{ jobId: r.jobId }}
-            search={{}}
-            className="text-sm font-medium hover:text-primary"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {r.jobTitle}
-          </Link>
-          <p className="text-xs text-muted-foreground">
-            {companyCode(r.entityId)}, {r.jobCode}
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: "score",
-      header: "AI match",
-      sort: (r) => r.ai.score,
-      csv: (r) => r.ai.score,
-      cell: (r) => <ScoreBadge score={r.ai.score} pending={r.ai.status === "pending"} />,
-    },
-    {
       key: "stage",
       header: "Stage",
-      sort: (r) => ORDER.indexOf(r.stage),
-      csv: (r) => STAGE_LABEL[r.stage],
+      csv: (r) => (r.stage === "talent-pool" ? "Talent pool" : STAGE_LABEL[r.stage]),
       cell: (r) => <StageBadge stage={r.stage} />,
     },
     {
       key: "source",
       header: "Source",
-      hideOnMobile: true,
-      sort: (r) => SOURCE_LABEL[r.source],
       csv: (r) => SOURCE_LABEL[r.source],
-      cell: (r) => <SourceBadge source={r.source} />,
+      cell: (r) => (
+        <div className="min-w-[7rem] max-w-[10rem] leading-tight">
+          <SourceBadge source={r.source} />
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">{r.origin}</p>
+        </div>
+      ),
     },
     {
-      key: "status",
-      header: "Next step",
+      key: "city",
+      header: "City",
       hideOnMobile: true,
-      cell: (r) => {
-        const s =
-          r.stage === "applied" && r.ai.status === "done"
-            ? {
-                text: r.opened ? "Reviewed, decide next step" : "Waiting for review",
-                tone: r.opened ? undefined : "text-info",
-              }
-            : statusLine(r);
-        return s ? (
-          <span className={cn("block max-w-[14rem] text-xs", s.tone ?? "text-muted-foreground")}>
-            {s.text}
-          </span>
-        ) : null;
-      },
+      csv: (r) => r.city,
+      cell: (r) => (
+        <div className="min-w-[6rem] max-w-[9rem] leading-tight">
+          <p className="truncate text-sm">{r.city}</p>
+          {r.area !== r.city ? (
+            <p className="truncate text-xs text-muted-foreground">{r.area}</p>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      key: "contact",
+      header: "Contact",
+      hideOnMobile: true,
+      csv: (r) => `${r.email} ${r.phone}`,
+      cell: (r) => (
+        <div className="max-w-[11rem] leading-tight">
+          <p className="truncate text-sm">{r.email}</p>
+          <p className="truncate text-xs text-muted-foreground">{r.phone}</p>
+        </div>
+      ),
+    },
+    {
+      key: "salary",
+      header: "Expected salary",
+      align: "right",
+      csv: (r) => r.expectedSalary,
+      cell: (r) => (
+        <span className="whitespace-nowrap text-sm tabular">
+          {r.expectedSalary ? idr(r.expectedSalary) : "-"}
+        </span>
+      ),
     },
     {
       key: "applied",
       header: "Applied",
       align: "right",
-      sort: (r) => r.appliedAt,
       csv: (r) => r.appliedAt.slice(0, 10),
       cell: (r) => (
         <span className="whitespace-nowrap text-sm text-muted-foreground">
-          {fmtRelative(r.appliedAt)}
+          {fmtDate(r.appliedAt)}
         </span>
       ),
     },
-  ];
-
-  const filters: Filter<CandidateRow>[] = [
     {
-      key: "job",
-      label: "Jobs",
-      options: (jobs ?? [])
-        .filter((j) => j.applicants > 0)
-        .map((j) => ({ value: j.id, label: `${j.title} (${companyCode(j.entityId)})` })),
-      match: (r, v) => r.jobId === v,
-    },
-    {
-      key: "stage",
-      label: "Stages",
-      options: ORDER.map((s) => ({ value: s, label: STAGE_LABEL[s] })),
-      match: (r, v) => r.stage === v,
-    },
-    {
-      key: "source",
-      label: "Sources",
-      options: Object.entries(SOURCE_LABEL).map(([value, label]) => ({ value, label })),
-      match: (r, v) => r.source === v,
-    },
-    {
-      key: "score",
-      label: "Scores",
-      options: [
-        { value: "80", label: "Score 80+" },
-        { value: "65", label: "Score 65+" },
-        { value: "50", label: "Below 50" },
-      ],
-      match: (r, v) => (v === "50" ? r.ai.score < 50 : r.ai.score >= Number(v)),
+      key: "act",
+      header: "",
+      className: "w-px pl-0",
+      cell: (r) =>
+        r.kind === "talent" && canManage ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 whitespace-nowrap px-2"
+            onClick={(e) => {
+              e.stopPropagation();
+              setAdding({ id: r.id, name: r.name, family: r.family });
+            }}
+          >
+            <Plus /> Add to job
+          </Button>
+        ) : null,
     },
   ];
-
-  const doMove = async (ids: string[], stage: Stage) => {
-    try {
-      const n = await move.run(ids, stage, session.employee.id);
-      toast.success(`${n} candidate${n === 1 ? "" : "s"} moved to ${STAGE_LABEL[stage]}`);
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  };
 
   return (
     <div>
       <PageHeader
-        breadcrumb={[{ label: "Recruitment", to: "/recruitment" }, { label: "Candidates" }]}
-        title="Candidates"
-        description="Everyone who applied to an SBP Group job, across JobStreet, the career page, referrals and walk-ins. The AI scores each applicant against the job's requirements."
+        title="Candidate database"
+        description="Every candidate ever recorded, across every job opening and the talent pool."
+        actions={
+          <>
+            <span className="text-sm text-muted-foreground tabular">
+              {num(filtered.length)} candidate{filtered.length === 1 ? "" : "s"}
+            </span>
+            {canManage ? (
+              <Button variant="outline" onClick={() => setImportOpen(true)}>
+                <Upload /> Import CSV
+              </Button>
+            ) : null}
+          </>
+        }
       />
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Metric
-          label="In pipeline"
-          value={num(active.length)}
-          icon={Users}
-          foot={`${all.filter((c) => !c.opened && isActive(c)).length} not reviewed yet`}
-        />
-        <Metric
-          label="New this week"
-          value={num(all.filter((c) => new Date(c.appliedAt).getTime() >= weekAgo).length)}
-          icon={UserPlus}
-          tone="brand"
-          foot={`${all.length ? Math.round((fromJs / all.length) * 100) : 0}% of all applicants came from JobStreet`}
-        />
-        <Metric
-          label="Shortlisted by AI"
-          value={num(shortlisted)}
-          icon={Sparkles}
-          foot="Score 75 or higher, still in pipeline"
-        />
-        <Metric
-          label="Hired"
-          value={num(all.filter((c) => c.stage === "hired").length)}
-          icon={UserCheck}
-          tone="success"
-          foot={`${all.filter((c) => c.stage === "offer").length} at offer stage`}
-        />
+
+      <div className="mb-4 flex flex-col gap-1 rounded-xl border bg-card p-1.5 shadow-[0_1px_2px_rgba(58,18,54,0.04)] md:flex-row md:items-center">
+        <label className="relative flex min-w-0 flex-1 items-center">
+          <Search className="pointer-events-none absolute left-3 h-4 w-4 text-muted-foreground" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search name, email or phone"
+            aria-label="Search candidates"
+            className="h-10 w-full rounded-lg bg-transparent pl-9 pr-3 text-sm placeholder:text-muted-foreground focus-visible:bg-muted/40 focus-visible:outline-none"
+          />
+        </label>
+        <div className="grid grid-cols-2 gap-1 md:flex md:items-center">
+          <Divider />
+          <Select value={stage} onValueChange={(v) => setStage(v as StageFilter)}>
+            <SelectTrigger className={`${TRIGGER} md:w-[170px]`} aria-label="Stage">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All stages</SelectItem>
+              {[...ACTIVE_STAGES, "rejected" as const, "withdrawn" as const].map((s) => (
+                <SelectItem key={s} value={s}>
+                  {STAGE_LABEL[s]}
+                </SelectItem>
+              ))}
+              <SelectItem value="talent-pool">Talent pool</SelectItem>
+            </SelectContent>
+          </Select>
+          <Divider />
+          <Select value={source} onValueChange={(v) => setSource(v as typeof source)}>
+            <SelectTrigger className={`${TRIGGER} md:w-[150px]`} aria-label="Source">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All sources</SelectItem>
+              {sources.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {SOURCE_LABEL[s]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Divider />
+          <Select value={city} onValueChange={setCity}>
+            <SelectTrigger className={`${TRIGGER} md:w-[170px]`} aria-label="City">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All cities</SelectItem>
+              {cities.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {c}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Divider />
+          <Select value={sort} onValueChange={(v) => setSort(v as SortKey)}>
+            <SelectTrigger className={`${TRIGGER} md:w-[170px]`} aria-label="Sort">
+              <div className="flex min-w-0 items-center gap-2">
+                <ArrowDownUp className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <SelectValue />
+              </div>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="newest">Newest applied</SelectItem>
+              <SelectItem value="name">Name, A to Z</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
-      <Segmented
-        className="mb-3"
-        value={view}
-        onChange={setView}
-        options={[
-          { value: "active", label: "In pipeline", count: active.length },
-          {
-            value: "new",
-            label: "Not reviewed",
-            count: all.filter((c) => !c.opened && isActive(c)).length,
-          },
-          { value: "hired", label: "Hired", count: all.filter((c) => c.stage === "hired").length },
-          {
-            value: "closed",
-            label: "Rejected or withdrawn",
-            count: all.filter((c) => c.stage === "rejected" || c.stage === "withdrawn").length,
-          },
-          { value: "all", label: "All", count: all.length },
-        ]}
-      />
-      <div className="rounded-xl border bg-card">
+
+      <Panel flush>
         <DataTable
           rows={rows ? filtered : undefined}
           loading={loading && !rows}
           columns={columns}
-          rowKey={(r) => r.id}
-          searchPlaceholder="Search name, email, skill or area"
-          searchText={(r) =>
-            `${r.name} ${r.email} ${r.phone} ${r.area} ${r.skills.join(" ")} ${r.jobTitle}`
-          }
-          filters={filters}
-          onRowClick={(r) => navigate({ search: { candidate: r.id }, replace: true })}
-          selectable={canManage}
-          exportName="candidates"
-          initialSort={{ key: "applied", dir: "desc" }}
-          emptyTitle={view === "new" ? "Every applicant has been reviewed" : "No candidates match"}
+          rowKey={(r) => r.key}
+          onRowClick={openRow}
+          pageSize={20}
+          emptyTitle={all.length ? "No candidates match" : "No candidates yet"}
           emptyDescription={
-            view === "new"
-              ? "New JobStreet applicants appear here as soon as they're imported."
-              : "Try a different filter or search."
+            all.length
+              ? "Try a different stage, source or city, or clear the search."
+              : "Applicants from JobStreet, the career page and referrals appear here. You can also import a CSV."
           }
-          bulkActions={(sel, clear) => (
-            <>
-              <Select
-                value=""
-                onValueChange={async (v) => {
-                  await doMove(
-                    sel.map((r) => r.id),
-                    v as Stage,
-                  );
-                  clear();
-                }}
-              >
-                <SelectTrigger className="h-8 w-44 bg-card">
-                  <SelectValue placeholder="Move to stage" />
-                </SelectTrigger>
-                <SelectContent>
-                  {MOVE_TARGETS.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {STAGE_LABEL[s]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                size="sm"
-                variant="outline"
-                className="bg-card text-danger hover:text-danger"
-                onClick={() => {
-                  setRejecting(sel.filter((r) => isActive(r)));
-                  clear();
-                }}
-              >
-                <XCircle /> Reject
-              </Button>
-            </>
-          )}
         />
-      </div>
+      </Panel>
+
       <CandidateSheet
         candidateId={search.candidate ?? null}
         onClose={() => navigate({ search: {}, replace: true })}
       />
-      <RejectDialog
-        open={!!rejecting?.length}
-        onOpenChange={(v) => !v && setRejecting(null)}
-        candidates={rejecting ?? []}
-        job={null}
+      <TalentSheet
+        talentId={search.talent ?? null}
+        jobs={jobs ?? []}
+        onClose={() => navigate({ search: {}, replace: true })}
+      />
+      <AddToJobDialog
+        talent={adding}
+        jobs={(jobs ?? []).filter((j) => j.status === "open")}
+        onOpenChange={(v) => !v && setAdding(null)}
+      />
+      <ImportCsvDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        jobs={jobs ?? []}
+        entityId={session.entityIdsInView[0] ?? "ent-sbp"}
       />
     </div>
   );

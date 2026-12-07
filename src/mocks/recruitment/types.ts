@@ -3,7 +3,8 @@ import type { InboxStep } from "@/mocks/inbox";
 
 export type JobStatus = "draft" | "open" | "on-hold" | "closed";
 export type Channel = "jobstreet" | "career-page" | "referral";
-export type CandidateSource = "jobstreet" | "career-page" | "referral" | "talent-pool" | "walk-in";
+export type CandidateSource =
+  "jobstreet" | "career-page" | "referral" | "talent-pool" | "walk-in" | "import";
 export type PipelineTemplate = "production" | "office";
 export type RoleFamily =
   | "assembly"
@@ -17,38 +18,53 @@ export type RoleFamily =
   | "design"
   | "maintenance";
 
+/**
+ * The hiring pipeline, end to end: sourced from a channel, shortlisted after
+ * the AI CV match, assessment sent and reviewed, interview booked by the
+ * candidate and held, offer approved and signed, then handed to onboarding.
+ */
 export type Stage =
-  | "applied"
-  | "screening"
+  | "sourced"
+  | "shortlisted"
   | "assessment"
-  | "interview-hr"
-  | "interview-user"
+  | "assessment-review"
+  | "interview-scheduled"
+  | "interviewed"
   | "offer"
-  | "hired"
+  | "onboarding"
   | "rejected"
   | "withdrawn";
 
 export const ACTIVE_STAGES: Stage[] = [
-  "applied",
-  "screening",
+  "sourced",
+  "shortlisted",
   "assessment",
-  "interview-hr",
-  "interview-user",
+  "assessment-review",
+  "interview-scheduled",
+  "interviewed",
   "offer",
-  "hired",
+  "onboarding",
 ];
 export const FINAL_STAGES: Stage[] = ["rejected", "withdrawn"];
 
 export const STAGE_LABEL: Record<Stage, string> = {
-  applied: "Applied",
-  screening: "AI screening",
+  sourced: "Sourced",
+  shortlisted: "Shortlisted",
   assessment: "Assessment",
-  "interview-hr": "HR interview",
-  "interview-user": "User interview",
+  "assessment-review": "Assessment review",
+  "interview-scheduled": "Interview scheduled",
+  interviewed: "Interviewed",
   offer: "Offer",
-  hired: "Hired",
+  onboarding: "Onboarding",
   rejected: "Rejected",
   withdrawn: "Withdrawn",
+};
+
+/** Interview rounds: HR first, then the hiring manager ("user"). */
+export type InterviewRound = "hr" | "user";
+export const ROUND_LABEL: Record<InterviewRound, string> = {
+  hr: "HR interview",
+  user: "User interview",
 };
 
 export type JobStreetStatus = "submitting" | "pending-review" | "live" | "expired" | "removed";
@@ -284,6 +300,8 @@ export interface Candidate {
   timeline: TimelineEntry[];
   tags: string[];
   hue: number;
+  /** Set when the candidate came in through a CSV import. */
+  importFile?: string;
 }
 
 export type InterviewStatus = "awaiting-booking" | "scheduled" | "completed" | "cancelled";
@@ -300,7 +318,7 @@ export interface Interview {
   id: string;
   candidateId: string;
   jobId: string;
-  stage: "interview-hr" | "interview-user";
+  round: InterviewRound;
   status: InterviewStatus;
   mode: "onsite" | "online";
   location: string;
@@ -339,6 +357,9 @@ export interface TalentProfile {
   entityId: string;
   hue: number;
   addedToJobIds: string[];
+  /** Where the profile came from: a past application, or a CSV import. */
+  origin: "application" | "import";
+  importFile?: string;
 }
 
 export interface Activity {

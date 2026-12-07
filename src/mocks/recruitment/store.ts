@@ -24,7 +24,7 @@ import {
 } from "./seed";
 import { assessmentOutcome, interviewSummary, scoreCandidate } from "./ai";
 import type { Activity, Candidate, Interview, Job, Stage } from "./types";
-import { STAGE_LABEL } from "./types";
+import { ACTIVE_STAGES, ROUND_LABEL } from "./types";
 
 export const db = {
   jobs,
@@ -77,15 +77,7 @@ export function track(c: Candidate, text: string, actor: string) {
   c.timeline.push({ id: `tl-${++tlSeq}`, at: nowIso(), text, actor });
 }
 const first = (c: Candidate) => c.name.split(" ")[0]!;
-const STAGE_ORDER: Stage[] = [
-  "applied",
-  "screening",
-  "assessment",
-  "interview-hr",
-  "interview-user",
-  "offer",
-  "hired",
-];
+const STAGE_ORDER: Stage[] = ACTIVE_STAGES;
 export function setStage(c: Candidate, stage: Stage) {
   c.stage = stage;
   c.stageChangedAt = nowIso();
@@ -111,10 +103,10 @@ export function screen(c: Candidate, delayMs = 2600) {
     c.ai = scoreCandidate(job, c);
     track(c, `AI match score ${c.ai.score}. ${c.ai.summary}`, "ai");
     if (c.ai.score >= 88 && !c.tags.includes("Top match")) c.tags.push("Top match");
-    if (c.stage === "applied") {
+    if (c.stage === "sourced") {
       if (job.rules.autoAdvance !== null && c.ai.score >= job.rules.autoAdvance) {
-        setStage(c, "screening");
-        track(c, `Auto-advanced to AI screening (score above ${job.rules.autoAdvance})`, "ai");
+        setStage(c, "shortlisted");
+        track(c, `Auto-shortlisted by AI (match score above ${job.rules.autoAdvance})`, "ai");
       } else if (job.rules.autoReject !== null && c.ai.score < job.rules.autoReject) {
         setStage(c, "rejected");
         c.rejection = {
@@ -203,7 +195,7 @@ export function importApplicants(job: Job, count: number, notify: boolean): Cand
         actor: "candidate",
       },
     ];
-    c.stage = "applied";
+    c.stage = "sourced";
     candidates.push(c);
     out.push(c);
     if (jobstreetAccount.autoScreen) screen(c, 2200 + i * 900);
@@ -284,6 +276,10 @@ export function runAssessment(c: Candidate, job: Job) {
     });
     c.opened = false;
     track(c, `Completed ${a.name}: ${out.score}/100`, "candidate");
+    if (c.stage === "assessment") {
+      setStage(c, "assessment-review");
+      track(c, "Moved to assessment review", "system");
+    }
     log(
       "pipeline",
       `${c.name} completed the ${a.name.charAt(0).toLowerCase()}${a.name.slice(1)} (${out.score}/100)`,
@@ -292,7 +288,7 @@ export function runAssessment(c: Candidate, job: Job) {
     );
     emit({
       title: `${c.name} completed the assessment`,
-      description: `${a.name}: ${out.score}/100`,
+      description: `${a.name}: ${out.score}/100. Ready for your review.`,
       jobId: job.id,
       candidateId: c.id,
     });
@@ -317,15 +313,11 @@ export function awaitBooking(iv: Interview) {
       hour: "2-digit",
       minute: "2-digit",
     });
-    track(
-      c,
-      `Booked ${iv.stage === "interview-hr" ? "HR" : "user"} interview for ${when}`,
-      "candidate",
-    );
-    log("interview", `${c.name} booked the ${STAGE_LABEL[iv.stage]} for ${when}`, job.id, c.id);
+    track(c, `Booked ${iv.round === "hr" ? "HR" : "user"} interview for ${when}`, "candidate");
+    log("interview", `${c.name} booked the ${ROUND_LABEL[iv.round]} for ${when}`, job.id, c.id);
     emit({
       title: `${c.name} booked an interview slot`,
-      description: `${STAGE_LABEL[iv.stage]}, ${when}`,
+      description: `${ROUND_LABEL[iv.round]}, ${when}`,
       jobId: job.id,
       candidateId: c.id,
     });

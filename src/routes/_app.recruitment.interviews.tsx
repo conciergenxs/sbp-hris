@@ -3,19 +3,18 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   CalendarClock,
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
   Hourglass,
-  List,
+  Loader2,
   MapPin,
   MoreHorizontal,
   Star,
   Video,
   XCircle,
 } from "lucide-react";
-import { EmptyState, LoadingBlock, Metric, PageHeader, Segmented } from "@/components/app/page";
+import { LoadingBlock, PageHeader, Segmented } from "@/components/app/page";
 import { PersonAvatar } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
@@ -38,19 +37,20 @@ import {
 import { useApi, useMutation } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { fmtTime, num } from "@/lib/format";
+import { fmtTime } from "@/lib/format";
 import { employeeById } from "@/mocks/data/employees";
 import {
   cancelInterview,
   listInterviews,
   listJobs,
-  STAGE_LABEL,
+  ROUND_LABEL,
   type InterviewRow,
   type JobRow,
 } from "@/lib/api/recruitment";
 import {
   ErrorText,
   companyCode,
+  fmtSlot,
   scopeKey,
   siteLabel,
   useRecruitScope,
@@ -59,21 +59,43 @@ import {
 import { CandidateSheet } from "@/components/recruitment/candidate-sheet";
 import { ScorecardDialog } from "@/components/recruitment/candidate-dialogs";
 
-type View = "list" | "week";
-type Filter = "upcoming" | "awaiting" | "due" | "completed" | "cancelled";
-
 export const Route = createFileRoute("/_app/recruitment/interviews")({
   validateSearch: (s: Record<string, unknown>): { candidate?: string } =>
     typeof s.candidate === "string" ? { candidate: s.candidate } : {},
   component: Page,
 });
 
+type Kind = "hr" | "user" | "pending" | "done";
+
+const KIND: Record<Kind, { label: string; dot: string; pill: string }> = {
+  hr: {
+    label: "HR interview",
+    dot: "bg-plum",
+    pill: "border-plum/20 bg-secondary text-plum",
+  },
+  user: {
+    label: "User interview",
+    dot: "bg-primary",
+    pill: "border-primary/20 bg-magenta-soft text-primary",
+  },
+  pending: {
+    label: "Slot offered",
+    dot: "bg-amber",
+    pill: "border-dashed border-amber bg-amber-soft text-plum-700",
+  },
+  done: {
+    label: "Completed",
+    dot: "bg-muted-foreground/50",
+    pill: "border-border bg-muted text-muted-foreground",
+  },
+};
+
 const STATUS: Record<
   InterviewRow["status"],
   { label: string; tone: "warning" | "info" | "success" | "neutral" }
 > = {
-  "awaiting-booking": { label: "Waiting for slot", tone: "warning" },
-  scheduled: { label: "Scheduled", tone: "info" },
+  "awaiting-booking": { label: "Waiting for booking", tone: "warning" },
+  scheduled: { label: "Booked", tone: "info" },
   completed: { label: "Completed", tone: "success" },
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
@@ -84,20 +106,44 @@ const isDue = (i: InterviewRow) =>
   i.status === "scheduled" &&
   !!i.startsAt &&
   new Date(i.startsAt).getTime() + i.durationMin * 60_000 < Date.now();
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-function mondayOf(d: Date) {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
-  return x;
+/** A calendar entry: a booked or held interview, or a slot offered to a candidate. */
+interface Entry {
+  key: string;
+  at: string;
+  kind: Kind;
+  iv: InterviewRow;
 }
 
-function dayHeading(key: string) {
-  const d = new Date(`${key}T00:00:00`);
-  const today = ymd(new Date());
-  const tomorrow = ymd(new Date(Date.now() + 86_400_000));
-  const label = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-  return key === today ? `Today, ${label}` : key === tomorrow ? `Tomorrow, ${label}` : label;
+function entriesOf(rows: InterviewRow[]): Entry[] {
+  const out: Entry[] = [];
+  for (const iv of rows) {
+    if (iv.status === "cancelled") continue;
+    if (iv.status === "awaiting-booking") {
+      for (const s of iv.proposedSlots)
+        out.push({ key: `${iv.id}-${s}`, at: s, kind: "pending", iv });
+    } else if (iv.startsAt) {
+      out.push({
+        key: iv.id,
+        at: iv.startsAt,
+        kind: iv.status === "completed" ? "done" : iv.round,
+        iv,
+      });
+    }
+  }
+  return out.sort((a, b) => a.at.localeCompare(b.at));
+}
+
+function monthGrid(month: Date) {
+  const first = new Date(month.getFullYear(), month.getMonth(), 1);
+  const start = new Date(first);
+  start.setDate(1 - ((first.getDay() + 6) % 7));
+  return Array.from({ length: 42 }, (_, i) => {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    return d;
+  });
 }
 
 function Page() {
@@ -108,172 +154,61 @@ function Page() {
   const navigate = useNavigate({ from: Route.fullPath });
   const { data: rows, loading } = useApi(() => listInterviews(scope), [scopeKey(scope)]);
   const { data: jobs } = useApi(() => listJobs(scope), [scopeKey(scope)]);
-  const [view, setView] = useState<View>("list");
-  const [filter, setFilter] = useState<Filter>("upcoming");
   const [mine, setMine] = useState(false);
+  const [month, setMonth] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+  const [selected, setSelected] = useState(() => ymd(new Date()));
   const [scoring, setScoring] = useState<InterviewRow | null>(null);
   const [cancelling, setCancelling] = useState<InterviewRow | null>(null);
-  const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()));
 
   const jobMap = useMemo(() => new Map((jobs ?? []).map((j) => [j.id, j])), [jobs]);
   const all = useMemo(
     () => (rows ?? []).filter((i) => !mine || i.interviewerIds.includes(session.employee.id)),
     [rows, mine, session.employee.id],
   );
-  const now = Date.now();
-  const today = ymd(new Date());
-  const weekEnd = now + 7 * 86_400_000;
-
-  const counts = {
-    upcoming: all.filter((i) => i.status === "scheduled" && !isDue(i)).length,
-    awaiting: all.filter((i) => i.status === "awaiting-booking").length,
-    due: all.filter(isDue).length,
-    completed: all.filter((i) => i.status === "completed").length,
-    cancelled: all.filter((i) => i.status === "cancelled").length,
-  };
-  const list = all.filter((i) => {
-    if (filter === "upcoming") return i.status === "scheduled" && !isDue(i);
-    if (filter === "awaiting") return i.status === "awaiting-booking";
-    if (filter === "due") return isDue(i);
-    if (filter === "completed") return i.status === "completed";
-    return i.status === "cancelled";
-  });
-  if (filter === "completed" || filter === "cancelled" || filter === "due") list.reverse();
-
-  const groups = useMemo(() => {
-    const m = new Map<string, InterviewRow[]>();
-    for (const i of list) {
-      const key =
-        filter === "awaiting" ? "awaiting" : i.startsAt ? ymd(new Date(i.startsAt)) : "unscheduled";
-      m.set(key, [...(m.get(key) ?? []), i]);
+  const entries = useMemo(() => entriesOf(all), [all]);
+  const byDay = useMemo(() => {
+    const m = new Map<string, Entry[]>();
+    for (const e of entries) {
+      const k = ymd(new Date(e.at));
+      m.set(k, [...(m.get(k) ?? []), e]);
     }
-    return [...m.entries()];
-  }, [list, filter]);
+    return m;
+  }, [entries]);
+  const today = ymd(new Date());
+  const days = monthGrid(month);
+  const dayEntries = byDay.get(selected) ?? [];
+  const awaiting = all.filter((i) => i.status === "awaiting-booking");
+  const due = all.filter(isDue);
+  const selDate = new Date(`${selected}T00:00:00`);
 
   const openCandidate = (id: string) => navigate({ search: { candidate: id }, replace: true });
   const scoringJob = scoring ? jobMap.get(scoring.jobId) : undefined;
+  const shift = (n: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + n, 1));
 
   return (
     <div>
       <PageHeader
-        breadcrumb={[{ label: "Recruitment", to: "/recruitment" }, { label: "Interviews" }]}
-        title="Interviews"
-        description="Candidates pick their own slot from the times you offer. Bookings land in the interviewers' calendars, and the AI summarises the scorecards once everyone has submitted."
+        title="Calendar"
+        description="Interviews across every opening. Candidates book their own slot from the times you offer, and bookings land in the interviewers' calendars."
         actions={
-          <Segmented
-            value={view}
-            onChange={setView}
-            options={[
-              {
-                value: "list",
-                label: (
-                  <span className="inline-flex items-center gap-1.5">
-                    <List className="h-4 w-4" /> List
-                  </span>
-                ),
-              },
-              {
-                value: "week",
-                label: (
-                  <span className="inline-flex items-center gap-1.5">
-                    <CalendarDays className="h-4 w-4" /> Week
-                  </span>
-                ),
-              },
-            ]}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            {(Object.keys(KIND) as Kind[]).map((k) => (
+              <span
+                key={k}
+                className="inline-flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs font-medium"
+              >
+                <span className={cn("h-2 w-2 rounded-full", KIND[k].dot)} />
+                {KIND[k].label}
+              </span>
+            ))}
+          </div>
         }
       />
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Metric
-          label="Today"
-          value={num(
-            all.filter(
-              (i) => i.status === "scheduled" && i.startsAt && ymd(new Date(i.startsAt)) === today,
-            ).length,
-          )}
-          icon={CalendarClock}
-          tone="brand"
-        />
-        <Metric
-          label="Next 7 days"
-          value={num(
-            all.filter(
-              (i) =>
-                i.status === "scheduled" &&
-                i.startsAt &&
-                new Date(i.startsAt).getTime() >= now &&
-                new Date(i.startsAt).getTime() <= weekEnd,
-            ).length,
-          )}
-          icon={CalendarDays}
-        />
-        <Metric
-          label="Waiting for the candidate"
-          value={num(counts.awaiting)}
-          icon={Hourglass}
-          foot="Invitation sent, slot not picked yet"
-        />
-        <Metric
-          label="Scorecards due"
-          value={num(counts.due)}
-          icon={ClipboardCheck}
-          tone={counts.due ? "warning" : "default"}
-          foot="Interview done, no scorecard yet"
-        />
-      </div>
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        {view === "list" ? (
-          <Segmented
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: "upcoming", label: "Upcoming", count: counts.upcoming },
-              { value: "awaiting", label: "Waiting for slot", count: counts.awaiting },
-              { value: "due", label: "Scorecard due", count: counts.due },
-              { value: "completed", label: "Completed", count: counts.completed },
-              { value: "cancelled", label: "Cancelled", count: counts.cancelled },
-            ]}
-          />
-        ) : (
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-9 w-9"
-              aria-label="Previous week"
-              onClick={() => setWeekStart((d) => new Date(d.getTime() - 7 * 86_400_000))}
-            >
-              <ChevronLeft />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9"
-              onClick={() => setWeekStart(mondayOf(new Date()))}
-            >
-              This week
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-9 w-9"
-              aria-label="Next week"
-              onClick={() => setWeekStart((d) => new Date(d.getTime() + 7 * 86_400_000))}
-            >
-              <ChevronRight />
-            </Button>
-            <span className="ml-1 text-sm font-medium">
-              {weekStart.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} to{" "}
-              {new Date(weekStart.getTime() + 5 * 86_400_000).toLocaleDateString("en-GB", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              })}
-            </span>
-          </div>
-        )}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Segmented
           value={mine ? "mine" : "all"}
           onChange={(v) => setMine(v === "mine")}
@@ -282,61 +217,197 @@ function Page() {
             { value: "mine", label: "I'm interviewing" },
           ]}
         />
+        <p className="text-xs text-muted-foreground">
+          {awaiting.length} waiting for a booking, {due.length} scorecard
+          {due.length === 1 ? "" : "s"} due
+        </p>
       </div>
 
       {loading && !rows ? (
         <LoadingBlock label="Loading interviews" />
-      ) : view === "week" ? (
-        <WeekCalendar
-          start={weekStart}
-          rows={all.filter((i) => i.startsAt && i.status !== "cancelled")}
-          onOpen={(i) => openCandidate(i.candidateId)}
-        />
-      ) : groups.length ? (
-        <div className="space-y-5">
-          {groups.map(([key, items]) => (
-            <section key={key}>
-              <h2 className="mb-2 text-sm font-semibold text-muted-foreground">
-                {key === "awaiting"
-                  ? "Invitation sent, waiting for the candidate to book"
-                  : key === "unscheduled"
-                    ? "No time set"
-                    : dayHeading(key)}
-              </h2>
-              <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-                {items.map((i) => (
-                  <InterviewRowItem
-                    key={i.id}
-                    iv={i}
-                    job={jobMap.get(i.jobId)}
-                    onOpen={() => openCandidate(i.candidateId)}
-                    onScore={() => setScoring(i)}
-                    onCancel={() => setCancelling(i)}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
       ) : (
-        <div className="rounded-xl border bg-card">
-          <EmptyState
-            icon={CalendarClock}
-            title={
-              filter === "due"
-                ? "All scorecards are in"
-                : filter === "awaiting"
-                  ? "No pending invitations"
-                  : filter === "upcoming"
-                    ? "No upcoming interviews"
-                    : `No ${filter} interviews`
-            }
-            description={
-              filter === "upcoming"
-                ? "Schedule an interview from a candidate in the pipeline. They pick a slot that suits them."
-                : undefined
-            }
-          />
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] [&>*]:min-w-0">
+          <section className="rounded-xl border bg-card p-3 shadow-[0_1px_2px_rgba(58,18,54,0.04)] sm:p-5">
+            <header className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="text-lg font-bold tracking-[-0.01em]">
+                {month.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
+              </h2>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const d = new Date();
+                    setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+                    setSelected(ymd(d));
+                  }}
+                >
+                  Today
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  aria-label="Previous month"
+                  onClick={() => shift(-1)}
+                >
+                  <ChevronLeft />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  aria-label="Next month"
+                  onClick={() => shift(1)}
+                >
+                  <ChevronRight />
+                </Button>
+              </div>
+            </header>
+            <div className="grid grid-cols-7 pb-1.5 text-center text-xs font-medium text-muted-foreground">
+              {WEEKDAYS.map((d) => (
+                <span key={d}>{d}</span>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 overflow-hidden rounded-lg border bg-border [gap:1px]">
+              {days.map((d) => {
+                const k = ymd(d);
+                const inMonth = d.getMonth() === month.getMonth();
+                const items = byDay.get(k) ?? [];
+                const isSel = k === selected;
+                return (
+                  <div
+                    key={k}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}, ${items.length} item${items.length === 1 ? "" : "s"}`}
+                    onClick={() => setSelected(k)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") setSelected(k);
+                    }}
+                    className={cn(
+                      "min-h-[58px] cursor-pointer bg-card p-1 text-left outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-[104px] sm:p-1.5",
+                      !inMonth && "text-muted-foreground/50",
+                      isSel && "ring-2 ring-inset ring-primary/60",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "inline-flex h-6 w-6 items-center justify-center rounded-full text-xs tabular",
+                        k === today && "bg-primary font-semibold text-primary-foreground",
+                      )}
+                    >
+                      {d.getDate()}
+                    </span>
+                    <div className="mt-1 hidden space-y-1 sm:block">
+                      {items.slice(0, 3).map((e) => (
+                        <button
+                          key={e.key}
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            setSelected(k);
+                            openCandidate(e.iv.candidateId);
+                          }}
+                          title={`${fmtTime(e.at)} ${e.iv.candidateName}, ${ROUND_LABEL[e.iv.round]}`}
+                          className={cn(
+                            "block w-full truncate rounded-md border px-1.5 py-0.5 text-left text-[11px] font-medium leading-tight",
+                            KIND[e.kind].pill,
+                          )}
+                        >
+                          {fmtTime(e.at)} {e.iv.candidateName.split(" ")[0]}
+                        </button>
+                      ))}
+                      {items.length > 3 ? (
+                        <span className="block px-1 text-[11px] text-muted-foreground">
+                          {items.length - 3} more
+                        </span>
+                      ) : null}
+                    </div>
+                    {items.length ? (
+                      <div className="mt-1 flex flex-wrap gap-0.5 sm:hidden">
+                        {items.slice(0, 4).map((e) => (
+                          <span
+                            key={e.key}
+                            className={cn("h-1.5 w-1.5 rounded-full", KIND[e.kind].dot)}
+                          />
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <div className="space-y-4">
+            <section className="rounded-xl border bg-card p-4 shadow-[0_1px_2px_rgba(58,18,54,0.04)] sm:p-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-bold">
+                  {selDate.toLocaleDateString("en-GB", {
+                    weekday: "long",
+                    day: "numeric",
+                    month: "long",
+                  })}
+                </h2>
+                {selected === today ? (
+                  <StatusBadge tone="brand" dot={false}>
+                    Today
+                  </StatusBadge>
+                ) : null}
+              </div>
+              <p className="text-xs text-muted-foreground">{selDate.getFullYear()}</p>
+              {dayEntries.length ? (
+                <ul className="mt-4 space-y-2.5">
+                  {dayEntries.map((e) => (
+                    <EntryCard
+                      key={e.key}
+                      e={e}
+                      job={jobMap.get(e.iv.jobId)}
+                      onOpen={() => openCandidate(e.iv.candidateId)}
+                      onScore={() => setScoring(e.iv)}
+                      onCancel={() => setCancelling(e.iv)}
+                    />
+                  ))}
+                </ul>
+              ) : (
+                <div className="mt-4 rounded-lg border border-dashed py-6 text-center text-xs text-muted-foreground">
+                  No interviews on this day
+                </div>
+              )}
+            </section>
+
+            {awaiting.length ? (
+              <section className="rounded-xl border bg-card p-4 shadow-[0_1px_2px_rgba(58,18,54,0.04)] sm:p-5">
+                <h2 className="flex items-center gap-2 text-sm font-semibold">
+                  <Hourglass className="h-4 w-4 text-amber" /> Waiting for the candidate to book
+                </h2>
+                <ul className="mt-3 divide-y">
+                  {awaiting.map((iv) => (
+                    <li key={iv.id}>
+                      <button
+                        type="button"
+                        onClick={() => openCandidate(iv.candidateId)}
+                        className="flex w-full items-center gap-2.5 py-2 text-left hover:text-primary"
+                      >
+                        <PersonAvatar name={iv.candidateName} hue={iv.candidateHue} size={28} />
+                        <span className="min-w-0 flex-1 leading-tight">
+                          <span className="block truncate text-sm font-medium">
+                            {iv.candidateName}
+                          </span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {ROUND_LABEL[iv.round]}, {iv.proposedSlots.length} slot
+                            {iv.proposedSlots.length === 1 ? "" : "s"} offered
+                          </span>
+                        </span>
+                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </div>
         </div>
       )}
 
@@ -358,25 +429,22 @@ function Page() {
   );
 }
 
-function InterviewRowItem({
-  iv,
+function EntryCard({
+  e,
   job,
   onOpen,
   onScore,
   onCancel,
 }: {
-  iv: InterviewRow;
+  e: Entry;
   job?: JobRow;
   onOpen: () => void;
   onScore: () => void;
   onCancel: () => void;
 }) {
-  const s = STATUS[iv.status];
+  const iv = e.iv;
   const due = isDue(iv);
-  const live =
-    iv.startsAt &&
-    iv.status === "scheduled" &&
-    Math.abs(new Date(iv.startsAt).getTime() - Date.now()) < 30 * 60_000;
+  const s = STATUS[iv.status];
   const avg = iv.scorecards.length
     ? iv.scorecards.reduce(
         (a, c) => a + c.ratings.reduce((x, r) => x + r.score, 0) / Math.max(1, c.ratings.length),
@@ -385,90 +453,107 @@ function InterviewRowItem({
     : null;
   return (
     <li
-      className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-muted/40"
+      className="cursor-pointer rounded-lg border p-3 transition-colors hover:border-primary/40"
       onClick={onOpen}
     >
-      <div className="w-20 shrink-0">
-        {iv.startsAt && iv.status !== "awaiting-booking" ? (
-          <>
-            <p className="text-sm font-semibold tabular">{fmtTime(iv.startsAt)}</p>
-            <p className="text-xs text-muted-foreground">{iv.durationMin} min</p>
-          </>
-        ) : (
-          <p className="text-xs text-muted-foreground">{iv.proposedSlots.length} slots offered</p>
-        )}
-      </div>
-      <div className="flex min-w-[14rem] flex-1 items-center gap-2.5">
+      <div className="flex items-start gap-2.5">
         <PersonAvatar name={iv.candidateName} hue={iv.candidateHue} size={34} />
-        <div className="min-w-0 leading-tight">
-          <p className="truncate font-medium">{iv.candidateName}</p>
-          <p className="truncate text-xs text-muted-foreground">
-            {STAGE_LABEL[iv.stage]}, {iv.jobTitle} ({companyCode(iv.entityId)}{" "}
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className="flex items-center gap-1.5 text-sm font-semibold">
+            <span className={cn("h-2 w-2 shrink-0 rounded-full", KIND[e.kind].dot)} />
+            <span className="truncate">{iv.candidateName}</span>
+          </p>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+            {ROUND_LABEL[iv.round]}, {iv.jobTitle} ({companyCode(iv.entityId)}{" "}
             {siteLabel(iv.branchId)})
           </p>
+          <p className="mt-1 text-xs tabular">
+            {e.kind === "pending"
+              ? `Offered ${fmtSlot(e.at)}, not booked yet`
+              : `${fmtTime(e.at)}, ${iv.durationMin} min`}
+          </p>
+          <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
+            {iv.mode === "online" ? (
+              <Video className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <MapPin className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span className="truncate">
+              {iv.mode === "online" ? "Google Meet" : iv.location}, with{" "}
+              {iv.interviewerIds.map((id) => employeeById(id)?.fullName.split(" ")[0]).join(", ")}
+            </span>
+          </p>
+        </div>
+        <div onClick={(ev) => ev.stopPropagation()}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                aria-label="Interview actions"
+              >
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={onOpen}>Open candidate</DropdownMenuItem>
+              {iv.status === "scheduled" || iv.status === "completed" ? (
+                <DropdownMenuItem onClick={onScore} disabled={!job}>
+                  <ClipboardCheck />{" "}
+                  {iv.scorecards.length ? "Update scorecard" : "Submit scorecard"}
+                </DropdownMenuItem>
+              ) : null}
+              {iv.meetLink && iv.status === "scheduled" ? (
+                <DropdownMenuItem asChild>
+                  <a href={iv.meetLink} target="_blank" rel="noreferrer">
+                    <Video /> Open meeting link
+                  </a>
+                </DropdownMenuItem>
+              ) : null}
+              {iv.status === "scheduled" || iv.status === "awaiting-booking" ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="text-danger focus:text-danger" onClick={onCancel}>
+                    <XCircle /> Cancel interview
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
-      <div className="hidden min-w-[10rem] text-xs text-muted-foreground md:block">
-        <p className="flex items-center gap-1">
-          {iv.mode === "online" ? (
-            <Video className="h-3.5 w-3.5" />
-          ) : (
-            <MapPin className="h-3.5 w-3.5" />
-          )}
-          <span className="truncate">{iv.mode === "online" ? "Google Meet" : iv.location}</span>
-        </p>
-        <p className="mt-0.5 truncate">
-          {iv.interviewerIds.map((id) => employeeById(id)?.fullName.split(" ")[0]).join(", ")}
-        </p>
-      </div>
-      <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="mt-2 flex flex-wrap items-center gap-2"
+        onClick={(ev) => ev.stopPropagation()}
+      >
+        <StatusBadge tone={due ? "warning" : s.tone}>{due ? "Scorecard due" : s.label}</StatusBadge>
         {avg !== null ? (
-          <span className="inline-flex items-center gap-1 text-sm font-medium tabular">
+          <span className="inline-flex items-center gap-1 text-xs font-medium tabular">
             <Star className="h-3.5 w-3.5 fill-warning text-warning" /> {avg.toFixed(1)}
           </span>
         ) : null}
-        <StatusBadge tone={due ? "warning" : s.tone}>{due ? "Scorecard due" : s.label}</StatusBadge>
-        {live && iv.meetLink ? (
-          <Button size="sm" asChild>
+        {due ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="ml-auto h-7"
+            onClick={onScore}
+            disabled={!job}
+          >
+            <ClipboardCheck /> Scorecard
+          </Button>
+        ) : iv.meetLink && iv.status === "scheduled" ? (
+          <Button size="sm" variant="outline" className="ml-auto h-7" asChild>
             <a href={iv.meetLink} target="_blank" rel="noreferrer">
               <Video /> Join
             </a>
           </Button>
-        ) : due ? (
-          <Button size="sm" variant="outline" onClick={onScore} disabled={!job}>
-            <ClipboardCheck /> Scorecard
-          </Button>
+        ) : iv.status === "scheduled" ? (
+          <span className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground">
+            <CalendarClock className="h-3.5 w-3.5" /> In the calendar
+          </span>
         ) : null}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Interview actions">
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onOpen}>Open candidate</DropdownMenuItem>
-            {iv.status === "scheduled" || iv.status === "completed" ? (
-              <DropdownMenuItem onClick={onScore} disabled={!job}>
-                <ClipboardCheck /> {iv.scorecards.length ? "Update scorecard" : "Submit scorecard"}
-              </DropdownMenuItem>
-            ) : null}
-            {iv.meetLink && iv.status === "scheduled" ? (
-              <DropdownMenuItem asChild>
-                <a href={iv.meetLink} target="_blank" rel="noreferrer">
-                  <Video /> Open meeting link
-                </a>
-              </DropdownMenuItem>
-            ) : null}
-            {iv.status === "scheduled" || iv.status === "awaiting-booking" ? (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-danger focus:text-danger" onClick={onCancel}>
-                  <XCircle /> Cancel interview
-                </DropdownMenuItem>
-              </>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
       </div>
     </li>
   );
@@ -537,169 +622,5 @@ function CancelDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** Side-by-side columns for overlapping interviews: each cluster of overlaps shares its width evenly. */
-function columnLayout(items: InterviewRow[]) {
-  const out = new Map<string, { col: number; cols: number }>();
-  let cluster: { id: string; col: number }[] = [];
-  let colEnds: number[] = [];
-  let clusterEnd = 0;
-  const flush = () => {
-    for (const c of cluster) out.set(c.id, { col: c.col, cols: colEnds.length });
-    cluster = [];
-    colEnds = [];
-  };
-  for (const iv of items) {
-    const start = new Date(iv.startsAt!).getTime();
-    const end = start + iv.durationMin * 60_000;
-    if (cluster.length && start >= clusterEnd) flush();
-    let col = colEnds.findIndex((e) => e <= start);
-    if (col === -1) {
-      col = colEnds.length;
-      colEnds.push(end);
-    } else colEnds[col] = end;
-    cluster.push({ id: iv.id, col });
-    clusterEnd = Math.max(clusterEnd, end);
-  }
-  flush();
-  return out;
-}
-
-const HOURS = Array.from({ length: 10 }, (_, i) => 8 + i); // 08:00 to 17:00
-const HOUR_PX = 56;
-
-function WeekCalendar({
-  start,
-  rows,
-  onOpen,
-}: {
-  start: Date;
-  rows: InterviewRow[];
-  onOpen: (i: InterviewRow) => void;
-}) {
-  const days = Array.from({ length: 6 }, (_, i) => new Date(start.getTime() + i * 86_400_000));
-  const today = ymd(new Date());
-  const byDay = new Map<string, InterviewRow[]>();
-  for (const r of rows) {
-    const k = ymd(new Date(r.startsAt!));
-    byDay.set(k, [...(byDay.get(k) ?? []), r]);
-  }
-  const total = days.reduce((a, d) => a + (byDay.get(ymd(d))?.length ?? 0), 0);
-  const nowD = new Date();
-  const nowTop = (nowD.getHours() + nowD.getMinutes() / 60 - HOURS[0]!) * HOUR_PX;
-
-  return (
-    <div className="overflow-x-auto rounded-xl border bg-card">
-      <div className="min-w-[960px]">
-        <div className="grid grid-cols-[56px_repeat(6,1fr)] border-b">
-          <div />
-          {days.map((d) => {
-            const k = ymd(d);
-            return (
-              <div
-                key={k}
-                className={cn("border-l px-2 py-2 text-center", k === today && "bg-secondary/50")}
-              >
-                <p className="text-xs text-muted-foreground">
-                  {d.toLocaleDateString("en-GB", { weekday: "short" })}
-                </p>
-                <p className={cn("text-lg font-semibold tabular", k === today && "text-primary")}>
-                  {d.getDate()}
-                </p>
-              </div>
-            );
-          })}
-        </div>
-        <div
-          className="relative grid grid-cols-[56px_repeat(6,1fr)]"
-          style={{ height: HOURS.length * HOUR_PX }}
-        >
-          <div className="relative">
-            {HOURS.map((h, i) => (
-              <span
-                key={h}
-                className="absolute right-2 -translate-y-1/2 text-[11px] text-muted-foreground tabular"
-                style={{ top: i * HOUR_PX }}
-              >
-                {i === 0 ? "" : `${String(h).padStart(2, "0")}:00`}
-              </span>
-            ))}
-          </div>
-          {days.map((d) => {
-            const k = ymd(d);
-            const items = (byDay.get(k) ?? []).sort((a, b) =>
-              a.startsAt!.localeCompare(b.startsAt!),
-            );
-            const layout = columnLayout(items);
-            return (
-              <div key={k} className={cn("relative border-l", k === today && "bg-secondary/30")}>
-                {HOURS.map((h, i) => (
-                  <div
-                    key={h}
-                    className="absolute inset-x-0 border-t border-dashed border-border/70"
-                    style={{ top: i * HOUR_PX }}
-                  />
-                ))}
-                {k === today && nowTop > 0 && nowTop < HOURS.length * HOUR_PX ? (
-                  <div
-                    className="absolute inset-x-0 z-10 border-t-2 border-primary"
-                    style={{ top: nowTop }}
-                  >
-                    <span className="absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-primary" />
-                  </div>
-                ) : null}
-                {items.map((iv, idx) => {
-                  const s = new Date(iv.startsAt!);
-                  const top = (s.getHours() + s.getMinutes() / 60 - HOURS[0]!) * HOUR_PX;
-                  const h = Math.max(28, (iv.durationMin / 60) * HOUR_PX - 3);
-                  const { col, cols } = layout.get(iv.id) ?? { col: 0, cols: 1 };
-                  const width = 100 / cols;
-                  const tone =
-                    iv.status === "completed"
-                      ? "border-success/40 bg-success/10"
-                      : isDue(iv)
-                        ? "border-warning/50 bg-warning/10"
-                        : iv.stage === "interview-user"
-                          ? "border-plum/30 bg-secondary"
-                          : "border-info/30 bg-info/10";
-                  return (
-                    <button
-                      key={iv.id}
-                      type="button"
-                      onClick={() => onOpen(iv)}
-                      className={cn(
-                        "absolute overflow-hidden rounded-md border px-1.5 py-1 text-left text-[11px] leading-tight transition-shadow hover:shadow-md",
-                        tone,
-                      )}
-                      style={{
-                        top: Math.max(0, top) + 1,
-                        height: h,
-                        left: `calc(${col * width}% + 2px)`,
-                        width: `calc(${width}% - 4px)`,
-                        zIndex: idx + 1,
-                      }}
-                      title={`${iv.candidateName}, ${STAGE_LABEL[iv.stage]}`}
-                    >
-                      <p className="truncate font-semibold">{iv.candidateName}</p>
-                      <p className="truncate text-muted-foreground">
-                        {fmtTime(iv.startsAt)} {iv.stage === "interview-hr" ? "HR" : "User"},{" "}
-                        {iv.jobTitle}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-      {total === 0 ? (
-        <p className="border-t px-4 py-3 text-center text-sm text-muted-foreground">
-          No interviews booked this week.
-        </p>
-      ) : null}
-    </div>
   );
 }

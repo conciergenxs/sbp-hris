@@ -84,11 +84,9 @@ export const NAV: NavGroup[] = [
     label: "Recruitment",
     icon: BriefcaseBusiness,
     children: [
-      { label: "Job openings", to: "/recruitment" },
-      { label: "Candidates", to: "/recruitment/candidates" },
-      { label: "Talent pool", to: "/recruitment/talent-pool" },
-      { label: "Interviews", to: "/recruitment/interviews" },
-      { label: "Reports", to: "/recruitment/reports" },
+      { label: "Hiring end to end", to: "/recruitment" },
+      { label: "Candidate database", to: "/recruitment/candidates" },
+      { label: "Calendar", to: "/recruitment/interviews" },
     ],
   },
   {

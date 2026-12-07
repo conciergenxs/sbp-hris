@@ -18,6 +18,7 @@ import {
 } from "./ai";
 import type {
   Activity,
+  InterviewRound,
   AdType,
   Candidate,
   CandidateSource,
@@ -788,8 +789,8 @@ export function makeApplicant(
     source: src,
     referredById: referrer?.id ?? null,
     appliedAt,
-    stage: "applied",
-    furthestStage: "applied",
+    stage: "sourced",
+    furthestStage: "sourced",
     stageChangedAt: appliedAt,
     opened: true,
     ai: {
@@ -855,6 +856,7 @@ export const SOURCE_VIA: Record<CandidateSource, string> = {
   referral: "through an employee referral",
   "talent-pool": "from the talent pool",
   "walk-in": "at a walk-in interview day",
+  import: "through a CSV import",
 };
 
 export const candidates: Candidate[] = [];
@@ -900,18 +902,16 @@ function scorecard(job: Job, interviewerId: string, strength: number, atIso: str
 function addInterview(
   job: Job,
   c: Candidate,
-  stage: "interview-hr" | "interview-user",
+  round: InterviewRound,
   status: Interview["status"],
   startsAt: string | null,
   strength: number,
 ): Interview {
   const mode: "onsite" | "online" =
-    job.template === "office" && (stage === "interview-hr" || rng.chance(0.4))
-      ? "online"
-      : "onsite";
+    job.template === "office" && (round === "hr" || rng.chance(0.4)) ? "online" : "onsite";
   const hr = hrFor(job.branchId);
   const interviewerIds =
-    stage === "interview-hr" ? [hr.id] : [job.hiringManagerId, ...job.interviewerIds.slice(2, 3)];
+    round === "hr" ? [hr.id] : [job.hiringManagerId, ...job.interviewerIds.slice(2, 3)];
   const invited = startsAt
     ? new Date(new Date(startsAt).getTime() - 3 * 86_400_000).toISOString()
     : at(-1, 11, 0);
@@ -919,13 +919,13 @@ function addInterview(
     id: nextInterviewId(),
     candidateId: c.id,
     jobId: job.id,
-    stage,
+    round,
     status,
     mode,
     location: interviewLocation(job, mode),
     meetLink: mode === "online" ? MEET() : null,
     startsAt,
-    durationMin: stage === "interview-hr" ? 45 : 60,
+    durationMin: round === "hr" ? 45 : 60,
     interviewerIds,
     proposedSlots: [],
     invitedAt: invited,
@@ -954,10 +954,11 @@ function addInterview(
     .map((id) => employees.find((e) => e.id === id)?.fullName)
     .filter(Boolean)
     .join(", ");
+  const label = round === "hr" ? "HR" : "User";
   c.timeline.push(
     tl(
       invited,
-      `${stage === "interview-hr" ? "HR" : "User"} interview invitation sent (${mode === "online" ? "online" : "on-site"}) with ${who}`,
+      `${label} interview invitation sent (${mode === "online" ? "online" : "on-site"}) with ${who}`,
       job.recruiterId,
     ),
   );
@@ -965,7 +966,7 @@ function addInterview(
     c.timeline.push(
       tl(
         iv.bookedAt!,
-        `Booked ${stage === "interview-hr" ? "HR" : "user"} interview for ${new Date(startsAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`,
+        `Booked ${round === "hr" ? "HR" : "user"} interview for ${new Date(startsAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`,
         "candidate",
       ),
     );
@@ -973,7 +974,7 @@ function addInterview(
     c.timeline.push(
       tl(
         iv.scorecards[0]!.at,
-        `${stage === "interview-hr" ? "HR" : "User"} interview completed: ${iv.scorecards.map((s) => s.recommendation).join(", ")}`,
+        `${label} interview completed: ${iv.scorecards.map((s) => s.recommendation).join(", ")}`,
         interviewerIds[0]!,
       ),
     );
@@ -1091,7 +1092,14 @@ function makeOffer(job: Job, c: Candidate, status: Offer["status"], createdDaysA
 interface AdvanceOpts {
   scheduledOffset?: number;
   offerStatus?: Offer["status"];
-  assessmentState?: "invited" | "in-progress" | "completed";
+  assessmentState?: "invited" | "in-progress";
+  /** For interview stages: which round is current (scheduled) or last held. */
+  round?: InterviewRound;
+}
+
+/** Moves `c.furthestStage` forward only. */
+function reach(c: Candidate, s: Stage) {
+  if (ACTIVE_STAGES.indexOf(s) > ACTIVE_STAGES.indexOf(c.furthestStage)) c.furthestStage = s;
 }
 
 function advance(
@@ -1101,28 +1109,29 @@ function advance(
   appliedDaysAgo: number,
   opts: AdvanceOpts = {},
 ) {
-  const order = ACTIVE_STAGES;
-  const tIdx = order.indexOf(target);
+  const tIdx = ACTIVE_STAGES.indexOf(target);
   const strength = c.ai.score >= 85 ? 5 : c.ai.score >= 72 ? 4 : 3;
+  const round = opts.round ?? "hr";
   let cursor = appliedDaysAgo;
   const step = (n: number) => (cursor = Math.max(0, cursor - n));
-  // AI screening
+  // Shortlist after the AI CV match
   if (tIdx >= 1) {
     const autoAdv = c.ai.score >= (job.rules.autoAdvance ?? 101);
     c.timeline.push(
       tl(
         new Date(new Date(c.ai.analyzedAt!).getTime() + 60_000).toISOString(),
-        autoAdv ? "Auto-advanced to AI screening (score above 75)" : "Moved to AI screening",
+        autoAdv ? "Auto-shortlisted by AI (match score above 75)" : "Shortlisted",
         autoAdv ? "ai" : job.recruiterId,
       ),
     );
-    c.furthestStage = "screening";
+    reach(c, "shortlisted");
     step(1);
   }
+  // Assessment, then review once it's completed
   if (tIdx >= 2) {
     step(rng.int(1, 2));
     const sentAt = dt(-cursor, 9, 30);
-    const state = target === "assessment" ? (opts.assessmentState ?? "completed") : "completed";
+    const state = target === "assessment" ? (opts.assessmentState ?? "invited") : "completed";
     const out = assessmentOutcome(job, c);
     const done = state === "completed";
     c.assessment = {
@@ -1150,20 +1159,20 @@ function advance(
           "candidate",
         ),
       );
-    c.furthestStage = "assessment";
+    reach(c, done ? "assessment-review" : "assessment");
   }
-  if (tIdx >= 3) {
+  // HR interview
+  if (tIdx >= 4) {
     step(rng.int(1, 3));
-    const isCurrent = target === "interview-hr";
-    if (isCurrent) {
+    const current = target === "interview-scheduled" && round === "hr";
+    if (current) {
       const off = opts.scheduledOffset;
-      if (off === undefined)
-        addInterview(job, c, "interview-hr", "awaiting-booking", null, strength);
+      if (off === undefined) addInterview(job, c, "hr", "awaiting-booking", null, strength);
       else
         addInterview(
           job,
           c,
-          "interview-hr",
+          "hr",
           "scheduled",
           wdAt(off, rng.pick([9, 10, 13, 14, 15]), rng.pick([0, 30])),
           strength,
@@ -1172,25 +1181,25 @@ function advance(
       addInterview(
         job,
         c,
-        "interview-hr",
+        "hr",
         "completed",
         wdPast(cursor, rng.pick([9, 10, 13, 14]), 0),
         strength,
       );
-    c.furthestStage = "interview-hr";
+    reach(c, current ? "interview-scheduled" : "interviewed");
   }
-  if (tIdx >= 4) {
+  // User interview with the hiring manager
+  if (tIdx >= 6 || (tIdx >= 4 && round === "user")) {
     step(rng.int(1, 3));
-    const isCurrent = target === "interview-user";
-    if (isCurrent) {
+    const current = target === "interview-scheduled";
+    if (current) {
       const off = opts.scheduledOffset;
-      if (off === undefined)
-        addInterview(job, c, "interview-user", "awaiting-booking", null, strength);
+      if (off === undefined) addInterview(job, c, "user", "awaiting-booking", null, strength);
       else
         addInterview(
           job,
           c,
-          "interview-user",
+          "user",
           "scheduled",
           wdAt(off, rng.pick([10, 11, 14, 15]), rng.pick([0, 30])),
           strength,
@@ -1199,14 +1208,14 @@ function advance(
       addInterview(
         job,
         c,
-        "interview-user",
+        "user",
         "completed",
         wdPast(cursor, rng.pick([10, 11, 14]), 0),
         Math.max(4, strength),
       );
-    c.furthestStage = "interview-user";
+    reach(c, current ? "interview-scheduled" : "interviewed");
   }
-  if (tIdx >= 5) {
+  if (tIdx >= 6) {
     step(1);
     c.offer = makeOffer(
       job,
@@ -1214,9 +1223,9 @@ function advance(
       target === "offer" ? (opts.offerStatus ?? "draft") : "signed",
       cursor,
     );
-    c.furthestStage = "offer";
+    reach(c, "offer");
   }
-  if (tIdx >= 6) {
+  if (tIdx >= 7) {
     step(2);
     const at0 = dt(-cursor, 16, 0);
     c.hired = {
@@ -1226,17 +1235,16 @@ function advance(
       newJoinerForm: true,
     };
     c.timeline.push(tl(at0, "Marked as hired and handed over to onboarding", job.recruiterId));
-    c.furthestStage = "hired";
+    reach(c, "onboarding");
   }
   c.stage = target;
   c.stageChangedAt = dt(-cursor, 14, 0);
 }
 
 const REJECT_REASONS: Record<string, string> = {
-  screening: "Not shortlisted after CV review",
-  assessment: "Did not pass the assessment",
-  "interview-hr": "Not a fit after HR interview",
-  "interview-user": "Hiring manager chose a stronger candidate",
+  shortlisted: "Not shortlisted after CV review",
+  "assessment-review": "Did not pass the assessment",
+  interviewed: "Not a fit after the interview",
 };
 
 function reject(job: Job, c: Candidate, at0: string, byAi: boolean, stageReached: Stage) {
@@ -1262,6 +1270,7 @@ function reject(job: Job, c: Candidate, at0: string, byAi: boolean, stageReached
   );
 }
 
+let scheduledCount = 0;
 function seedJob(job: Job, spec: Spec) {
   if (!spec.n) return;
   const opened = spec.openedDaysAgo;
@@ -1289,24 +1298,25 @@ function seedJob(job: Job, spec: Spec) {
       c.ai.analyzedAt = new Date(new Date(c.appliedAt).getTime() + 5 * 60_000).toISOString();
       c.timeline[1]!.at = c.ai.analyzedAt;
       if (i < spec.filled) {
-        advance(job, c, "hired", appliedDays);
+        advance(job, c, "onboarding", appliedDays);
       } else if (i === spec.filled) {
         advance(job, c, "offer", appliedDays, { offerStatus: "declined" });
         c.stage = "withdrawn";
         c.withdrawnReason = "Declined the offer";
         c.timeline.push(tl(c.offer!.viewedAt!, "Withdrawn: declined the offer", job.recruiterId));
       } else {
-        const reach: Stage =
+        const reached: Stage =
           c.ai.score < job.rules.autoReject!
-            ? "applied"
-            : rng.pick(["screening", "assessment", "interview-hr", "interview-user"] as const);
-        if (reach !== "applied") advance(job, c, reach, appliedDays);
+            ? "sourced"
+            : rng.pick(["shortlisted", "assessment-review", "interviewed"] as const);
+        if (reached !== "sourced")
+          advance(job, c, reached, appliedDays, { round: rng.pick(["hr", "user"] as const) });
         reject(
           job,
           c,
           dt(-(spec.closedDaysAgo! + rng.int(0, 5)), 15, 0),
-          reach === "applied",
-          reach,
+          reached === "sourced",
+          reached,
         );
       }
     });
@@ -1316,45 +1326,50 @@ function seedJob(job: Job, spec: Spec) {
 
   const n = list.length;
   const plan: Stage[] = [];
-  for (let i = 0; i < spec.filled; i++) plan.push("hired");
+  for (let i = 0; i < spec.filled; i++) plan.push("onboarding");
   for (let i = 0; i < spec.offers; i++) plan.push("offer");
-  const iu = Math.max(n >= 8 ? 1 : 0, Math.round(n * 0.07));
-  const ih = Math.max(1, Math.round(n * 0.11));
-  const as = Math.max(1, Math.round(n * 0.14));
+  const iv = Math.max(n >= 8 ? 1 : 0, Math.round(n * 0.07));
+  const is = Math.max(1, Math.round(n * 0.11));
+  const ar = Math.max(1, Math.round(n * 0.07));
+  const as = Math.max(1, Math.round(n * 0.08));
   const sc = Math.max(1, Math.round(n * 0.15));
-  for (let i = 0; i < iu; i++) plan.push("interview-user");
-  for (let i = 0; i < ih; i++) plan.push("interview-hr");
+  for (let i = 0; i < iv; i++) plan.push("interviewed");
+  for (let i = 0; i < is; i++) plan.push("interview-scheduled");
+  for (let i = 0; i < ar; i++) plan.push("assessment-review");
   for (let i = 0; i < as; i++) plan.push("assessment");
-  for (let i = 0; i < sc; i++) plan.push("screening");
+  for (let i = 0; i < sc; i++) plan.push("shortlisted");
 
-  let scheduledCount = 0;
+  let interviewedCount = 0;
   let asCount = 0;
   list.forEach((c, i) => {
     const target = plan[i];
     const idxStage = target ? ACTIVE_STAGES.indexOf(target) : 0;
     // Later stages applied earlier.
-    const minAgo = Math.min(opened - 1, [0, 2, 4, 7, 10, 13, 16][idxStage] ?? 0);
+    const minAgo = Math.min(opened - 1, [0, 2, 4, 6, 8, 11, 13, 16][idxStage] ?? 0);
     const appliedDays = rng.int(minAgo, Math.max(minAgo, opened - 1));
     c.appliedAt = dt(-appliedDays, rng.int(6, 22), rng.int(0, 59));
     c.timeline[0]!.at = c.appliedAt;
     c.ai.analyzedAt = new Date(new Date(c.appliedAt).getTime() + 4 * 60_000).toISOString();
     c.timeline[1]!.at = c.ai.analyzedAt;
     c.stageChangedAt = c.appliedAt;
-    if (target && target !== "applied") {
+    if (target && target !== "sourced") {
       const opts: AdvanceOpts = {};
-      if (target === "interview-hr" || target === "interview-user") {
+      if (target === "interview-scheduled") {
         // Most are booked (some today), a few still waiting for the candidate to pick a slot.
         opts.scheduledOffset =
-          scheduledCount % 4 === 3
+          scheduledCount % 4 === 1
             ? undefined
             : [1, 2, 0, 3, 4, 1, 2, 5, 3, 0, 4][scheduledCount % 11];
+        opts.round = scheduledCount % 3 === 2 ? "user" : "hr";
         scheduledCount += 1;
+      }
+      if (target === "interviewed") {
+        opts.round = interviewedCount % 2 === 0 ? "hr" : "user";
+        interviewedCount += 1;
       }
       if (target === "offer") opts.offerStatus = spec.offerStatus;
       if (target === "assessment") {
-        opts.assessmentState = (["completed", "invited", "in-progress", "completed"] as const)[
-          asCount % 4
-        ];
+        opts.assessmentState = (["invited", "in-progress"] as const)[asCount % 2];
         asCount += 1;
       }
       advance(job, c, target, appliedDays, opts);
@@ -1364,17 +1379,17 @@ function seedJob(job: Job, spec: Spec) {
         c,
         new Date(new Date(c.ai.analyzedAt).getTime() + 60_000).toISOString(),
         true,
-        "applied",
+        "sourced",
       );
     } else {
       const flagged = c.screeningAnswers.some((a) => a.flagged);
       if (flagged && rng.chance(0.6)) {
-        reject(job, c, dt(-Math.max(0, appliedDays - 1), 10, 0), false, "screening");
+        reject(job, c, dt(-Math.max(0, appliedDays - 1), 10, 0), false, "shortlisted");
         c.rejection!.reason = "Knockout answer on screening questions";
         c.timeline[c.timeline.length - 1]!.text =
           "Rejected: knockout answer on screening questions. Rejection email sent.";
       } else if (c.ai.score < 62 && appliedDays > 3 && rng.chance(0.6)) {
-        reject(job, c, dt(-Math.max(0, appliedDays - 2), 11, 0), false, "screening");
+        reject(job, c, dt(-Math.max(0, appliedDays - 2), 11, 0), false, "shortlisted");
       } else {
         c.opened = appliedDays > 2 || rng.chance(0.4);
       }
@@ -1382,7 +1397,7 @@ function seedJob(job: Job, spec: Spec) {
   });
   // One withdrawal in bigger pipelines.
   if (n >= 12) {
-    const w = list.find((c) => c.stage === "screening" || c.stage === "assessment");
+    const w = list.find((c) => c.stage === "shortlisted" || c.stage === "assessment");
     if (w) {
       w.furthestStage = w.stage;
       w.stage = "withdrawn";
@@ -1429,9 +1444,7 @@ const byJob = (code: string) => {
     };
     ecomOffer.offer.steps[1] = { approverId: KEY.hc.id, status: "waiting" };
   }
-  const ecomAsm = ecom.list.find(
-    (c) => c.stage === "assessment" && c.assessment?.status === "completed",
-  );
+  const ecomAsm = ecom.list.find((c) => c.stage === "assessment-review");
   rename(ecomAsm, "Salsabila Nur Chaniago", "Female");
   if (ecomAsm) {
     const out = assessmentOutcome(ecom.job, ecomAsm);
@@ -1475,7 +1488,7 @@ const byJob = (code: string) => {
   // A few fresh JobStreet applicants nobody has opened yet.
   for (const j of [op, qc, pick, ecom]) {
     j.list
-      .filter((c) => c.stage === "applied")
+      .filter((c) => c.stage === "sourced")
       .slice(0, 2)
       .forEach((c, i) => {
         c.opened = false;
@@ -1604,17 +1617,18 @@ export const talentPool: TalentProfile[] = [];
       family: fam,
       previousJobTitle: job.title,
       previousStage: rng.pick([
-        "interview-user",
-        "interview-hr",
-        "assessment",
+        "interviewed",
+        "interview-scheduled",
+        "assessment-review",
         "offer",
-        "screening",
+        "shortlisted",
       ] as const),
       pooledAt: day(-rng.int(20, 200)),
       reason: rng.pick(POOL_REASONS),
       entityId: job.entityId,
       hue: tmp.hue,
       addedToJobIds: [],
+      origin: "application",
     });
   }
 })();
@@ -1686,7 +1700,7 @@ export const nextActivityId = () => `act-${++actSeq}`;
   push(
     140,
     "interview",
-    `Interview scheduled: ${candidates.find((c) => c.stage === "interview-hr")?.name ?? "candidate"}, HR interview`,
+    `Interview scheduled: ${candidates.find((c) => c.stage === "interview-scheduled")?.name ?? "candidate"}, HR interview`,
   );
   push(
     210,

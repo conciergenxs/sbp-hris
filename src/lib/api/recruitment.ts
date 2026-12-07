@@ -51,19 +51,23 @@ import {
   familyForPosition,
 } from "@/mocks/recruitment/library";
 import {
+  ACTIVE_STAGES,
   AD_COST,
+  ROUND_LABEL,
   STAGE_LABEL,
   type AdType,
   type Candidate,
   type CandidateSource,
   type Channel,
   type Interview,
+  type InterviewRound,
   type Job,
   type JobStatus,
   type Offer,
   type Scorecard,
   type ScreeningQuestion,
   type Stage,
+  type RoleFamily,
   type TalentProfile,
   type WorkType,
   type EducationLevel,
@@ -138,8 +142,9 @@ function toRow(j: Job): JobRow {
     applicants: list.length,
     newThisWeek: list.filter((c) => new Date(c.appliedAt).getTime() >= weekAgo()).length,
     unreviewed: list.filter((c) => !c.opened && c.stage !== "rejected").length,
-    hired: stageCounts.hired,
-    inPipeline: list.filter((c) => !["hired", "rejected", "withdrawn"].includes(c.stage)).length,
+    hired: stageCounts.onboarding,
+    inPipeline: list.filter((c) => !["onboarding", "rejected", "withdrawn"].includes(c.stage))
+      .length,
     daysOpen: daysOpen(j),
     stageCounts,
   };
@@ -565,16 +570,58 @@ export interface CandidateRow extends Candidate {
   entityId: string;
   branchId: string;
   nextInterview: Interview | null;
+  /** The most recent interview that was held (has a scorecard). */
+  lastInterview: Interview | null;
+  /** Currently working somewhere, or open to work. */
+  employment: "employed" | "open-to-work";
+  /** When the candidate could start: the agreed join date, the offer start date or their notice. */
+  expectedJoin: string;
+  /** Extra detail about where the candidate came from. */
+  origin: string;
+}
+
+const NOTICE_DAYS: Record<string, number> = {
+  Immediately: 7,
+  "2 weeks notice": 14,
+  "1 month notice": 30,
+};
+
+function addDaysIso(iso: string, days: number) {
+  const d = new Date(iso);
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export function originDetail(c: Candidate): string {
+  switch (c.source) {
+    case "jobstreet":
+      return "SEEK Optimised Apply";
+    case "career-page":
+      return "careers.sbpgroup.co.id";
+    case "referral":
+      return c.referredById
+        ? `Referred by ${employeeById(c.referredById)?.fullName ?? "an employee"}`
+        : "Employee referral";
+    case "talent-pool":
+      return "Previous applicant";
+    case "walk-in":
+      return "Walk-in interview day";
+    case "import":
+      return c.importFile ? `CSV import, ${c.importFile}` : "CSV import";
+  }
 }
 
 function toCandRow(c: Candidate): CandidateRow {
   const j = jobOf(c.jobId)!;
-  const nextIv = db.interviews
-    .filter(
-      (i) =>
-        i.candidateId === c.id && (i.status === "scheduled" || i.status === "awaiting-booking"),
-    )
+  const mine = db.interviews.filter((i) => i.candidateId === c.id);
+  const nextIv = mine
+    .filter((i) => i.status === "scheduled" || i.status === "awaiting-booking")
     .sort((a, b) => (a.startsAt ?? "9").localeCompare(b.startsAt ?? "9"))[0];
+  const lastIv = mine
+    .filter((i) => i.status === "completed")
+    .sort((a, b) => (a.startsAt ?? "").localeCompare(b.startsAt ?? ""))
+    .at(-1);
+  const employed = !!c.history[0] && c.history[0].end === null;
   return {
     ...c,
     jobTitle: j.title,
@@ -582,6 +629,16 @@ function toCandRow(c: Candidate): CandidateRow {
     entityId: j.entityId,
     branchId: j.branchId,
     nextInterview: nextIv ?? null,
+    lastInterview: lastIv ?? null,
+    employment: employed ? "employed" : "open-to-work",
+    expectedJoin:
+      c.hired?.joinDate ??
+      c.offer?.startDate ??
+      addDaysIso(
+        new Date(Math.max(Date.now(), new Date(c.appliedAt).getTime())).toISOString(),
+        NOTICE_DAYS[c.availability] ?? 14,
+      ),
+    origin: originDetail(c),
   };
 }
 
@@ -625,7 +682,7 @@ export function markOpened(id: string) {
 }
 
 const FORWARD_ONLY_WITH_FLOW: Partial<Record<Stage, string>> = {
-  hired: "Use Mark as hired once the offer is signed.",
+  onboarding: "Use Mark as hired once the offer is signed.",
 };
 
 export function moveCandidates(ids: string[], stage: Stage, actorId: string): Promise<number> {
@@ -634,9 +691,9 @@ export function moveCandidates(ids: string[], stage: Stage, actorId: string): Pr
     if (stage === "rejected") fail("Use Reject so the candidate gets the right email.");
     for (const id of ids) {
       const c = must(candidateOf(id), "Candidate");
-      if (stage === "hired" && c.offer?.status !== "signed")
-        fail(`${c.name}: ${FORWARD_ONLY_WITH_FLOW.hired}`);
-      if (c.stage === "hired") fail(`${c.name} is already hired.`);
+      if (stage === "onboarding" && c.offer?.status !== "signed")
+        fail(`${c.name}: ${FORWARD_ONLY_WITH_FLOW.onboarding}`);
+      if (c.stage === "onboarding") fail(`${c.name} is already hired.`);
     }
     for (const id of ids) {
       const c = candidateOf(id)!;
@@ -667,7 +724,7 @@ export function rejectCandidates(
     if (!input.reason.trim()) fail("Choose a rejection reason.");
     for (const id of ids) {
       const c = must(candidateOf(id), "Candidate");
-      if (c.stage === "hired") fail(`${c.name} is already hired and can't be rejected.`);
+      if (c.stage === "onboarding") fail(`${c.name} is already hired and can't be rejected.`);
     }
     for (const id of ids) {
       const c = candidateOf(id)!;
@@ -777,7 +834,7 @@ export function sendAssessment(
   return mockRequest(() => {
     const c = must(candidateOf(id), "Candidate");
     const job = jobOf(c.jobId)!;
-    if (["hired", "rejected", "withdrawn"].includes(c.stage))
+    if (["onboarding", "rejected", "withdrawn"].includes(c.stage))
       fail("This candidate is no longer active.");
     const due = new Date(Date.now() + input.dueDays * MS_DAY).toISOString();
     c.assessment = {
@@ -812,6 +869,7 @@ export function sendAssessment(
 export interface InterviewRow extends Interview {
   candidateName: string;
   candidateHue: number;
+  candidateStage: Stage;
   jobTitle: string;
   entityId: string;
   branchId: string;
@@ -829,6 +887,7 @@ export function listInterviews(scope?: RecruitScope): Promise<InterviewRow[]> {
           ...i,
           candidateName: c.name,
           candidateHue: c.hue,
+          candidateStage: c.stage,
           jobTitle: j.title,
           entityId: j.entityId,
           branchId: j.branchId,
@@ -878,7 +937,7 @@ export function suggestSlots(
 }
 
 export interface ScheduleInput {
-  stage: "interview-hr" | "interview-user";
+  round: InterviewRound;
   mode: "onsite" | "online";
   interviewerIds: string[];
   slots: string[];
@@ -901,7 +960,7 @@ export function scheduleInterview(
     for (const iv of db.interviews)
       if (
         iv.candidateId === c.id &&
-        iv.stage === input.stage &&
+        iv.round === input.round &&
         (iv.status === "awaiting-booking" || iv.status === "scheduled")
       )
         iv.status = "cancelled";
@@ -909,7 +968,7 @@ export function scheduleInterview(
       id: nextInterviewId(),
       candidateId: c.id,
       jobId: job.id,
-      stage: input.stage,
+      round: input.round,
       status: "awaiting-booking",
       mode: input.mode,
       location: interviewLocation(job, input.mode),
@@ -928,15 +987,15 @@ export function scheduleInterview(
       aiSummary: null,
     };
     db.interviews.push(iv);
-    if (c.stage !== input.stage) setStage(c, input.stage);
+    if (c.stage !== "interview-scheduled") setStage(c, "interview-scheduled");
     track(
       c,
-      `${STAGE_LABEL[input.stage]} invitation sent with ${input.slots.length} time slot${input.slots.length > 1 ? "s" : ""} to choose from`,
+      `${ROUND_LABEL[input.round]} invitation sent with ${input.slots.length} time slot${input.slots.length > 1 ? "s" : ""} to choose from`,
       actorId,
     );
     log(
       "interview",
-      `Interview invitation sent: ${c.name}, ${STAGE_LABEL[input.stage]}`,
+      `Interview invitation sent: ${c.name}, ${ROUND_LABEL[input.round]}`,
       job.id,
       c.id,
     );
@@ -964,9 +1023,17 @@ export function submitScorecard(
     const c = candidateOf(iv.candidateId)!;
     track(
       c,
-      `${STAGE_LABEL[iv.stage]} scorecard submitted by ${employeeById(card.interviewerId)?.fullName ?? "interviewer"}: ${card.recommendation}`,
+      `${ROUND_LABEL[iv.round]} scorecard submitted by ${employeeById(card.interviewerId)?.fullName ?? "interviewer"}: ${card.recommendation}`,
       card.interviewerId,
     );
+    const stillOpen = db.interviews.some(
+      (i) =>
+        i.candidateId === c.id && (i.status === "scheduled" || i.status === "awaiting-booking"),
+    );
+    if (c.stage === "interview-scheduled" && !stillOpen) {
+      setStage(c, "interviewed");
+      track(c, "Moved to interviewed", "system");
+    }
     log("interview", `Scorecard submitted for ${c.name}: ${card.recommendation}`, iv.jobId, c.id);
     return iv;
   }, 300);
@@ -981,7 +1048,7 @@ export function cancelInterview(interviewId: string, reason: string, actorId: st
     if (!reason.trim()) fail("Enter a reason. It's included in the email to the candidate.");
     iv.status = "cancelled";
     const c = candidateOf(iv.candidateId)!;
-    track(c, `${STAGE_LABEL[iv.stage]} cancelled: ${reason}`, actorId);
+    track(c, `${ROUND_LABEL[iv.round]} cancelled: ${reason}`, actorId);
   });
 }
 
@@ -1104,7 +1171,7 @@ export function markHired(
     if (c.offer?.status !== "signed")
       fail("The candidate must sign the offer before you mark them as hired.");
     if (!input.joinDate) fail("Choose a join date.");
-    setStage(c, "hired");
+    setStage(c, "onboarding");
     c.hired = {
       joinDate: input.joinDate,
       at: nowIso(),
@@ -1117,7 +1184,9 @@ export function markHired(
       actorId,
     );
     log("pipeline", `${c.name} hired as ${job.title}`, job.id, c.id);
-    const hired = db.candidates.filter((x) => x.jobId === job.id && x.stage === "hired").length;
+    const hired = db.candidates.filter(
+      (x) => x.jobId === job.id && x.stage === "onboarding",
+    ).length;
     return { jobFilled: hired >= job.headcount };
   });
 }
@@ -1140,7 +1209,7 @@ export function moveToTalentPool(
   return mockRequest(() => {
     const c = must(candidateOf(candidateId), "Candidate");
     const job = jobOf(c.jobId)!;
-    if (c.stage === "hired") fail("Hired candidates can't be added to the talent pool.");
+    if (c.stage === "onboarding") fail("Hired candidates can't be added to the talent pool.");
     if (db.talentPool.some((t) => t.email === c.email))
       fail(`${c.name} is already in the talent pool.`);
     const t: TalentProfile = {
@@ -1166,6 +1235,7 @@ export function moveToTalentPool(
       entityId: job.entityId,
       hue: c.hue,
       addedToJobIds: [],
+      origin: "application",
     };
     db.talentPool.unshift(t);
     track(c, "Added to the talent pool", actorId);
@@ -1208,8 +1278,8 @@ function talentAsCandidate(t: TalentProfile, job: Job): Candidate {
     source: "talent-pool",
     referredById: null,
     appliedAt: nowIso(),
-    stage: "applied",
-    furthestStage: "applied",
+    stage: "sourced",
+    furthestStage: "sourced",
     stageChangedAt: nowIso(),
     opened: false,
     ai: {
@@ -1230,8 +1300,9 @@ function talentAsCandidate(t: TalentProfile, job: Job): Candidate {
     hired: null,
     notes: [],
     timeline: [],
-    tags: ["Previous applicant"],
+    tags: t.origin === "import" ? [] : ["Previous applicant"],
     hue: t.hue,
+    importFile: t.importFile,
   };
 }
 
@@ -1276,6 +1347,7 @@ export function addTalentToJob(
       fail(`${t.name} is already in this job's pipeline.`);
     const c = talentAsCandidate(t, job);
     c.id = nextCandidateId();
+    if (t.origin === "import") c.source = "import";
     c.timeline = [
       {
         id: `tl-tp-${Date.now()}`,
@@ -1298,6 +1370,222 @@ export function removeFromTalentPool(talentId: string) {
     if (i < 0) fail("Talent not found.");
     db.talentPool.splice(i, 1);
   });
+}
+
+// ── Candidate database ────────────────────────────────────────────────────
+/** One row in the candidate database: an application, or a talent pool profile. */
+export interface DatabaseRow {
+  key: string;
+  kind: "candidate" | "talent";
+  id: string;
+  name: string;
+  hue: number;
+  /** The job applied for, or the role they were last considered for. */
+  role: string;
+  jobId: string | null;
+  stage: Stage | "talent-pool";
+  source: CandidateSource;
+  origin: string;
+  area: string;
+  city: string;
+  email: string;
+  phone: string;
+  expectedSalary: number;
+  appliedAt: string;
+  entityId: string;
+  family: RoleFamily;
+}
+
+function talentRow(t: TalentProfile): DatabaseRow {
+  return {
+    key: `t:${t.id}`,
+    kind: "talent",
+    id: t.id,
+    name: t.name,
+    hue: t.hue,
+    role: t.previousJobTitle,
+    jobId: null,
+    stage: "talent-pool",
+    source: t.origin === "import" ? "import" : "talent-pool",
+    origin:
+      t.origin === "import"
+        ? `CSV import${t.importFile ? `, ${t.importFile}` : ""}`
+        : `Reached ${STAGE_LABEL[t.previousStage].toLowerCase()}`,
+    area: t.area,
+    city: t.city,
+    email: t.email,
+    phone: t.phone,
+    expectedSalary: t.expectedSalary,
+    appliedAt: t.pooledAt,
+    entityId: t.entityId,
+    family: t.family,
+  };
+}
+
+/** Every candidate ever recorded: all applications plus the talent pool. */
+export function listCandidateDatabase(scope?: RecruitScope): Promise<DatabaseRow[]> {
+  return mockRequest(() => {
+    const apps: DatabaseRow[] = scopedCandidates(scope).map((c) => {
+      const j = jobOf(c.jobId)!;
+      return {
+        key: `c:${c.id}`,
+        kind: "candidate",
+        id: c.id,
+        name: c.name,
+        hue: c.hue,
+        role: j.title,
+        jobId: j.id,
+        stage: c.stage,
+        source: c.source,
+        origin: originDetail(c),
+        area: c.area,
+        city: c.city,
+        email: c.email,
+        phone: c.phone,
+        expectedSalary: c.expectedSalary,
+        appliedAt: c.appliedAt,
+        entityId: j.entityId,
+        family: j.family,
+      };
+    });
+    const pool = db.talentPool
+      .filter((t) => !scope || scope.entityIds.includes(t.entityId))
+      .map(talentRow);
+    return [...apps, ...pool].sort((a, b) => b.appliedAt.localeCompare(a.appliedAt));
+  });
+}
+
+export function getTalent(id: string): Promise<TalentProfile> {
+  return mockRequest(() =>
+    must(
+      db.talentPool.find((t) => t.id === id),
+      "Talent profile",
+    ),
+  );
+}
+
+export interface ImportRow {
+  name: string;
+  email: string;
+  phone: string;
+  city: string;
+  expectedSalary: number;
+  role: string;
+}
+
+function familyForRole(role: string, fallback: RoleFamily): RoleFamily {
+  const words = role
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter((w) => w.length > 2);
+  const job = db.jobs.find((j) => words.some((w) => j.title.toLowerCase().includes(w)));
+  if (job) return job.family;
+  const fam = (Object.keys(FAMILIES) as RoleFamily[]).find((f) =>
+    words.some((w) => FAMILIES[f].label.toLowerCase().includes(w)),
+  );
+  return fam ?? fallback;
+}
+
+/**
+ * Imports candidates from a CSV. With a job they join its pipeline at Sourced
+ * and the AI screens them; without one they're added to the talent pool.
+ */
+export function importCandidates(
+  input: { fileName: string; rows: ImportRow[]; jobId: string | null; entityId: string },
+  actorId: string,
+): Promise<{ imported: number; skipped: number }> {
+  return mockRequest(() => {
+    if (!input.rows.length) fail("The file has no candidate rows.");
+    const job = input.jobId ? must(jobOf(input.jobId), "Job opening") : null;
+    if (job && job.status !== "open") fail("You can only import into an open job.");
+    let imported = 0;
+    let skipped = 0;
+    input.rows.forEach((r, i) => {
+      const email = r.email.trim().toLowerCase();
+      if (!r.name.trim() || !/^\S+@\S+\.\S+$/.test(email)) {
+        skipped += 1;
+        return;
+      }
+      const area = AREAS.find((a) => a.name.toLowerCase() === r.city.trim().toLowerCase());
+      if (job) {
+        if (db.candidates.some((c) => c.jobId === job.id && c.email.toLowerCase() === email)) {
+          skipped += 1;
+          return;
+        }
+        const c = makeApplicant(job, nextCandidateId(), 1, nowIso(), "import");
+        c.name = r.name.trim();
+        c.email = email;
+        c.phone = r.phone.trim() || c.phone;
+        if (r.city.trim()) {
+          c.area = area?.name ?? r.city.trim();
+          c.city = area?.city ?? r.city.trim();
+          if (area) c.commuteMin = commuteMinutes(area, branchById(job.branchId)!);
+        }
+        if (r.expectedSalary > 0) c.expectedSalary = r.expectedSalary;
+        c.referredById = null;
+        c.tags = [];
+        c.opened = false;
+        c.importFile = input.fileName;
+        c.timeline = [
+          {
+            id: `tl-imp-${Date.now()}-${i}`,
+            at: nowIso(),
+            text: `Imported from ${input.fileName} by ${employeeById(actorId)?.fullName ?? "recruiter"}`,
+            actor: actorId,
+          },
+        ];
+        db.candidates.push(c);
+        screen(c, 1800 + i * 500);
+      } else {
+        if (db.talentPool.some((t) => t.email.toLowerCase() === email)) {
+          skipped += 1;
+          return;
+        }
+        const fallback = db.jobs.find((j) => j.entityId === input.entityId)?.family ?? "assembly";
+        const fam = familyForRole(r.role, fallback);
+        db.talentPool.unshift({
+          id: `tp-imp-${Date.now().toString(36)}-${i}`,
+          name: r.name.trim(),
+          email,
+          phone: r.phone.trim() || "-",
+          gender: "Female",
+          area: area?.name ?? (r.city.trim() || "-"),
+          city: area?.city ?? (r.city.trim() || "-"),
+          education: {
+            level: FAMILIES[fam].education,
+            institution: "-",
+            major: FAMILIES[fam].majors[0] ?? "-",
+            year: new Date().getFullYear() - 3,
+          },
+          lastRole: r.role.trim() || FAMILIES[fam].label,
+          lastCompany: "-",
+          yearsExperience: 0,
+          skills: FAMILIES[fam].skills.slice(0, 2),
+          expectedSalary: r.expectedSalary,
+          tags: ["Imported"],
+          family: fam,
+          previousJobTitle: r.role.trim() || FAMILIES[fam].label,
+          previousStage: "sourced",
+          pooledAt: day(0),
+          reason: `Imported from ${input.fileName}`,
+          entityId: input.entityId,
+          hue: (email.length * 37) % 360,
+          addedToJobIds: [],
+          origin: "import",
+          importFile: input.fileName,
+        });
+      }
+      imported += 1;
+    });
+    if (!imported)
+      fail("No new candidates to import. Every row was a duplicate or had no valid email.");
+    log(
+      "pipeline",
+      `${imported} candidate${imported === 1 ? "" : "s"} imported from ${input.fileName}${job ? ` into ${job.title}` : " into the talent pool"}`,
+      job?.id ?? null,
+    );
+    return { imported, skipped };
+  }, 900);
 }
 
 // ── Activity, summary, reports ────────────────────────────────────────────
@@ -1386,17 +1674,9 @@ export function recruitmentReport(scope?: RecruitScope): Promise<RecruitmentRepo
     const js = scopedJobs(scope).filter((j) => j.status !== "draft");
     const ids = new Set(js.map((j) => j.id));
     const cs = db.candidates.filter((c) => ids.has(c.jobId));
-    const order: Stage[] = [
-      "applied",
-      "screening",
-      "assessment",
-      "interview-hr",
-      "interview-user",
-      "offer",
-      "hired",
-    ];
+    const order: Stage[] = ACTIVE_STAGES;
     const reached = (c: Candidate, s: Stage) =>
-      order.indexOf(c.furthestStage) >= order.indexOf(s) || s === "applied";
+      order.indexOf(c.furthestStage) >= order.indexOf(s) || s === "sourced";
     const funnel = order.map((s) => ({
       stage: STAGE_LABEL[s],
       count: cs.filter((c) => reached(c, s)).length,
@@ -1407,15 +1687,16 @@ export function recruitmentReport(scope?: RecruitScope): Promise<RecruitmentRepo
       "referral",
       "walk-in",
       "talent-pool",
+      "import",
     ];
     const bySource = sources.map((s) => {
       const list = cs.filter((c) => c.source === s);
       return {
         source: s,
         applicants: list.length,
-        screened: list.filter((c) => reached(c, "screening")).length,
-        interviewed: list.filter((c) => reached(c, "interview-hr")).length,
-        hired: list.filter((c) => c.stage === "hired").length,
+        screened: list.filter((c) => reached(c, "shortlisted")).length,
+        interviewed: list.filter((c) => reached(c, "interviewed")).length,
+        hired: list.filter((c) => c.stage === "onboarding").length,
         avgScore: list.length
           ? Math.round(list.reduce((a, c) => a + c.ai.score, 0) / list.length)
           : 0,
@@ -1425,7 +1706,7 @@ export function recruitmentReport(scope?: RecruitScope): Promise<RecruitmentRepo
       Math.max(1, Math.round((new Date(b).getTime() - new Date(a).getTime()) / MS_DAY));
     const timeToHire = js.map((j) => {
       const list = cs.filter((c) => c.jobId === j.id);
-      const hires = list.filter((c) => c.stage === "hired" && c.hired);
+      const hires = list.filter((c) => c.stage === "onboarding" && c.hired);
       const offersOut = list.filter(
         (c) => c.offer && ["sent", "viewed", "signed", "declined"].includes(c.offer.status),
       );
@@ -1463,20 +1744,21 @@ export function recruitmentReport(scope?: RecruitScope): Promise<RecruitmentRepo
           150_000 * list.filter((c) => c.assessment?.status === "completed").length,
       };
     });
-    const hires = cs.filter((c) => c.stage === "hired").length;
+    const hires = cs.filter((c) => c.stage === "onboarding").length;
     const adSpend = js.reduce((a, j) => a + (j.jobstreet ? AD_COST[j.jobstreet.adType] : 0), 0);
     const referral = js.reduce(
       (a, j) =>
         a +
         (j.referralBonus ?? 0) *
-          cs.filter((c) => c.jobId === j.id && c.stage === "hired" && c.source === "referral")
+          cs.filter((c) => c.jobId === j.id && c.stage === "onboarding" && c.source === "referral")
             .length,
       0,
     );
     const assessments = 150_000 * cs.filter((c) => c.assessment?.status === "completed").length;
     const mcu =
       350_000 *
-      cs.filter((c) => c.stage === "hired" && jobOf(c.jobId)?.template === "production").length;
+      cs.filter((c) => c.stage === "onboarding" && jobOf(c.jobId)?.template === "production")
+        .length;
     const total = adSpend + referral + assessments + mcu;
     const allOffers = cs.filter(
       (c) => c.offer && ["sent", "viewed", "signed", "declined"].includes(c.offer.status),

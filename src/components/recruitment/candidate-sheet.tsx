@@ -74,11 +74,13 @@ import {
   reanalyze,
   sendOffer,
   requestOfferApproval,
+  ROUND_LABEL,
   STAGE_LABEL,
   videoPath,
   type Candidate,
   type CandidateDetail,
   type Interview,
+  type InterviewRound,
   type Job,
   type Offer,
   type Stage,
@@ -105,11 +107,12 @@ import {
 } from "./candidate-dialogs";
 
 const MOVE_STAGES: Stage[] = [
-  "applied",
-  "screening",
+  "sourced",
+  "shortlisted",
   "assessment",
-  "interview-hr",
-  "interview-user",
+  "assessment-review",
+  "interview-scheduled",
+  "interviewed",
   "offer",
 ];
 
@@ -176,13 +179,10 @@ function Detail({ d }: { d: CandidateDetail }) {
   const move = useMutation(moveCandidates);
   const approve = useMutation(requestOfferApproval);
   const send = useMutation(sendOffer);
-  const active = !["rejected", "withdrawn", "hired"].includes(c.stage);
-  const hrIv = d.interviews
-    .filter((i) => i.stage === "interview-hr" && i.status !== "cancelled")
-    .at(-1);
-  const userIv = d.interviews
-    .filter((i) => i.stage === "interview-user" && i.status !== "cancelled")
-    .at(-1);
+  const active = !["rejected", "withdrawn", "onboarding"].includes(c.stage);
+  const live = d.interviews.filter((i) => i.status !== "cancelled");
+  const openIv = live.find((i) => i.status === "awaiting-booking" || i.status === "scheduled");
+  const userDone = live.some((i) => i.round === "user" && i.status === "completed");
 
   const doMove = async (stage: Stage) => {
     try {
@@ -193,6 +193,32 @@ function Detail({ d }: { d: CandidateDetail }) {
     }
   };
 
+  const interviewAction = (): {
+    label: string;
+    icon: ReactNode;
+    onClick?: () => void;
+    disabled?: boolean;
+  } | null => {
+    if (!openIv) return null;
+    if (openIv.status === "awaiting-booking")
+      return {
+        label: "Waiting for a slot",
+        icon: <Loader2 className="animate-spin" />,
+        disabled: true,
+      };
+    if (openIv.startsAt && new Date(openIv.startsAt).getTime() > Date.now())
+      return {
+        label: `Interview ${fmtSlot(openIv.startsAt)}`,
+        icon: <CalendarClock />,
+        onClick: () => setTab("interviews"),
+      };
+    return {
+      label: "Submit scorecard",
+      icon: <ClipboardCheck />,
+      onClick: () => setTab("interviews"),
+    };
+  };
+
   const primary = ((): {
     label: string;
     icon: ReactNode;
@@ -201,88 +227,55 @@ function Detail({ d }: { d: CandidateDetail }) {
     pending?: boolean;
   } | null => {
     switch (c.stage) {
-      case "applied":
+      case "sourced":
         return {
           label: "Shortlist",
           icon: <ArrowRight />,
-          onClick: () => doMove("screening"),
+          onClick: () => doMove("shortlisted"),
           pending: move.pending,
         };
-      case "screening":
+      case "shortlisted":
         return { label: "Send assessment", icon: <Send />, onClick: () => setDialog("assessment") };
       case "assessment":
-        if (c.assessment?.status === "completed")
-          return {
-            label: "Schedule HR interview",
-            icon: <CalendarPlus />,
-            onClick: () => setDialog("schedule-hr"),
-          };
         if (!c.assessment)
           return {
             label: "Send assessment",
             icon: <Send />,
             onClick: () => setDialog("assessment"),
           };
+        if (c.assessment.status === "completed")
+          return {
+            label: "Review results",
+            icon: <ClipboardCheck />,
+            onClick: () => setTab("assessment"),
+          };
         return {
           label: "Waiting for results",
           icon: <Loader2 className="animate-spin" />,
           disabled: true,
         };
-      case "interview-hr":
-        if (!hrIv)
-          return {
-            label: "Schedule HR interview",
-            icon: <CalendarPlus />,
-            onClick: () => setDialog("schedule-hr"),
-          };
-        if (hrIv.status === "completed")
-          return {
-            label: "Schedule user interview",
-            icon: <CalendarPlus />,
-            onClick: () => setDialog("schedule-user"),
-          };
-        if (hrIv.status === "awaiting-booking")
-          return {
-            label: "Waiting for a slot",
-            icon: <Loader2 className="animate-spin" />,
-            disabled: true,
-          };
-        if (hrIv.startsAt && new Date(hrIv.startsAt).getTime() > Date.now())
-          return {
-            label: `Interview ${fmtSlot(hrIv.startsAt)}`,
-            icon: <CalendarClock />,
-            onClick: () => setTab("interviews"),
-          };
+      case "assessment-review":
         return {
-          label: "Submit scorecard",
-          icon: <ClipboardCheck />,
-          onClick: () => setTab("interviews"),
+          label: "Schedule HR interview",
+          icon: <CalendarPlus />,
+          onClick: () => setDialog("schedule-hr"),
         };
-      case "interview-user":
-        if (!userIv)
-          return {
-            label: "Schedule user interview",
+      case "interview-scheduled":
+        return (
+          interviewAction() ?? {
+            label: "Schedule interview",
             icon: <CalendarPlus />,
-            onClick: () => setDialog("schedule-user"),
-          };
-        if (userIv.status === "completed")
+            onClick: () => setDialog(userDone ? "schedule-user" : "schedule-hr"),
+          }
+        );
+      case "interviewed":
+        if (openIv) return interviewAction();
+        if (userDone)
           return { label: "Create offer", icon: <FileText />, onClick: () => setDialog("offer") };
-        if (userIv.status === "awaiting-booking")
-          return {
-            label: "Waiting for a slot",
-            icon: <Loader2 className="animate-spin" />,
-            disabled: true,
-          };
-        if (userIv.startsAt && new Date(userIv.startsAt).getTime() > Date.now())
-          return {
-            label: `Interview ${fmtSlot(userIv.startsAt)}`,
-            icon: <CalendarClock />,
-            onClick: () => setTab("interviews"),
-          };
         return {
-          label: "Submit scorecard",
-          icon: <ClipboardCheck />,
-          onClick: () => setTab("interviews"),
+          label: "Schedule user interview",
+          icon: <CalendarPlus />,
+          onClick: () => setDialog("schedule-user"),
         };
       case "offer": {
         const o = c.offer;
@@ -324,7 +317,7 @@ function Detail({ d }: { d: CandidateDetail }) {
           return { label: "Mark as hired", icon: <UserCheck />, onClick: () => setDialog("hire") };
         return null;
       }
-      case "hired":
+      case "onboarding":
         return {
           label: "Open onboarding",
           icon: <ArrowRight />,
@@ -334,7 +327,7 @@ function Detail({ d }: { d: CandidateDetail }) {
         return {
           label: "Restore to pipeline",
           icon: <RotateCcw />,
-          onClick: () => doMove(c.furthestStage === "hired" ? "offer" : c.furthestStage),
+          onClick: () => doMove(c.furthestStage === "onboarding" ? "offer" : c.furthestStage),
           pending: move.pending,
         };
     }
@@ -410,7 +403,13 @@ function Detail({ d }: { d: CandidateDetail }) {
                   <Send /> Send assessment
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setDialog("schedule-hr")}>
-                  <CalendarPlus /> Schedule interview
+                  <CalendarPlus /> Schedule HR interview
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setDialog("schedule-user")}>
+                  <CalendarPlus /> Schedule user interview
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setDialog("offer")}>
+                  <FileText /> {c.offer ? "Edit offer" : "Create offer"}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -441,7 +440,7 @@ function Detail({ d }: { d: CandidateDetail }) {
                   <UserMinus /> Mark as withdrawn
                 </DropdownMenuItem>
               ) : null}
-              {c.stage !== "hired" ? (
+              {c.stage !== "onboarding" ? (
                 <DropdownMenuItem onClick={() => setDialog("pool")}>
                   <Archive /> Add to talent pool
                 </DropdownMenuItem>
@@ -461,7 +460,7 @@ function Detail({ d }: { d: CandidateDetail }) {
             Withdrawn: {c.withdrawnReason}
           </p>
         ) : null}
-        {c.stage === "hired" && c.hired ? (
+        {c.stage === "onboarding" && c.hired ? (
           <p className="mt-3 rounded-md bg-success-soft px-3 py-2 text-sm text-success">
             Hired. Joins on {fmtDate(c.hired.joinDate)}.{" "}
             {c.hired.newJoinerForm ? "New Joiner form sent." : ""}
@@ -566,7 +565,7 @@ function Detail({ d }: { d: CandidateDetail }) {
             c={c}
             job={job}
             interviews={d.interviews}
-            onSchedule={(s) => setDialog(s === "interview-hr" ? "schedule-hr" : "schedule-user")}
+            onSchedule={(r) => setDialog(r === "hr" ? "schedule-hr" : "schedule-user")}
           />
         </TabsContent>
 
@@ -641,7 +640,7 @@ function Detail({ d }: { d: CandidateDetail }) {
         onOpenChange={(v) => !v && setDialog(null)}
         candidate={c}
         job={job}
-        defaultStage={dialog === "schedule-user" ? "interview-user" : "interview-hr"}
+        defaultRound={dialog === "schedule-user" ? "user" : "hr"}
       />
       <SendAssessmentDialog
         open={dialog === "assessment"}
@@ -1028,7 +1027,7 @@ function AssessmentTab({
         title="No assessment sent yet"
         description={`${job.assessment.name}, ${job.assessment.durationMin} minutes.`}
         action={
-          !["rejected", "withdrawn", "hired"].includes(c.stage) ? (
+          !["rejected", "withdrawn", "onboarding"].includes(c.stage) ? (
             <Button onClick={onSend}>
               <Send /> Send assessment
             </Button>
@@ -1067,7 +1066,7 @@ function AssessmentTab({
             <p className="text-sm font-semibold">{a.name}</p>
             <p className="text-xs text-muted-foreground">Completed {fmtDateTime(a.completedAt)}</p>
           </div>
-          {c.stage === "assessment" ? (
+          {c.stage === "assessment" || c.stage === "assessment-review" ? (
             <Button size="sm" onClick={onSchedule}>
               <CalendarPlus /> Schedule HR interview
             </Button>
@@ -1133,7 +1132,7 @@ export function InterviewCard({
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm font-semibold">
-            {STAGE_LABEL[iv.stage]} <StatusBadge tone={s.tone}>{s.label}</StatusBadge>
+            {ROUND_LABEL[iv.round]} <StatusBadge tone={s.tone}>{s.label}</StatusBadge>
           </p>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {iv.startsAt ? (
@@ -1296,7 +1295,7 @@ function InterviewsTab({
   c: Candidate;
   job: Job;
   interviews: Interview[];
-  onSchedule: (s: "interview-hr" | "interview-user") => void;
+  onSchedule: (r: InterviewRound) => void;
 }) {
   const list = interviews.filter((i) => i.status !== "cancelled");
   if (!list.length)
@@ -1306,8 +1305,8 @@ function InterviewsTab({
         title="No interviews yet"
         description="Invite the candidate and they pick a slot that suits the interviewers."
         action={
-          !["rejected", "withdrawn", "hired"].includes(c.stage) ? (
-            <Button onClick={() => onSchedule("interview-hr")}>
+          !["rejected", "withdrawn", "onboarding"].includes(c.stage) ? (
+            <Button onClick={() => onSchedule("hr")}>
               <CalendarPlus /> Schedule HR interview
             </Button>
           ) : undefined
@@ -1322,7 +1321,7 @@ function InterviewsTab({
           iv={iv}
           c={c}
           job={job}
-          onReschedule={() => onSchedule(iv.stage)}
+          onReschedule={() => onSchedule(iv.round)}
         />
       ))}
     </div>
@@ -1368,7 +1367,7 @@ function OfferTab({
         title="No offer yet"
         description="Set the terms and the AI drafts the offer letter. It goes to the hiring manager and Human Capital for approval."
         action={
-          !["rejected", "withdrawn", "hired"].includes(c.stage) ? (
+          !["rejected", "withdrawn", "onboarding"].includes(c.stage) ? (
             <Button onClick={onEdit}>
               <Sparkles /> Create offer
             </Button>

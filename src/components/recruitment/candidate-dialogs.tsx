@@ -48,6 +48,7 @@ import {
   hiringTeamOptions,
   markHired,
   moveToTalentPool,
+  ROUND_LABEL,
   rejectCandidates,
   requestOfferApproval,
   saveOffer,
@@ -59,6 +60,7 @@ import {
   type Candidate,
   type CandidateSource,
   type Interview,
+  type InterviewRound,
   type Job,
   type OfferTerms,
   type Scorecard,
@@ -251,18 +253,18 @@ export function ScheduleInterviewDialog({
   onOpenChange,
   candidate,
   job,
-  defaultStage,
+  defaultRound,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   candidate: Candidate;
   job: Job;
-  defaultStage: "interview-hr" | "interview-user";
+  defaultRound: InterviewRound;
 }) {
   const session = useSession();
-  const [stage, setStage] = useState(defaultStage);
+  const [round, setRound] = useState<InterviewRound>(defaultRound);
   const [mode, setMode] = useState<"onsite" | "online">(
-    job.template === "office" && defaultStage === "interview-hr" ? "online" : "onsite",
+    job.template === "office" && defaultRound === "hr" ? "online" : "onsite",
   );
   const [ids, setIds] = useState<string[]>([]);
   const [duration, setDuration] = useState("45");
@@ -276,11 +278,11 @@ export function ScheduleInterviewDialog({
 
   useEffect(() => {
     if (!open) return;
-    setStage(defaultStage);
+    setRound(defaultRound);
     const hr = job.interviewerIds[0]!;
-    setIds(defaultStage === "interview-hr" ? [hr] : [job.hiringManagerId]);
-    setDuration(defaultStage === "interview-hr" ? "45" : "60");
-    setMode(job.template === "office" && defaultStage === "interview-hr" ? "online" : "onsite");
+    setIds(defaultRound === "hr" ? [hr] : [job.hiringManagerId]);
+    setDuration(defaultRound === "hr" ? "45" : "60");
+    setMode(job.template === "office" && defaultRound === "hr" ? "online" : "onsite");
     setSlots([]);
     setAiReason(null);
     setErr(null);
@@ -313,14 +315,14 @@ export function ScheduleInterviewDialog({
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <Label className="mb-1.5 block">Stage</Label>
-            <Select value={stage} onValueChange={(v) => setStage(v as typeof stage)}>
+            <Label className="mb-1.5 block">Round</Label>
+            <Select value={round} onValueChange={(v) => setRound(v as InterviewRound)}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="interview-hr">HR interview</SelectItem>
-                <SelectItem value="interview-user">User interview</SelectItem>
+                <SelectItem value="hr">HR interview</SelectItem>
+                <SelectItem value="user">User interview</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -465,7 +467,7 @@ export function ScheduleInterviewDialog({
               to={candidate.email}
               subject={`Interview invitation: ${job.title} at ${entityById(job.entityId)?.shortName}`}
             >
-              {`Hi ${first},\n\nThanks for your interest in ${job.title}. We'd like to invite you to a ${stage === "interview-hr" ? "HR" : "user"} interview (${duration} minutes, ${mode === "onsite" ? `on-site at ${site.name}` : "online via Google Meet"}).\n\nPlease choose one of these times:\n${slots.map((s) => `• ${fmtSlot(s)}`).join("\n") || "• (add slots above)"}${note ? `\n\n${note}` : ""}\n\nSee you soon,\n${session.employee.fullName}`}
+              {`Hi ${first},\n\nThanks for your interest in ${job.title}. We'd like to invite you to a ${round === "hr" ? "HR" : "user"} interview (${duration} minutes, ${mode === "onsite" ? `on-site at ${site.name}` : "online via Google Meet"}).\n\nPlease choose one of these times:\n${slots.map((s) => `• ${fmtSlot(s)}`).join("\n") || "• (add slots above)"}${note ? `\n\n${note}` : ""}\n\nSee you soon,\n${session.employee.fullName}`}
             </EmailPreview>
           </div>
         </div>
@@ -480,7 +482,7 @@ export function ScheduleInterviewDialog({
               wrap(async () => {
                 await m.run(
                   candidate.id,
-                  { stage, mode, interviewerIds: ids, slots, durationMin: Number(duration), note },
+                  { round, mode, interviewerIds: ids, slots, durationMin: Number(duration), note },
                   session.employee.id,
                 );
                 toast.success("Interview invitation sent", {
@@ -645,8 +647,7 @@ export function ScorecardDialog({
         <DialogHeader>
           <DialogTitle>Interview scorecard</DialogTitle>
           <DialogDescription>
-            {candidateName},{" "}
-            {interview.stage === "interview-hr" ? "HR interview" : "User interview"}
+            {candidateName}, {ROUND_LABEL[interview.round]}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -1475,19 +1476,5 @@ export function AddCandidateDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-export function CandidateMini({ c }: { c: Pick<Candidate, "name" | "hue"> & { sub?: string } }) {
-  return (
-    <span className="flex min-w-0 items-center gap-2">
-      <PersonAvatar name={c.name} hue={c.hue} size={28} />
-      <span className="min-w-0">
-        <span className="block truncate text-sm font-medium">{c.name}</span>
-        {c.sub ? (
-          <span className="block truncate text-xs text-muted-foreground">{c.sub}</span>
-        ) : null}
-      </span>
-    </span>
   );
 }

@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Briefcase, Footprints, Globe, Loader2, Sparkles, Users, Archive } from "lucide-react";
+import {
+  Archive,
+  Briefcase,
+  FileUp,
+  Footprints,
+  Globe,
+  Loader2,
+  Sparkles,
+  Users,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fmtRelative } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -163,6 +172,7 @@ export const SOURCE_LABEL: Record<CandidateSource, string> = {
   referral: "Referral",
   "talent-pool": "Talent pool",
   "walk-in": "Walk-in",
+  import: "CSV import",
 };
 
 export function JobStreetMark({ className }: { className?: string }) {
@@ -185,6 +195,7 @@ const SOURCE_ICON: Record<CandidateSource, ReactNode> = {
   referral: <Users className="h-3.5 w-3.5 text-primary" />,
   "talent-pool": <Archive className="h-3.5 w-3.5 text-amber" />,
   "walk-in": <Footprints className="h-3.5 w-3.5 text-muted-foreground" />,
+  import: <FileUp className="h-3.5 w-3.5 text-plum" />,
 };
 
 export function SourceBadge({ source, compact }: { source: CandidateSource; compact?: boolean }) {
@@ -200,18 +211,25 @@ export function SourceBadge({ source, compact }: { source: CandidateSource; comp
 }
 
 export const STAGE_TONE: Record<Stage, Tone> = {
-  applied: "neutral",
-  screening: "plum",
+  sourced: "neutral",
+  shortlisted: "plum",
   assessment: "info",
-  "interview-hr": "info",
-  "interview-user": "info",
+  "assessment-review": "warning",
+  "interview-scheduled": "info",
+  interviewed: "plum",
   offer: "brand",
-  hired: "success",
+  onboarding: "success",
   rejected: "danger",
   withdrawn: "neutral",
 };
 
-export function StageBadge({ stage }: { stage: Stage }) {
+export function StageBadge({ stage }: { stage: Stage | "talent-pool" }) {
+  if (stage === "talent-pool")
+    return (
+      <StatusBadge tone="neutral" className="border-amber/30 bg-amber-soft text-plum-700">
+        Talent pool
+      </StatusBadge>
+    );
   return <StatusBadge tone={STAGE_TONE[stage]}>{STAGE_LABEL[stage]}</StatusBadge>;
 }
 
@@ -367,19 +385,6 @@ export function fmtSlot(iso: string) {
 export function daysLeft(iso: string | null) {
   if (!iso) return null;
   return Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
-}
-
-export function JobIcon({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-plum",
-        className,
-      )}
-    >
-      <Briefcase className="h-4 w-4" />
-    </span>
-  );
 }
 
 /** Converts a local datetime-input value to ISO and back. */
