@@ -32,7 +32,7 @@ import {
   type ImportResult,
   type ImportRowStatus,
 } from "@/lib/api/recruitment";
-import { CandidatePhoto, FileLink } from "./shared";
+import { CandidatePhoto, FileLink, sourceDetail } from "./shared";
 
 const ROW_STATUS: Record<
   ImportRowStatus,
@@ -81,8 +81,8 @@ export function ImportCsvButton() {
         `Imported ${num(res.importedCount)} candidate${res.importedCount === 1 ? "" : "s"}`,
         {
           description: res.duplicateCount
-            ? `${num(res.duplicateCount)} already in the database were skipped.`
-            : undefined,
+            ? `They're in the SBP Database now. ${num(res.duplicateCount)} already on file were skipped.`
+            : "They're in the SBP Database now, ready for any recruitment that searches it.",
         },
       );
       reset();
@@ -113,7 +113,8 @@ export function ImportCsvButton() {
             <>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
-                  <FileSpreadsheet className="h-5 w-5 text-muted-foreground" /> Import candidates
+                  <FileSpreadsheet className="h-5 w-5 text-muted-foreground" /> Import candidates to
+                  SBP Database
                 </DialogTitle>
                 <DialogDescription className="truncate">
                   {preview.fileName}, {num(preview.totalRows)} row
@@ -136,7 +137,7 @@ export function ImportCsvButton() {
                       <th className="px-3 py-2 font-medium">Row</th>
                       <th className="px-3 py-2 font-medium">Candidate</th>
                       <th className="px-3 py-2 font-medium">Position</th>
-                      <th className="px-3 py-2 font-medium">Stage</th>
+                      <th className="px-3 py-2 font-medium">Status</th>
                       <th className="px-3 py-2 text-right font-medium">Expected salary</th>
                       <th className="px-3 py-2 text-right font-medium">Applied</th>
                       <th className="px-3 py-2 font-medium">Import</th>
@@ -157,7 +158,7 @@ export function ImportCsvButton() {
                         </td>
                         <td className="px-3 py-2">
                           <StatusBadge tone="neutral" dot={false}>
-                            Sourced
+                            Not in a recruitment
                           </StatusBadge>
                         </td>
                         <td className="whitespace-nowrap px-3 py-2 text-right tabular text-foreground/80">
@@ -228,7 +229,7 @@ function Row({
   );
 }
 
-/** Read-only candidate detail for the database. */
+/** Read-only candidate detail for the SBP Database. */
 export function DatabaseDetailDialog({
   c,
   onClose,
@@ -247,16 +248,22 @@ export function DatabaseDetailDialog({
                 <div className="min-w-0 text-left">
                   <DialogTitle className="truncate">{c.name}</DialogTitle>
                   <DialogDescription className="truncate">
-                    {c.appliedFor}, sourced via {SOURCE_LABEL[c.source]}
+                    {c.appliedFor}, sourced via {sourceDetail(c)}
                   </DialogDescription>
                 </div>
               </div>
             </DialogHeader>
             <div className="space-y-5">
               <div className="flex flex-wrap gap-2">
-                <StatusBadge tone="neutral" dot={false}>
-                  {STAGE_LABEL[c.stage]}
-                </StatusBadge>
+                {c.recruitmentId === null ? (
+                  <StatusBadge tone="plum" dot={false}>
+                    Not in a recruitment
+                  </StatusBadge>
+                ) : (
+                  <StatusBadge tone="neutral" dot={false}>
+                    {STAGE_LABEL[c.stage]}
+                  </StatusBadge>
+                )}
                 <StatusBadge tone="plum" dot={false}>
                   {c.employmentStatus}
                 </StatusBadge>
@@ -293,6 +300,15 @@ export function DatabaseDetailDialog({
                 <Row label="Applied" value={fmtDate(c.appliedAt)} />
                 <Row label="Match score" value={c.cvMatch ? `${c.cvMatch.score}/100` : null} />
                 <Row label="Recruitment" value={c.runLabel} />
+                <Row label="Source" value={SOURCE_LABEL[c.source]} />
+                <Row
+                  label="In SBP Database"
+                  value={
+                    c.databaseOrigin
+                      ? `${c.databaseOrigin.label}, since ${fmtDate(c.databaseOrigin.recordedAt)}`
+                      : null
+                  }
+                />
                 <Row label="Imported from" value={c.importFile} />
               </div>
               {c.skills.length ? (

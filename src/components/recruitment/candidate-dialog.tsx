@@ -76,9 +76,11 @@ import {
   FileLink,
   InfoRow,
   Note,
+  SourceIcon,
   Waiting,
   scoreBar,
   scoreTone,
+  sourceDetail,
 } from "./shared";
 
 type Tab = "personal" | "assessment" | "interview" | "offering" | "onboarding";
@@ -153,7 +155,7 @@ export function CandidateDialog({
             <DialogHeader>
               <DialogTitle className="pr-6">{c.name}</DialogTitle>
               <DialogDescription>
-                Applied for {c.appliedFor}, sourced via {SOURCE_LABEL[c.source]}
+                Applied for {c.appliedFor}, sourced via {sourceDetail(c)}
               </DialogDescription>
             </DialogHeader>
             <Tabs key={c.id} defaultValue={STAGE_TAB[c.stage]} className="w-full min-w-0">
@@ -252,6 +254,21 @@ function PersonalTab({
               )
             }
           />
+          <InfoRow
+            label="Source"
+            value={
+              <span className="inline-flex items-center gap-1.5">
+                <SourceIcon source={c.source} />
+                {SOURCE_LABEL[c.source]}
+              </span>
+            }
+          />
+          {c.databaseOrigin ? (
+            <InfoRow
+              label="In SBP Database"
+              value={`${c.databaseOrigin.label}, on file since ${fmtDate(c.databaseOrigin.recordedAt)}`}
+            />
+          ) : null}
           {c.importFile ? <InfoRow label="Imported from" value={c.importFile} /> : null}
         </div>
       </Block>
@@ -308,9 +325,11 @@ function PersonalTab({
       {c.stage === "sourced" && !c.excluded && !c.analyzing ? (
         <div className="space-y-3">
           <Note>
-            {c.cvMatch
-              ? `AI shortlists anyone scoring ${SHORTLIST_THRESHOLD} or above automatically. This one scored ${c.cvMatch.score}, so it's waiting on a manual look. Approve shortlists them and sends the intake form.`
-              : "Review the profile, then approve to shortlist and send the intake form."}
+            {c.source === "database"
+              ? `From the SBP Database (${c.databaseOrigin?.label ?? "on file"}).${c.cvMatch ? ` AI shortlists anyone scoring ${SHORTLIST_THRESHOLD} or above automatically, and this one scored ${c.cvMatch.score}.` : ""} Approve moves them to Shortlisted and sends an invitation to apply, with their own application link.`
+              : c.cvMatch
+                ? `AI shortlists anyone scoring ${SHORTLIST_THRESHOLD} or above automatically. This one scored ${c.cvMatch.score}, so it's waiting on a manual look. Approve shortlists them and sends the intake form.`
+                : "Review the profile, then approve to shortlist and send the intake form."}
           </Note>
           {closed ? null : rejectOpen ? (
             <RejectConfirm
@@ -335,7 +354,10 @@ function PersonalTab({
                     () => approveSourced(c.id),
                     () =>
                       toast.success(`${c.name} shortlisted`, {
-                        description: "AI is sending the welcome message and intake form.",
+                        description:
+                          c.source === "database"
+                            ? "Invitation to apply sent with their own application link."
+                            : "AI is sending the welcome message and intake form.",
                       }),
                   )
                 }
@@ -350,7 +372,11 @@ function PersonalTab({
       {c.stage === "sourced" && c.excluded ? <RejectedPanel c={c} /> : null}
 
       {c.stage === "shortlisted" && (!c.intake || c.intake.status === "sending") ? (
-        <Waiting>AI is sending the welcome message and requesting the assessment…</Waiting>
+        <Waiting>
+          {c.source === "database"
+            ? "AI is sending the invitation to apply…"
+            : "AI is sending the welcome message and requesting the assessment…"}
+        </Waiting>
       ) : null}
       {c.stage === "shortlisted" && c.intake && c.intake.status !== "sending" ? (
         <IntakeFormCard c={c} />
@@ -496,7 +522,7 @@ function IntakeFormCard({ c }: { c: Candidate }) {
   };
   return (
     <Block
-      title="Candidate intake form"
+      title={c.source === "database" ? "Invitation to apply" : "Candidate intake form"}
       actions={
         intake.status !== "submitted" ? <OpenAsCandidate to="apply" token={intake.token} /> : null
       }

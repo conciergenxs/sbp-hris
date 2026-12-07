@@ -1,6 +1,6 @@
 /**
  * Recruitment API: recruitment runs, the JobStreet ad, the candidate
- * pipeline, onboarding into SBP People, and the candidate database.
+ * pipeline, onboarding into SBP People, and the SBP Database.
  */
 import { fail, mockRequest, must } from "@/mocks/runtime";
 import {
@@ -21,6 +21,7 @@ import {
   type Activity,
   type AssetList,
   type Candidate,
+  type Platform,
   type Recruitment,
   type Source,
   type Stage,
@@ -49,6 +50,7 @@ import {
   maybeSendWelcome,
   nowIso,
   pullApplicants,
+  pullFromDatabase,
   recruitmentOf,
   runInterviewReview,
   sendAssessmentInvite,
@@ -117,8 +119,8 @@ function row(r: Recruitment): RecruitmentRow {
     if (c.excluded) rejected++;
     else counts[STAGE_GROUP[c.stage]]++;
   }
-  const sources: Source[] = ["jobstreet"];
-  if (cs.some((c) => c.source === "import")) sources.push("import");
+  const sources: Source[] = [...r.platforms];
+  for (const c of cs) if (!sources.includes(c.source)) sources.push(c.source);
   return {
     ...r,
     closed: isClosed(r),
@@ -182,14 +184,31 @@ export function listRoleOptions(entityIds: string[]): RoleOption[] {
 const deptEntities = (id: string) => departments.find((d) => d.id === id)?.entityIds ?? [];
 const deptName = (id: string) => departments.find((d) => d.id === id)?.name ?? "";
 
+export interface OpenRecruitmentResult {
+  recruitment: RecruitmentRow;
+  /** Candidates pulled from the SBP Database at launch. */
+  databaseAdded: number;
+  /** Of those, CVs being scored in the background. */
+  databaseAnalyzing: number;
+}
+
+/** How many SBP Database profiles one launch or sync pulls in at most. */
+export const DATABASE_LAUNCH_LIMIT = 5;
+export const DATABASE_SYNC_LIMIT = 3;
+
 export function openRecruitment(input: {
   positionId: string;
   branchId: string;
   openedById: string;
-}): Promise<RecruitmentRow> {
+  platforms: Platform[];
+}): Promise<OpenRecruitmentResult> {
   return mockRequest(() => {
     const pos = must(positionById(input.positionId), "Role");
     const br = must(branchById(input.branchId), "Site");
+    const platforms = (["jobstreet", "database"] as const).filter((p) =>
+      input.platforms.includes(p),
+    );
+    if (!platforms.length) fail("Pick at least one platform to search.");
     if (
       db.recruitments.some((r) => r.positionId === pos.id && r.branchId === br.id && !isClosed(r))
     )
@@ -208,7 +227,9 @@ export function openRecruitment(input: {
       createdAt: nowIso(),
       closedAt: null,
       openedById: input.openedById,
+      platforms,
       lastSyncAt: null,
+      lastDatabaseSyncAt: null,
       ad: {
         ...draftAd(base, 0, null),
         status: "generating",
@@ -223,9 +244,22 @@ export function openRecruitment(input: {
       },
     };
     db.recruitments.unshift(r);
-    generateAd(r, TIMING.adDraft);
     log("Recruitment opened", `${pos.name}, ${br.name}`, r.id, null);
-    return row(r);
+    if (platforms.includes("jobstreet")) generateAd(r, TIMING.adDraft);
+    let databaseAdded = 0;
+    let databaseAnalyzing = 0;
+    if (platforms.includes("database")) {
+      const pulled = pullFromDatabase(r, DATABASE_LAUNCH_LIMIT);
+      databaseAdded = pulled.added.length;
+      databaseAnalyzing = pulled.analyzing;
+      log(
+        "Synced SBP Database",
+        `${pos.name}, ${databaseAdded} new candidate${databaseAdded === 1 ? "" : "s"}`,
+        r.id,
+        null,
+      );
+    }
+    return { recruitment: row(r), databaseAdded, databaseAnalyzing };
   }, 500);
 }
 
@@ -268,10 +302,30 @@ export function syncApplicants(
   return mockRequest(() => {
     const r = must(recruitmentOf(id), "Recruitment");
     if (isClosed(r)) fail("This recruitment is closed.");
+    if (!r.platforms.includes("jobstreet")) fail("This recruitment doesn't search JobStreet.");
     if (r.ad.status !== "live") fail("The JobStreet ad isn't live yet. Approve and post it first.");
     const added = pullApplicants(r);
     log("Synced JobStreet applicants", `${r.role}, ${added.length} new`, r.id, null);
     return { added: added.length, recruitment: row(r) };
+  }, 900);
+}
+
+/** Pulls up to 3 more matching profiles from the SBP Database into an open run. */
+export function syncDatabase(
+  id: string,
+): Promise<{ added: number; analyzing: number; recruitment: RecruitmentRow }> {
+  return mockRequest(() => {
+    const r = must(recruitmentOf(id), "Recruitment");
+    if (isClosed(r) || !r.platforms.includes("database"))
+      fail("Only an open recruitment that searches the SBP Database can sync.");
+    const { added, analyzing } = pullFromDatabase(r, DATABASE_SYNC_LIMIT);
+    log(
+      "Synced SBP Database",
+      `${r.role}, ${added.length} new candidate${added.length === 1 ? "" : "s"}`,
+      r.id,
+      null,
+    );
+    return { added: added.length, analyzing, recruitment: row(r) };
   }, 900);
 }
 
@@ -613,14 +667,15 @@ export function suggestedWorkEmail(c: Pick<Candidate, "name">): string {
   return workEmailFor(c.name);
 }
 
-// ── Candidate database ─────────────────────────────────────────────────────
+// ── SBP Database ───────────────────────────────────────────────────────
 export interface DatabaseRow extends Candidate {
   runLabel: string | null;
 }
 
 export interface DatabaseQuery {
   q?: string;
-  stage?: Stage;
+  /** A pipeline stage, or "pool" for profiles not in any recruitment. */
+  stage?: Stage | "pool";
   source?: Source;
   city?: string;
   sort: "applied-desc" | "applied-asc" | "name-asc" | "name-desc";
@@ -647,7 +702,13 @@ export function searchDatabase(
           [c.name, c.email, c.appliedFor].some((v) => v?.toLowerCase().includes(q)) ||
           (digits.length >= 3 && (c.phone ?? "").replace(/\D/g, "").includes(digits)),
       )
-      .filter((c) => !query.stage || c.stage === query.stage)
+      .filter((c) =>
+        !query.stage
+          ? true
+          : query.stage === "pool"
+            ? c.recruitmentId === null
+            : c.recruitmentId !== null && c.stage === query.stage,
+      )
       .filter((c) => !query.source || c.source === query.source)
       .filter(
         (c) =>
@@ -773,10 +834,10 @@ export async function importCandidateCsv(file: File, dryRun: boolean): Promise<I
           reason = "Email isn't valid";
         } else if (email && seenEmail.has(email.toLowerCase())) {
           status = "duplicate";
-          reason = "Email already in the database";
+          reason = "Email already in the SBP Database";
         } else if (phone && seenPhone.has(phone.replace(/\D/g, ""))) {
           status = "duplicate";
-          reason = "Phone already in the database";
+          reason = "Phone already in the SBP Database";
         }
         if (status === "new") {
           if (email) seenEmail.add(email.toLowerCase());
@@ -802,13 +863,12 @@ export async function importCandidateCsv(file: File, dryRun: boolean): Promise<I
           const pos = jobPositions.find(
             (p) => p.name.toLowerCase() === ir.appliedFor.toLowerCase(),
           );
-          const run = pos
-            ? db.recruitments.find((x) => x.positionId === pos.id && !isClosed(x))
-            : undefined;
+          // Imported profiles join the SBP Database pool; a recruitment that
+          // searches the SBP Database pulls them in on launch or sync.
           const appliedAt = ir.appliedAt ? `${ir.appliedAt}T09:00:00.000Z` : nowIso();
           const c: Candidate = {
             id: nextCandidateId(),
-            recruitmentId: run?.id ?? null,
+            recruitmentId: null,
             positionId: pos?.id ?? "",
             appliedFor: pos?.name ?? (ir.appliedFor || "Not specified"),
             name: ir.name,
@@ -820,6 +880,7 @@ export async function importCandidateCsv(file: File, dryRun: boolean): Promise<I
             gender: null,
             source: "import",
             importFile: file.name,
+            databaseOrigin: null,
             appliedAt,
             firstOpenedAt: null,
             employmentStatus: "Open to work",
@@ -851,7 +912,12 @@ export async function importCandidateCsv(file: File, dryRun: boolean): Promise<I
           db.candidates.push(c);
           importedCount++;
         }
-        log("Candidate CSV imported", `${importedCount} candidates from ${file.name}`, null, null);
+        log(
+          "Imported to SBP Database",
+          `${importedCount} candidates from ${file.name}`,
+          null,
+          null,
+        );
       }
       return {
         fileName: file.name,
@@ -882,6 +948,8 @@ export interface RecruitmentSummary {
   openRuns: number;
   roles: number;
   newApplicantsThisWeek: number;
+  newFromJobStreetThisWeek: number;
+  newFromDatabaseThisWeek: number;
   inPipeline: number;
   offersAwaitingHr: number;
   interviewsUpcoming: number;
@@ -898,7 +966,7 @@ export function recruitmentSummary(entityIds: string[]): Promise<RecruitmentSumm
     const weekAgo = Date.now() - 7 * 86_400_000;
     const todos: HiringTodo[] = [];
     for (const r of open) {
-      if (r.ad.status === "awaiting-approval")
+      if (r.platforms.includes("jobstreet") && r.ad.status === "awaiting-approval")
         todos.push({
           id: `ad-${r.id}`,
           kind: "ad",
@@ -948,10 +1016,13 @@ export function recruitmentSummary(entityIds: string[]): Promise<RecruitmentSumm
     const order = { offer: 0, ad: 1, assessment: 2, sourced: 3 };
     todos.sort((a, b) => order[a.kind] - order[b.kind] || b.at.localeCompare(a.at));
     const roleIds = new Set(open.map((r) => r.positionId));
+    const fresh = cs.filter((c) => new Date(c.appliedAt).getTime() >= weekAgo);
     return {
       openRuns: open.length,
       roles: roleIds.size,
-      newApplicantsThisWeek: cs.filter((c) => new Date(c.appliedAt).getTime() >= weekAgo).length,
+      newApplicantsThisWeek: fresh.length,
+      newFromJobStreetThisWeek: fresh.filter((c) => c.source === "jobstreet").length,
+      newFromDatabaseThisWeek: fresh.filter((c) => c.source === "database").length,
       inPipeline: cs.filter((c) => !c.excluded).length,
       offersAwaitingHr: cs.filter((c) => !c.excluded && c.offer?.status === "awaiting-hr").length,
       interviewsUpcoming: cs.filter(

@@ -31,10 +31,6 @@ import { Route as AppPayrollComplianceRouteImport } from './routes/_app.payroll.
 import { Route as AppPayrollComponentsRouteImport } from './routes/_app.payroll.components'
 import { Route as AppPayrollReportsRouteImport } from './routes/_app.payroll.reports'
 import { Route as AppPayrollThrRouteImport } from './routes/_app.payroll.thr'
-import { Route as AppPerformanceIndexRouteImport } from './routes/_app.performance.index'
-import { Route as AppPerformanceGoalsRouteImport } from './routes/_app.performance.goals'
-import { Route as AppPerformanceReportsRouteImport } from './routes/_app.performance.reports'
-import { Route as AppPerformanceTalentRouteImport } from './routes/_app.performance.talent'
 import { Route as AppRecruitmentIndexRouteImport } from './routes/_app.recruitment.index'
 import { Route as AppRecruitmentCandidatesRouteImport } from './routes/_app.recruitment.candidates'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app.settings.index'
@@ -57,8 +53,6 @@ import { Route as CareersAssessmentTokenRouteImport } from './routes/careers.ass
 import { Route as CareersOfferTokenRouteImport } from './routes/careers.offer.$token'
 import { Route as CareersOnboardingTokenRouteImport } from './routes/careers.onboarding.$token'
 import { Route as AppPayrollRunRunIdRouteImport } from './routes/_app.payroll.run.$runId'
-import { Route as AppPerformanceReviewsIndexRouteImport } from './routes/_app.performance.reviews.index'
-import { Route as AppPerformanceReviewsCycleIdRouteImport } from './routes/_app.performance.reviews.$cycleId'
 import { Route as AppRecruitmentJobsJobIdRouteImport } from './routes/_app.recruitment.jobs.$jobId'
 
 const AppRoute = AppRouteImport.update({
@@ -169,26 +163,6 @@ const AppPayrollReportsRoute = AppPayrollReportsRouteImport.update({
 const AppPayrollThrRoute = AppPayrollThrRouteImport.update({
   id: '/payroll/thr',
   path: '/payroll/thr',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppPerformanceIndexRoute = AppPerformanceIndexRouteImport.update({
-  id: '/performance/',
-  path: '/performance/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppPerformanceGoalsRoute = AppPerformanceGoalsRouteImport.update({
-  id: '/performance/goals',
-  path: '/performance/goals',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppPerformanceReportsRoute = AppPerformanceReportsRouteImport.update({
-  id: '/performance/reports',
-  path: '/performance/reports',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppPerformanceTalentRoute = AppPerformanceTalentRouteImport.update({
-  id: '/performance/talent',
-  path: '/performance/talent',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRecruitmentIndexRoute = AppRecruitmentIndexRouteImport.update({
@@ -303,18 +277,6 @@ const AppPayrollRunRunIdRoute = AppPayrollRunRunIdRouteImport.update({
   path: '/payroll/run/$runId',
   getParentRoute: () => AppRoute,
 } as any)
-const AppPerformanceReviewsIndexRoute =
-  AppPerformanceReviewsIndexRouteImport.update({
-    id: '/performance/reviews/',
-    path: '/performance/reviews/',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppPerformanceReviewsCycleIdRoute =
-  AppPerformanceReviewsCycleIdRouteImport.update({
-    id: '/performance/reviews/$cycleId',
-    path: '/performance/reviews/$cycleId',
-    getParentRoute: () => AppRoute,
-  } as any)
 const AppRecruitmentJobsJobIdRoute = AppRecruitmentJobsJobIdRouteImport.update({
   id: '/recruitment/jobs/$jobId',
   path: '/recruitment/jobs/$jobId',
@@ -341,9 +303,6 @@ export interface FileRoutesByFullPath {
   '/payroll/components': typeof AppPayrollComponentsRoute
   '/payroll/reports': typeof AppPayrollReportsRoute
   '/payroll/thr': typeof AppPayrollThrRoute
-  '/performance/goals': typeof AppPerformanceGoalsRoute
-  '/performance/reports': typeof AppPerformanceReportsRoute
-  '/performance/talent': typeof AppPerformanceTalentRoute
   '/recruitment/candidates': typeof AppRecruitmentCandidatesRoute
   '/settings/approvals': typeof AppSettingsApprovalsRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
@@ -365,13 +324,10 @@ export interface FileRoutesByFullPath {
   '/careers/onboarding/$token': typeof CareersOnboardingTokenRoute
   '/employees/': typeof AppEmployeesIndexRoute
   '/payroll/': typeof AppPayrollIndexRoute
-  '/performance/': typeof AppPerformanceIndexRoute
   '/recruitment/': typeof AppRecruitmentIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
   '/payroll/run/$runId': typeof AppPayrollRunRunIdRoute
-  '/performance/reviews/$cycleId': typeof AppPerformanceReviewsCycleIdRoute
   '/recruitment/jobs/$jobId': typeof AppRecruitmentJobsJobIdRoute
-  '/performance/reviews/': typeof AppPerformanceReviewsIndexRoute
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
@@ -392,9 +348,6 @@ export interface FileRoutesByTo {
   '/payroll/components': typeof AppPayrollComponentsRoute
   '/payroll/reports': typeof AppPayrollReportsRoute
   '/payroll/thr': typeof AppPayrollThrRoute
-  '/performance/goals': typeof AppPerformanceGoalsRoute
-  '/performance/reports': typeof AppPerformanceReportsRoute
-  '/performance/talent': typeof AppPerformanceTalentRoute
   '/recruitment/candidates': typeof AppRecruitmentCandidatesRoute
   '/settings/approvals': typeof AppSettingsApprovalsRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
@@ -416,13 +369,10 @@ export interface FileRoutesByTo {
   '/careers/onboarding/$token': typeof CareersOnboardingTokenRoute
   '/employees': typeof AppEmployeesIndexRoute
   '/payroll': typeof AppPayrollIndexRoute
-  '/performance': typeof AppPerformanceIndexRoute
   '/recruitment': typeof AppRecruitmentIndexRoute
   '/settings': typeof AppSettingsIndexRoute
   '/payroll/run/$runId': typeof AppPayrollRunRunIdRoute
-  '/performance/reviews/$cycleId': typeof AppPerformanceReviewsCycleIdRoute
   '/recruitment/jobs/$jobId': typeof AppRecruitmentJobsJobIdRoute
-  '/performance/reviews': typeof AppPerformanceReviewsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -446,9 +396,6 @@ export interface FileRoutesById {
   '/_app/payroll/components': typeof AppPayrollComponentsRoute
   '/_app/payroll/reports': typeof AppPayrollReportsRoute
   '/_app/payroll/thr': typeof AppPayrollThrRoute
-  '/_app/performance/goals': typeof AppPerformanceGoalsRoute
-  '/_app/performance/reports': typeof AppPerformanceReportsRoute
-  '/_app/performance/talent': typeof AppPerformanceTalentRoute
   '/_app/recruitment/candidates': typeof AppRecruitmentCandidatesRoute
   '/_app/settings/approvals': typeof AppSettingsApprovalsRoute
   '/_app/settings/audit-log': typeof AppSettingsAuditLogRoute
@@ -470,13 +417,10 @@ export interface FileRoutesById {
   '/careers/onboarding/$token': typeof CareersOnboardingTokenRoute
   '/_app/employees/': typeof AppEmployeesIndexRoute
   '/_app/payroll/': typeof AppPayrollIndexRoute
-  '/_app/performance/': typeof AppPerformanceIndexRoute
   '/_app/recruitment/': typeof AppRecruitmentIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/payroll/run/$runId': typeof AppPayrollRunRunIdRoute
-  '/_app/performance/reviews/$cycleId': typeof AppPerformanceReviewsCycleIdRoute
   '/_app/recruitment/jobs/$jobId': typeof AppRecruitmentJobsJobIdRoute
-  '/_app/performance/reviews/': typeof AppPerformanceReviewsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -500,9 +444,6 @@ export interface FileRouteTypes {
     | '/payroll/components'
     | '/payroll/reports'
     | '/payroll/thr'
-    | '/performance/goals'
-    | '/performance/reports'
-    | '/performance/talent'
     | '/recruitment/candidates'
     | '/settings/approvals'
     | '/settings/audit-log'
@@ -524,13 +465,10 @@ export interface FileRouteTypes {
     | '/careers/onboarding/$token'
     | '/employees/'
     | '/payroll/'
-    | '/performance/'
     | '/recruitment/'
     | '/settings/'
     | '/payroll/run/$runId'
-    | '/performance/reviews/$cycleId'
     | '/recruitment/jobs/$jobId'
-    | '/performance/reviews/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/sign-in'
@@ -551,9 +489,6 @@ export interface FileRouteTypes {
     | '/payroll/components'
     | '/payroll/reports'
     | '/payroll/thr'
-    | '/performance/goals'
-    | '/performance/reports'
-    | '/performance/talent'
     | '/recruitment/candidates'
     | '/settings/approvals'
     | '/settings/audit-log'
@@ -575,13 +510,10 @@ export interface FileRouteTypes {
     | '/careers/onboarding/$token'
     | '/employees'
     | '/payroll'
-    | '/performance'
     | '/recruitment'
     | '/settings'
     | '/payroll/run/$runId'
-    | '/performance/reviews/$cycleId'
     | '/recruitment/jobs/$jobId'
-    | '/performance/reviews'
   id:
     | '__root__'
     | '/_app'
@@ -604,9 +536,6 @@ export interface FileRouteTypes {
     | '/_app/payroll/components'
     | '/_app/payroll/reports'
     | '/_app/payroll/thr'
-    | '/_app/performance/goals'
-    | '/_app/performance/reports'
-    | '/_app/performance/talent'
     | '/_app/recruitment/candidates'
     | '/_app/settings/approvals'
     | '/_app/settings/audit-log'
@@ -628,13 +557,10 @@ export interface FileRouteTypes {
     | '/careers/onboarding/$token'
     | '/_app/employees/'
     | '/_app/payroll/'
-    | '/_app/performance/'
     | '/_app/recruitment/'
     | '/_app/settings/'
     | '/_app/payroll/run/$runId'
-    | '/_app/performance/reviews/$cycleId'
     | '/_app/recruitment/jobs/$jobId'
-    | '/_app/performance/reviews/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -802,34 +728,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPayrollThrRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/performance/': {
-      id: '/_app/performance/'
-      path: '/performance'
-      fullPath: '/performance/'
-      preLoaderRoute: typeof AppPerformanceIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/performance/goals': {
-      id: '/_app/performance/goals'
-      path: '/performance/goals'
-      fullPath: '/performance/goals'
-      preLoaderRoute: typeof AppPerformanceGoalsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/performance/reports': {
-      id: '/_app/performance/reports'
-      path: '/performance/reports'
-      fullPath: '/performance/reports'
-      preLoaderRoute: typeof AppPerformanceReportsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/performance/talent': {
-      id: '/_app/performance/talent'
-      path: '/performance/talent'
-      fullPath: '/performance/talent'
-      preLoaderRoute: typeof AppPerformanceTalentRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/recruitment/': {
       id: '/_app/recruitment/'
       path: '/recruitment'
@@ -984,20 +882,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPayrollRunRunIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/performance/reviews/': {
-      id: '/_app/performance/reviews/'
-      path: '/performance/reviews'
-      fullPath: '/performance/reviews/'
-      preLoaderRoute: typeof AppPerformanceReviewsIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/performance/reviews/$cycleId': {
-      id: '/_app/performance/reviews/$cycleId'
-      path: '/performance/reviews/$cycleId'
-      fullPath: '/performance/reviews/$cycleId'
-      preLoaderRoute: typeof AppPerformanceReviewsCycleIdRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/recruitment/jobs/$jobId': {
       id: '/_app/recruitment/jobs/$jobId'
       path: '/recruitment/jobs/$jobId'
@@ -1055,9 +939,6 @@ interface AppRouteChildren {
   AppPayrollComponentsRoute: typeof AppPayrollComponentsRoute
   AppPayrollReportsRoute: typeof AppPayrollReportsRoute
   AppPayrollThrRoute: typeof AppPayrollThrRoute
-  AppPerformanceGoalsRoute: typeof AppPerformanceGoalsRoute
-  AppPerformanceReportsRoute: typeof AppPerformanceReportsRoute
-  AppPerformanceTalentRoute: typeof AppPerformanceTalentRoute
   AppRecruitmentCandidatesRoute: typeof AppRecruitmentCandidatesRoute
   AppTimeAttendanceRoute: typeof AppTimeAttendanceRoute
   AppTimeCalendarRoute: typeof AppTimeCalendarRoute
@@ -1067,12 +948,9 @@ interface AppRouteChildren {
   AppTimeTimeOffRoute: typeof AppTimeTimeOffRoute
   AppEmployeesIndexRoute: typeof AppEmployeesIndexRoute
   AppPayrollIndexRoute: typeof AppPayrollIndexRoute
-  AppPerformanceIndexRoute: typeof AppPerformanceIndexRoute
   AppRecruitmentIndexRoute: typeof AppRecruitmentIndexRoute
   AppPayrollRunRunIdRoute: typeof AppPayrollRunRunIdRoute
-  AppPerformanceReviewsCycleIdRoute: typeof AppPerformanceReviewsCycleIdRoute
   AppRecruitmentJobsJobIdRoute: typeof AppRecruitmentJobsJobIdRoute
-  AppPerformanceReviewsIndexRoute: typeof AppPerformanceReviewsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1094,9 +972,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppPayrollComponentsRoute: AppPayrollComponentsRoute,
   AppPayrollReportsRoute: AppPayrollReportsRoute,
   AppPayrollThrRoute: AppPayrollThrRoute,
-  AppPerformanceGoalsRoute: AppPerformanceGoalsRoute,
-  AppPerformanceReportsRoute: AppPerformanceReportsRoute,
-  AppPerformanceTalentRoute: AppPerformanceTalentRoute,
   AppRecruitmentCandidatesRoute: AppRecruitmentCandidatesRoute,
   AppTimeAttendanceRoute: AppTimeAttendanceRoute,
   AppTimeCalendarRoute: AppTimeCalendarRoute,
@@ -1106,12 +981,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppTimeTimeOffRoute: AppTimeTimeOffRoute,
   AppEmployeesIndexRoute: AppEmployeesIndexRoute,
   AppPayrollIndexRoute: AppPayrollIndexRoute,
-  AppPerformanceIndexRoute: AppPerformanceIndexRoute,
   AppRecruitmentIndexRoute: AppRecruitmentIndexRoute,
   AppPayrollRunRunIdRoute: AppPayrollRunRunIdRoute,
-  AppPerformanceReviewsCycleIdRoute: AppPerformanceReviewsCycleIdRoute,
   AppRecruitmentJobsJobIdRoute: AppRecruitmentJobsJobIdRoute,
-  AppPerformanceReviewsIndexRoute: AppPerformanceReviewsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

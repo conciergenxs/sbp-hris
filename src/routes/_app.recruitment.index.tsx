@@ -7,16 +7,20 @@ import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { fmtDate, num } from "@/lib/format";
+import { fmtDate, fmtRelative, num } from "@/lib/format";
 import {
   listRecruitments,
-  SOURCE_LABEL,
   STAGE_GROUP_LABEL,
   type RecruitmentRow,
   type StageGroup,
 } from "@/lib/api/recruitment";
 import { OpenRecruitmentDialog } from "@/components/recruitment/open-recruitment-dialog";
-import { AdStatusBadge, useRecruitmentLive } from "@/components/recruitment/shared";
+import {
+  AdStatusBadge,
+  SourceIcon,
+  sourceList,
+  useRecruitmentLive,
+} from "@/components/recruitment/shared";
 
 export const Route = createFileRoute("/_app/recruitment/")({
   validateSearch: (s: Record<string, unknown>): { role?: string } => ({
@@ -32,6 +36,8 @@ const GROUP_TONE: Record<StageGroup, Tone> = {
   offer: "brand",
   onboarding: "success",
 };
+
+const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 
 function RunCard({ r, onOpen }: { r: RecruitmentRow; onOpen: () => void }) {
   return (
@@ -55,8 +61,7 @@ function RunCard({ r, onOpen }: { r: RecruitmentRow; onOpen: () => void }) {
       <div className="flex items-baseline gap-2">
         <span className="text-2xl font-bold tabular">{num(r.candidateCount)}</span>
         <span className="text-sm text-muted-foreground">
-          candidate{r.candidateCount === 1 ? "" : "s"} via{" "}
-          {r.sources.map((s) => SOURCE_LABEL[s]).join(" and ")}
+          candidate{r.candidateCount === 1 ? "" : "s"} via {sourceList(r.sources)}
         </span>
       </div>
       {r.groups.length || r.rejected ? (
@@ -74,7 +79,15 @@ function RunCard({ r, onOpen }: { r: RecruitmentRow; onOpen: () => void }) {
         </div>
       ) : null}
       <div className="mt-auto flex flex-wrap gap-1.5 border-t pt-3">
-        <AdStatusBadge ad={r.ad} />
+        {r.platforms.includes("jobstreet") ? <AdStatusBadge ad={r.ad} /> : null}
+        {r.platforms.includes("database") ? (
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border bg-card px-2 py-0.5 text-xs font-medium text-foreground/80">
+            <SourceIcon source="database" className="h-3 w-3" />
+            {r.lastDatabaseSyncAt
+              ? `SBP Database synced ${lowerFirst(fmtRelative(r.lastDatabaseSyncAt))}`
+              : "SBP Database"}
+          </span>
+        ) : null}
       </div>
     </button>
   );
@@ -112,7 +125,7 @@ function Page() {
     <div>
       <PageHeader
         title="Hiring end to end"
-        description="Open a recruitment, let AI run the JobStreet ad, screening, assessment and offer, and step in where a decision is yours."
+        description="Open a recruitment, let AI run the JobStreet ad, the SBP Database search, screening, assessment and offer, and step in where a decision is yours."
       />
       <div className="mb-5 flex flex-col-reverse gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="-mb-px min-w-0 flex-1 overflow-x-auto border-b">
@@ -153,7 +166,7 @@ function Page() {
           <EmptyState
             icon={Briefcase}
             title="No recruitment yet"
-            description="Open a recruitment to start sourcing candidates on JobStreet."
+            description="Open a recruitment to start sourcing candidates on JobStreet and the SBP Database."
             action={
               <Button onClick={() => setNewOpen(true)}>
                 <Rocket /> Open recruitment

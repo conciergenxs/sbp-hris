@@ -43,11 +43,28 @@ export const STAGE_LABEL: Record<Stage, string> = {
 /** At or above this AI CV match score, a candidate is shortlisted automatically. */
 export const SHORTLIST_THRESHOLD = 70;
 
-export type Source = "jobstreet" | "import";
+/** Where HR can search when opening a recruitment. */
+export type Platform = "jobstreet" | "database";
+export const PLATFORMS: Platform[] = ["jobstreet", "database"];
+
+/** Where a candidate came from. */
+export type Source = "jobstreet" | "database" | "import";
+export const SOURCES: Source[] = ["jobstreet", "database", "import"];
 export const SOURCE_LABEL: Record<Source, string> = {
   jobstreet: "JobStreet",
+  database: "SBP Database",
   import: "CSV import",
 };
+
+/** How a profile got into the SBP Database before it was pulled into a run. */
+export type DatabaseOriginKind = "past-applicant" | "former-employee" | "csv-import";
+export interface DatabaseOrigin {
+  kind: DatabaseOriginKind;
+  /** For example "Past applicant, QC Inspector 2025" or "Former employee, Sewing Operator 2021 to 2026". */
+  label: string;
+  /** When the profile was first recorded. */
+  recordedAt: string;
+}
 
 export type AdStatus =
   "generating" | "awaiting-approval" | "submitting" | "in-review" | "live" | "expired" | "deleted";
@@ -92,7 +109,11 @@ export interface Recruitment {
   createdAt: string;
   closedAt: string | null;
   openedById: string;
+  /** The platforms HR chose to search when opening the run. */
+  platforms: Platform[];
   lastSyncAt: string | null;
+  lastDatabaseSyncAt: string | null;
+  /** The JobStreet ad. Only used when the run searches JobStreet. */
   ad: JobStreetAd;
 }
 
@@ -276,6 +297,8 @@ export interface Candidate {
   gender: "male" | "female" | null;
   source: Source;
   importFile: string | null;
+  /** Set for profiles in the SBP Database: how they got there. */
+  databaseOrigin: DatabaseOrigin | null;
   appliedAt: string;
   firstOpenedAt: string | null;
   employmentStatus: "Employed" | "Open to work" | "Fresh graduate";

@@ -17,6 +17,7 @@ import { fmtDate, idr, num } from "@/lib/format";
 import {
   searchDatabase,
   SOURCE_LABEL,
+  SOURCES,
   STAGE_LABEL,
   STAGES,
   type DatabaseQuery,
@@ -25,7 +26,7 @@ import {
   type Stage,
 } from "@/lib/api/recruitment";
 import { DatabaseDetailDialog, ImportCsvButton } from "@/components/recruitment/database";
-import { CandidatePhoto } from "@/components/recruitment/shared";
+import { CandidatePhoto, SourceIcon } from "@/components/recruitment/shared";
 
 type Sort = DatabaseQuery["sort"];
 const SORTS: { value: Sort; label: string }[] = [
@@ -37,7 +38,7 @@ const SORTS: { value: Sort; label: string }[] = [
 
 interface Search {
   q?: string;
-  stage?: Stage;
+  stage?: Stage | "pool";
   source?: Source;
   city?: string;
   sort?: Sort;
@@ -47,8 +48,11 @@ interface Search {
 export const Route = createFileRoute("/_app/recruitment/candidates")({
   validateSearch: (s: Record<string, unknown>): Search => ({
     q: typeof s.q === "string" && s.q ? s.q : undefined,
-    stage: STAGES.includes(s.stage as Stage) ? (s.stage as Stage) : undefined,
-    source: s.source === "jobstreet" || s.source === "import" ? s.source : undefined,
+    stage:
+      s.stage === "pool" || STAGES.includes(s.stage as Stage)
+        ? (s.stage as Stage | "pool")
+        : undefined,
+    source: SOURCES.includes(s.source as Source) ? (s.source as Source) : undefined,
     city: typeof s.city === "string" && s.city ? s.city : undefined,
     sort: SORTS.some((o) => o.value === s.sort) ? (s.sort as Sort) : undefined,
     page: typeof s.page === "number" && s.page > 1 ? s.page : undefined,
@@ -113,8 +117,8 @@ function Page() {
     <div className="space-y-5">
       <PageHeader
         className="mb-1"
-        title="Candidate database"
-        description="Every candidate ever recorded, across every recruitment."
+        title="SBP Database"
+        description="Every candidate ever recorded across SBP Group's recruitments. Recruitments that search the SBP Database pull matching profiles from here."
         actions={
           <>
             <span className="text-sm text-muted-foreground tabular">
@@ -141,7 +145,7 @@ function Page() {
           <Select
             value={search.stage ?? "all"}
             onValueChange={(v) =>
-              patch({ stage: v === "all" ? undefined : (v as Stage), page: undefined })
+              patch({ stage: v === "all" ? undefined : (v as Stage | "pool"), page: undefined })
             }
           >
             <SelectTrigger className={`${TRIGGER} md:w-[180px]`} aria-label="Stage">
@@ -149,6 +153,7 @@ function Page() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All stages</SelectItem>
+              <SelectItem value="pool">Not in a recruitment</SelectItem>
               {STAGES.map((st) => (
                 <SelectItem key={st} value={st}>
                   {STAGE_LABEL[st]}
@@ -163,13 +168,16 @@ function Page() {
               patch({ source: v === "all" ? undefined : (v as Source), page: undefined })
             }
           >
-            <SelectTrigger className={`${TRIGGER} md:w-[140px]`} aria-label="Source">
+            <SelectTrigger className={`${TRIGGER} md:w-[160px]`} aria-label="Source">
               <SelectValue placeholder="Source" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All sources</SelectItem>
-              <SelectItem value="jobstreet">JobStreet</SelectItem>
-              <SelectItem value="import">CSV import</SelectItem>
+              {SOURCES.map((src) => (
+                <SelectItem key={src} value={src}>
+                  {SOURCE_LABEL[src]}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <Divider />
@@ -209,15 +217,15 @@ function Page() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[960px] table-fixed text-sm">
+            <table className="w-full min-w-[1040px] table-fixed text-sm">
               <colgroup>
-                <col className="w-[22%]" />
+                <col className="w-[20%]" />
                 <col className="w-[14%]" />
-                <col className="w-[10%]" />
-                <col className="w-[13%]" />
-                <col className="w-[18%]" />
-                <col className="w-[12%]" />
+                <col className="w-[17%]" />
                 <col className="w-[11%]" />
+                <col className="w-[17%]" />
+                <col className="w-[11%]" />
+                <col className="w-[10%]" />
               </colgroup>
               <thead>
                 <tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
@@ -249,12 +257,36 @@ function Page() {
                       </div>
                     </td>
                     <td className="overflow-hidden px-4 py-3">
-                      <StatusBadge tone={c.excluded ? "danger" : "neutral"} dot={c.excluded}>
-                        {c.excluded ? `${STAGE_LABEL[c.stage]}, rejected` : STAGE_LABEL[c.stage]}
-                      </StatusBadge>
+                      {c.recruitmentId === null ? (
+                        <StatusBadge tone="plum" dot={false}>
+                          Not in a recruitment
+                        </StatusBadge>
+                      ) : (
+                        <StatusBadge tone={c.excluded ? "danger" : "neutral"} dot={c.excluded}>
+                          {c.excluded ? `${STAGE_LABEL[c.stage]}, rejected` : STAGE_LABEL[c.stage]}
+                        </StatusBadge>
+                      )}
                     </td>
-                    <td className="truncate px-4 py-3 text-foreground/80">
-                      {SOURCE_LABEL[c.source]}
+                    <td className="px-4 py-3 text-foreground/80">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <SourceIcon source={c.source} />
+                        <span className="truncate">{SOURCE_LABEL[c.source]}</span>
+                      </div>
+                      {c.databaseOrigin ? (
+                        <div
+                          className="truncate text-xs text-muted-foreground"
+                          title={c.databaseOrigin.label}
+                        >
+                          {c.databaseOrigin.label}
+                        </div>
+                      ) : c.importFile ? (
+                        <div
+                          className="truncate text-xs text-muted-foreground"
+                          title={c.importFile}
+                        >
+                          {c.importFile}
+                        </div>
+                      ) : null}
                     </td>
                     <td className="truncate px-4 py-3 text-foreground/80">{c.city ?? "-"}</td>
                     <td className="min-w-0 px-4 py-3 text-foreground/80">

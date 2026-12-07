@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Briefcase, Check, Loader2, Rocket } from "lucide-react";
+import { Briefcase, Check, Database, Loader2, Rocket } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -18,7 +18,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { useMutation } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
-import { listRoleOptions, openRecruitment, type RecruitmentRow } from "@/lib/api/recruitment";
+import {
+  listRoleOptions,
+  openRecruitment,
+  PLATFORMS,
+  SOURCE_LABEL,
+  type Platform,
+  type RecruitmentRow,
+} from "@/lib/api/recruitment";
 import { JobStreetMark } from "./shared";
 
 /** One screen: pick the role (and its site) and where to search, then launch. */
@@ -35,15 +42,18 @@ export function OpenRecruitmentDialog({
   const options = useMemo(() => listRoleOptions(s.entityIdsInView), [s.entityIdsInView]);
   const [positionId, setPositionId] = useState("");
   const [branchId, setBranchId] = useState("");
-  const [jobstreet, setJobstreet] = useState(true);
+  const [platforms, setPlatforms] = useState<Platform[]>(PLATFORMS);
   const launch = useMutation(openRecruitment);
   const role = options.find((o) => o.positionId === positionId);
 
   const reset = () => {
     setPositionId("");
     setBranchId("");
-    setJobstreet(true);
+    setPlatforms(PLATFORMS);
   };
+
+  const toggle = (p: Platform) =>
+    setPlatforms((prev) => (prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]));
 
   const pickRole = (id: string) => {
     setPositionId(id);
@@ -53,9 +63,15 @@ export function OpenRecruitmentDialog({
 
   const submit = async () => {
     try {
-      const r = await launch.run({ positionId, branchId, openedById: s.employee.id });
+      const res = await launch.run({
+        positionId,
+        branchId,
+        openedById: s.employee.id,
+        platforms,
+      });
+      const r = res.recruitment;
       toast.success(`Recruitment opened for ${r.role}`, {
-        description: "AI is drafting the JobStreet ad and will source candidates once it's live.",
+        description: launchNote(platforms, res.databaseAdded, res.databaseAnalyzing),
       });
       reset();
       onLaunched(r);
@@ -121,29 +137,43 @@ export function OpenRecruitmentDialog({
           <div className="space-y-1.5">
             <div className="text-sm font-medium">Platforms to search</div>
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                aria-pressed={jobstreet}
-                onClick={() => setJobstreet((v) => !v)}
-                className={
-                  jobstreet
-                    ? "inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-magenta-soft px-3 py-1.5 text-sm font-medium text-primary"
-                    : "inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground"
-                }
-              >
-                {jobstreet ? <Check className="h-3.5 w-3.5" /> : null}
-                <JobStreetMark /> JobStreet
-              </button>
+              {PLATFORMS.map((p) => {
+                const on = platforms.includes(p);
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggle(p)}
+                    className={
+                      on
+                        ? "inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-magenta-soft px-3 py-1.5 text-sm font-medium text-primary"
+                        : "inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground"
+                    }
+                  >
+                    {on ? <Check className="h-3.5 w-3.5" /> : null}
+                    {p === "jobstreet" ? (
+                      <JobStreetMark />
+                    ) : (
+                      <Database className="h-4 w-4 text-plum" />
+                    )}
+                    {SOURCE_LABEL[p]}
+                  </button>
+                );
+              })}
             </div>
             <p className="text-xs text-muted-foreground">
-              AI drafts the JobStreet ad for your approval. Applicants arrive once SEEK puts it
-              live.
+              JobStreet needs the job ad approved before applicants show up; SBP Database searches
+              immediately.
             </p>
+            {!platforms.length ? (
+              <p className="text-xs text-danger">Pick at least one platform to search.</p>
+            ) : null}
           </div>
 
           <Button
             className="w-full"
-            disabled={!positionId || !branchId || !jobstreet || launch.pending}
+            disabled={!positionId || !branchId || !platforms.length || launch.pending}
             onClick={submit}
           >
             {launch.pending ? <Loader2 className="animate-spin" /> : <Rocket />}
@@ -153,4 +183,21 @@ export function OpenRecruitmentDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+function plural(n: number, word: string) {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+/** What happens next, for the launch toast. */
+function launchNote(platforms: Platform[], added: number, analyzing: number): string {
+  const ad = platforms.includes("jobstreet")
+    ? "AI is drafting the JobStreet ad for your approval."
+    : null;
+  if (!platforms.includes("database"))
+    return "AI is drafting the JobStreet ad and will source candidates once it's live.";
+  const db = added
+    ? `Added ${plural(added, "candidate")} from SBP Database.${analyzing ? ` Analyzing ${plural(analyzing, "CV")} in the background…` : ""}`
+    : "No SBP Database matches for this role yet.";
+  return [ad, db].filter(Boolean).join(" ");
 }

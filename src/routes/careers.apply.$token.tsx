@@ -279,8 +279,11 @@ function IntakeFormBody({ d, token }: { d: IntakeForm; token: string }) {
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       <p className="text-sm text-muted-foreground">
-        Hi {d.firstName}, thanks for applying through JobStreet. We pre-filled what we could from
-        your CV, so check each answer and fill in the rest. It takes about five minutes.
+        {d.source === "jobstreet"
+          ? `Hi ${d.firstName}, thanks for applying through JobStreet.`
+          : `Hi ${d.firstName}, we'd like to consider you for the ${d.role} role at ${d.company}.`}{" "}
+        We pre-filled what we could from your CV, so check each answer and fill in the rest. It
+        takes about five minutes.
       </p>
       <CareersCard title="About you">
         <div className="space-y-4">

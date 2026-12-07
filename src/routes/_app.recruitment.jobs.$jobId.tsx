@@ -16,13 +16,14 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useApi, useMutation } from "@/lib/use-api";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, fmtDateTime } from "@/lib/format";
 import {
   closeRecruitment,
   getRecruitment,
   listCandidates,
   SOURCE_LABEL,
   syncApplicants,
+  syncDatabase,
 } from "@/lib/api/recruitment";
 import { ProgressBoard } from "@/components/recruitment/progress-board";
 import {
@@ -33,7 +34,9 @@ import {
 } from "@/components/recruitment/filters";
 import { SourcingSheet } from "@/components/recruitment/sourcing-sheet";
 import { CandidateDialog } from "@/components/recruitment/candidate-dialog";
-import { AdStatusBadge, JobStreetMark, useRecruitmentLive } from "@/components/recruitment/shared";
+import { AdStatusBadge, SourceIcon, useRecruitmentLive } from "@/components/recruitment/shared";
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export const Route = createFileRoute("/_app/recruitment/jobs/$jobId")({
   validateSearch: (s: Record<string, unknown>): { candidate?: string } => ({
@@ -53,6 +56,7 @@ function Page() {
   const [sourcingOpen, setSourcingOpen] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const sync = useMutation(syncApplicants);
+  const syncDb = useMutation(syncDatabase);
   const close = useMutation(closeRecruitment);
 
   const all = useMemo(() => cands.data ?? [], [cands.data]);
@@ -76,6 +80,8 @@ function Page() {
   if (!rec.data) return <LoadingBlock label="Loading recruitment" />;
   const r = rec.data;
   const sources = r.sources;
+  const jobstreet = r.platforms.includes("jobstreet");
+  const database = r.platforms.includes("database");
 
   const setCandidate = (id: string | undefined) =>
     navigate({ search: (prev) => ({ ...prev, candidate: id }), replace: true });
@@ -96,31 +102,64 @@ function Page() {
           </Button>
           {!r.closed ? (
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={sync.pending}
-                onClick={async () => {
-                  try {
-                    const res = await sync.run(r.id);
-                    toast.success(
-                      res.added
-                        ? `Added ${res.added} candidates from JobStreet`
-                        : "Already up to date",
-                      {
-                        description: res.added
-                          ? `Analyzing ${res.added} CVs in the background. Scores appear as each one finishes, and anyone at 70 or above is shortlisted.`
-                          : "No new JobStreet applicants for this role.",
-                      },
-                    );
-                  } catch (e) {
-                    toast.error((e as Error).message);
-                  }
-                }}
-              >
-                {sync.pending ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-                Sync JobStreet applicants
-              </Button>
+              {database ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={syncDb.pending}
+                  onClick={async () => {
+                    try {
+                      const res = await syncDb.run(r.id);
+                      toast.success(
+                        res.added
+                          ? `Added ${plural(res.added, "candidate")} from SBP Database`
+                          : "Already up to date",
+                        {
+                          description: res.added
+                            ? res.analyzing
+                              ? `Analyzing ${plural(res.analyzing, "CV")} in the background…`
+                              : "No CVs on file yet. A first-contact email went out to each of them."
+                            : "No new SBP Database matches for this role.",
+                        },
+                      );
+                    } catch (e) {
+                      toast.error("Couldn't sync SBP Database", {
+                        description: (e as Error).message,
+                      });
+                    }
+                  }}
+                >
+                  {syncDb.pending ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+                  Sync SBP Database
+                </Button>
+              ) : null}
+              {jobstreet ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={sync.pending}
+                  onClick={async () => {
+                    try {
+                      const res = await sync.run(r.id);
+                      toast.success(
+                        res.added
+                          ? `Added ${plural(res.added, "candidate")} from JobStreet`
+                          : "Already up to date",
+                        {
+                          description: res.added
+                            ? `Analyzing ${plural(res.added, "CV")} in the background. Scores appear as each one finishes, and anyone at 70 or above is shortlisted.`
+                            : "No new JobStreet applicants for this role.",
+                        },
+                      );
+                    } catch (e) {
+                      toast.error((e as Error).message);
+                    }
+                  }}
+                >
+                  {sync.pending ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+                  Sync JobStreet applicants
+                </Button>
+              ) : null}
               <Button
                 variant="outline"
                 size="sm"
@@ -135,8 +174,12 @@ function Page() {
 
         <button
           type="button"
-          onClick={() => setSourcingOpen(true)}
-          className="w-full space-y-2 rounded-xl border bg-card p-5 text-left shadow-[0_1px_2px_rgba(58,18,54,0.04)] transition hover:border-primary/40 hover:shadow-[0_6px_18px_rgba(58,18,54,0.08)]"
+          onClick={() => jobstreet && setSourcingOpen(true)}
+          className={
+            jobstreet
+              ? "w-full space-y-2 rounded-xl border bg-card p-5 text-left shadow-[0_1px_2px_rgba(58,18,54,0.04)] transition hover:border-primary/40 hover:shadow-[0_6px_18px_rgba(58,18,54,0.08)]"
+              : "w-full cursor-default space-y-2 rounded-xl border bg-card p-5 text-left shadow-[0_1px_2px_rgba(58,18,54,0.04)]"
+          }
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-lg font-semibold">{r.role}</div>
@@ -154,7 +197,7 @@ function Page() {
                 key={s}
                 className="inline-flex items-center gap-1.5 rounded-full border bg-card px-2 py-0.5 text-xs"
               >
-                {s === "jobstreet" ? <JobStreetMark className="h-3.5 w-3.5 text-[8px]" /> : null}
+                <SourceIcon source={s} />
                 {SOURCE_LABEL[s]}
               </span>
             ))}
@@ -162,11 +205,20 @@ function Page() {
           </div>
           <div className="flex items-center justify-between gap-2 pt-1">
             <div className="flex flex-wrap gap-1.5">
-              <AdStatusBadge ad={r.ad} />
+              {jobstreet ? <AdStatusBadge ad={r.ad} /> : null}
+              {database ? (
+                <span className="text-xs text-muted-foreground">
+                  {r.lastDatabaseSyncAt
+                    ? `SBP Database last synced ${fmtDateTime(r.lastDatabaseSyncAt)}`
+                    : "SBP Database not synced yet"}
+                </span>
+              ) : null}
             </div>
-            <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-              Sourcing <ChevronRight className="h-4 w-4" />
-            </span>
+            {jobstreet ? (
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                Sourcing <ChevronRight className="h-4 w-4" />
+              </span>
+            ) : null}
           </div>
         </button>
       </div>
@@ -189,7 +241,9 @@ function Page() {
         )}
       </div>
 
-      <SourcingSheet rec={r} open={sourcingOpen} onOpenChange={setSourcingOpen} />
+      {jobstreet ? (
+        <SourcingSheet rec={r} open={sourcingOpen} onOpenChange={setSourcingOpen} />
+      ) : null}
       <CandidateDialog c={selected} rec={r} onClose={() => setCandidate(undefined)} />
 
       <AlertDialog open={closeOpen} onOpenChange={setCloseOpen}>
@@ -197,9 +251,10 @@ function Page() {
           <AlertDialogHeader>
             <AlertDialogTitle>Close the {r.role} recruitment?</AlertDialogTitle>
             <AlertDialogDescription>
-              This stops sourcing new candidates and takes the JobStreet ad down. Candidates already
-              in the pipeline keep moving. It can't be undone, so open a new recruitment if you need
-              to hire for this role again.
+              This stops sourcing new candidates
+              {jobstreet ? " and takes the JobStreet ad down" : " from the SBP Database"}.
+              Candidates already in the pipeline keep moving. It can't be undone, so open a new
+              recruitment if you need to hire for this role again.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

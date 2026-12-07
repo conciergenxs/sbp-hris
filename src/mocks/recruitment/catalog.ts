@@ -246,6 +246,32 @@ export function roleProfile(positionId: string): RoleProfile {
   };
 }
 
+/**
+ * Roles whose people can usually step into each other's work. The SBP
+ * Database matches a recruitment against the same role first, then these.
+ */
+const ROLE_FAMILIES: string[][] = [
+  ["pos-sewing", "pos-operator", "pos-assembly", "pos-plating", "pos-line-lead"],
+  ["pos-qc", "pos-qc-spv", "pos-sewing", "pos-line-lead"],
+  ["pos-picker", "pos-forklift", "pos-wh-admin", "pos-dispatch"],
+  ["pos-ecom-spec", "pos-ecom-cs", "pos-live", "pos-sales-admin"],
+  ["pos-content", "pos-graphic", "pos-live"],
+  ["pos-ar", "pos-ap", "pos-cashier", "pos-tax"],
+  ["pos-merch", "pos-designer", "pos-buyer"],
+  ["pos-hr-staff", "pos-recruiter", "pos-ga-staff"],
+  ["pos-it-sup", "pos-it-sys"],
+  ["pos-sales-exec", "pos-sales-admin", "pos-sales-spv"],
+  ["pos-ppic", "pos-wh-admin"],
+];
+
+/** Positions related to `positionId`, not including itself. */
+export function relatedPositions(positionId: string): string[] {
+  const out = new Set<string>();
+  for (const fam of ROLE_FAMILIES) if (fam.includes(positionId)) fam.forEach((p) => out.add(p));
+  out.delete(positionId);
+  return [...out];
+}
+
 // ── Pay ────────────────────────────────────────────────────────────────────
 export function salaryBand(positionId: string, branchId: string): { min: number; max: number } {
   const pos = positionById(positionId);
@@ -669,12 +695,26 @@ export function interviewReviewFor(c: Candidate, branchId: string, at: string): 
 export const CAREERS_HOST = "karir.sbpgroup.id";
 
 export function intakeMessage(
-  c: Pick<Candidate, "name" | "appliedFor">,
+  c: Pick<Candidate, "name" | "appliedFor"> & Partial<Pick<Candidate, "source" | "databaseOrigin">>,
   entityName: string,
   token: string,
 ) {
   const first = c.name.split(" ")[0];
-  return `Hi ${first}, thank you for applying for ${c.appliedFor} at ${entityName} through JobStreet. Your profile is a strong match and we'd like to get to know you better.
+  if (c.source === "database") {
+    const past =
+      c.databaseOrigin?.kind === "former-employee"
+        ? "you worked with SBP Group before"
+        : c.databaseOrigin?.kind === "past-applicant"
+          ? "you applied to SBP Group before"
+          : "your profile is in our candidate database";
+    return `Hi ${first}, ${past}, and we're now hiring a ${c.appliedFor} at ${entityName}. Your profile is a strong match, so we'd like to invite you to apply.
+
+Please apply with your own application link. Once you submit it, we'll email you a link to a short video assessment: ${CAREERS_HOST}/apply/${token}
+
+SBP Group Talent Acquisition`;
+  }
+  const via = c.source === "import" ? "" : " through JobStreet";
+  return `Hi ${first}, thank you for applying for ${c.appliedFor} at ${entityName}${via}. Your profile is a strong match and we'd like to get to know you better.
 
 Please fill in this short intake form. Once you submit it, we'll email you a link to a short video assessment: ${CAREERS_HOST}/apply/${token}
 

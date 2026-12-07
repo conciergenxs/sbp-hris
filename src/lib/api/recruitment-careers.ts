@@ -88,6 +88,8 @@ export interface IntakeForm extends Header {
   submittedAt: string | null;
   /** Set once the assessment link has been sent after submitting. */
   assessmentToken: string | null;
+  /** Where the candidate came from, for the greeting. */
+  source: "jobstreet" | "database" | "import";
 }
 
 export function getIntakeForm(token: string): Promise<IntakeForm> {
@@ -99,6 +101,7 @@ export function getIntakeForm(token: string): Promise<IntakeForm> {
     return {
       ...header(c),
       status: c.intake!.status === "submitted" ? "submitted" : c.excluded ? "closed" : "open",
+      source: c.source,
       questions: intakeQuestions(c.positionId),
       coreFields: [...INTAKE_CORE_FIELDS],
       prefill,

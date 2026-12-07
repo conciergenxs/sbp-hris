@@ -84,7 +84,7 @@ export const NAV: NavGroup[] = [
     icon: BriefcaseBusiness,
     children: [
       { label: "Hiring end to end", to: "/recruitment" },
-      { label: "Candidate database", to: "/recruitment/candidates" },
+      { label: "SBP Database", to: "/recruitment/candidates" },
     ],
   },
   { key: "settings", label: "Settings", icon: Settings, to: "/settings" },

@@ -20,10 +20,12 @@ import {
   intakeMessage,
   interviewReviewFor,
   offerLetterLines,
+  relatedPositions,
   roleProfile,
 } from "./catalog";
 import {
   activity,
+  AREAS,
   answersFromProfile,
   candidates,
   makeApplicant,
@@ -197,6 +199,80 @@ export function pullApplicants(rec: Recruitment): Candidate[] {
     analyzeCv(c, TIMING.cvAnalyze + i * 400, SHORTLIST_SCORES[i % SHORTLIST_SCORES.length]),
   );
   return added;
+}
+
+// ── SBP Database ───────────────────────────────────────────────────────────
+/** CV match scores for SBP Database pulls, in pull order: a mix above and below the bar. */
+const DATABASE_SCORES = [82, 64, 76, 57, 71, 61, 88, 52];
+let databaseSeq = 0;
+
+const personKey = (c: Candidate) =>
+  [(c.email ?? "").toLowerCase(), (c.phone ?? "").replace(/\D/g, "")].filter(Boolean);
+
+/**
+ * Unassigned SBP Database profiles that match a run: the same role first,
+ * then related roles, nearest to the site first. Anyone already in an
+ * active application is left out.
+ */
+export function databaseMatches(rec: Recruitment): Candidate[] {
+  const related = relatedPositions(rec.positionId);
+  const active = new Set(
+    candidates
+      .filter((c) => c.recruitmentId && !c.excluded)
+      .filter((c) => {
+        const r = recruitmentOf(c.recruitmentId);
+        return r && !isClosed(r);
+      })
+      .flatMap(personKey),
+  );
+  const near = new Set((AREAS[rec.branchId] ?? []).map(([area]) => area));
+  const rank = (c: Candidate) =>
+    (c.positionId === rec.positionId ? 0 : 2) + (c.area && near.has(c.area) ? 0 : 1);
+  return candidates
+    .filter((c) => c.recruitmentId === null && !c.excluded)
+    .filter((c) => c.positionId === rec.positionId || related.includes(c.positionId))
+    .filter((c) => !personKey(c).some((k) => active.has(k)))
+    .sort((a, b) => rank(a) - rank(b) || b.appliedAt.localeCompare(a.appliedAt));
+}
+
+/**
+ * Pulls up to `limit` matching profiles from the SBP Database into the run
+ * as Sourced candidates, then scores their CVs in the background.
+ */
+export function pullFromDatabase(
+  rec: Recruitment,
+  limit: number,
+): { added: Candidate[]; analyzing: number } {
+  const added = databaseMatches(rec).slice(0, limit);
+  const now = nowIso();
+  let analyzing = 0;
+  for (const c of added) {
+    if (c.source === "import" || !c.databaseOrigin)
+      c.databaseOrigin = {
+        kind: "csv-import",
+        label: c.importFile ? `CSV import, ${c.importFile}` : "CSV import",
+        recordedAt: c.appliedAt,
+      };
+    c.source = "database";
+    c.recruitmentId = rec.id;
+    c.positionId = rec.positionId;
+    c.appliedFor = rec.role;
+    c.appliedAt = now;
+    c.stage = "sourced";
+    c.stageAt = now;
+    c.firstOpenedAt = null;
+    c.cvMatch = null;
+    if (c.cv) {
+      analyzeCv(
+        c,
+        TIMING.cvAnalyze + analyzing * 400,
+        DATABASE_SCORES[databaseSeq++ % DATABASE_SCORES.length],
+      );
+      analyzing++;
+    }
+  }
+  rec.lastDatabaseSyncAt = now;
+  return { added, analyzing };
 }
 
 // ── CV match and shortlist ─────────────────────────────────────────────────

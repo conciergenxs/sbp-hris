@@ -1,8 +1,10 @@
 /**
  * Recruitment seed: SBP's recruitment runs (some roles with a past, closed
- * run), about 100 candidates spread over the 8 stages, JobStreet ads in
- * different approval states, and the activity log. Deterministic and
- * relative to today.
+ * run), about 100 candidates in active runs spread over the 8 stages (a
+ * share of them pulled from the SBP Database), JobStreet ads in different
+ * approval states, about 40 unassigned SBP Database profiles (past
+ * applicants and former staff) plus CSV imports, and the activity log.
+ * Deterministic and relative to today.
  */
 import { createRng } from "@/mocks/rng";
 import { addDays, at, day, minutesAgo, today, ymd } from "@/mocks/dates";
@@ -20,6 +22,7 @@ import {
   intakeQuestions,
   interviewReviewFor,
   offerStartDate,
+  relatedPositions,
   roleProfile,
   round50k,
   salaryBand,
@@ -29,8 +32,10 @@ import type {
   Activity,
   AdStats,
   Candidate,
+  DatabaseOrigin,
   IntakeAnswer,
   JobStreetAd,
+  Platform,
   Recruitment,
   Source,
   Stage,
@@ -162,7 +167,7 @@ function makeName(r: typeof rng, femaleP: number): { name: string; gender: "male
   return { name, gender: "female" };
 }
 
-const AREAS: Record<string, [string, string][]> = {
+export const AREAS: Record<string, [string, string][]> = {
   "br-cikarang": [
     ["Cikarang Utara", "Kabupaten Bekasi"],
     ["Cikarang Barat", "Kabupaten Bekasi"],
@@ -309,6 +314,7 @@ export function makeApplicant(
     gender,
     source,
     importFile: source === "import" ? "Database_kandidat_Nov.csv" : null,
+    databaseOrigin: null,
     appliedAt,
     firstOpenedAt: appliedAt,
     employmentStatus,
@@ -411,7 +417,11 @@ interface RunSpec {
   ad: JobStreetAd["status"];
   feedback?: string;
   revision?: number;
+  /** Defaults to JobStreet only. */
+  platforms?: Platform[];
 }
+
+const BOTH: Platform[] = ["jobstreet", "database"];
 
 const RUN_SPECS: RunSpec[] = [
   {
@@ -420,8 +430,16 @@ const RUN_SPECS: RunSpec[] = [
     branchId: "br-cikarang",
     createdDaysAgo: 18,
     ad: "live",
+    platforms: BOTH,
   },
-  { id: "rec-qc-2", positionId: "pos-qc", branchId: "br-cikupa", createdDaysAgo: 12, ad: "live" },
+  {
+    id: "rec-qc-2",
+    positionId: "pos-qc",
+    branchId: "br-cikupa",
+    createdDaysAgo: 12,
+    ad: "live",
+    platforms: BOTH,
+  },
   {
     id: "rec-mkt-1",
     positionId: "pos-ecom-spec",
@@ -435,6 +453,7 @@ const RUN_SPECS: RunSpec[] = [
     branchId: "br-kapuk",
     createdDaysAgo: 9,
     ad: "live",
+    platforms: BOTH,
   },
   {
     id: "rec-ar-1",
@@ -444,6 +463,7 @@ const RUN_SPECS: RunSpec[] = [
     ad: "awaiting-approval",
     revision: 2,
     feedback: "Mention e-Faktur experience and drop the line about hybrid work.",
+    platforms: BOTH,
   },
   {
     id: "rec-merch-1",
@@ -451,6 +471,7 @@ const RUN_SPECS: RunSpec[] = [
     branchId: "br-asemka",
     createdDaysAgo: 0,
     ad: "in-review",
+    platforms: BOTH,
   },
   {
     id: "rec-sew-1",
@@ -505,7 +526,9 @@ function buildRun(s: RunSpec): Recruitment {
     createdAt,
     closedAt: s.closedDaysAgo ? at(-s.closedDaysAgo, 16) : null,
     openedById: (s.branchId === "br-cikarang" ? people.hrCikarang() : people.recruiter()).id,
+    platforms: s.platforms ?? ["jobstreet"],
     lastSyncAt: live && !s.closedDaysAgo ? minutesAgo(rng.int(30, 300)) : null,
+    lastDatabaseSyncAt: null,
     ad,
   };
 }
@@ -565,6 +588,10 @@ const PLAN: Record<string, { slots: Slot[]; imports?: number }> = {
       "off-sent",
       "onb-mid",
       "onb-form",
+      "src-review",
+      "short-sent",
+      "asm-invited",
+      "rev-review",
     ],
     imports: 2,
   },
@@ -584,6 +611,10 @@ const PLAN: Record<string, { slots: Slot[]; imports?: number }> = {
       "ivd-decide-reject",
       "ivd-decide",
       "off-sent",
+      "src-review",
+      "src-low",
+      "short-sent",
+      "rev-review",
     ],
     imports: 1,
   },
@@ -600,6 +631,10 @@ const PLAN: Record<string, { slots: Slot[]; imports?: number }> = {
       "ivd-rejected",
       "off-hr",
       "onb-form",
+      "src-review",
+      "src-nocv",
+      "asm-invited",
+      "rev-review",
     ],
   },
   "rec-pick-1": {
@@ -614,10 +649,14 @@ const PLAN: Record<string, { slots: Slot[]; imports?: number }> = {
       "iv-booking",
       "ivd-decide",
       "off-sent",
+      "src-review",
+      "short-sent",
+      "asm-progress",
+      "rev-review",
     ],
   },
-  "rec-ar-1": { slots: [], imports: 2 },
-  "rec-merch-1": { slots: [] },
+  "rec-ar-1": { slots: ["src-review", "src-low", "short-sent"], imports: 2 },
+  "rec-merch-1": { slots: ["src-review", "src-low", "short-sent"] },
   "rec-sew-1": {
     slots: [
       ...rep("src-rejected", 4),
@@ -702,10 +741,12 @@ function buildCandidate(
   const [prefix, variant] = [slot.split("-")[0]!, slot.slice(slot.indexOf("-") + 1)];
   const stage = STAGE_OF[prefix]!;
   const closed = rec.status === "closed";
-  const runStart = new Date(rec.createdAt).getTime() + 26 * 3_600_000;
+  const created = new Date(rec.createdAt).getTime();
   const runEnd = closed
     ? new Date(rec.closedAt!).getTime() - 5 * 86_400_000
     : Date.now() - 3_600_000;
+  // A run opened today only has candidates from the SBP Database search at launch.
+  const runStart = Math.min(created + 26 * 3_600_000, Math.max(created + 60_000, runEnd - 60_000));
   // Later stages applied earlier.
   const stageFrac = 1 - STAGE_INDEX[stage] / 8;
   const jitter = rng.next() * 0.25;
@@ -717,7 +758,6 @@ function buildCandidate(
   ).toISOString();
   const id = nextCandidateId();
   const c = makeApplicant(rng, rec, id, appliedAt, source, { hasCv: variant !== "nocv" });
-  if (source === "import") c.importFile = "Database_kandidat_Nov.csv";
   const endTs = closed
     ? new Date(rec.closedAt!).getTime() - 86_400_000
     : Date.now() - rng.int(1, 20) * 3_600_000;
@@ -957,13 +997,157 @@ export function onboardingAnswersFor(c: Candidate): Record<string, string> {
   };
 }
 
+const year = (iso: string) => iso.slice(0, 4);
+
+/** How a profile in a run's SBP Database share first got into the database. */
+function originFor(positionId: string, sourcedAt: string): DatabaseOrigin {
+  const recordedAt = new Date(
+    new Date(sourcedAt).getTime() - rng.int(90, 640) * 86_400_000,
+  ).toISOString();
+  if (rng.chance(0.25))
+    return {
+      kind: "csv-import",
+      label: "CSV import, Database_kandidat_2025.csv",
+      recordedAt,
+    };
+  const role = positionById(rng.pick([positionId, positionId, ...relatedPositions(positionId)]));
+  return {
+    kind: "past-applicant",
+    label: `Past applicant, ${role?.name ?? "SBP Group"} ${year(recordedAt)}`,
+    recordedAt,
+  };
+}
+
 for (const rec of recruitments) {
   const plan = PLAN[rec.id] ?? { slots: [] };
-  plan.slots.forEach((slot, i) => candidates.push(buildCandidate(rec, slot, i, plan.slots.length)));
+  const searchesDatabase = rec.platforms.includes("database");
+  // Until the JobStreet ad goes live, every candidate comes from the SBP Database.
+  const onlyDatabase = !rec.ad.liveAt;
+  plan.slots.forEach((slot, i) => {
+    const fromDatabase = searchesDatabase && (onlyDatabase || i % 4 === 2);
+    const c = buildCandidate(
+      rec,
+      slot,
+      i,
+      plan.slots.length,
+      fromDatabase ? "database" : "jobstreet",
+    );
+    if (fromDatabase) {
+      c.databaseOrigin = originFor(rec.positionId, c.appliedAt);
+      if (c.intake) {
+        const ent = entityById(rec.entityId)!;
+        c.intake.message = intakeMessage(c, ent.legalName, c.intake.token);
+      }
+    }
+    candidates.push(c);
+  });
+  // Profiles from the November CSV import, pulled in by the SBP Database search.
   for (let i = 0; i < (plan.imports ?? 0); i++) {
-    candidates.push(buildCandidate(rec, i === 0 ? "src-review" : "src-low", i, 1, "import"));
+    const c = buildCandidate(rec, i === 0 ? "src-review" : "src-low", i, 1, "database");
+    c.importFile = "Database_kandidat_Nov.csv";
+    c.databaseOrigin = {
+      kind: "csv-import",
+      label: "CSV import, Database_kandidat_Nov.csv",
+      recordedAt: at(-rng.int(25, 40), 10),
+    };
+    candidates.push(c);
+  }
+  if (searchesDatabase) {
+    const pulled = candidates
+      .filter((c) => c.recruitmentId === rec.id && c.source === "database")
+      .map((c) => c.appliedAt)
+      .sort();
+    rec.lastDatabaseSyncAt = pulled[pulled.length - 1] ?? rec.createdAt;
   }
 }
+
+// ── SBP Database pool ──────────────────────────────────────────────────────
+// Past applicants who were never hired, kept on file and not in any active
+// recruitment. Opening a run or syncing the SBP Database pulls from here.
+const PAST_APPLICANTS: [string, string, number][] = [
+  ["pos-sewing", "br-cikarang", 6],
+  ["pos-qc", "br-cikupa", 5],
+  ["pos-picker", "br-kapuk", 5],
+  ["pos-ecom-spec", "br-asemka", 4],
+  ["pos-ar", "br-asemka", 4],
+  ["pos-merch", "br-asemka", 4],
+  ["pos-operator", "br-cikupa", 2],
+  ["pos-forklift", "br-kapuk", 2],
+  ["pos-ecom-cs", "br-asemka", 1],
+  ["pos-graphic", "br-asemka", 1],
+];
+for (const [positionId, branchId, n] of PAST_APPLICANTS) {
+  const pos = positionById(positionId)!;
+  for (let i = 0; i < n; i++) {
+    const recordedAt = at(-rng.int(45, 620), rng.pick([9, 10, 13, 15]));
+    const c = makeApplicant(
+      rng,
+      { id: "", positionId, role: pos.name, branchId },
+      nextCandidateId(),
+      recordedAt,
+      "database",
+      { hasCv: rng.chance(0.85) },
+    );
+    c.recruitmentId = null;
+    c.databaseOrigin = {
+      kind: "past-applicant",
+      label: `Past applicant, ${pos.name} ${year(recordedAt)}`,
+      recordedAt,
+    };
+    candidates.push(c);
+  }
+}
+
+// Former staff who left on good terms and are open to coming back.
+const POOL_FORMER = new Set(["pos-sewing", "pos-picker", "pos-assembly", "pos-operator"]);
+employees
+  .filter((e) => !e.active && e.resignDate && POOL_FORMER.has(e.positionId))
+  .filter((e) => !/termin|dismiss|misconduct|sp ?3/i.test(e.resignReason ?? ""))
+  .filter(
+    (e) => new Date(e.resignDate!).getTime() - new Date(e.joinDate).getTime() > 180 * 86_400_000,
+  )
+  .filter((e, i, all) => all.slice(0, i).filter((x) => x.positionId === e.positionId).length < 2)
+  .forEach((e) => {
+    const pos = positionById(e.positionId)!;
+    const c = makeApplicant(
+      rng,
+      { id: "", positionId: e.positionId, role: pos.name, branchId: e.branchId },
+      nextCandidateId(),
+      `${e.resignDate}T10:00:00.000Z`,
+      "database",
+    );
+    const years = Math.max(
+      1,
+      Math.round(
+        (new Date(e.resignDate!).getTime() - new Date(e.joinDate).getTime()) / (365 * 86_400_000),
+      ),
+    );
+    Object.assign(c, {
+      recruitmentId: null,
+      name: e.fullName,
+      gender: e.gender === "Female" ? "female" : "male",
+      birthDate: e.birthDate,
+      phone: e.phone,
+      employmentStatus: "Open to work",
+      currentRole: pos.name,
+      currentCompany: entityById(e.entityId)?.legalName ?? null,
+      yearsExperience: years,
+      cv: {
+        fileName: `CV_${e.fullName.replace(/\s+/g, "_")}.pdf`,
+        url: `/docs/recruitment-cv/${c.id}`,
+      },
+      databaseOrigin: {
+        kind: "former-employee",
+        label:
+          year(e.joinDate) === year(e.resignDate!)
+            ? `Former employee, ${pos.name} ${year(e.joinDate)}`
+            : `Former employee, ${pos.name} ${year(e.joinDate)} to ${year(e.resignDate!)}`,
+        recordedAt: `${e.resignDate}T10:00:00.000Z`,
+      },
+    } satisfies Partial<Candidate>);
+    c.email = emailFor(rng, c.name);
+    candidates.push(c);
+  });
 
 // Talent pool: imported profiles not attached to a run yet.
 const POOL_ROLES: [string, string][] = [
@@ -1033,6 +1217,18 @@ for (const rec of recruitments.filter((r) => r.status === "open")) {
   if (rec.ad.status === "in-review")
     act(rec.ad.submittedAt!, "Submitted JobStreet ad", `${rec.role}, in SEEK review`, rec.id, null);
   if (rec.ad.liveAt) act(rec.ad.liveAt, "Published JobStreet ad", rec.role, rec.id, null);
+  if (rec.lastDatabaseSyncAt) {
+    const n = candidates.filter(
+      (c) => c.recruitmentId === rec.id && c.source === "database",
+    ).length;
+    act(
+      rec.lastDatabaseSyncAt,
+      "Synced SBP Database",
+      `${rec.role}, ${n} new candidate${n === 1 ? "" : "s"}`,
+      rec.id,
+      null,
+    );
+  }
   if (rec.lastSyncAt) {
     const n = candidates.filter((c) => c.recruitmentId === rec.id && c.stage === "sourced").length;
     act(

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Check, FileUp, Loader2 } from "lucide-react";
+import { Check, Database, FileUp, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fmtDateTime, initials } from "@/lib/format";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
@@ -40,30 +40,49 @@ export function JobStreetMark({ className }: { className?: string }) {
   );
 }
 
+export function SourceIcon({ source, className }: { source: Source; className?: string }) {
+  if (source === "jobstreet")
+    return <JobStreetMark className={cn("h-3.5 w-3.5 text-[8px]", className)} />;
+  if (source === "database")
+    return <Database className={cn("h-3.5 w-3.5 shrink-0 text-plum", className)} aria-hidden />;
+  return <FileUp className={cn("h-3.5 w-3.5 shrink-0 text-plum", className)} aria-hidden />;
+}
+
+/** "SBP Database (Past applicant, QC Inspector 2025)", or just the source. */
+export function sourceDetail(c: Pick<Candidate, "source" | "importFile" | "databaseOrigin">) {
+  const label = SOURCE_LABEL[c.source];
+  if (c.source === "database" && c.databaseOrigin) return `${label} (${c.databaseOrigin.label})`;
+  if (c.source === "import" && c.importFile) return `${label}, ${c.importFile}`;
+  return label;
+}
+
 export function SourceLabel({
   c,
   className,
 }: {
-  c: Pick<Candidate, "source" | "importFile">;
+  c: Pick<Candidate, "source" | "importFile" | "databaseOrigin">;
   className?: string;
 }) {
-  const label = SOURCE_LABEL[c.source];
   return (
     <span
       className={cn("flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground", className)}
-      title={c.importFile ? `${label}, ${c.importFile}` : label}
+      title={sourceDetail(c)}
     >
-      {c.source === "jobstreet" ? (
-        <JobStreetMark className="h-3.5 w-3.5 text-[8px]" />
-      ) : (
-        <FileUp className="h-3.5 w-3.5 shrink-0 text-plum" />
-      )}
-      <span className="truncate">{label}</span>
+      <SourceIcon source={c.source} />
+      <span className="truncate">{SOURCE_LABEL[c.source]}</span>
     </span>
   );
 }
 
 export const sourceVia = (s: Source) => SOURCE_LABEL[s];
+
+/** "JobStreet", "JobStreet and SBP Database", "A, B and C". */
+export function sourceList(sources: Source[]): string {
+  const names = sources.map((x) => SOURCE_LABEL[x]);
+  return names.length <= 1
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
 
 const TINTS = [
   { band: "bg-secondary", text: "text-plum" },
@@ -239,10 +258,16 @@ export function cardStatus(c: Candidate): { text: string; spinning?: boolean } |
         : { text: "CV not analyzed yet, awaiting manual review" };
     case "shortlisted":
       if (!c.intake || c.intake.status === "sending")
-        return {
-          text: "AI is sending the welcome message and requesting the assessment…",
-          spinning: true,
-        };
+        return c.source === "database"
+          ? { text: "AI is sending the invitation to apply…", spinning: true }
+          : {
+              text: "AI is sending the welcome message and requesting the assessment…",
+              spinning: true,
+            };
+      if (c.source === "database")
+        return c.intake.openedAt
+          ? { text: "Candidate is filling in their application…", spinning: true }
+          : { text: "Invitation sent, waiting for the candidate to apply…", spinning: true };
       return c.intake.openedAt
         ? { text: "Candidate is filling in the intake form…", spinning: true }
         : { text: "Waiting for the candidate to fill in the intake form…", spinning: true };
