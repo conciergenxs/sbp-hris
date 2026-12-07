@@ -75,3 +75,10 @@ export function cardStatus(c: Candidate): CardStatus | null {
 }
 
 export const needsHr = (c: Candidate) => !!cardStatus(c)?.hr;
+
+/** The quiet line on a run opened from a headcount request, or null. */
+export function mppLine(r: { mppNumber: string | null; headcount?: number | null }) {
+  if (!r.mppNumber) return null;
+  const n = r.headcount ?? 0;
+  return `From headcount request ${r.mppNumber}${n ? `, ${n} position${n === 1 ? "" : "s"}` : ""}`;
+}

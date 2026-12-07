@@ -12,7 +12,7 @@ import {
   positionById,
 } from "@/mocks/data/company";
 import { employees, type MaritalStatus, type Ptkp, type ScheduleId } from "@/mocks/data/employees";
-import { createEmployee } from "@/lib/api/employees";
+import { createEmployee, mppLinkOf, recordMppHire, startMppHiring } from "@/lib/api/employees";
 import { addDays, parseYmd, ymd } from "@/mocks/dates";
 import {
   ASSET_GROUPS,
@@ -107,6 +107,8 @@ export interface RecruitmentRow extends Recruitment {
   hired: number;
   /** Candidates waiting on an HR decision or task. */
   todo: number;
+  /** Number of the linked headcount request, for example "MPP-2026-014". */
+  mppNumber: string | null;
 }
 
 function row(r: Recruitment): RecruitmentRow {
@@ -138,6 +140,7 @@ function row(r: Recruitment): RecruitmentRow {
     rejected,
     hired: cs.filter((c) => c.stage === "onboarding" && !c.excluded).length,
     todo: cs.filter(needsHr).length,
+    mppNumber: mppLinkOf(r.mppRequestId)?.number ?? null,
   };
 }
 
@@ -206,10 +209,16 @@ export function openRecruitment(input: {
   branchId: string;
   openedById: string;
   platforms: Platform[];
+  /** Set when opened from an approved headcount request in Manpower planning. */
+  mppRequestId?: string;
 }): Promise<OpenRecruitmentResult> {
   return mockRequest(() => {
     const pos = must(positionById(input.positionId), "Role");
     const br = must(branchById(input.branchId), "Site");
+    const mpp = input.mppRequestId ? mppLinkOf(input.mppRequestId) : null;
+    if (input.mppRequestId && !mpp) fail("This headcount request isn't approved.");
+    if (mpp && (mpp.positionId !== pos.id || mpp.branchId !== br.id))
+      fail(`${mpp.number} is for a different role or site.`);
     const platforms = (["jobstreet", "database"] as const).filter((p) =>
       input.platforms.includes(p),
     );
@@ -247,7 +256,9 @@ export function openRecruitment(input: {
         expiresAt: null,
         stats: null,
       },
+      ...(mpp ? { mppRequestId: mpp.id, headcount: mpp.headcount } : {}),
     };
+    if (mpp) startMppHiring(mpp.id);
     db.recruitments.unshift(r);
     log("Recruitment opened", `${pos.name}, ${br.name}`, r.id, null);
     if (platforms.includes("jobstreet")) generateAd(r, TIMING.adDraft);
@@ -626,6 +637,7 @@ export async function createEmployeeProfile(id: string, workEmail: string): Prom
     inviteEss: true,
     setOnboarding: true,
   });
+  if (rec.mppRequestId) recordMppHire(rec.mppRequestId);
   return update(id, (c) => {
     const ob = must(c.onboarding, "Onboarding");
     ob.profileCreated = true;

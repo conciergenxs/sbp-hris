@@ -1604,7 +1604,7 @@ export function listManpowerPlan(year: number): Promise<MppRow[]> {
             .filter((r) => r.status === "pending")
             .reduce((s, r) => s + r.headcount, 0),
           approvedOpen: reqs
-            .filter((r) => r.status === "approved" && r.hiringStatus !== "Fulfilled")
+            .filter((r) => r.status === "approved" && r.hiringStatus !== "Filled")
             .reduce((s, r) => s + (r.headcount - r.filled), 0),
         };
       }),
@@ -1699,8 +1699,49 @@ export function setHiringStatus(id: string, status: MppRequest["hiringStatus"]):
     );
     if (r.status !== "approved") fail("Only approved requests can start hiring.");
     r.hiringStatus = status;
-    if (status === "Fulfilled") r.filled = r.headcount;
+    if (status === "Filled") r.filled = r.headcount;
   });
+}
+
+// ── Headcount requests, as Recruitment sees them ──────────────────────────
+// Recruitment links a run to an approved request and counts its hires here.
+// These are synchronous because they run inside Recruitment's own requests.
+
+export interface MppLink {
+  id: string;
+  number: string;
+  positionId: string;
+  branchId: string;
+  headcount: number;
+  filled: number;
+  hiringStatus: MppRequest["hiringStatus"];
+}
+
+/** The approved request a recruitment run hires for, or null. */
+export function mppLinkOf(id: string | null | undefined): MppLink | null {
+  const r = id ? mppRequests.find((x) => x.id === id && x.status === "approved") : undefined;
+  if (!r) return null;
+  const { number, positionId, branchId, headcount, filled, hiringStatus } = r;
+  return { id: r.id, number, positionId, branchId, headcount, filled, hiringStatus };
+}
+
+/** A recruitment run was opened for this request: hiring has started. */
+export function startMppHiring(id: string): void {
+  const r = must(
+    mppRequests.find((x) => x.id === id),
+    "Headcount request",
+  );
+  if (r.status !== "approved") fail("Only approved headcount requests can be recruited for.");
+  if (r.hiringStatus === "Filled") fail(`${r.number} is already filled.`);
+  r.hiringStatus = "Hiring";
+}
+
+/** A hire from a linked run joined SBP People. At the requested number, the request is filled. */
+export function recordMppHire(id: string): void {
+  const r = mppRequests.find((x) => x.id === id);
+  if (!r || r.status !== "approved" || r.hiringStatus === "Filled") return;
+  r.filled = Math.min(r.headcount, r.filled + 1);
+  r.hiringStatus = r.filled >= r.headcount ? "Filled" : "Hiring";
 }
 
 // ── Read helpers for other modules ────────────────────────────────────────

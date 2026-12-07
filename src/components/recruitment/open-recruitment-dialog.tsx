@@ -28,27 +28,48 @@ import {
 } from "@/lib/api/recruitment";
 import { JobStreetMark } from "./shared";
 
-/** One screen: pick the role (and its site) and where to search, then launch. */
+/** An approved headcount request (Manpower planning) the dialog opens pre-filled for. */
+export interface RecruitmentPrefill {
+  mppRequestId: string;
+  mppNumber: string;
+  headcount: number;
+  positionId: string;
+  branchId: string;
+}
+
+/** One screen: pick the role (and its site) and where to search, then launch.
+ *  With `prefill`, mount it with `key={prefill.mppRequestId}` so it starts on that request. */
 export function OpenRecruitmentDialog({
   open,
   onOpenChange,
   onLaunched,
+  prefill,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onLaunched: (r: RecruitmentRow) => void;
+  prefill?: RecruitmentPrefill;
 }) {
   const s = useSession();
   const options = useMemo(() => listRoleOptions(s.entityIdsInView), [s.entityIdsInView]);
-  const [positionId, setPositionId] = useState("");
-  const [branchId, setBranchId] = useState("");
+  const start = useMemo(() => {
+    const r = prefill && options.find((o) => o.positionId === prefill.positionId);
+    if (!prefill || !r) return { positionId: "", branchId: "" };
+    const site = r.sites.some((x) => x.branchId === prefill.branchId) ? prefill.branchId : "";
+    return { positionId: r.positionId, branchId: site };
+  }, [prefill, options]);
+  const [positionId, setPositionId] = useState(start.positionId);
+  const [branchId, setBranchId] = useState(start.branchId);
   const [platforms, setPlatforms] = useState<Platform[]>(PLATFORMS);
   const launch = useMutation(openRecruitment);
   const role = options.find((o) => o.positionId === positionId);
+  // The run stays linked to the request only while the role and site still match it.
+  const linked =
+    prefill && positionId === prefill.positionId && branchId === prefill.branchId ? prefill : null;
 
   const reset = () => {
-    setPositionId("");
-    setBranchId("");
+    setPositionId(start.positionId);
+    setBranchId(start.branchId);
     setPlatforms(PLATFORMS);
   };
 
@@ -68,6 +89,7 @@ export function OpenRecruitmentDialog({
         branchId,
         openedById: s.employee.id,
         platforms,
+        ...(linked ? { mppRequestId: linked.mppRequestId } : {}),
       });
       const r = res.recruitment;
       toast.success(`Recruitment opened for ${r.role}`, {
@@ -91,7 +113,11 @@ export function OpenRecruitmentDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Open recruitment</DialogTitle>
-          <DialogDescription>Select the role and where to search.</DialogDescription>
+          <DialogDescription>
+            {linked
+              ? `For headcount request ${linked.mppNumber}, ${linked.headcount} position${linked.headcount === 1 ? "" : "s"}.`
+              : "Select the role and where to search."}
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">

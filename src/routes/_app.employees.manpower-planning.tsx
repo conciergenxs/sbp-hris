@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Check, Loader2, Plus, Users, X } from "lucide-react";
+import { Check, Loader2, Plus, Rocket, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { DetailList, Metric, PageHeader, Panel, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
@@ -54,6 +54,11 @@ import {
   type MppRow,
 } from "@/lib/api/employees";
 import { approveInboxItem, rejectInboxItem } from "@/lib/api/inbox";
+import { listRecruitments, type RecruitmentRow } from "@/lib/api/recruitment";
+import {
+  OpenRecruitmentDialog,
+  type RecruitmentPrefill,
+} from "@/components/recruitment/open-recruitment-dialog";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
 import {
@@ -95,7 +100,27 @@ function reqState(r: MppRequest): { label: string; tone: Tone } {
 }
 
 const hiringTone = (h: MppRequest["hiringStatus"]): Tone =>
-  h === "Fulfilled" ? "success" : h === "Hiring" ? "info" : "neutral";
+  h === "Filled" ? "success" : h === "Hiring" ? "info" : "neutral";
+
+const hiringLabel = (r: MppRequest) =>
+  r.hiringStatus === "Hiring" ? `${r.filled} of ${r.headcount} filled` : r.hiringStatus;
+
+/** The open recruitment hiring for a request: the one linked to it, else any for its role and site. */
+function runFor(r: MppRequest, runs: RecruitmentRow[] | undefined) {
+  const open = (runs ?? []).filter((x) => !x.closed);
+  return (
+    open.find((x) => x.mppRequestId === r.id) ??
+    open.find((x) => x.positionId === r.positionId && x.branchId === r.branchId)
+  );
+}
+
+const prefillOf = (r: MppRequest): RecruitmentPrefill => ({
+  mppRequestId: r.id,
+  mppNumber: r.number,
+  headcount: r.headcount,
+  positionId: r.positionId,
+  branchId: r.branchId,
+});
 
 function Page() {
   const search = Route.useSearch();
@@ -106,6 +131,17 @@ function Page() {
   const canEdit = session.role.key === "super-admin" || session.role.key === "hr-admin";
   const plan = useApi(() => listManpowerPlan(year), [year]);
   const reqs = useApi(listMppRequests, []);
+  const canRecruit = session.can("recruitment");
+  const runs = useApi(
+    () => (canRecruit ? listRecruitments(scope.entityIds) : Promise.resolve([])),
+    [canRecruit, scope.entityIds.join(",")],
+  );
+  const [recruitFor, setRecruitFor] = useState<MppRequest | null>(null);
+  const [recruitOpen, setRecruitOpen] = useState(false);
+  const startRecruitment = (r: MppRequest) => {
+    setRecruitFor(r);
+    setRecruitOpen(true);
+  };
   const [view, setView] = useState<View>(search.open ? "requests" : "planning");
   const [editing, setEditing] = useState<MppRow | null>(null);
   const [creating, setCreating] = useState(false);
@@ -250,8 +286,6 @@ function Page() {
     },
   ];
 
-  const hiringLabel = (r: MppRequest) =>
-    r.hiringStatus === "Hiring" ? `Hiring, ${r.filled} of ${r.headcount}` : r.hiringStatus;
   const reqCols: Column<MppRequest>[] = [
     {
       key: "position",
@@ -303,8 +337,8 @@ function Page() {
             Waiting approval
           </StatusBadge>
         ) : r.status === "approved" ? (
-          r.hiringStatus === "Fulfilled" ? (
-            <span className="text-muted-foreground">Fulfilled</span>
+          r.hiringStatus === "Filled" ? (
+            <span className="text-muted-foreground">Filled</span>
           ) : (
             <StatusBadge tone={hiringTone(r.hiringStatus)}>{hiringLabel(r)}</StatusBadge>
           )
@@ -336,11 +370,13 @@ function Page() {
               Review
             </Button>
           </RowActions>
-        ) : r.status === "approved" && r.hiringStatus === "Hiring not started" ? (
+        ) : canRecruit && r.status === "approved" && r.hiringStatus !== "Filled" ? (
           <RowActions>
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/recruitment">Open job</Link>
-            </Button>
+            <RecruitButton
+              size="sm"
+              run={runFor(r, runs.data)}
+              onOpen={() => startRecruitment(r)}
+            />
           </RowActions>
         ) : null,
     },
@@ -572,8 +608,52 @@ function Page() {
           openReq(id);
         }}
       />
-      <RequestSheet r={selected} onClose={() => openReq(undefined)} canEdit={canEdit} />
+      <RequestSheet
+        r={selected}
+        onClose={() => openReq(undefined)}
+        canEdit={canEdit}
+        recruit={
+          canRecruit && selected
+            ? { run: runFor(selected, runs.data), onOpen: () => startRecruitment(selected) }
+            : null
+        }
+      />
+      {recruitFor ? (
+        <OpenRecruitmentDialog
+          key={recruitFor.id}
+          prefill={prefillOf(recruitFor)}
+          open={recruitOpen}
+          onOpenChange={setRecruitOpen}
+          onLaunched={(run) => {
+            setRecruitOpen(false);
+            void navigate({ to: "/recruitment/jobs/$jobId", params: { jobId: run.id } });
+          }}
+        />
+      ) : null}
     </div>
+  );
+}
+
+/** "View recruitment" when a run is already open for the request, else "Open recruitment". */
+function RecruitButton({
+  run,
+  onOpen,
+  size,
+}: {
+  run: RecruitmentRow | undefined;
+  onOpen: () => void;
+  size?: "sm";
+}) {
+  return run ? (
+    <Button size={size} variant="outline" asChild>
+      <Link to="/recruitment/jobs/$jobId" params={{ jobId: run.id }}>
+        {size ? null : <Users />} View recruitment
+      </Link>
+    </Button>
+  ) : (
+    <Button size={size} variant={size ? "outline" : "default"} onClick={onOpen}>
+      {size ? null : <Rocket />} Open recruitment
+    </Button>
   );
 }
 
@@ -840,10 +920,13 @@ function RequestSheet({
   r,
   onClose,
   canEdit,
+  recruit,
 }: {
   r?: MppRequest;
   onClose: () => void;
   canEdit: boolean;
+  /** Set when the viewer can open or view the recruitment for this request. */
+  recruit: { run: RecruitmentRow | undefined; onOpen: () => void } | null;
 }) {
   const session = useSession();
   const [decision, setDecision] = useState<"approve" | "reject" | null>(null);
@@ -903,7 +986,10 @@ function RequestSheet({
                     ? [
                         {
                           label: "Hiring",
-                          value: `${r.hiringStatus}, ${r.filled} of ${r.headcount} filled`,
+                          value:
+                            r.hiringStatus === "Hiring not started"
+                              ? r.hiringStatus
+                              : `${r.filled} of ${r.headcount} filled`,
                         },
                       ]
                     : []),
@@ -922,7 +1008,7 @@ function RequestSheet({
                 />
               </div>
             </div>
-            {r.status === "approved" && r.hiringStatus !== "Fulfilled" ? (
+            {r.status === "approved" && r.hiringStatus !== "Filled" && (canEdit || recruit) ? (
               <div className="mt-auto flex flex-wrap justify-end gap-2 border-t px-6 py-3">
                 {canEdit && r.hiringStatus === "Hiring not started" ? (
                   <Button
@@ -937,16 +1023,12 @@ function RequestSheet({
                   <Button
                     variant="outline"
                     disabled={hiring.pending}
-                    onClick={() => act(() => hiring.run(r.id, "Fulfilled"), "Request fulfilled")}
+                    onClick={() => act(() => hiring.run(r.id, "Filled"), "Request filled")}
                   >
-                    Mark as fulfilled
+                    Mark as filled
                   </Button>
                 ) : null}
-                <Button asChild>
-                  <Link to="/recruitment">
-                    <Users /> Open job in Recruitment
-                  </Link>
-                </Button>
+                {recruit ? <RecruitButton run={recruit.run} onOpen={recruit.onOpen} /> : null}
               </div>
             ) : null}
             {r.status === "pending" &&

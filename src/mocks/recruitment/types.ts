@@ -115,6 +115,10 @@ export interface Recruitment {
   lastDatabaseSyncAt: string | null;
   /** The JobStreet ad. Only used when the run searches JobStreet. */
   ad: JobStreetAd;
+  /** The approved headcount request (Manpower planning) this run hires for, if any. */
+  mppRequestId?: string | null;
+  /** Positions that request asks for. */
+  headcount?: number | null;
 }
 
 export interface CvMatch {

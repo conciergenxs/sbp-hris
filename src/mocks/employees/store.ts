@@ -401,7 +401,7 @@ export interface MppPlan {
   note: string;
 }
 
-export type HiringStatus = "Hiring not started" | "Hiring" | "Fulfilled";
+export type HiringStatus = "Hiring not started" | "Hiring" | "Filled";
 
 export interface MppRequest {
   id: string;
@@ -1555,13 +1555,15 @@ function seedMpp() {
   const req = (
     r: Omit<MppRequest, "id" | "number" | "entityId" | "levelId" | "departmentId"> & {
       departmentId?: string;
+      /** Fixed id for a request another module links to. */
+      id?: string;
     },
   ) => {
     n += 1;
     const pos = positionById(r.positionId)!;
     mppRequests.push({
       ...r,
-      id: `mpr-${String(n).padStart(3, "0")}`,
+      id: r.id ?? `mpr-${String(n).padStart(3, "0")}`,
       number: numberAt("MPP", r.submittedAt.slice(0, 10), n + 20),
       entityId: branchById(r.branchId)!.entityId,
       departmentId: r.departmentId ?? pos.departmentId,
@@ -1646,7 +1648,7 @@ function seedMpp() {
     submittedAt: at(-75, 9, 0),
     status: "approved",
     steps: approvedSteps(chain(wm), 72),
-    hiringStatus: "Fulfilled",
+    hiringStatus: "Filled",
     filled: 6,
   });
   req({
@@ -1694,7 +1696,7 @@ function seedMpp() {
     submittedAt: at(-45, 9, 30),
     status: "approved",
     steps: approvedSteps(chain(sm), 41),
-    hiringStatus: "Hiring",
+    hiringStatus: "Hiring not started",
     filled: 0,
   });
   req({
@@ -1761,6 +1763,25 @@ function seedMpp() {
       actedAt: at(-33, 10, 0),
     })),
     hiringStatus: "Hiring not started",
+    filled: 0,
+  });
+  // Hired through the open Sewing Operator recruitment at Plant Cikarang
+  // (rec-sew-2 in src/mocks/recruitment/seed.ts links to this id).
+  req({
+    id: "mpr-011",
+    type: "New headcount",
+    positionId: "pos-sewing",
+    branchId: "br-cikarang",
+    employmentStatus: "Contract",
+    headcount: 5,
+    startMonth: m(0),
+    replacedEmployeeId: null,
+    justification: "Second shift on the hair tie line from December to meet the export order.",
+    requesterId: rh.id,
+    submittedAt: at(-24, 10, 15),
+    status: "approved",
+    steps: approvedSteps(chain(rh), 21),
+    hiringStatus: "Hiring",
     filled: 0,
   });
 }

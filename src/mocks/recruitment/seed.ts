@@ -419,6 +419,8 @@ interface RunSpec {
   revision?: number;
   /** Defaults to JobStreet only. */
   platforms?: Platform[];
+  /** The approved headcount request this run hires for (ids from src/mocks/employees/store.ts). */
+  mpp?: { requestId: string; headcount: number };
 }
 
 const BOTH: Platform[] = ["jobstreet", "database"];
@@ -431,6 +433,7 @@ const RUN_SPECS: RunSpec[] = [
     createdDaysAgo: 18,
     ad: "live",
     platforms: BOTH,
+    mpp: { requestId: "mpr-011", headcount: 5 },
   },
   {
     id: "rec-qc-2",
@@ -439,6 +442,7 @@ const RUN_SPECS: RunSpec[] = [
     createdDaysAgo: 12,
     ad: "live",
     platforms: BOTH,
+    mpp: { requestId: "mpr-005", headcount: 3 },
   },
   {
     id: "rec-mkt-1",
@@ -530,6 +534,7 @@ function buildRun(s: RunSpec): Recruitment {
     lastSyncAt: live && !s.closedDaysAgo ? minutesAgo(rng.int(30, 300)) : null,
     lastDatabaseSyncAt: null,
     ad,
+    ...(s.mpp ? { mppRequestId: s.mpp.requestId, headcount: s.mpp.headcount } : {}),
   };
 }
 
