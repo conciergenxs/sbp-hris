@@ -454,6 +454,54 @@ function PersonalTab({
   );
 }
 
+/** AI result layout shared by CV match, assessment and interview review:
+ *  the headline figure on the left, the reasoning on the right, provenance below. */
+function AiPanel({
+  side,
+  children,
+  note,
+}: {
+  side: ReactNode;
+  children: ReactNode;
+  note?: ReactNode;
+}) {
+  return (
+    <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="grid sm:grid-cols-[11rem_1fr]">
+        <div className="flex flex-col justify-center border-b bg-muted/30 px-5 py-4 sm:border-b-0 sm:border-r">
+          {side}
+        </div>
+        <div className="min-w-0 space-y-3 px-5 py-4">{children}</div>
+      </div>
+      {note ? (
+        <div className="border-t px-5 py-2.5 text-xs text-muted-foreground">{note}</div>
+      ) : null}
+    </div>
+  );
+}
+
+function BigScore({ label, score, word }: { label: string; score: number; word?: string }) {
+  return (
+    <>
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="mt-1 text-4xl font-semibold leading-none tracking-[-0.02em] tabular">
+        {score}
+        <span className="ml-0.5 text-base font-normal text-muted-foreground">/100</span>
+      </span>
+      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
+        <div
+          className={cn("h-full rounded-full", scoreBar(score))}
+          style={{ width: `${score}%` }}
+        />
+      </div>
+      {word ? <span className="mt-1.5 text-xs text-muted-foreground">{word}</span> : null}
+    </>
+  );
+}
+
+const matchWord = (n: number) =>
+  n >= 70 ? "Strong match" : n >= 50 ? "Partial match" : "Weak match";
+
 export function CvMatchCard({
   match,
   analyzing,
@@ -488,25 +536,16 @@ export function CvMatchCard({
       {analyzing ? (
         <Waiting>AI is reading the CV…</Waiting>
       ) : match ? (
-        <>
-          <div className="flex items-center gap-4">
-            <div className="shrink-0 text-2xl font-semibold tabular">
-              {match.score}
-              <span className="text-sm font-normal text-muted-foreground">/100</span>
-            </div>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-              <div
-                className={cn("h-full rounded-full", scoreBar(match.score))}
-                style={{ width: `${match.score}%` }}
-              />
-            </div>
-          </div>
+        <AiPanel
+          side={<BigScore label="Match score" score={match.score} word={matchWord(match.score)} />}
+          note={`Analyzed by AI on ${fmtDate(match.analyzedAt)}. A starting point for review, not a decision.`}
+        >
           <p className="text-sm leading-relaxed">{match.summary}</p>
           {match.strengths.length || match.gaps.length ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <div className="mb-1 text-xs font-medium text-muted-foreground">Matches</div>
-                <ul className="space-y-1 text-sm">
+                <div className="mb-1.5 text-xs font-medium text-muted-foreground">Matches</div>
+                <ul className="space-y-1.5 text-sm">
                   {match.strengths.map((x) => (
                     <li key={x} className="flex gap-2">
                       <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />
@@ -516,8 +555,8 @@ export function CvMatchCard({
                 </ul>
               </div>
               <div>
-                <div className="mb-1 text-xs font-medium text-muted-foreground">Gaps</div>
-                <ul className="space-y-1 text-sm">
+                <div className="mb-1.5 text-xs font-medium text-muted-foreground">Gaps</div>
+                <ul className="space-y-1.5 text-sm">
                   {match.gaps.map((g) => (
                     <li key={g} className="flex gap-2">
                       <X className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
@@ -528,11 +567,7 @@ export function CvMatchCard({
               </div>
             </div>
           ) : null}
-          <p className="text-xs text-muted-foreground">
-            Analyzed by AI on {fmtDate(match.analyzedAt)}. A starting point for review, not a
-            decision.
-          </p>
-        </>
+        </AiPanel>
       ) : (
         <p className="text-sm text-muted-foreground">
           Not analyzed yet. AI compares the CV with the {role} requirements.
@@ -815,11 +850,14 @@ function StageReject({ c, rejectOpen, setRejectOpen }: { c: Candidate } & Reject
       />
     );
   return (
-    <div className="-mt-2 flex justify-end">
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed px-4 py-2.5">
+      <span className="text-sm text-muted-foreground">
+        Not moving forward with {c.name.split(" ")[0]}?
+      </span>
       <Button
         variant="ghost"
         size="sm"
-        className="text-muted-foreground hover:text-danger"
+        className="text-muted-foreground hover:bg-danger-soft hover:text-danger"
         onClick={() => setRejectOpen(true)}
       >
         <UserX /> Reject candidate
@@ -961,14 +999,17 @@ function RecordedAnswers({ c }: { c: Candidate }) {
   );
 }
 
-function ScoreBar({ label, value }: { label: string; value: number }) {
+function ScoreRow({ label, value }: { label: string; value: number }) {
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between text-[13px]">
-        <span className="text-muted-foreground">{label}</span>
-        <span className="font-medium tabular">{value}</span>
+    <div className="grid grid-cols-[minmax(0,8.5rem)_1fr_2.25rem] items-center gap-3 py-2.5">
+      <dt className="truncate text-[13px] text-muted-foreground">{label}</dt>
+      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+        <div
+          className={cn("h-full rounded-full", scoreBar(value))}
+          style={{ width: `${value}%` }}
+        />
       </div>
-      <Progress value={value} className="h-1.5" />
+      <dd className="text-right text-sm font-semibold tabular">{value}</dd>
     </div>
   );
 }
@@ -976,41 +1017,60 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
 function ScoreCard({ c }: { c: Candidate }) {
   const a = c.assessment!;
   const s = a.scores!;
+  const composite = a.composite ?? 0;
   return (
     <Block
       title="Assessment result"
       actions={
         a.recommendation ? (
-          <StatusBadge tone={(a.composite ?? 0) >= 65 ? "success" : "warning"}>
+          <StatusBadge tone={composite >= 65 ? "success" : "warning"}>
             {a.recommendation}
           </StatusBadge>
         ) : null
       }
     >
-      <div className="grid gap-5 sm:grid-cols-[140px_1fr]">
-        <div>
-          <div className="text-3xl font-semibold tabular">
-            {a.composite ?? "-"}
-            <span className="text-sm font-normal text-muted-foreground">/100</span>
+      <div className="overflow-hidden rounded-xl border bg-card">
+        <div className="grid sm:grid-cols-[11rem_1fr]">
+          <div className="flex flex-col justify-center border-b bg-muted/30 px-5 py-4 sm:border-b-0 sm:border-r">
+            <span className="text-xs text-muted-foreground">Composite score</span>
+            <span className="mt-1 text-4xl font-semibold leading-none tracking-[-0.02em] tabular">
+              {a.composite ?? "-"}
+              <span className="ml-0.5 text-base font-normal text-muted-foreground">/100</span>
+            </span>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
+              <div
+                className={cn("h-full rounded-full", scoreBar(composite))}
+                style={{ width: `${composite}%` }}
+              />
+            </div>
           </div>
-          <div className="mt-0.5 text-xs text-muted-foreground">Composite score</div>
+          <dl className="divide-y px-5 py-1.5">
+            <ScoreRow label="Technical skills" value={s.technical} />
+            <ScoreRow label="Problem solving" value={s.problemSolving} />
+            <ScoreRow label="Communication" value={s.communication} />
+          </dl>
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <ScoreBar label="Technical skills" value={s.technical} />
-          <ScoreBar label="Problem solving" value={s.problemSolving} />
-          <ScoreBar label="Communication" value={s.communication} />
-        </div>
+        {a.summary || a.tags.length ? (
+          <div className="space-y-3 border-t px-5 py-4">
+            {a.summary ? (
+              <div>
+                <div className="text-xs font-medium text-muted-foreground">AI summary</div>
+                <p className="mt-1 break-words text-sm leading-relaxed">{a.summary}</p>
+              </div>
+            ) : null}
+            {a.tags.length ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-xs font-medium text-muted-foreground">Strengths</span>
+                {a.tags.map((t) => (
+                  <StatusBadge key={t} tone="neutral">
+                    {t}
+                  </StatusBadge>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
-      {a.summary ? <p className="break-words text-sm leading-relaxed">{a.summary}</p> : null}
-      {a.tags.length ? (
-        <div className="flex flex-wrap gap-1.5">
-          {a.tags.map((t) => (
-            <StatusBadge key={t} tone="neutral">
-              {t}
-            </StatusBadge>
-          ))}
-        </div>
-      ) : null}
     </Block>
   );
 }
@@ -1271,26 +1331,51 @@ function InterviewReviewCard({ c, showWaiting }: { c: Candidate; showWaiting?: b
     );
   }
   return (
-    <Block
-      title="AI interview review"
-      actions={
-        <StatusBadge tone={review.verdict === "pass" ? "success" : "danger"}>
-          {review.verdict === "pass" ? "Pass" : "Reject"}
-        </StatusBadge>
-      }
-    >
-      <p className="text-sm leading-relaxed">{review.summary}</p>
-      {review.approvedSalary != null ? (
-        <DetailList
-          items={[
-            { label: "Expected salary", value: c.expectedSalary ? idr(c.expectedSalary) : "-" },
-            { label: "Approved salary", value: idr(review.approvedSalary) },
-          ]}
-        />
-      ) : null}
-      <p className="text-xs text-muted-foreground">
-        Reviewed by AI on {fmtDateTime(review.reviewedAt)} from the interview recording and notes.
-      </p>
+    <Block title="AI interview review">
+      <AiPanel
+        side={
+          <>
+            <span className="text-xs text-muted-foreground">AI verdict</span>
+            <span
+              className={cn(
+                "mt-1 text-3xl font-semibold leading-none tracking-[-0.02em]",
+                review.verdict === "pass" ? "text-success" : "text-danger",
+              )}
+            >
+              {review.verdict === "pass" ? "Pass" : "Reject"}
+            </span>
+            {review.approvedSalary != null ? (
+              <>
+                <span className="mt-4 text-xs text-muted-foreground">Approved salary</span>
+                <span className="mt-0.5 text-sm font-semibold tabular">
+                  {idr(review.approvedSalary)}
+                </span>
+              </>
+            ) : null}
+          </>
+        }
+        note={`Reviewed by AI on ${fmtDateTime(review.reviewedAt)} from the interview recording and notes.`}
+      >
+        <p className="text-sm leading-relaxed">{review.summary}</p>
+        {review.approvedSalary != null && c.expectedSalary ? (
+          <dl className="grid grid-cols-2 gap-4 border-t pt-3 text-sm">
+            <div>
+              <dt className="text-xs text-muted-foreground">Candidate asked</dt>
+              <dd className="mt-0.5 font-medium tabular">{idr(c.expectedSalary)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Difference</dt>
+              <dd className="mt-0.5 font-medium tabular">
+                {review.approvedSalary === c.expectedSalary
+                  ? "Matches the ask"
+                  : review.approvedSalary < c.expectedSalary
+                    ? `${idr(c.expectedSalary - review.approvedSalary)} below the ask`
+                    : `${idr(review.approvedSalary - c.expectedSalary)} above the ask`}
+              </dd>
+            </div>
+          </dl>
+        ) : null}
+      </AiPanel>
     </Block>
   );
 }
@@ -1763,80 +1848,96 @@ function AssetBuilder({ c }: { c: Candidate }) {
         saving.current -= 1;
       });
   };
+  const total = ASSET_GROUPS.reduce((n, g) => n + assets[g].length, 0);
   return (
-    <div className="space-y-2.5">
-      {empty ? (
-        <button
-          type="button"
-          onClick={() => save(suggestedAssets(c.positionId))}
-          className="text-xs font-medium text-primary hover:underline"
-        >
-          Use the standard list for {c.appliedFor}
-        </button>
-      ) : null}
-      {ASSET_GROUPS.map((g) => {
-        const items = assets[g];
-        const add = () => {
-          const v = (drafts[g] ?? "").trim();
-          if (!v) return;
-          save({ ...assets, [g]: [...items, v] });
-          setDrafts((d) => ({ ...d, [g]: "" }));
-        };
-        return (
-          <div key={g} className="space-y-1">
-            <div className="text-xs font-medium text-foreground">{ASSET_GROUP_LABEL[g]}</div>
-            {items.length ? (
-              <ul className="space-y-1">
+    <div className="space-y-2">
+      <div className="divide-y overflow-hidden rounded-lg border bg-card">
+        {ASSET_GROUPS.map((g) => {
+          const items = assets[g];
+          const editing = drafts[g] !== undefined;
+          const add = () => {
+            const v = (drafts[g] ?? "").trim();
+            if (v) save({ ...assets, [g]: [...items, v] });
+            setDrafts((d) => {
+              const n = { ...d };
+              delete n[g];
+              return n;
+            });
+          };
+          return (
+            <div key={g} className="flex min-h-11 items-start gap-3 px-3 py-2">
+              <div className="w-20 shrink-0 pt-1 text-xs font-medium text-muted-foreground">
+                {ASSET_GROUP_LABEL[g]}
+              </div>
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                 {items.map((item, i) => (
-                  <li
+                  <span
                     key={i}
-                    className="flex items-center justify-between gap-2 rounded-md border bg-muted/30 px-2 py-1 text-xs text-foreground/85"
+                    className="inline-flex max-w-full items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs"
                   >
                     <span className="truncate">{item}</span>
                     <button
                       type="button"
                       aria-label={`Remove ${item}`}
                       onClick={() => save({ ...assets, [g]: items.filter((_, j) => j !== i) })}
-                      className="shrink-0 text-muted-foreground hover:text-danger"
+                      className="shrink-0 cursor-pointer text-muted-foreground hover:text-danger"
                     >
                       <X className="h-3 w-3" />
                     </button>
-                  </li>
+                  </span>
                 ))}
-              </ul>
-            ) : null}
-            <div className="flex gap-1.5">
-              <Input
-                value={drafts[g] ?? ""}
-                onChange={(e) => setDrafts((d) => ({ ...d, [g]: e.target.value }))}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    add();
-                  }
-                }}
-                placeholder={`Add ${ASSET_GROUP_LABEL[g].toLowerCase()} item`}
-                aria-label={`Add ${ASSET_GROUP_LABEL[g]} item`}
-                className="h-8 text-xs"
-              />
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-8 shrink-0"
-                disabled={!(drafts[g] ?? "").trim()}
-                onClick={add}
-                aria-label={`Add to ${ASSET_GROUP_LABEL[g]}`}
-              >
-                <Plus />
-              </Button>
+                {editing ? (
+                  <Input
+                    autoFocus
+                    value={drafts[g] ?? ""}
+                    onChange={(e) => setDrafts((d) => ({ ...d, [g]: e.target.value }))}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        add();
+                      }
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        setDrafts((d) => {
+                          const n = { ...d };
+                          delete n[g];
+                          return n;
+                        });
+                      }
+                    }}
+                    onBlur={add}
+                    placeholder="Type and press Enter"
+                    aria-label={`Add ${ASSET_GROUP_LABEL[g]} item`}
+                    className="h-7 w-44 text-xs"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setDrafts((d) => ({ ...d, [g]: "" }))}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-primary hover:bg-magenta-soft/60"
+                  >
+                    <Plus className="h-3 w-3" /> Add
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        );
-      })}
-      <p className="text-xs text-muted-foreground tabular">
-        {num(ASSET_GROUPS.reduce((n, g) => n + assets[g].length, 0))} items listed
-      </p>
+          );
+        })}
+      </div>
+      <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+        <span className="tabular">
+          {total ? `${num(total)} items to hand over` : "No items yet"}
+        </span>
+        {empty ? (
+          <button
+            type="button"
+            onClick={() => save(suggestedAssets(c.positionId))}
+            className="cursor-pointer font-medium text-primary hover:underline"
+          >
+            Fill with the standard list for {c.appliedFor}
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
