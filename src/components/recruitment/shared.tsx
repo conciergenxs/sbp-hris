@@ -1,179 +1,30 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import {
-  Archive,
-  Briefcase,
-  FileUp,
-  Footprints,
-  Globe,
-  Loader2,
-  Sparkles,
-  Users,
-} from "lucide-react";
+import { Check, FileUp, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { fmtRelative } from "@/lib/format";
-import { useSession } from "@/lib/session";
-import { invalidate } from "@/lib/use-api";
+import { fmtDateTime, initials } from "@/lib/format";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
-import { branchById, entityById } from "@/mocks/data/company";
+import { resolveMockFileUrl } from "@/mocks/files";
 import {
   onRecruitmentEvent,
-  STAGE_LABEL,
-  type CandidateSource,
-  type Channel,
-  type JobStatus,
-  type JobStreetPosting,
-  type RecruitScope,
+  SHORTLIST_THRESHOLD,
+  SOURCE_LABEL,
+  type Candidate,
+  type JobStreetAd,
+  type Source,
   type Stage,
 } from "@/lib/api/recruitment";
 
-/** The company switcher and a manager's scope, as a recruitment query scope. */
-export function useRecruitScope(): RecruitScope {
-  const s = useSession();
-  return useMemo(
-    () => ({ entityIds: s.entityIdsInView, managerId: s.teamIds ? s.employee.id : null }),
-    [s.entityIdsInView, s.teamIds, s.employee.id],
-  );
-}
-
-export const scopeKey = (s: RecruitScope) => `${s.entityIds.join(",")}|${s.managerId ?? ""}`;
-
-/** Background recruitment events (JobStreet imports, bookings, signatures) as toasts. */
+/** Background recruitment events (AI drafts, bookings, signatures) as toasts. */
 export function useRecruitmentLive() {
   useEffect(
     () =>
       onRecruitmentEvent((e) => {
-        invalidate();
-        if (e.tone === "info") toast(e.title, { description: e.description });
-        else toast.success(e.title, { description: e.description });
+        toast(e.title, { description: e.description });
       }),
     [],
   );
 }
-
-/** Reveals text progressively, like a model streaming its answer. */
-export function useStreamingText(text: string | null, speed = 14) {
-  const [shown, setShown] = useState("");
-  const [done, setDone] = useState(true);
-  const ref = useRef<number | null>(null);
-  useEffect(() => {
-    if (ref.current) window.clearInterval(ref.current);
-    if (!text) {
-      setShown("");
-      setDone(true);
-      return;
-    }
-    setDone(false);
-    let i = 0;
-    ref.current = window.setInterval(() => {
-      i += speed;
-      if (i >= text.length) {
-        setShown(text);
-        setDone(true);
-        if (ref.current) window.clearInterval(ref.current);
-      } else setShown(text.slice(0, i));
-    }, 16);
-    return () => {
-      if (ref.current) window.clearInterval(ref.current);
-    };
-  }, [text, speed]);
-  return { shown, done };
-}
-
-export function scoreTone(score: number): { text: string; bg: string; ring: string } {
-  if (score >= 80) return { text: "text-success", bg: "bg-success-soft", ring: "stroke-success" };
-  if (score >= 65) return { text: "text-info", bg: "bg-info-soft", ring: "stroke-info" };
-  if (score >= 50) return { text: "text-warning", bg: "bg-warning-soft", ring: "stroke-warning" };
-  return { text: "text-danger", bg: "bg-danger-soft", ring: "stroke-danger" };
-}
-
-/** Compact AI match score pill. */
-export function ScoreBadge({
-  score,
-  pending,
-  className,
-}: {
-  score: number;
-  pending?: boolean;
-  className?: string;
-}) {
-  if (pending)
-    return (
-      <span
-        className={cn(
-          "inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground",
-          className,
-        )}
-      >
-        <Loader2 className="h-3 w-3 animate-spin" /> Screening
-      </span>
-    );
-  const t = scoreTone(score);
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular",
-        t.bg,
-        t.text,
-        className,
-      )}
-      title="AI match score"
-    >
-      <Sparkles className="h-3 w-3" />
-      {score}
-    </span>
-  );
-}
-
-/** Circular AI score gauge for detail views. */
-export function ScoreRing({ score, size = 64 }: { score: number; size?: number }) {
-  const r = (size - 8) / 2;
-  const c = 2 * Math.PI * r;
-  const t = scoreTone(score);
-  return (
-    <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90">
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          className="stroke-muted"
-          strokeWidth={6}
-          fill="none"
-        />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          className={t.ring}
-          strokeWidth={6}
-          fill="none"
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - score / 100)}
-          style={{ transition: "stroke-dashoffset 600ms ease-out" }}
-        />
-      </svg>
-      <div
-        className={cn(
-          "absolute inset-0 flex items-center justify-center text-lg font-bold tabular",
-          t.text,
-        )}
-      >
-        {score}
-      </div>
-    </div>
-  );
-}
-
-export const SOURCE_LABEL: Record<CandidateSource, string> = {
-  jobstreet: "JobStreet",
-  "career-page": "Career page",
-  referral: "Referral",
-  "talent-pool": "Talent pool",
-  "walk-in": "Walk-in",
-  import: "CSV import",
-};
 
 export function JobStreetMark({ className }: { className?: string }) {
   return (
@@ -189,228 +40,341 @@ export function JobStreetMark({ className }: { className?: string }) {
   );
 }
 
-const SOURCE_ICON: Record<CandidateSource, ReactNode> = {
-  jobstreet: <JobStreetMark className="h-3.5 w-3.5 text-[8px]" />,
-  "career-page": <Globe className="h-3.5 w-3.5 text-plum" />,
-  referral: <Users className="h-3.5 w-3.5 text-primary" />,
-  "talent-pool": <Archive className="h-3.5 w-3.5 text-amber" />,
-  "walk-in": <Footprints className="h-3.5 w-3.5 text-muted-foreground" />,
-  import: <FileUp className="h-3.5 w-3.5 text-plum" />,
-};
-
-export function SourceBadge({ source, compact }: { source: CandidateSource; compact?: boolean }) {
-  return (
-    <span
-      className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground"
-      title={`Source: ${SOURCE_LABEL[source]}`}
-    >
-      {SOURCE_ICON[source]}
-      {compact ? null : SOURCE_LABEL[source]}
-    </span>
-  );
-}
-
-export const STAGE_TONE: Record<Stage, Tone> = {
-  sourced: "neutral",
-  shortlisted: "plum",
-  assessment: "info",
-  "assessment-review": "warning",
-  "interview-scheduled": "info",
-  interviewed: "plum",
-  offer: "brand",
-  onboarding: "success",
-  rejected: "danger",
-  withdrawn: "neutral",
-};
-
-export function StageBadge({ stage }: { stage: Stage | "talent-pool" }) {
-  if (stage === "talent-pool")
-    return (
-      <StatusBadge tone="neutral" className="border-amber/30 bg-amber-soft text-plum-700">
-        Talent pool
-      </StatusBadge>
-    );
-  return <StatusBadge tone={STAGE_TONE[stage]}>{STAGE_LABEL[stage]}</StatusBadge>;
-}
-
-export const JOB_STATUS_LABEL: Record<JobStatus, string> = {
-  draft: "Draft",
-  open: "Open",
-  "on-hold": "On hold",
-  closed: "Closed",
-};
-const JOB_STATUS_TONE: Record<JobStatus, Tone> = {
-  draft: "neutral",
-  open: "success",
-  "on-hold": "warning",
-  closed: "neutral",
-};
-
-export function JobStatusBadge({ status }: { status: JobStatus }) {
-  return <StatusBadge tone={JOB_STATUS_TONE[status]}>{JOB_STATUS_LABEL[status]}</StatusBadge>;
-}
-
-export function jobStreetLabel(p: JobStreetPosting): { label: string; tone: Tone } {
-  if (p.status === "submitting") return { label: "Submitting", tone: "info" };
-  if (p.status === "pending-review") return { label: "Pending review", tone: "warning" };
-  if (p.status === "removed") return { label: "Removed", tone: "neutral" };
-  if (p.status === "expired") return { label: "Expired", tone: "neutral" };
-  const left = p.expiresAt
-    ? Math.ceil((new Date(p.expiresAt).getTime() - Date.now()) / 86_400_000)
-    : 30;
-  if (left <= 5)
-    return { label: `Expires in ${left} day${left === 1 ? "" : "s"}`, tone: "warning" };
-  return { label: "Live", tone: "success" };
-}
-
-export function JobStreetStatus({
-  posting,
-  withMark = true,
-}: {
-  posting: JobStreetPosting | null;
-  withMark?: boolean;
-}) {
-  if (!posting) return <span className="text-xs text-muted-foreground">Not posted</span>;
-  const { label, tone } = jobStreetLabel(posting);
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      {withMark ? <JobStreetMark /> : null}
-      {posting.status === "submitting" || posting.status === "pending-review" ? (
-        <span className="inline-flex items-center gap-1 rounded-full border border-warning/15 bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning">
-          <Loader2 className="h-3 w-3 animate-spin" />
-          {label}
-        </span>
-      ) : (
-        <StatusBadge tone={tone}>{label}</StatusBadge>
-      )}
-    </span>
-  );
-}
-
-export const CHANNEL_LABEL: Record<Channel, string> = {
-  jobstreet: "JobStreet",
-  "career-page": "Career page",
-  referral: "Referral",
-};
-
-export function ChannelChips({ channels }: { channels: Channel[] }) {
-  return (
-    <div className="flex flex-wrap items-center gap-1">
-      {channels.map((c) => (
-        <span
-          key={c}
-          className="inline-flex items-center gap-1 rounded-md border bg-card px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground"
-        >
-          {c === "jobstreet" ? (
-            <JobStreetMark className="h-3 w-3 text-[7px]" />
-          ) : c === "career-page" ? (
-            <Globe className="h-3 w-3" />
-          ) : (
-            <Users className="h-3 w-3" />
-          )}
-          {CHANNEL_LABEL[c]}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/** Small "AI" marker for AI-produced content. */
-export function AiLabel({
-  children = "AI",
+export function SourceLabel({
+  c,
   className,
 }: {
-  children?: ReactNode;
+  c: Pick<Candidate, "source" | "importFile">;
   className?: string;
 }) {
+  const label = SOURCE_LABEL[c.source];
   return (
     <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-plum",
-        className,
-      )}
+      className={cn("flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground", className)}
+      title={c.importFile ? `${label}, ${c.importFile}` : label}
     >
-      <Sparkles className="h-3 w-3" />
-      {children}
+      {c.source === "jobstreet" ? (
+        <JobStreetMark className="h-3.5 w-3.5 text-[8px]" />
+      ) : (
+        <FileUp className="h-3.5 w-3.5 shrink-0 text-plum" />
+      )}
+      <span className="truncate">{label}</span>
     </span>
   );
 }
 
-/** Animated placeholder lines while the AI works, with a status line. */
-export function AiThinking({ steps, className }: { steps: string[]; className?: string }) {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    const t = window.setInterval(() => setI((x) => Math.min(steps.length - 1, x + 1)), 650);
-    return () => window.clearInterval(t);
-  }, [steps.length]);
+export const sourceVia = (s: Source) => SOURCE_LABEL[s];
+
+const TINTS = [
+  { band: "bg-secondary", text: "text-plum" },
+  { band: "bg-magenta-soft", text: "text-primary" },
+  { band: "bg-amber-soft", text: "text-plum-700" },
+];
+
+/** The candidate's photo when they uploaded one, initials otherwise. */
+export function CandidatePhoto({
+  c,
+  className,
+  round,
+}: {
+  c: Pick<Candidate, "name" | "photoUrl" | "hue">;
+  className?: string;
+  round?: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  const tint = TINTS[c.hue % TINTS.length]!;
+  if (c.photoUrl && !failed)
+    return (
+      <img
+        src={c.photoUrl}
+        alt={c.name}
+        onError={() => setFailed(true)}
+        className={cn("object-cover", round && "rounded-full", className)}
+      />
+    );
   return (
-    <div className={cn("rounded-xl border border-plum/15 bg-secondary/40 p-4", className)}>
-      <div className="mb-3 flex items-center gap-2 text-sm font-medium text-plum">
-        <Sparkles className="h-4 w-4 animate-pulse" />
-        {steps[i]}
-      </div>
-      <div className="space-y-2">
-        {[92, 78, 85, 60].map((w, k) => (
-          <div
-            key={k}
-            className="h-2.5 animate-pulse rounded-full bg-plum/10"
-            style={{ width: `${w}%`, animationDelay: `${k * 120}ms` }}
-          />
-        ))}
-      </div>
+    <div
+      className={cn(
+        "flex items-center justify-center font-bold",
+        tint.band,
+        tint.text,
+        round && "rounded-full",
+        className,
+      )}
+      aria-hidden
+    >
+      {initials(c.name)}
     </div>
   );
 }
 
-export function siteLabel(branchId: string) {
-  return branchById(branchId)?.name ?? "";
-}
-export function companyLabel(entityId: string) {
-  return entityById(entityId)?.shortName ?? "";
-}
-export function companyCode(entityId: string) {
-  return entityById(entityId)?.code ?? "";
-}
-
-export function fmtSlot(iso: string) {
-  return new Date(iso).toLocaleString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+export function InfoRow({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3 text-sm">
+      <span className="shrink-0 text-muted-foreground">{label}</span>
+      <span className="min-w-0 break-words text-right text-foreground">{value}</span>
+    </div>
+  );
 }
 
-export function daysLeft(iso: string | null) {
-  if (!iso) return null;
-  return Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
+/** A rounded block inside the candidate dialog and sheets. */
+export function Block({
+  title,
+  children,
+  className,
+  actions,
+}: {
+  title?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className={cn("space-y-2.5 rounded-lg border bg-card p-4", className)}>
+      {title || actions ? (
+        <div className="flex items-start justify-between gap-2">
+          {title ? <div className="text-sm font-semibold">{title}</div> : <span />}
+          {actions}
+        </div>
+      ) : null}
+      {children}
+    </div>
+  );
 }
 
-/** Converts a local datetime-input value to ISO and back. */
-export function toLocalInput(iso: string) {
-  const d = new Date(iso);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-export function fromLocalInput(v: string) {
-  return new Date(v).toISOString();
-}
-
-export function ErrorText({ children }: { children?: ReactNode }) {
-  if (!children) return null;
-  return <p className="mt-1 text-xs text-danger">{children}</p>;
+export function Waiting({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("flex items-center gap-2 text-sm text-muted-foreground", className)}>
+      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" />
+      <span>{children}</span>
+    </div>
+  );
 }
 
-/** fmtRelative for use mid-sentence: "2 hours ago", "yesterday", "on 19 Nov 2026". */
-export function relLower(v: string | Date) {
-  const r = fmtRelative(v);
-  if (!r.includes("ago") && /^\d/.test(r)) return `on ${r}`;
-  return r.charAt(0).toLowerCase() + r.slice(1);
+export function Note({
+  tone = "neutral",
+  icon,
+  children,
+}: {
+  tone?: "neutral" | "warning" | "danger" | "success" | "plum";
+  icon?: ReactNode;
+  children: ReactNode;
+}) {
+  const cls = {
+    neutral: "bg-muted/50 border-border text-muted-foreground",
+    warning: "bg-warning-soft border-warning/20 text-warning",
+    danger: "bg-danger-soft border-danger/20 text-danger",
+    success: "bg-success-soft border-success/20 text-success",
+    plum: "bg-secondary border-plum/15 text-plum",
+  }[tone];
+  return (
+    <div className={cn("flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm", cls)}>
+      {icon ? <span className="mt-0.5 shrink-0 [&>svg]:h-4 [&>svg]:w-4">{icon}</span> : null}
+      <div className="min-w-0 break-words">{children}</div>
+    </div>
+  );
 }
 
-/** A stage name for use mid-sentence, keeping acronyms: "HR interview", "AI screening", "offer". */
-export function stageLower(s: Stage) {
-  const l = STAGE_LABEL[s];
-  return /^[A-Z]{2}/.test(l) ? l : l.charAt(0).toLowerCase() + l.slice(1);
+// ── JobStreet ad status ────────────────────────────────────────────────────
+const AD_LABEL: Record<JobStreetAd["status"], string> = {
+  generating: "JobStreet ad generating",
+  "awaiting-approval": "JobStreet ad awaiting approval",
+  submitting: "JobStreet ad submitting",
+  "in-review": "JobStreet ad in SEEK review",
+  live: "JobStreet ad live",
+  expired: "JobStreet ad expired",
+  deleted: "JobStreet ad deleted",
+};
+const AD_TONE: Record<JobStreetAd["status"], Tone> = {
+  generating: "neutral",
+  "awaiting-approval": "warning",
+  submitting: "info",
+  "in-review": "info",
+  live: "success",
+  expired: "neutral",
+  deleted: "danger",
+};
+
+export function AdStatusBadge({ ad }: { ad: Pick<JobStreetAd, "status"> }) {
+  const spin =
+    ad.status === "generating" || ad.status === "submitting" || ad.status === "in-review";
+  if (spin || ad.status === "live")
+    return (
+      <span
+        className={cn(
+          "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium",
+          ad.status === "live"
+            ? "border-success/15 bg-success-soft text-success"
+            : ad.status === "generating"
+              ? "border-border bg-muted text-muted-foreground"
+              : "border-info/15 bg-info-soft text-info",
+        )}
+      >
+        {ad.status === "live" ? (
+          <Check className="h-3 w-3" />
+        ) : (
+          <Loader2 className="h-3 w-3 animate-spin" />
+        )}
+        {AD_LABEL[ad.status]}
+      </span>
+    );
+  return <StatusBadge tone={AD_TONE[ad.status]}>{AD_LABEL[ad.status]}</StatusBadge>;
+}
+
+// ── Card status line ───────────────────────────────────────────────────────
+export function currentScore(c: Pick<Candidate, "cvMatch">): number | null {
+  return c.cvMatch?.score ?? null;
+}
+
+/** Where the candidate is right now, in one line for the card. */
+export function cardStatus(c: Candidate): { text: string; spinning?: boolean } | null {
+  if (c.excluded) return null;
+  switch (c.stage) {
+    case "sourced":
+      if (c.analyzing)
+        return { text: "AI is reading the CV and scoring the match…", spinning: true };
+      if (!c.cv) return { text: "No CV on file, email sent, waiting for a reply" };
+      return c.cvMatch
+        ? { text: `Match score ${c.cvMatch.score}/100, awaiting manual review` }
+        : { text: "CV not analyzed yet, awaiting manual review" };
+    case "shortlisted":
+      if (!c.intake || c.intake.status === "sending")
+        return {
+          text: "AI is sending the welcome message and requesting the assessment…",
+          spinning: true,
+        };
+      return c.intake.openedAt
+        ? { text: "Candidate is filling in the intake form…", spinning: true }
+        : { text: "Waiting for the candidate to fill in the intake form…", spinning: true };
+    case "assessment":
+      return c.assessment?.status === "in-progress"
+        ? { text: "Candidate is working on the assessment…", spinning: true }
+        : { text: "Waiting for the candidate to start the assessment…", spinning: true };
+    case "assessment-review":
+      return { text: "Awaiting review by HR" };
+    case "interview-scheduled": {
+      const iv = c.interview;
+      if (!iv) return { text: "Awaiting interview invite from HR" };
+      if (iv.status === "scheduled") return { text: `Booked for ${fmtDateTime(iv.startsAt)}` };
+      if (iv.status === "reschedule-requested")
+        return { text: "Finding a new slot…", spinning: true };
+      return { text: "Waiting for the candidate to book a slot…", spinning: true };
+    }
+    case "interviewed":
+      return c.interview?.review
+        ? { text: "Awaiting HR decision" }
+        : { text: "Waiting for the AI interview review…", spinning: true };
+    case "offer":
+      if (c.offer?.status === "generating")
+        return { text: "AI is drafting the offer letter…", spinning: true };
+      if (c.offer?.status === "sent")
+        return { text: "Offer sent, awaiting candidate confirmation" };
+      return { text: "Awaiting HR review" };
+    case "onboarding": {
+      const ob = c.onboarding;
+      if (!ob?.formSent) return { text: "Sending the onboarding form…", spinning: true };
+      if (!ob.profileCreated || !ob.assetsDone) {
+        const left = [
+          !ob.profileCreated ? "create employee profile" : null,
+          !ob.assetsDone ? "hand over assets" : null,
+        ].filter(Boolean);
+        return { text: `Waiting on HR: ${left.join(", ")}` };
+      }
+      if (!ob.welcomeSent) return { text: "Sending welcome message…", spinning: true };
+      return { text: "Onboarding complete" };
+    }
+  }
+}
+
+export const SCORE_SORTED: Set<Stage> = new Set([
+  "sourced",
+  "shortlisted",
+  "assessment",
+  "assessment-review",
+]);
+
+export function scoreTone(score: number) {
+  return score >= SHORTLIST_THRESHOLD
+    ? "text-success"
+    : score >= 50
+      ? "text-warning"
+      : "text-danger";
+}
+
+export function scoreBar(score: number) {
+  return score >= SHORTLIST_THRESHOLD ? "bg-success" : score >= 50 ? "bg-warning" : "bg-danger";
+}
+
+/** Plays a recorded answer: a blob from this browser, or a stored file. */
+export function AnswerVideo({ url }: { url: string }) {
+  const [src, setSrc] = useState<string | null>(url.startsWith("blob:") ? url : null);
+  useEffect(() => {
+    if (url.startsWith("blob:")) {
+      setSrc(url);
+      return;
+    }
+    let live = true;
+    void resolveMockFileUrl(url).then((u) => {
+      if (live) setSrc(u);
+    });
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  if (!src)
+    return (
+      <div className="flex aspect-video items-center justify-center rounded-lg bg-plum-900 text-xs text-white/70">
+        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading video
+      </div>
+    );
+  return (
+    <video
+      key={src}
+      src={src}
+      controls
+      autoPlay
+      playsInline
+      onLoadedMetadata={(e) => fixWebmDuration(e.currentTarget)}
+      className="w-full rounded-lg border bg-black"
+    />
+  );
+}
+
+/** Chrome's MediaRecorder output reports no duration until scanned to the end. */
+export function fixWebmDuration(video: HTMLVideoElement) {
+  if (Number.isFinite(video.duration) && video.duration > 0) return;
+  const onChange = () => {
+    if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+    video.removeEventListener("durationchange", onChange);
+    video.currentTime = 0;
+  };
+  video.addEventListener("durationchange", onChange);
+  video.currentTime = 1e101;
+}
+
+/** Opens a stored file path (CV, offer letter, document) in a new tab. */
+export function FileLink({
+  href,
+  children,
+  className,
+}: {
+  href: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  const cls = cn(
+    "inline-flex min-w-0 items-center gap-1.5 text-primary hover:underline",
+    className,
+  );
+  if (href.startsWith("blob:"))
+    return (
+      <a href={href} target="_blank" rel="noreferrer" className={cls}>
+        {children}
+      </a>
+    );
+  return (
+    <a href={href} className={cls}>
+      {children}
+    </a>
+  );
 }

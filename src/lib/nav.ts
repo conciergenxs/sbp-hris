@@ -86,7 +86,6 @@ export const NAV: NavGroup[] = [
     children: [
       { label: "Hiring end to end", to: "/recruitment" },
       { label: "Candidate database", to: "/recruitment/candidates" },
-      { label: "Calendar", to: "/recruitment/interviews" },
     ],
   },
   {

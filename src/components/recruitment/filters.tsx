@@ -1,0 +1,283 @@
+import { ChevronDown, Search, X } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { age } from "@/lib/format";
+import { SOURCE_LABEL, type Candidate, type Source } from "@/lib/api/recruitment";
+
+interface Range {
+  id: string;
+  label: string;
+  min?: number;
+  max?: number;
+}
+
+export const SALARY_RANGES: Range[] = [
+  { id: "lt6", label: "Under Rp 6M", max: 6_000_000 },
+  { id: "6-8", label: "Rp 6M to 8M", min: 6_000_000, max: 8_000_000 },
+  { id: "8-10", label: "Rp 8M to 10M", min: 8_000_000, max: 10_000_000 },
+  { id: "10-15", label: "Rp 10M to 15M", min: 10_000_000, max: 15_000_000 },
+  { id: "gte15", label: "Rp 15M and above", min: 15_000_000 },
+];
+export const AGE_RANGES: Range[] = [
+  { id: "lt25", label: "Under 25", max: 25 },
+  { id: "25-29", label: "25 to 29", min: 25, max: 30 },
+  { id: "30-34", label: "30 to 34", min: 30, max: 35 },
+  { id: "gte35", label: "35 and above", min: 35 },
+];
+export const SCORE_RANGES: Range[] = [
+  { id: "81", label: "81 to 100", min: 81 },
+  { id: "70", label: "70 to 80", min: 70, max: 81 },
+  { id: "50", label: "50 to 69", min: 50, max: 70 },
+  { id: "lt50", label: "Below 50", max: 50 },
+];
+
+export interface CandidateFilterValue {
+  q: string;
+  sources: Source[];
+  gender: "all" | "male" | "female";
+  salary: string[];
+  ages: string[];
+  scores: string[];
+}
+
+export const EMPTY_FILTERS: CandidateFilterValue = {
+  q: "",
+  sources: [],
+  gender: "all",
+  salary: [],
+  ages: [],
+  scores: [],
+};
+
+export function hasActiveFilters(f: CandidateFilterValue) {
+  return (
+    !!f.q.trim() ||
+    f.gender !== "all" ||
+    f.sources.length + f.salary.length + f.ages.length + f.scores.length > 0
+  );
+}
+
+function inAny(n: number | null, ranges: Range[], ids: string[]) {
+  if (!ids.length) return true;
+  if (n === null) return false;
+  return ranges.some(
+    (r) =>
+      ids.includes(r.id) &&
+      (r.min === undefined || n >= r.min) &&
+      (r.max === undefined || n < r.max),
+  );
+}
+
+export function filterCandidates(rows: Candidate[], f: CandidateFilterValue): Candidate[] {
+  const needle = f.q.trim().toLowerCase();
+  const digits = needle.replace(/\D/g, "");
+  return rows.filter(
+    (c) =>
+      (!needle ||
+        c.name.toLowerCase().includes(needle) ||
+        (c.email ?? "").toLowerCase().includes(needle) ||
+        (digits.length >= 3 && (c.phone ?? "").replace(/\D/g, "").includes(digits))) &&
+      (!f.sources.length || f.sources.includes(c.source)) &&
+      (f.gender === "all" || c.gender === f.gender) &&
+      inAny(c.expectedSalary, SALARY_RANGES, f.salary) &&
+      inAny(c.birthDate ? age(c.birthDate) : null, AGE_RANGES, f.ages) &&
+      inAny(c.cvMatch?.score ?? null, SCORE_RANGES, f.scores),
+  );
+}
+
+const TRIGGER =
+  "h-10 rounded-lg border-0 bg-transparent px-3 text-sm shadow-none hover:bg-muted/60 focus-visible:ring-0";
+
+function Divider() {
+  return <div className="hidden h-6 w-px shrink-0 bg-border lg:block" aria-hidden />;
+}
+
+function MultiFilter({
+  label,
+  hint,
+  options,
+  selected,
+  onChange,
+  className,
+}: {
+  label: string;
+  hint?: string;
+  options: { id: string; label: string }[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+  className?: string;
+}) {
+  const picked = options.filter((o) => selected.includes(o.id));
+  const summary = picked.length
+    ? picked.length === 1
+      ? picked[0]!.label
+      : `${picked[0]!.label} +${picked.length - 1}`
+    : null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          className={cn(
+            TRIGGER,
+            "group flex items-center justify-between gap-2 whitespace-nowrap focus-visible:outline-none",
+            className,
+          )}
+        >
+          <span className={cn("truncate", !summary && "text-muted-foreground")}>
+            {summary ?? label}
+          </span>
+          <ChevronDown className="h-4 w-4 shrink-0 opacity-50 transition-transform group-data-[state=open]:rotate-180" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-52">
+        <DropdownMenuLabel className="flex items-baseline justify-between gap-3 font-normal">
+          <span className="text-sm font-medium">{label}</span>
+          {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {options.map((o) => (
+          <DropdownMenuCheckboxItem
+            key={o.id}
+            checked={selected.includes(o.id)}
+            onCheckedChange={(on) =>
+              onChange(on ? [...selected, o.id] : selected.filter((s) => s !== o.id))
+            }
+            onSelect={(e) => e.preventDefault()}
+          >
+            {o.label}
+          </DropdownMenuCheckboxItem>
+        ))}
+        <DropdownMenuSeparator />
+        <button
+          type="button"
+          disabled={!selected.length}
+          onClick={() => onChange([])}
+          className="w-full rounded-sm px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-40"
+        >
+          Clear selection
+        </button>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** One bar: search, then narrow by source, gender, expected salary, age and CV match score. */
+export function CandidateFilters({
+  value,
+  onChange,
+  sources,
+  resultCount,
+  totalCount,
+}: {
+  value: CandidateFilterValue;
+  onChange: (v: CandidateFilterValue) => void;
+  sources: Source[];
+  resultCount: number;
+  totalCount: number;
+}) {
+  const patch = (p: Partial<CandidateFilterValue>) => onChange({ ...value, ...p });
+  const active = hasActiveFilters(value);
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-col gap-1 rounded-xl border bg-card p-1.5 shadow-[0_1px_2px_rgba(58,18,54,0.04)] lg:flex-row lg:items-center">
+        <label className="relative flex min-w-0 flex-1 items-center">
+          <Search className="pointer-events-none absolute left-3 h-4 w-4 text-muted-foreground" />
+          <input
+            value={value.q}
+            onChange={(e) => patch({ q: e.target.value })}
+            placeholder="Search name, email or phone"
+            aria-label="Search candidates"
+            className="h-10 w-full rounded-lg bg-transparent pl-9 pr-3 text-sm placeholder:text-muted-foreground focus-visible:bg-muted/40 focus-visible:outline-none"
+          />
+        </label>
+        <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:flex lg:items-center">
+          <Divider />
+          <MultiFilter
+            label="Source"
+            options={sources.map((s) => ({ id: s, label: SOURCE_LABEL[s] }))}
+            selected={value.sources}
+            onChange={(s) => patch({ sources: s as Source[] })}
+            className="lg:w-[150px]"
+          />
+          <Divider />
+          <Select
+            value={value.gender}
+            onValueChange={(v) => patch({ gender: v as CandidateFilterValue["gender"] })}
+          >
+            <SelectTrigger className={cn(TRIGGER, "lg:w-[130px]")} aria-label="Gender">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All genders</SelectItem>
+              <SelectItem value="female">Female</SelectItem>
+              <SelectItem value="male">Male</SelectItem>
+            </SelectContent>
+          </Select>
+          <Divider />
+          <MultiFilter
+            label="Expected salary"
+            hint="Per month"
+            options={SALARY_RANGES}
+            selected={value.salary}
+            onChange={(salary) => patch({ salary })}
+            className="lg:w-[160px]"
+          />
+          <Divider />
+          <MultiFilter
+            label="Age"
+            hint="Years"
+            options={AGE_RANGES}
+            selected={value.ages}
+            onChange={(ages) => patch({ ages })}
+            className="lg:w-[110px]"
+          />
+          <Divider />
+          <MultiFilter
+            label="Score"
+            hint="Out of 100"
+            options={SCORE_RANGES}
+            selected={value.scores}
+            onChange={(scores) => patch({ scores })}
+            className="lg:w-[110px]"
+          />
+          {active ? (
+            <>
+              <Divider />
+              <button
+                type="button"
+                onClick={() => onChange(EMPTY_FILTERS)}
+                aria-label="Clear all filters"
+                title="Clear all filters"
+                className="flex h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+                <span className="lg:hidden">Clear all</span>
+              </button>
+            </>
+          ) : null}
+        </div>
+      </div>
+      {active ? (
+        <p className="px-1 text-xs text-muted-foreground tabular">
+          Showing {resultCount} of {totalCount} candidate{totalCount === 1 ? "" : "s"}
+        </p>
+      ) : null}
+    </div>
+  );
+}

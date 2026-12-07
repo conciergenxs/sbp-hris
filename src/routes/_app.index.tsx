@@ -12,6 +12,9 @@ import {
   Users,
   Wallet,
   Clock,
+  Megaphone,
+  Video,
+  FileSignature,
 } from "lucide-react";
 import {
   Bar,
@@ -38,14 +41,23 @@ import {
 } from "@/lib/api/employees";
 import { attendanceSummaryToday, whosOff, upcomingHolidays } from "@/lib/api/time";
 import { currentPayrollStatus, payrollCostTrend } from "@/lib/api/payroll";
-import { recruitmentSummary } from "@/lib/api/recruitment";
+import { recruitmentSummary, type RecruitmentSummary } from "@/lib/api/recruitment";
 import { performanceSummary } from "@/lib/api/performance";
 import { employeeById } from "@/mocks/data/employees";
 import { positionById } from "@/mocks/data/company";
 import { day, weekStart, addDays, ymd, monthKey } from "@/mocks/dates";
 import { entities } from "@/mocks/data/company";
 import { CHART, axisProps } from "@/lib/chart-colors";
-import { fmtDate, fmtDateDay, fmtDayMonth, idr, idrShort, num, pct } from "@/lib/format";
+import {
+  fmtDate,
+  fmtDateDay,
+  fmtDayMonth,
+  fmtRelative,
+  idr,
+  idrShort,
+  num,
+  pct,
+} from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/")({
@@ -220,10 +232,10 @@ function HomePage() {
             <AttentionCell
               icon={BriefcaseBusiness}
               to="/recruitment"
-              value={num(recruit.data.offersPending)}
-              label="Offers waiting for a decision"
-              detail={`${num(recruit.data.interviewsToday)} interviews today`}
-              urgent={false}
+              value={num(recruit.data.todos.length)}
+              label="Hiring decisions waiting for you"
+              detail={`${num(recruit.data.offersAwaitingHr)} offers to approve, ${num(recruit.data.interviewsUpcoming)} interviews booked`}
+              urgent={recruit.data.offersAwaitingHr > 0}
             />
           ) : null}
         </div>
@@ -278,12 +290,12 @@ function HomePage() {
         )}
         {s.can("recruitment") ? (
           <Metric
-            label="Open jobs"
+            label="Open recruitments"
             icon={BriefcaseBusiness}
-            value={recruit.data ? num(recruit.data.openJobs) : "-"}
+            value={recruit.data ? num(recruit.data.openRuns) : "-"}
             foot={
               recruit.data
-                ? `${num(recruit.data.newApplicantsThisWeek)} new applicants this week`
+                ? `${num(recruit.data.newApplicantsThisWeek)} new JobStreet applicants this week`
                 : " "
             }
           />
@@ -312,6 +324,7 @@ function HomePage() {
         </div>
 
         <div className="space-y-6">
+          {s.can("recruitment") && recruit.data ? <HiringPanel data={recruit.data} /> : null}
           <Panel
             title="Who's off this week"
             actions={
@@ -723,6 +736,81 @@ function HeadcountPanel({
           </BarChart>
         </ResponsiveContainer>
       </div>
+    </Panel>
+  );
+}
+
+const HIRING_ICON = {
+  ad: Megaphone,
+  sourced: Users,
+  assessment: Video,
+  offer: FileSignature,
+} as const;
+
+/** Hiring work waiting for HR, and the latest automated steps. */
+function HiringPanel({ data }: { data: RecruitmentSummary }) {
+  return (
+    <Panel
+      title="Hiring"
+      description={`${num(data.openRuns)} open recruitments, ${num(data.inPipeline)} candidates in progress`}
+      actions={
+        <Link to="/recruitment" className="text-xs font-medium text-primary hover:underline">
+          Open hiring
+        </Link>
+      }
+      flush
+    >
+      {data.todos.length ? (
+        <ul className="divide-y">
+          {data.todos.slice(0, 5).map((t) => {
+            const Icon = HIRING_ICON[t.kind];
+            return (
+              <li key={t.id}>
+                <Link
+                  to="/recruitment/jobs/$jobId"
+                  params={{ jobId: t.recruitmentId }}
+                  search={{ candidate: t.candidateId }}
+                  className="flex items-start gap-3 px-5 py-2.5 hover:bg-muted/40"
+                >
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-magenta-soft text-primary">
+                    <Icon className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium leading-snug">{t.title}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{t.detail}</span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+          {data.todos.length > 5 ? (
+            <li className="px-5 py-2 text-xs text-muted-foreground">
+              and {num(data.todos.length - 5)} more
+            </li>
+          ) : null}
+        </ul>
+      ) : (
+        <EmptyState title="Nothing waiting for you in hiring" className="py-8" />
+      )}
+      {data.activity.length ? (
+        <>
+          <div className="border-t px-5 pb-1 pt-3 text-xs font-medium text-muted-foreground">
+            Latest activity
+          </div>
+          <ul className="space-y-2 px-5 pb-4 pt-1.5">
+            {data.activity.slice(0, 4).map((a) => (
+              <li key={a.id} className="flex items-start gap-2 text-xs">
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-plum" />
+                <span className="min-w-0">
+                  <span className="font-medium text-foreground">{a.title}</span>
+                  <span className="block truncate text-muted-foreground">{a.detail}</span>
+                </span>
+                <span className="ml-auto shrink-0 text-muted-foreground">{fmtRelative(a.at)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </Panel>
   );
 }

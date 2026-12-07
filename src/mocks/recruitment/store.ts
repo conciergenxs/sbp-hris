@@ -1,50 +1,80 @@
 /**
- * The live recruitment store and the background work that makes it feel
- * connected: JobStreet ad review, applicant imports, AI screening, candidates
- * completing assessments, booking interview slots and signing offers.
- * UI code subscribes with `onRecruitmentEvent` to toast and refresh.
+ * The recruitment store and its automation. Every step the AI or the
+ * candidate takes on its own (drafting the ad, scoring CVs, sending the
+ * welcome message and assessment, booking the interview, the AI interview
+ * review, drafting the offer, the onboarding messages) runs here on a timer,
+ * and the candidate-facing pages call the same functions when the candidate
+ * acts first.
  */
-import { addMockFileDescriber } from "@/mocks/files";
-import { branchById, entityById } from "@/mocks/data/company";
-import { employeeById } from "@/mocks/data/employees";
-import { fmtDate, idr } from "@/lib/format";
+import { invalidate } from "@/lib/use-api";
+import { addMockFileDescriber, type MockFile } from "@/mocks/files";
 import { createRng } from "@/mocks/rng";
-import { applyStep } from "@/mocks/inbox";
+import { branchById, entityById } from "@/mocks/data/company";
+import { fmtDate, idr } from "@/lib/format";
+import {
+  assessmentBrief,
+  assessmentQuestions,
+  assessmentResult,
+  cvMatchFor,
+  draftAd,
+  intakeMessage,
+  interviewReviewFor,
+  offerLetterLines,
+  roleProfile,
+} from "./catalog";
 import {
   activity,
+  answersFromProfile,
   candidates,
-  interviews,
-  jobs,
-  jobstreetAccount,
   makeApplicant,
-  nextActivityId,
   nextCandidateId,
-  talentPool,
-  SOURCE_VIA,
+  onboardingAnswersFor,
+  recruitments,
 } from "./seed";
-import { assessmentOutcome, interviewSummary, scoreCandidate } from "./ai";
-import type { Activity, Candidate, Interview, Job, Stage } from "./types";
-import { ACTIVE_STAGES, ROUND_LABEL } from "./types";
+import {
+  SHORTLIST_THRESHOLD,
+  type Candidate,
+  type IntakeAnswer,
+  type Recruitment,
+  type RecordedAnswer,
+} from "./types";
 
-export const db = {
-  jobs,
-  candidates,
-  interviews,
-  talentPool,
-  jobstreet: jobstreetAccount,
-  activity,
+export const db = { recruitments, candidates, activity };
+
+/** How long each automated step takes, in milliseconds. */
+export const TIMING = {
+  adDraft: 5000,
+  adRevise: 4000,
+  adSubmit: 2500,
+  adReview: 5000,
+  cvAnalyze: 4000,
+  welcome: 3000,
+  intakeAuto: 45000,
+  assessmentInvite: 4000,
+  assessmentAutoStart: 30000,
+  assessmentAutoFinish: 20000,
+  booking: 8000,
+  aiReview: 6000,
+  offerDraft: 5000,
+  offerRevise: 4000,
+  offerAutoSign: 60000,
+  onboardingForm: 3000,
+  onboardingAuto: 60000,
+  welcomeAll: 4000,
 };
 
-const simRng = createRng(41_2026);
-const nowIso = () => new Date().toISOString();
+const sim = createRng(91_2026);
+/** CV match scores for each JobStreet sync, in arrival order. */
+const SHORTLIST_SCORES = [84, 63, 77, 55, 72];
+export const nowIso = () => new Date().toISOString();
+export const firstName = (c: Pick<Candidate, "name">) => c.name.split(" ")[0]!;
 
-// ── Events ────────────────────────────────────────────────────────────────
+// ── Events ─────────────────────────────────────────────────────────────────
 export interface RecruitmentEvent {
   title: string;
   description?: string;
-  tone?: "success" | "info";
-  jobId?: string;
-  candidateId?: string;
+  candidateId?: string | null;
+  recruitmentId?: string | null;
 }
 const listeners = new Set<(e: RecruitmentEvent) => void>();
 export function onRecruitmentEvent(fn: (e: RecruitmentEvent) => void) {
@@ -57,453 +87,549 @@ function emit(e: RecruitmentEvent) {
   listeners.forEach((l) => l(e));
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────────
-export function jobOf(id: string): Job | undefined {
-  return jobs.find((j) => j.id === id);
-}
-export function candidateOf(id: string): Candidate | undefined {
-  return candidates.find((c) => c.id === id);
-}
-export function log(
-  kind: Activity["kind"],
-  text: string,
-  jobId: string | null = null,
-  candidateId: string | null = null,
-) {
-  activity.unshift({ id: nextActivityId(), at: nowIso(), kind, text, jobId, candidateId });
-}
-let tlSeq = 10_000;
-export function track(c: Candidate, text: string, actor: string) {
-  c.timeline.push({ id: `tl-${++tlSeq}`, at: nowIso(), text, actor });
-}
-const first = (c: Candidate) => c.name.split(" ")[0]!;
-const STAGE_ORDER: Stage[] = ACTIVE_STAGES;
-export function setStage(c: Candidate, stage: Stage) {
-  c.stage = stage;
-  c.stageChangedAt = nowIso();
-  if (
-    STAGE_ORDER.includes(stage) &&
-    STAGE_ORDER.indexOf(stage) > STAGE_ORDER.indexOf(c.furthestStage)
-  )
-    c.furthestStage = stage;
-}
-
-function later(ms: number, fn: () => void) {
-  if (typeof window === "undefined") return;
-  window.setTimeout(fn, ms);
-}
-
-// ── AI screening ──────────────────────────────────────────────────────────
-/** Puts a candidate through AI screening; result and auto-rules land a few seconds later. */
-export function screen(c: Candidate, delayMs = 2600) {
-  c.ai = { ...c.ai, status: "pending" };
-  later(delayMs, () => {
-    const job = jobOf(c.jobId);
-    if (!job) return;
-    c.ai = scoreCandidate(job, c);
-    track(c, `AI match score ${c.ai.score}. ${c.ai.summary}`, "ai");
-    if (c.ai.score >= 88 && !c.tags.includes("Top match")) c.tags.push("Top match");
-    if (c.stage === "sourced") {
-      if (job.rules.autoAdvance !== null && c.ai.score >= job.rules.autoAdvance) {
-        setStage(c, "shortlisted");
-        track(c, `Auto-shortlisted by AI (match score above ${job.rules.autoAdvance})`, "ai");
-      } else if (job.rules.autoReject !== null && c.ai.score < job.rules.autoReject) {
-        setStage(c, "rejected");
-        c.rejection = {
-          reason: `AI match score below ${job.rules.autoReject}`,
-          note: "",
-          emailSent: job.rules.notify,
-          at: nowIso(),
-          byAi: true,
-        };
-        track(
-          c,
-          `Auto-rejected by AI screening (score ${c.ai.score})${job.rules.notify ? ". Rejection email sent." : "."}`,
-          "ai",
-        );
-      }
-    }
-    emit({
-      title: `AI screened ${c.name}`,
-      description: `Match score ${c.ai.score} for ${job.title}`,
-      jobId: job.id,
-      candidateId: c.id,
-    });
-  });
-}
-
-// ── JobStreet ─────────────────────────────────────────────────────────────
-/** Submits the ad; SEEK reviews it and it goes live shortly after. */
-export function submitToJobStreet(job: Job) {
-  const js = job.jobstreet;
-  if (!js) return;
-  js.status = "submitting";
-  js.jobStreetId = null;
-  later(2200, () => {
-    if (js.status !== "submitting") return;
-    js.status = "pending-review";
-    emit({
-      title: "Ad submitted to JobStreet",
-      description: `${job.title} is in SEEK review`,
-      tone: "info",
-      jobId: job.id,
-    });
-  });
-  later(7500, () => {
-    if (js.status !== "pending-review") return;
-    js.status = "live";
-    js.jobStreetId = `${simRng.int(800, 820)}${simRng.digits(5)}`;
-    js.postedAt = nowIso();
-    const exp = new Date();
-    exp.setDate(exp.getDate() + 30);
-    js.expiresAt = exp.toISOString();
-    log("jobstreet", `JobStreet ad for ${job.title} is live (${js.adType})`, job.id);
-    emit({
-      title: `${job.title} is live on JobStreet`,
-      description: `JobStreet job ID ${js.jobStreetId}`,
-      jobId: job.id,
-    });
-    // First applicants arrive soon after the ad goes live.
-    later(14_000, () => {
-      if (job.status === "open" && js.status === "live") importApplicants(job, 2, true);
-    });
-  });
-}
-
-/** Pulls `count` new applicants from JobStreet into the job and screens them. */
-export function importApplicants(job: Job, count: number, notify: boolean): Candidate[] {
-  const out: Candidate[] = [];
-  for (let i = 0; i < count; i++) {
-    const tier = simRng.weighted([
-      [2, 30],
-      [1, 50],
-      [0, 20],
-    ] as const) as 0 | 1 | 2;
-    const c = makeApplicant(
-      job,
-      nextCandidateId(),
-      tier,
-      new Date(Date.now() - simRng.int(2, 55) * 60_000).toISOString(),
-      "jobstreet",
-    );
-    c.opened = false;
-    c.timeline = [
-      {
-        id: `tl-${++tlSeq}`,
-        at: c.appliedAt,
-        text: `Applied ${SOURCE_VIA.jobstreet}`,
-        actor: "candidate",
-      },
-    ];
-    c.stage = "sourced";
-    candidates.push(c);
-    out.push(c);
-    if (jobstreetAccount.autoScreen) screen(c, 2200 + i * 900);
-    else c.ai = { ...c.ai, status: "pending" };
-  }
-  const dup = simRng.int(0, 1);
-  const js = job.jobstreet;
-  if (js) {
-    js.daily[js.daily.length - 1] = (js.daily[js.daily.length - 1] ?? 0) + count;
-    js.views += count * simRng.int(60, 120);
-    js.applyStarts += count * simRng.int(3, 6);
-  }
-  jobstreetAccount.lastSyncAt = nowIso();
-  jobstreetAccount.syncLog.unshift({
-    id: `sync-${Date.now()}`,
+let actSeq = 1000;
+export function log(title: string, detail: string, recId: string | null, candId: string | null) {
+  activity.unshift({
+    id: `act-${++actSeq}`,
     at: nowIso(),
-    jobId: job.id,
-    imported: count,
-    duplicates: dup,
+    title,
+    detail,
+    recruitmentId: recId,
+    candidateId: candId,
   });
-  log(
-    "jobstreet",
-    `JobStreet sync: ${count} applicant${count === 1 ? "" : "s"} imported for ${job.title}${dup ? `, ${dup} duplicate skipped` : ""}`,
-    job.id,
+}
+
+/** Runs a background step, then refreshes every mounted view. */
+function later(ms: number, fn: () => void) {
+  setTimeout(() => {
+    fn();
+    invalidate();
+  }, ms);
+}
+
+export const recruitmentOf = (id: string | null) =>
+  id ? recruitments.find((r) => r.id === id) : undefined;
+export const candidateOf = (id: string) => candidates.find((c) => c.id === id);
+
+export function newToken(): string {
+  const a = Math.random().toString(36).slice(2, 8);
+  const b = Date.now().toString(36).slice(-4);
+  return `${a}${b}`;
+}
+
+const label = (c: Candidate) => `${c.name}, ${c.appliedFor}`;
+
+export function setStage(c: Candidate, stage: Candidate["stage"]) {
+  c.stage = stage;
+  c.stageAt = nowIso();
+}
+
+// ── JobStreet ad ───────────────────────────────────────────────────────────
+export function generateAd(rec: Recruitment, ms: number) {
+  rec.ad.status = "generating";
+  const revision = rec.ad.revision;
+  later(ms, () => {
+    if (rec.ad.status !== "generating" || rec.ad.revision !== revision) return;
+    Object.assign(rec.ad, draftAd(rec, revision - 1, rec.ad.lastFeedback));
+    rec.ad.status = "awaiting-approval";
+    log("Generated JobStreet ad", `${rec.role}, awaiting your approval`, rec.id, null);
+    emit({
+      title: `JobStreet ad ready for ${rec.role}`,
+      description: "AI drafted the ad. Review it and approve to post.",
+      recruitmentId: rec.id,
+    });
+  });
+}
+
+export function submitAd(rec: Recruitment) {
+  rec.ad.status = "submitting";
+  rec.ad.submittedAt = nowIso();
+  later(TIMING.adSubmit, () => {
+    if (rec.ad.status !== "submitting") return;
+    rec.ad.status = "in-review";
+    rec.ad.jobStreetId = `${80_000_000 + sim.int(100_000, 999_999)}`;
+    later(TIMING.adReview, () => {
+      if (rec.ad.status !== "in-review") return;
+      const now = new Date();
+      rec.ad.status = "live";
+      rec.ad.liveAt = now.toISOString();
+      rec.ad.expiresAt = new Date(now.getTime() + 30 * 86_400_000).toISOString();
+      rec.ad.url = `https://id.jobstreet.com/job/${rec.ad.jobStreetId}`;
+      rec.ad.stats = {
+        views: 0,
+        applyStarts: 0,
+        applications: 0,
+        daily: Array.from({ length: 14 }, () => 0),
+        updatedAt: nowIso(),
+      };
+      log("Published JobStreet ad", rec.role, rec.id, null);
+      emit({
+        title: `JobStreet ad is live for ${rec.role}`,
+        description: "SEEK approved the ad. Applicants can apply now.",
+        recruitmentId: rec.id,
+      });
+    });
+  });
+}
+
+/** New applicants from the live JobStreet ad, in the order JobStreet sent them. */
+export function pullApplicants(rec: Recruitment): Candidate[] {
+  const count = sim.int(3, 5);
+  const added: Candidate[] = [];
+  for (let i = 0; i < count; i++) {
+    const c = makeApplicant(sim, rec, nextCandidateId(), nowIso(), "jobstreet");
+    c.firstOpenedAt = null;
+    c.appliedAt = new Date(Date.now() - sim.int(10, 600) * 60_000).toISOString();
+    c.stageAt = c.appliedAt;
+    candidates.push(c);
+    added.push(c);
+  }
+  const stats = rec.ad.stats;
+  if (stats) {
+    stats.applications += count;
+    stats.applyStarts += count + sim.int(1, 4);
+    stats.views += count * sim.int(25, 40);
+    stats.daily[13] = (stats.daily[13] ?? 0) + count;
+    stats.updatedAt = nowIso();
+  }
+  rec.lastSyncAt = nowIso();
+  added.forEach((c, i) =>
+    analyzeCv(c, TIMING.cvAnalyze + i * 400, SHORTLIST_SCORES[i % SHORTLIST_SCORES.length]),
   );
-  if (notify)
-    emit({
-      title: `${count} new applicant${count === 1 ? "" : "s"} from JobStreet`,
-      description: `${job.title}. AI screening in progress.`,
-      tone: "info",
-      jobId: job.id,
-    });
-  return out;
+  return added;
 }
 
-let autoSyncStarted = false;
-let autoSyncRuns = 0;
-/** While ads are live, new applicants trickle in every minute or so. */
-export function ensureAutoSync() {
-  if (autoSyncStarted || typeof window === "undefined") return;
-  autoSyncStarted = true;
-  window.setInterval(() => {
-    if (!jobstreetAccount.connected || !jobstreetAccount.autoImport || autoSyncRuns >= 8) return;
-    const live = jobs.filter((j) => j.status === "open" && j.jobstreet?.status === "live");
-    if (!live.length) return;
-    autoSyncRuns += 1;
-    const job = live[simRng.int(0, live.length - 1)]!;
-    importApplicants(job, simRng.int(1, 2), true);
-  }, 75_000);
-}
-
-// ── Assessments ───────────────────────────────────────────────────────────
-export function runAssessment(c: Candidate, job: Job) {
-  const a = c.assessment;
-  if (!a) return;
-  later(9000, () => {
-    if (c.assessment !== a || a.status !== "invited") return;
-    a.status = "in-progress";
-    track(c, `Started ${a.name}`, "candidate");
-    emit({
-      title: `${c.name} started the assessment`,
-      description: a.name,
-      tone: "info",
-      jobId: job.id,
-      candidateId: c.id,
-    });
-  });
-  later(20_000, () => {
-    if (c.assessment !== a || a.status !== "in-progress") return;
-    const out = assessmentOutcome(job, c);
-    Object.assign(a, {
-      status: "completed",
-      completedAt: nowIso(),
-      score: out.score,
-      breakdown: out.breakdown,
-      videoAnswers: out.videoAnswers,
-      recommendation: out.recommendation,
-    });
-    c.opened = false;
-    track(c, `Completed ${a.name}: ${out.score}/100`, "candidate");
-    if (c.stage === "assessment") {
-      setStage(c, "assessment-review");
-      track(c, "Moved to assessment review", "system");
+// ── CV match and shortlist ─────────────────────────────────────────────────
+export function analyzeCv(c: Candidate, ms: number, score?: number) {
+  c.analyzing = true;
+  later(ms, () => {
+    c.analyzing = false;
+    const rec = recruitmentOf(c.recruitmentId);
+    const s = score ?? 45 + (Math.abs(hashName(c.name)) % 48);
+    c.cvMatch = cvMatchFor(c, s, nowIso(), rec?.branchId);
+    if (
+      c.stage === "sourced" &&
+      !c.excluded &&
+      s >= SHORTLIST_THRESHOLD &&
+      rec?.status === "open"
+    ) {
+      shortlist(c);
+      log("Shortlisted candidate", `${label(c)} (CV match ${s}%)`, c.recruitmentId, c.id);
     }
-    log(
-      "pipeline",
-      `${c.name} completed the ${a.name.charAt(0).toLowerCase()}${a.name.slice(1)} (${out.score}/100)`,
-      job.id,
-      c.id,
-    );
-    emit({
-      title: `${c.name} completed the assessment`,
-      description: `${a.name}: ${out.score}/100. Ready for your review.`,
-      jobId: job.id,
-      candidateId: c.id,
+  });
+}
+
+function hashName(s: string) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return h;
+}
+
+/** Shortlisted: AI sends the welcome message with the intake form link. */
+export function shortlist(c: Candidate) {
+  const rec = recruitmentOf(c.recruitmentId);
+  const ent = rec ? entityById(rec.entityId) : null;
+  setStage(c, "shortlisted");
+  const token = newToken();
+  c.intake = {
+    status: "sending",
+    token,
+    message: intakeMessage(c, ent?.legalName ?? "SBP Group", token),
+    sentAt: null,
+    openedAt: null,
+    submittedAt: null,
+    answers: [],
+  };
+  later(TIMING.welcome, () => {
+    if (c.intake?.token !== token || c.intake.status !== "sending") return;
+    c.intake.status = "sent";
+    c.intake.sentAt = nowIso();
+    log("Sent welcome message and intake form", label(c), c.recruitmentId, c.id);
+    // The candidate fills it in later on their own.
+    later(TIMING.intakeAuto, () => {
+      if (c.stage !== "shortlisted" || c.excluded || c.intake?.token !== token) return;
+      if (c.intake.openedAt || c.intake.status !== "sent") return;
+      submitIntake(c, answersFromProfile(c), {});
     });
   });
 }
 
-// ── Interviews ────────────────────────────────────────────────────────────
-export function awaitBooking(iv: Interview) {
-  later(7000, () => {
-    if (iv.status !== "awaiting-booking" || !iv.proposedSlots.length) return;
-    const c = candidateOf(iv.candidateId);
-    const job = jobOf(iv.jobId);
-    if (!c || !job) return;
-    const pick = iv.proposedSlots[simRng.int(0, iv.proposedSlots.length - 1)]!;
-    iv.startsAt = pick;
-    iv.status = "scheduled";
-    iv.bookedAt = nowIso();
-    const when = new Date(pick).toLocaleString("en-GB", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-    track(c, `Booked ${iv.round === "hr" ? "HR" : "user"} interview for ${when}`, "candidate");
-    log("interview", `${c.name} booked the ${ROUND_LABEL[iv.round]} for ${when}`, job.id, c.id);
-    emit({
-      title: `${c.name} booked an interview slot`,
-      description: `${ROUND_LABEL[iv.round]}, ${when}`,
-      jobId: job.id,
-      candidateId: c.id,
-    });
-  });
-}
-
-export function summarise(iv: Interview) {
-  const c = candidateOf(iv.candidateId);
-  if (c) iv.aiSummary = interviewSummary(iv, c);
-}
-
-// ── Offers ────────────────────────────────────────────────────────────────
-export function awaitHiringManager(c: Candidate, job: Job) {
-  const o = c.offer;
-  if (!o) return;
-  later(9000, () => {
-    if (c.offer !== o || o.status !== "pending-approval" || o.steps[0]?.status !== "waiting")
-      return;
-    const hm = employeeById(job.hiringManagerId);
-    applyStep(o.steps, job.hiringManagerId, "approved", "Approved. Let's close this quickly.");
-    track(
-      c,
-      `Offer approved by ${hm?.fullName ?? "hiring manager"} (hiring manager)`,
-      job.hiringManagerId,
-    );
-    log(
-      "offer",
-      `${hm?.fullName ?? "Hiring manager"} approved the offer for ${c.name}`,
-      job.id,
-      c.id,
-    );
-    emit({
-      title: `${hm?.fullName ?? "Hiring manager"} approved the offer`,
-      description: `${c.name} is now waiting for Human Capital approval in Inbox`,
-      tone: "info",
-      jobId: job.id,
-      candidateId: c.id,
-    });
-  });
-}
-
-export function awaitSignature(c: Candidate, job: Job) {
-  const o = c.offer;
-  if (!o) return;
-  later(6000, () => {
-    if (c.offer !== o || o.status !== "sent") return;
-    o.status = "viewed";
-    o.viewedAt = nowIso();
-    track(c, "Opened the offer letter", "candidate");
-    emit({
-      title: `${c.name} opened the offer`,
-      description: job.title,
-      tone: "info",
-      jobId: job.id,
-      candidateId: c.id,
-    });
-  });
-  later(16_000, () => {
-    if (c.offer !== o || o.status !== "viewed") return;
-    o.status = "signed";
-    o.signedAt = nowIso();
-    c.opened = false;
-    track(c, "Signed the offer letter (e-signature)", "candidate");
-    log("offer", `${c.name} signed the offer for ${job.title}`, job.id, c.id);
-    emit({
-      title: `${c.name} signed the offer`,
-      description: `Ready to mark as hired for ${job.title}`,
-      jobId: job.id,
-      candidateId: c.id,
-    });
-  });
-}
-
-/** Called from the Inbox when an approval finishes. */
-export function offerDecided(
+/** The candidate submitted the intake form; AI sends the assessment. */
+export function submitIntake(
   c: Candidate,
-  decision: "approved" | "rejected" | "pending",
-  approverId: string,
-  note?: string,
+  answers: IntakeAnswer[],
+  core: Partial<
+    Pick<
+      Candidate,
+      | "name"
+      | "email"
+      | "phone"
+      | "city"
+      | "birthDate"
+      | "currentSalary"
+      | "expectedSalary"
+      | "expectedJoin"
+      | "photoUrl"
+      | "cv"
+    >
+  >,
 ) {
-  const o = c.offer;
-  const job = jobOf(c.jobId);
-  if (!o || !job) return;
-  const who = employeeById(approverId)?.fullName ?? "Approver";
-  if (decision === "approved") {
-    o.status = "approved";
-    track(c, `Offer approved by ${who}. Ready to send.`, approverId);
-    log("offer", `Offer for ${c.name} fully approved`, job.id, c.id);
-  } else if (decision === "rejected") {
-    o.status = "rejected";
-    track(c, `Offer returned by ${who}${note ? `: ${note}` : ""}`, approverId);
-    log("offer", `${who} returned the offer for ${c.name}`, job.id, c.id);
-  } else {
-    track(c, `Offer approved by ${who}`, approverId);
+  if (!c.intake) return;
+  c.intake.status = "submitted";
+  c.intake.submittedAt = nowIso();
+  c.intake.answers = answers;
+  for (const [k, v] of Object.entries(core)) {
+    if (v !== undefined && v !== null && v !== "") (c as unknown as Record<string, unknown>)[k] = v;
   }
+  log("Intake form submitted", label(c), c.recruitmentId, c.id);
+  emit({
+    title: `${c.name} submitted the intake form`,
+    description: "AI is sending the video assessment.",
+    candidateId: c.id,
+    recruitmentId: c.recruitmentId,
+  });
+  startAssessment(c);
 }
 
-// ── Generated files ───────────────────────────────────────────────────────
-export const cvPath = (id: string) => `/docs/recruitment-cv/${id}`;
-export const offerPath = (id: string) => `/docs/recruitment-offer/${id}`;
-export const videoPath = (id: string, i: number) => `/docs/recruitment-video/${id}-${i}`;
-export const jobAdPath = (id: string) => `/docs/recruitment-job/${id}`;
+// ── Assessment ─────────────────────────────────────────────────────────────
+export function startAssessment(c: Candidate) {
+  setStage(c, "assessment");
+  const token = newToken();
+  c.assessment = {
+    status: "not-started",
+    token,
+    brief: assessmentBrief(c.positionId),
+    invite: { status: "pending", sentAt: null, attempts: 0 },
+    openedAt: null,
+    startedAt: null,
+    completedAt: null,
+    answers: [],
+    scores: null,
+    summary: null,
+    tags: [],
+    composite: null,
+    recommendation: null,
+  };
+  sendAssessmentInvite(c, TIMING.assessmentInvite, true);
+}
 
-addMockFileDescriber((path) => {
-  const m = path.match(/^\/docs\/recruitment-(cv|offer|video|job)\/(.+)$/);
-  if (!m) return null;
-  const [, kind, id] = m;
-  if (kind === "job") {
-    const j = jobOf(id!);
-    if (!j) return null;
-    const b = branchById(j.branchId);
-    return {
-      kind: "pdf",
-      title: j.title,
-      subtitle: `${entityById(j.entityId)?.legalName}, ${b?.name}. ${j.code}`,
-      sections: [
-        { lines: [j.summary] },
-        { heading: "Responsibilities", lines: j.responsibilities.map((x) => `- ${x}`) },
-        { heading: "Requirements", lines: j.requirementsText.map((x) => `- ${x}`) },
-        { heading: "Benefits", lines: j.benefits.map((x) => `- ${x}`) },
-      ],
+export function sendAssessmentInvite(c: Candidate, ms: number, first: boolean) {
+  const a = c.assessment!;
+  const token = a.token;
+  a.invite = { status: "pending", sentAt: null, attempts: a.invite.attempts };
+  later(ms, () => {
+    if (c.assessment?.token !== token) return;
+    c.assessment.invite = {
+      status: "sent",
+      sentAt: nowIso(),
+      attempts: c.assessment.invite.attempts + 1,
     };
-  }
-  if (kind === "video") {
-    const [cid, idx] = [
-      id!.slice(0, id!.lastIndexOf("-")),
-      Number(id!.slice(id!.lastIndexOf("-") + 1)),
-    ];
-    const c = candidateOf(cid);
-    const q = c?.assessment?.videoAnswers[idx]?.question ?? "Recorded answer";
-    return { kind: "video", caption: `${c?.name ?? "Candidate"}: ${q}` };
-  }
-  const c = candidateOf(id!);
-  if (!c) return null;
-  const job = jobOf(c.jobId);
-  if (kind === "offer") {
+    log("Sent assessment invite", label(c), c.recruitmentId, c.id);
+    if (!first) return;
+    later(TIMING.assessmentAutoStart, () => {
+      const x = c.assessment;
+      if (!x || x.token !== token || x.openedAt || x.status !== "not-started" || c.excluded) return;
+      x.status = "in-progress";
+      x.startedAt = nowIso();
+      later(TIMING.assessmentAutoFinish, () => {
+        const y = c.assessment;
+        if (!y || y.token !== token || y.openedAt || y.status !== "in-progress" || c.excluded)
+          return;
+        const answers: RecordedAnswer[] = assessmentQuestions(c.positionId).map((q, i) => ({
+          index: i,
+          question: q,
+          url: `/files/recruitment-answer/${c.id}-${i}`,
+          durationSec: sim.int(60, 115),
+          recordedAt: nowIso(),
+          method: "phone",
+        }));
+        completeAssessment(c, answers);
+      });
+    });
+  });
+}
+
+/** All three answers are in: AI scores them, HR reviews. */
+export function completeAssessment(c: Candidate, answers: RecordedAnswer[]) {
+  const a = c.assessment!;
+  a.status = "completed";
+  a.completedAt = nowIso();
+  a.answers = answers;
+  Object.assign(a, assessmentResult(c, (c.cvMatch?.score ?? 72) - 4));
+  setStage(c, "assessment-review");
+  log("Assessment completed", `${label(c)} (composite ${a.composite})`, c.recruitmentId, c.id);
+  emit({
+    title: `${c.name} finished the assessment`,
+    description: `Composite score ${a.composite}/100. Ready for your review.`,
+    candidateId: c.id,
+    recruitmentId: c.recruitmentId,
+  });
+}
+
+// ── Interview ──────────────────────────────────────────────────────────────
+export function awaitBooking(c: Candidate) {
+  const iv = c.interview!;
+  const invitedAt = iv.invitedAt;
+  later(TIMING.booking, () => {
+    const x = c.interview;
+    if (!x || x.invitedAt !== invitedAt || x.status === "scheduled" || c.excluded) return;
+    const start = new Date(Date.now() + 2 * 86_400_000);
+    if (start.getDay() === 0) start.setDate(start.getDate() + 1);
+    start.setHours(14, 0, 0, 0);
+    x.status = "scheduled";
+    x.startsAt = start.toISOString();
+    x.meetLink =
+      x.format === "online"
+        ? `https://meet.google.com/${newToken().slice(0, 3)}-${newToken().slice(0, 4)}-${newToken().slice(0, 3)}`
+        : null;
+    log("Interview booked", `${label(c)}, ${fmtDate(x.startsAt)} 14:00`, c.recruitmentId, c.id);
+    emit({
+      title: `${c.name} booked an interview`,
+      description: `${fmtDate(x.startsAt)} at 14:00, ${x.format === "online" ? "online" : "at the site"}.`,
+      candidateId: c.id,
+      recruitmentId: c.recruitmentId,
+    });
+  });
+}
+
+export function runInterviewReview(c: Candidate) {
+  const completedAt = c.interview?.completedAt;
+  later(TIMING.aiReview, () => {
+    const x = c.interview;
+    if (!x || x.completedAt !== completedAt || x.review || c.stage !== "interviewed") return;
+    const rec = recruitmentOf(c.recruitmentId);
+    x.review = interviewReviewFor(c, rec?.branchId ?? "br-asemka", nowIso());
+    log(
+      "AI interview review",
+      `${label(c)}, ${x.review.verdict === "pass" ? "pass" : "reject"}`,
+      c.recruitmentId,
+      c.id,
+    );
+    emit({
+      title: `AI reviewed ${c.name}'s interview`,
+      description:
+        x.review.verdict === "pass"
+          ? `Pass, approved salary ${idr(x.review.approvedSalary)}. Your decision next.`
+          : "Reject recommended. Your decision next.",
+      candidateId: c.id,
+      recruitmentId: c.recruitmentId,
+    });
+  });
+}
+
+// ── Offer ──────────────────────────────────────────────────────────────────
+export function draftOffer(c: Candidate, ms: number) {
+  const o = c.offer!;
+  o.status = "generating";
+  const revision = o.revision;
+  later(ms, () => {
+    if (c.offer?.revision !== revision || c.offer.status !== "generating") return;
+    c.offer.status = "awaiting-hr";
+    c.offer.draftedAt = nowIso();
+    log("Offer letter drafted", label(c), c.recruitmentId, c.id);
+    emit({
+      title: `Offer letter ready for ${c.name}`,
+      description: "Review the draft, then approve and send it.",
+      candidateId: c.id,
+      recruitmentId: c.recruitmentId,
+    });
+  });
+}
+
+export function awaitSignature(c: Candidate) {
+  const token = c.offer!.token;
+  later(TIMING.offerAutoSign, () => {
     const o = c.offer;
-    const paras = (o?.letter ?? "").split("\n\n");
-    return {
-      kind: "pdf",
-      title: o?.status === "signed" ? "Offer letter (signed)" : "Offer letter",
-      subtitle: `${c.name}, ${job?.title ?? ""}. ${entityById(job?.entityId ?? "")?.legalName ?? ""}`,
-      sections: [
-        ...paras.map((p) => ({ lines: p.split("\n") })),
-        ...(o?.signedAt
-          ? [
-              {
-                heading: "E-signature",
-                lines: [`Signed electronically by ${c.name} on ${fmtDate(o.signedAt)}.`],
-              },
-            ]
-          : []),
-      ],
-    };
-  }
+    if (!o || o.token !== token || o.status !== "sent" || o.openedAt || c.excluded) return;
+    signOffer(c, { name: c.name, imageUrl: null });
+  });
+}
+
+/** Signing the offer moves the candidate to Onboarding. */
+export function signOffer(c: Candidate, signature: { name: string; imageUrl: string | null }) {
+  const o = c.offer!;
+  o.status = "signed";
+  o.signedAt = nowIso();
+  o.signature = signature;
+  setStage(c, "onboarding");
+  const formToken = newToken();
+  c.onboarding = {
+    formSent: false,
+    formToken,
+    formSentAt: null,
+    formOpenedAt: null,
+    formSubmittedAt: null,
+    formAnswers: {},
+    documents: [],
+    profileCreated: false,
+    workEmail: null,
+    employeeId: null,
+    employeeNumber: null,
+    assets: { uniform: [], idCard: [], apd: [], laptop: [] },
+    assetsDone: false,
+    welcomeSent: false,
+    completedAt: null,
+  };
+  log("Offer signed", label(c), c.recruitmentId, c.id);
+  emit({
+    title: `${c.name} signed the offer`,
+    description: "Moved to Onboarding. AI is sending the onboarding form.",
+    candidateId: c.id,
+    recruitmentId: c.recruitmentId,
+  });
+  later(TIMING.onboardingForm, () => {
+    const ob = c.onboarding;
+    if (!ob || ob.formToken !== formToken) return;
+    ob.formSent = true;
+    ob.formSentAt = nowIso();
+    log("Sent onboarding form", label(c), c.recruitmentId, c.id);
+    later(TIMING.onboardingAuto, () => {
+      const x = c.onboarding;
+      if (!x || x.formToken !== formToken || x.formOpenedAt || x.formSubmittedAt) return;
+      x.formAnswers = onboardingAnswersFor(c);
+      x.formSubmittedAt = nowIso();
+      x.documents = [
+        {
+          key: "ktp",
+          fileName: `KTP_${firstName(c)}.jpg`,
+          url: `/docs/recruitment-doc/${c.id}-ktp`,
+        },
+        { key: "kk", fileName: `KK_${firstName(c)}.pdf`, url: `/docs/recruitment-doc/${c.id}-kk` },
+      ];
+      log("Onboarding form submitted", label(c), c.recruitmentId, c.id);
+    });
+  });
+}
+
+// ── Onboarding ─────────────────────────────────────────────────────────────
+export function maybeSendWelcome(c: Candidate) {
+  const ob = c.onboarding;
+  if (!ob || !ob.profileCreated || !ob.assetsDone || ob.welcomeSent) return;
+  later(TIMING.welcomeAll, () => {
+    const x = c.onboarding;
+    if (!x || x.welcomeSent) return;
+    x.welcomeSent = true;
+    x.completedAt = nowIso();
+    log(
+      "Onboarding complete",
+      `${label(c)}, welcome message sent to all staff`,
+      c.recruitmentId,
+      c.id,
+    );
+    emit({
+      title: `Hiring complete for ${c.name}`,
+      description: "Welcome message sent to all staff.",
+      candidateId: c.id,
+      recruitmentId: c.recruitmentId,
+    });
+  });
+}
+
+// ── Derived state ──────────────────────────────────────────────────────────
+/** Closed when HR closed it, or once every candidate is rejected or fully onboarded. */
+export function isClosed(rec: Recruitment): boolean {
+  if (rec.status === "closed") return true;
+  const cs = candidates.filter((c) => c.recruitmentId === rec.id);
+  if (!cs.length) return false;
+  return cs.every((c) => c.excluded || (c.stage === "onboarding" && !!c.onboarding?.welcomeSent));
+}
+
+// ── Generated files ────────────────────────────────────────────────────────
+function cvDocument(c: Candidate): MockFile {
+  const p = roleProfile(c.positionId);
   return {
     kind: "pdf",
     title: c.name,
-    subtitle: `${c.email}  |  ${c.phone}  |  ${c.area}, ${c.city}`,
+    subtitle: `Curriculum vitae, applied for ${c.appliedFor}`,
     sections: [
       {
-        heading: "Profile",
+        heading: "Contact",
         lines: [
-          `${c.yearsExperience ? `${c.yearsExperience} years of experience` : "Fresh graduate"}${c.history[0] ? `, most recently ${c.history[0].role} at ${c.history[0].company}` : ""}. Available ${c.availability.toLowerCase()}.`,
-          `Expected salary: ${idr(c.expectedSalary)} per month.`,
+          `Email: ${c.email ?? "-"}`,
+          `Phone: ${c.phone ?? "-"}`,
+          `Domicile: ${[c.area, c.city].filter(Boolean).join(", ") || "-"}`,
+          `Date of birth: ${fmtDate(c.birthDate)}`,
         ],
       },
       {
-        heading: "Work experience",
-        lines: c.history.length
-          ? c.history.flatMap((h) => [
-              `${h.role}, ${h.company} (${fmtDate(h.start)} - ${h.end ? fmtDate(h.end) : "present"})`,
-              `  ${h.summary}`,
-            ])
-          : ["No formal work experience yet."],
+        heading: "Experience",
+        lines: c.currentRole
+          ? [
+              `${c.currentRole}, ${c.currentCompany ?? "-"} (${c.yearsExperience} year${c.yearsExperience === 1 ? "" : "s"})`,
+              ...p.duties.slice(0, 2).map((d) => `- ${d}`),
+            ]
+          : ["No formal work experience yet. Completed vocational training."],
       },
+      { heading: "Education", lines: [c.education] },
+      { heading: "Skills", lines: [c.skills.join(", ") || "-"] },
       {
-        heading: "Education",
+        heading: "Salary",
         lines: [
-          `${c.education.level} ${c.education.major}, ${c.education.institution} (${c.education.year})`,
+          `Current: ${c.currentSalary ? idr(c.currentSalary) : "-"}`,
+          `Expected: ${c.expectedSalary ? idr(c.expectedSalary) : "-"}`,
         ],
-      },
-      {
-        heading: "Skills",
-        lines: [c.skills.length ? c.skills.join(", ") : "Basic computer skills, teamwork"],
       },
     ],
   };
+}
+
+addMockFileDescriber((path) => {
+  let m = path.match(/^\/docs\/recruitment-cv\/(.+)$/);
+  if (m) {
+    const c = candidateOf(m[1]!);
+    return c ? cvDocument(c) : null;
+  }
+  m = path.match(/^\/docs\/offer-letter\/([^/]+)(?:\/.*)?$/);
+  if (m) {
+    const c = candidateOf(m[1]!);
+    if (!c?.offer) return null;
+    const rec = recruitmentOf(c.recruitmentId);
+    return {
+      kind: "pdf",
+      title: c.offer.signedAt ? "Signed offer letter" : "Offer letter",
+      subtitle: `${rec ? entityById(rec.entityId)?.legalName : "SBP Group"}, ${c.appliedFor}`,
+      sections: offerLetterLines(c, rec),
+    };
+  }
+  m = path.match(/^\/files\/recruitment-answer\/(.+)-(\d+)$/);
+  if (m) {
+    const c = candidateOf(m[1]!);
+    const q = c ? assessmentQuestions(c.positionId)[Number(m[2])] : null;
+    return { kind: "video", caption: `${c?.name ?? "Candidate"}: ${q ?? "Recorded answer"}` };
+  }
+  m = path.match(/^\/docs\/recruitment-doc\/(.+)-(ktp|npwp|kk)$/);
+  if (m) {
+    const c = candidateOf(m[1]!);
+    const kind = { ktp: "KTP", npwp: "NPWP", kk: "Kartu Keluarga" }[m[2] as "ktp"];
+    const ans = c?.onboarding?.formAnswers ?? {};
+    return {
+      kind: "pdf",
+      title: `${kind}, ${c?.name ?? ""}`,
+      subtitle: "Uploaded on the onboarding form",
+      sections: [
+        {
+          lines: [
+            `Name: ${c?.name ?? "-"}`,
+            `NIK: ${ans.nik ?? "-"}`,
+            `Address: ${ans.address ?? "-"}`,
+            m[2] === "npwp"
+              ? `NPWP: ${ans.npwp || "-"}`
+              : `Place and date of birth: ${ans.birthPlace ?? "-"}, ${fmtDate(ans.birthDate)}`,
+          ],
+        },
+      ],
+    };
+  }
+  return null;
 });
+
+/** Path of the offer letter PDF, versioned so a redraft or signature never serves a stale copy. */
+export function offerLetterPath(c: Pick<Candidate, "id" | "offer">): string {
+  const o = c.offer;
+  return `/docs/offer-letter/${c.id}/r${o?.revision ?? 1}${o?.signedAt ? "-signed" : ""}`;
+}
+
+export function siteAddress(rec: Recruitment | undefined): string {
+  const br = rec ? branchById(rec.branchId) : null;
+  return br ? `${br.name}, ${br.address}` : "SBP Group";
+}

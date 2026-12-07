@@ -1,0 +1,911 @@
+/**
+ * Role knowledge the AI works from: what each SBP role does, what it needs,
+ * the JobStreet ad it drafts, the intake questions, the assessment
+ * questions, and the text it writes at each step (CV match, assessment
+ * summary, interview review, messages).
+ */
+import {
+  branchById,
+  departmentById,
+  entityById,
+  levelById,
+  positionById,
+  type JobPosition,
+} from "@/mocks/data/company";
+import { fmtDate, idr } from "@/lib/format";
+import type {
+  AssessmentScores,
+  AssetList,
+  Candidate,
+  CvMatch,
+  IntakeQuestion,
+  InterviewReview,
+  JobStreetAd,
+  OnboardingQuestion,
+  Recruitment,
+} from "./types";
+
+export type RoleKind = "production" | "warehouse" | "office";
+
+export interface RoleProfile {
+  kind: RoleKind;
+  intro: string;
+  duties: string[];
+  requirements: string[];
+  skills: string[];
+  ratingSkill: string;
+  previousRoles: string[];
+}
+
+const PRODUCTION_DEPTS = new Set(["dep-prod", "dep-qc", "dep-mnt", "dep-ppic"]);
+const WAREHOUSE_DEPTS = new Set(["dep-wh", "dep-log"]);
+
+const SPECIFIC: Record<string, Omit<RoleProfile, "kind">> = {
+  "pos-sewing": {
+    intro:
+      "Join the sewing lines at our garment plant, producing apparel for SBP Group's retail and wholesale brands.",
+    duties: [
+      "Operate single-needle, overlock and bartack machines on assigned operations",
+      "Meet hourly output targets while keeping stitch quality within spec",
+      "Check your own pieces and flag defects to the line leader early",
+      "Keep your machine clean and report breakdowns to maintenance",
+    ],
+    requirements: [
+      "At least 1 year as a sewing operator in a garment factory",
+      "Comfortable with single-needle and overlock machines",
+      "Willing to work in shifts and meet line targets",
+      "Minimum SMP, SMA/SMK preferred",
+    ],
+    skills: ["Single-needle", "Overlock", "Bartack", "Line balancing", "5S", "Reading spec sheets"],
+    ratingSkill: "sewing speed and stitch quality",
+    previousRoles: ["Sewing Operator", "Operator Jahit", "Garment Operator", "Helper Sewing"],
+  },
+  "pos-qc": {
+    intro:
+      "Keep our accessories and display products right first time, inspecting finished goods before they leave the factory.",
+    duties: [
+      "Inspect incoming materials and finished goods against AQL sampling plans",
+      "Record defects and raise non-conformance reports",
+      "Work with line leaders on the root cause of repeat defects",
+      "Keep inspection records audit-ready",
+    ],
+    requirements: [
+      "At least 1 year in quality control or inspection in manufacturing",
+      "Understands AQL sampling and basic measuring tools",
+      "Careful, consistent and comfortable writing reports",
+      "SMA/SMK, D3 preferred",
+    ],
+    skills: ["AQL sampling", "Caliper and gauges", "Defect reporting", "5S", "ISO 9001", "Excel"],
+    ratingSkill: "eye for detail when inspecting products",
+    previousRoles: ["QC Inspector", "Quality Checker", "QC Line", "Inspector"],
+  },
+  "pos-picker": {
+    intro:
+      "Pick and pack orders for SBP Group's stores and marketplace customers at our Kapuk distribution center.",
+    duties: [
+      "Pick orders accurately with a handheld scanner",
+      "Pack and label parcels for stores and marketplace couriers",
+      "Keep pick faces tidy and replenished",
+      "Hit daily order cut-offs with your shift team",
+    ],
+    requirements: [
+      "Experience in a warehouse or fulfilment center is a plus",
+      "Physically fit and comfortable on your feet all shift",
+      "Willing to work in 2 shifts, including weekends on rotation",
+      "Minimum SMA/SMK",
+    ],
+    skills: ["Handheld scanner", "Picking", "Packing", "Stock counting", "WMS", "FIFO"],
+    ratingSkill: "speed and accuracy when picking orders",
+    previousRoles: ["Picker", "Packer", "Warehouse Helper", "Admin Gudang"],
+  },
+  "pos-ecom-spec": {
+    intro:
+      "Grow SBP Group's brands on Shopee, Tokopedia, TikTok Shop and Lazada, from listings to campaigns.",
+    duties: [
+      "Manage product listings, pricing and stock across marketplaces",
+      "Plan and run campaigns for twin dates and payday sales",
+      "Read store analytics and report weekly performance",
+      "Work with content and warehouse teams so campaigns ship on time",
+    ],
+    requirements: [
+      "At least 2 years handling marketplace stores for a consumer brand",
+      "Hands-on with Shopee Seller Center and TikTok Shop",
+      "Comfortable with spreadsheets and campaign numbers",
+      "S1 in any field",
+    ],
+    skills: [
+      "Shopee Seller Center",
+      "TikTok Shop",
+      "Tokopedia",
+      "Campaign planning",
+      "Excel",
+      "Ads management",
+    ],
+    ratingSkill: "marketplace campaign planning",
+    previousRoles: ["Marketplace Specialist", "E-commerce Staff", "Online Store Admin"],
+  },
+  "pos-ar": {
+    intro:
+      "Keep cash flowing for SBP Group's wholesale business, from invoices to collections and reconciliation.",
+    duties: [
+      "Issue invoices and tax invoices for wholesale customers",
+      "Follow up on overdue receivables and record collections",
+      "Reconcile customer accounts and bank receipts each month",
+      "Prepare aging reports for the finance manager",
+    ],
+    requirements: [
+      "At least 1 year in accounts receivable or billing",
+      "Understands e-Faktur and basic VAT",
+      "Strong with Excel, ERP experience is a plus",
+      "D3 or S1 in Accounting",
+    ],
+    skills: ["Invoicing", "e-Faktur", "Collections", "Bank reconciliation", "Excel", "ERP"],
+    ratingSkill: "accounts receivable and reconciliation",
+    previousRoles: ["AR Staff", "Billing Staff", "Finance Admin", "Accounting Staff"],
+  },
+  "pos-merch": {
+    intro:
+      "Bring new product ranges to life, working between designers, factories and SBP Group's sales channels.",
+    duties: [
+      "Plan ranges and order quantities with the sales team",
+      "Follow fit approvals and production timelines with our factories",
+      "Track costing, margins and sell-through per collection",
+      "Coordinate photo shoots and product data for launch",
+    ],
+    requirements: [
+      "At least 2 years in merchandising for fashion or accessories",
+      "Organised, with a feel for product and margins",
+      "Comfortable with Excel and costing sheets",
+      "S1 in any field",
+    ],
+    skills: [
+      "Range planning",
+      "Costing",
+      "Fit and swatch follow-up",
+      "Excel",
+      "Vendor follow-up",
+      "Trend research",
+    ],
+    ratingSkill: "range planning and product costing",
+    previousRoles: ["Merchandiser", "Junior Merchandiser", "Product Admin"],
+  },
+};
+
+const GENERIC: Record<RoleKind, Omit<RoleProfile, "kind" | "intro">> = {
+  production: {
+    duties: [
+      "Run your station safely and to the shift's output target",
+      "Check quality at every step and report defects early",
+      "Follow 5S and the plant's safety rules",
+      "Support the line leader during changeovers",
+    ],
+    requirements: [
+      "Experience in a factory is a plus",
+      "Willing to work in shifts",
+      "Careful, disciplined and a good team player",
+      "Minimum SMA/SMK",
+    ],
+    skills: ["5S", "Machine operation", "Quality checks", "Safety procedures", "Line targets"],
+    ratingSkill: "factory floor experience",
+    previousRoles: ["Production Operator", "Factory Helper", "Operator"],
+  },
+  warehouse: {
+    duties: [
+      "Receive, store and dispatch goods accurately",
+      "Keep stock records right in the warehouse system",
+      "Follow FIFO and the site's safety rules",
+      "Meet daily dispatch cut-offs with your shift team",
+    ],
+    requirements: [
+      "Experience in a warehouse is a plus",
+      "Willing to work in shifts",
+      "Careful with counts and paperwork",
+      "Minimum SMA/SMK",
+    ],
+    skills: ["WMS", "Stock counting", "FIFO", "Handheld scanner", "Dispatch"],
+    ratingSkill: "warehouse operations",
+    previousRoles: ["Warehouse Staff", "Admin Gudang", "Helper"],
+  },
+  office: {
+    duties: [
+      "Own the day-to-day work of the team and deliver on time",
+      "Work with colleagues across SBP Group's companies",
+      "Keep records and reports accurate and up to date",
+      "Suggest improvements to how the team works",
+    ],
+    requirements: [
+      "Relevant experience in a similar role",
+      "Strong with Excel and Google Workspace",
+      "Clear communicator in Bahasa Indonesia and English",
+      "D3 or S1 in a related field",
+    ],
+    skills: ["Excel", "Google Workspace", "Reporting", "Stakeholder management", "ERP"],
+    ratingSkill: "experience in this kind of role",
+    previousRoles: ["Staff", "Admin", "Officer"],
+  },
+};
+
+export function roleKind(position: Pick<JobPosition, "id" | "departmentId">): RoleKind {
+  if (position.id === "pos-merch") return "office";
+  if (PRODUCTION_DEPTS.has(position.departmentId)) return "production";
+  if (WAREHOUSE_DEPTS.has(position.departmentId)) return "warehouse";
+  if (position.id === "pos-driver") return "warehouse";
+  return "office";
+}
+
+export function roleProfile(positionId: string): RoleProfile {
+  const pos = positionById(positionId);
+  const kind = pos ? roleKind(pos) : "office";
+  const specific = SPECIFIC[positionId];
+  if (specific) return { kind, ...specific };
+  const dept = pos ? departmentById(pos.departmentId)?.name : null;
+  return {
+    kind,
+    intro: `Join the ${dept ?? "SBP Group"} team and help SBP Group run better every day.`,
+    ...GENERIC[kind],
+  };
+}
+
+// ── Pay ────────────────────────────────────────────────────────────────────
+export function salaryBand(positionId: string, branchId: string): { min: number; max: number } {
+  const pos = positionById(positionId);
+  const level = pos ? levelById(pos.levelId) : null;
+  const umk = branchById(branchId)?.umk ?? 5_500_000;
+  const min = Math.max(level?.salaryMin ?? umk, umk);
+  const max = Math.max(level?.salaryMax ?? min, min + 400_000);
+  return { min: round50k(min), max: round50k(max) };
+}
+
+export const round50k = (n: number) => Math.round(n / 50_000) * 50_000;
+
+export function employmentTerms(positionId: string): {
+  employmentType: "Contract (PKWT)" | "Permanent";
+  contractMonths: number | null;
+  probationMonths: number;
+} {
+  const pos = positionById(positionId);
+  const kind = pos ? roleKind(pos) : "office";
+  const rank = pos ? (levelById(pos.levelId)?.rank ?? 7) : 7;
+  if (kind !== "office" || rank >= 8)
+    return { employmentType: "Contract (PKWT)", contractMonths: 12, probationMonths: 0 };
+  return { employmentType: "Permanent", contractMonths: null, probationMonths: 3 };
+}
+
+// ── JobStreet ad ───────────────────────────────────────────────────────────
+function benefitsFor(rec: Pick<Recruitment, "positionId" | "branchId">, kind: RoleKind): string[] {
+  const br = branchById(rec.branchId);
+  const terms = employmentTerms(rec.positionId);
+  const out = [
+    "BPJS Kesehatan and BPJS Ketenagakerjaan from your first day",
+    "THR and annual leave from day one of your contract",
+  ];
+  if (kind === "production")
+    out.push(`Shift and attendance allowances, plus free meals at ${br?.name ?? "the plant"}`);
+  else if (kind === "warehouse")
+    out.push("Shift allowance, meal allowance and overtime paid by the hour");
+  else out.push("Meal and transport allowance, plus a yearly learning budget");
+  out.push(
+    terms.employmentType === "Permanent"
+      ? `Permanent role after a ${terms.probationMonths}-month probation`
+      : "PKWT 12 months, with the chance of a permanent role",
+  );
+  return out;
+}
+
+export function draftAd(
+  rec: Pick<Recruitment, "positionId" | "branchId" | "entityId" | "role">,
+  revision: number,
+  feedback: string | null,
+): Omit<
+  JobStreetAd,
+  | "status"
+  | "lastFeedback"
+  | "revision"
+  | "jobStreetId"
+  | "url"
+  | "submittedAt"
+  | "liveAt"
+  | "expiresAt"
+  | "stats"
+> {
+  const profile = roleProfile(rec.positionId);
+  const br = branchById(rec.branchId);
+  const ent = entityById(rec.entityId);
+  const band = salaryBand(rec.positionId, rec.branchId);
+  const terms = employmentTerms(rec.positionId);
+  const fb = (feedback ?? "").toLowerCase();
+  const shorter = /short|concise|ringkas|too long/.test(fb);
+  const bahasa = /bahasa|indonesian|indonesia/.test(fb);
+  const showSalary = !/hide salary|no salary|without salary/.test(fb);
+  const location = `${br?.name ?? "SBP Group"}, ${br?.city ?? "Jakarta"}`;
+  const salaryLabel = showSalary ? `${idr(band.min)} to ${idr(band.max)} a month` : "Competitive";
+  const benefits = benefitsFor(rec, profile.kind);
+  const duties = shorter ? profile.duties.slice(0, 3) : profile.duties;
+  const reqs = shorter ? profile.requirements.slice(0, 3) : profile.requirements;
+  const intros = [
+    profile.intro,
+    `${ent?.legalName ?? "SBP Group"} is hiring a ${rec.role} at ${br?.name ?? "our site"}. ${profile.intro}`,
+    `Looking for your next step as a ${rec.role}? ${profile.intro}`,
+  ];
+  const intro = intros[revision % intros.length]!;
+  const bullets = (items: string[]) => items.map((i) => `• ${i}`).join("\n");
+
+  let content: string;
+  if (bahasa) {
+    content = [
+      `${ent?.legalName ?? "SBP Group"} membuka lowongan ${rec.role} di ${location}.`,
+      "",
+      "Tanggung jawab",
+      bullets(duties),
+      "",
+      "Kualifikasi",
+      bullets(reqs),
+      "",
+      "Yang kami tawarkan",
+      bullets(benefits),
+      showSalary ? `• Gaji ${idr(band.min)} sampai ${idr(band.max)} per bulan` : "",
+      "",
+      "Lamar lewat JobStreet. Kandidat terpilih akan menerima formulir data diri dan asesmen video singkat lewat email.",
+    ].join("\n");
+  } else {
+    content = [
+      intro,
+      "",
+      "What you'll do",
+      bullets(duties),
+      "",
+      "What we're looking for",
+      bullets(reqs),
+      "",
+      "What we offer",
+      bullets(benefits),
+      showSalary ? `• Salary ${idr(band.min)} to ${idr(band.max)} a month` : "",
+      "",
+      "Apply on JobStreet. Shortlisted applicants get a short intake form and a video assessment by email.",
+    ].join("\n");
+  }
+  if (feedback && !shorter && !bahasa && showSalary) {
+    content += `\n\nNote for applicants: ${feedback.replace(/\.$/, "")}.`;
+  }
+  return {
+    title: rec.role,
+    location,
+    workType: terms.employmentType === "Permanent" ? "Full time" : "Contract/Temp",
+    salaryLabel,
+    highlights: [
+      benefits[0]!.replace(" from your first day", ""),
+      profile.kind === "office" ? "Hybrid-friendly team" : "Shuttle from nearby areas",
+      terms.employmentType === "Permanent" ? "Permanent role" : "PKWT 12 months",
+    ],
+    content: content.replace(/\n{3,}/g, "\n\n"),
+  };
+}
+
+// ── Intake form ────────────────────────────────────────────────────────────
+export function intakeQuestions(positionId: string): IntakeQuestion[] {
+  const p = roleProfile(positionId);
+  const role = positionById(positionId)?.name ?? "this role";
+  const qs: Omit<IntakeQuestion, "index">[] = [
+    {
+      label: "Full name, as on your KTP",
+      type: "title",
+      required: true,
+      options: [],
+      mapsTo: "name",
+    },
+    { label: "Email address", type: "email", required: true, options: [], mapsTo: "email" },
+    {
+      label: "Upload a recent photo",
+      type: "files",
+      required: true,
+      options: [],
+      help: "A clear, front-facing photo. JPG or PNG.",
+      mapsTo: "photo",
+    },
+    {
+      label: "Highest education",
+      type: "select",
+      required: true,
+      options: ["SMP", "SMA/SMK", "D3", "S1", "S2"],
+    },
+    {
+      label: `Years of experience as ${role} or similar`,
+      type: "number",
+      required: true,
+      options: [],
+      placeholder: "0",
+    },
+    {
+      label: `How would you rate your ${p.ratingSkill}?`,
+      type: "rating",
+      required: true,
+      options: [],
+      help: "1 is beginner, 10 is expert.",
+    },
+    {
+      label: "Which of these have you worked with?",
+      type: "multi_select",
+      required: false,
+      options: p.skills,
+    },
+    p.kind === "office"
+      ? {
+          label: "Preferred working arrangement",
+          type: "select",
+          required: true,
+          options: ["On-site", "Hybrid"],
+        }
+      : {
+          label: "Are you willing to work rotating shifts?",
+          type: "select",
+          required: true,
+          options: ["Yes", "Day shift only", "No"],
+        },
+    {
+      label: "Tell us about your most relevant work experience",
+      type: "rich_text",
+      required: true,
+      options: [],
+      placeholder: "Where you worked, what you did, and what you're proud of.",
+    },
+    ...(p.kind === "office"
+      ? [
+          {
+            label: "LinkedIn or portfolio link",
+            type: "url" as const,
+            required: false,
+            options: [],
+            placeholder: "https://",
+          },
+        ]
+      : []),
+    {
+      label: "I can start working on",
+      type: "date",
+      required: true,
+      options: [],
+      mapsTo: "expectedJoin",
+    },
+  ];
+  return qs.map((q, index) => ({ ...q, index }));
+}
+
+/** Core fields no role question asks; the intake form asks these itself. */
+export const INTAKE_CORE_FIELDS = [
+  "birthDate",
+  "phone",
+  "city",
+  "currentSalary",
+  "expectedSalary",
+  "cv",
+] as const;
+
+// ── Assessment ─────────────────────────────────────────────────────────────
+export const ASSESSMENT_QUESTIONS: Record<RoleKind, string[]> = {
+  production: [
+    "Walk us through how you check your own work before it goes to the next station.",
+    "Your line is behind target an hour before the shift ends. What do you do?",
+    "Tell us about a time you followed a safety rule even though it slowed you down.",
+  ],
+  warehouse: [
+    "How do you make sure you pick the right item and quantity when orders are busy?",
+    "A delivery has to leave in 30 minutes and two orders are still missing items. What do you do?",
+    "Tell us about a time you spotted a safety risk at work. What did you do about it?",
+  ],
+  office: [
+    "Tell us about a piece of work where the numbers changed your plan. What did you do?",
+    "A colleague from another SBP company asks for something outside your scope late on a Friday. Walk us through your response.",
+    "What is one thing you learned in the last three months, and how did you use it?",
+  ],
+};
+
+export const ANSWER_SECONDS = 120;
+
+export function assessmentQuestions(positionId: string): string[] {
+  return ASSESSMENT_QUESTIONS[roleProfile(positionId).kind];
+}
+
+export function assessmentBrief(positionId: string): string {
+  const kind = roleProfile(positionId).kind;
+  const topic =
+    kind === "production"
+      ? "quality, line targets and safety"
+      : kind === "warehouse"
+        ? "accuracy, deadlines and safety"
+        : "problem solving, collaboration and learning";
+  return `Three recorded video questions on ${topic}, 2 minutes each, served one at a time. The candidate can re-record before saving each answer.`;
+}
+
+// ── AI text ────────────────────────────────────────────────────────────────
+/** Small deterministic hash so generated text is stable per candidate. */
+export function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+const pickN = <T>(items: T[], n: number, seed: number): T[] => {
+  const out: T[] = [];
+  for (let i = 0; i < items.length && out.length < n; i++) {
+    const item = items[(seed + i * 3) % items.length]!;
+    if (!out.includes(item)) out.push(item);
+  }
+  return out;
+};
+
+export function cvMatchFor(
+  c: Candidate,
+  score: number,
+  at: string,
+  branchId = "br-asemka",
+): CvMatch {
+  const p = roleProfile(c.positionId);
+  const h = hash(c.id + c.name);
+  const first = c.name.split(" ")[0];
+  const exp =
+    c.yearsExperience > 0
+      ? `${c.yearsExperience} year${c.yearsExperience === 1 ? "" : "s"} as ${c.currentRole ?? p.previousRoles[0]}`
+      : "no direct work experience yet";
+  const strong = score >= 70;
+  const summary = strong
+    ? `${first} brings ${exp}${c.currentCompany ? ` at ${c.currentCompany}` : ""} and covers most of the ${c.appliedFor} requirements.`
+    : score >= 50
+      ? `${first} has ${exp} and partly matches the ${c.appliedFor} requirements. Worth a closer look at the gaps.`
+      : `${first} has ${exp}. The CV shows few of the core ${c.appliedFor} requirements.`;
+  const strengths = pickN(
+    [
+      ...c.skills.slice(0, 3).map((s) => `Hands-on with ${s}`),
+      c.yearsExperience >= 2
+        ? `${c.yearsExperience} years of relevant experience`
+        : "Quick learner, recent training",
+      c.area ? `Lives in ${c.area}, a short commute to the site` : "Available to start soon",
+      `${c.education} education meets the requirement`,
+    ],
+    strong ? 3 : score >= 50 ? 2 : 1,
+    h,
+  );
+  const gaps = pickN(
+    [
+      `No ${p.skills[(h + 2) % p.skills.length]} experience on the CV`,
+      c.yearsExperience < 1 ? "Less experience than the role asks for" : "Gaps between recent jobs",
+      c.expectedSalary && c.expectedSalary > salaryBand(c.positionId, branchId).max
+        ? "Expected salary is above the band"
+        : "No references listed",
+      p.kind === "office" ? "English level not clear from the CV" : "Shift availability not stated",
+    ],
+    strong ? 1 : 2,
+    h + 1,
+  );
+  return { score, summary, strengths, gaps, analyzedAt: at };
+}
+
+export function assessmentResult(
+  c: Candidate,
+  base: number,
+): {
+  scores: AssessmentScores;
+  summary: string;
+  tags: string[];
+  composite: number;
+  recommendation: string;
+} {
+  const h = hash(c.id);
+  const clamp = (n: number) => Math.max(35, Math.min(97, Math.round(n)));
+  const scores = {
+    technical: clamp(base + ((h % 13) - 5)),
+    problemSolving: clamp(base + (((h >> 4) % 15) - 8)),
+    communication: clamp(base + (((h >> 8) % 17) - 6)),
+  };
+  const composite = Math.round(
+    scores.technical * 0.4 + scores.problemSolving * 0.3 + scores.communication * 0.3,
+  );
+  const first = c.name.split(" ")[0];
+  const p = roleProfile(c.positionId);
+  const best =
+    scores.technical >= scores.problemSolving && scores.technical >= scores.communication
+      ? "technical"
+      : scores.problemSolving >= scores.communication
+        ? "problemSolving"
+        : "communication";
+  const bestText = {
+    technical: `clear, practical answers on ${p.kind === "office" ? "the work itself" : "quality and procedures"}`,
+    problemSolving: "a calm, step-by-step way of handling pressure",
+    communication: "clear and confident communication",
+  }[best];
+  const summary =
+    composite >= 75
+      ? `${first} gave ${bestText}. Answers were specific, with real examples from past work. Strong fit for an interview.`
+      : composite >= 60
+        ? `${first} showed ${bestText}, but some answers stayed general. Probe for concrete examples in the interview.`
+        : `${first}'s answers were short and general. ${best === "communication" ? "Communication was clear" : "Some practical knowledge showed"}, but the examples didn't match the role well.`;
+  const tagPool = {
+    production: [
+      "Safety-minded",
+      "Detail-oriented",
+      "Target-driven",
+      "Team player",
+      "Needs coaching",
+    ],
+    warehouse: ["Accurate", "Works fast", "Safety-minded", "Team player", "Needs coaching"],
+    office: ["Analytical", "Clear communicator", "Organised", "Proactive", "Needs coaching"],
+  }[p.kind];
+  const tags = composite >= 60 ? pickN(tagPool.slice(0, 4), 3, h) : [tagPool[4]!, tagPool[h % 4]!];
+  const recommendation =
+    composite >= 80
+      ? "Strong match, recommend interview"
+      : composite >= 65
+        ? "Recommend interview"
+        : "Borderline, review the answers";
+  return { scores, summary, tags, composite, recommendation };
+}
+
+export function interviewReviewFor(c: Candidate, branchId: string, at: string): InterviewReview {
+  const composite = c.assessment?.composite ?? c.cvMatch?.score ?? 65;
+  const h = hash(`${c.id}-iv`);
+  const pass = composite + ((h % 11) - 4) >= 62;
+  const first = c.name.split(" ")[0];
+  const band = salaryBand(c.positionId, branchId);
+  const ask = c.expectedSalary ?? band.min;
+  const approved = round50k(Math.min(Math.max(ask, band.min), band.max));
+  const summary = pass
+    ? `${first} answered the role questions with concrete examples and fits how the team works. ${
+        ask > band.max
+          ? `The ask of ${idr(ask)} is above the band, so the approved salary is capped at ${idr(approved)}.`
+          : `The ask of ${idr(ask)} sits within the band, approved at ${idr(approved)}.`
+      }`
+    : `${first} struggled with the practical questions and couldn't give examples for the core duties of the ${c.appliedFor} role. Not a fit for this opening.`;
+  return {
+    verdict: pass ? "pass" : "reject",
+    summary,
+    approvedSalary: pass ? approved : null,
+    reviewedAt: at,
+  };
+}
+
+// ── Messages ───────────────────────────────────────────────────────────────
+export const CAREERS_HOST = "karir.sbpgroup.id";
+
+export function intakeMessage(
+  c: Pick<Candidate, "name" | "appliedFor">,
+  entityName: string,
+  token: string,
+) {
+  const first = c.name.split(" ")[0];
+  return `Hi ${first}, thank you for applying for ${c.appliedFor} at ${entityName} through JobStreet. Your profile is a strong match and we'd like to get to know you better.
+
+Please fill in this short intake form. Once you submit it, we'll email you a link to a short video assessment: ${CAREERS_HOST}/apply/${token}
+
+SBP Group Talent Acquisition`;
+}
+
+export function workEmailFor(name: string): string {
+  const parts = name
+    .toLowerCase()
+    .replace(/[^a-z ]/g, "")
+    .split(" ")
+    .filter(Boolean);
+  return `${parts[0]}.${parts[parts.length - 1]}@sbpgroup.id`;
+}
+
+// ── Onboarding ─────────────────────────────────────────────────────────────
+export const ONBOARDING_QUESTIONS: OnboardingQuestion[] = [
+  {
+    key: "nik",
+    section: "Personal details",
+    label: "NIK (from your KTP)",
+    type: "text",
+    required: true,
+    placeholder: "16 digits",
+  },
+  {
+    key: "birthPlace",
+    section: "Personal details",
+    label: "Place of birth",
+    type: "text",
+    required: true,
+  },
+  {
+    key: "birthDate",
+    section: "Personal details",
+    label: "Date of birth",
+    type: "date",
+    required: true,
+  },
+  {
+    key: "maritalStatus",
+    section: "Personal details",
+    label: "Marital status",
+    type: "select",
+    options: ["Single", "Married", "Divorced", "Widowed"],
+    required: true,
+  },
+  {
+    key: "religion",
+    section: "Personal details",
+    label: "Religion",
+    type: "select",
+    options: ["Islam", "Kristen", "Katolik", "Hindu", "Buddha", "Konghucu"],
+    required: true,
+  },
+  {
+    key: "bloodType",
+    section: "Personal details",
+    label: "Blood type",
+    type: "select",
+    options: ["A", "B", "AB", "O", "Not sure"],
+    required: false,
+  },
+  {
+    key: "address",
+    section: "Personal details",
+    label: "Address as on your KTP",
+    type: "text",
+    required: true,
+  },
+  {
+    key: "children",
+    section: "Family and emergency contact",
+    label: "Number of children",
+    type: "number",
+    required: true,
+  },
+  {
+    key: "emergencyName",
+    section: "Family and emergency contact",
+    label: "Emergency contact name",
+    type: "text",
+    required: true,
+  },
+  {
+    key: "emergencyRelation",
+    section: "Family and emergency contact",
+    label: "Relationship",
+    type: "select",
+    options: ["Spouse", "Parent", "Sibling", "Child", "Relative"],
+    required: true,
+  },
+  {
+    key: "emergencyPhone",
+    section: "Family and emergency contact",
+    label: "Emergency contact phone",
+    type: "text",
+    required: true,
+  },
+  {
+    key: "bankName",
+    section: "Bank and tax",
+    label: "Bank for your salary",
+    type: "select",
+    options: ["BCA", "Mandiri", "BRI", "BNI", "CIMB Niaga"],
+    required: true,
+  },
+  {
+    key: "accountNumber",
+    section: "Bank and tax",
+    label: "Account number",
+    type: "text",
+    required: true,
+  },
+  {
+    key: "npwp",
+    section: "Bank and tax",
+    label: "NPWP number",
+    type: "text",
+    required: false,
+    help: "Leave empty if you don't have one yet.",
+  },
+  {
+    key: "bpjsKesehatan",
+    section: "BPJS",
+    label: "BPJS Kesehatan number",
+    type: "text",
+    required: false,
+    help: "If you already have one.",
+  },
+  {
+    key: "bpjsKetenagakerjaan",
+    section: "BPJS",
+    label: "BPJS Ketenagakerjaan number",
+    type: "text",
+    required: false,
+    help: "If you already have one.",
+  },
+];
+
+export function defaultAssets(positionId: string): AssetList {
+  const kind = roleProfile(positionId).kind;
+  return {
+    uniform: kind === "office" ? ["Polo shirt (2)"] : ["Work uniform (2 sets)"],
+    idCard: ["Employee ID card with access"],
+    apd:
+      kind === "production"
+        ? ["Safety shoes", "Mask", "Ear plugs"]
+        : kind === "warehouse"
+          ? ["Safety shoes", "Safety vest", "Gloves"]
+          : [],
+    laptop: kind === "office" ? ["Laptop with SBP accounts"] : [],
+  };
+}
+
+export function offerStartDate(c: Pick<Candidate, "expectedJoin">, fromIso: string): string {
+  const min = new Date(fromIso);
+  min.setDate(min.getDate() + 14);
+  const join = c.expectedJoin ? new Date(c.expectedJoin) : min;
+  const d = join > min ? join : min;
+  if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function offerLetterLines(
+  c: Candidate,
+  rec: Recruitment | undefined,
+): { heading?: string; lines: string[] }[] {
+  const o = c.offer!;
+  const ent = rec ? entityById(rec.entityId) : null;
+  const br = rec ? branchById(rec.branchId) : null;
+  const dept = rec ? departmentById(rec.departmentId) : null;
+  const kind = roleProfile(c.positionId).kind;
+  const meal = kind === "office" ? 750_000 : 600_000;
+  const transport = kind === "office" ? 500_000 : 350_000;
+  const sections: { heading?: string; lines: string[] }[] = [
+    {
+      lines: [
+        `Dear ${c.name},`,
+        "",
+        `We are pleased to offer you the position of ${c.appliedFor} at ${ent?.legalName ?? "SBP Group"}, based at ${br?.name ?? "our site"} (${br?.address ?? ""}).`,
+        `This letter sets out the main terms of your employment.${o.revision > 1 ? ` Revision ${o.revision}.` : ""}`,
+      ],
+    },
+    {
+      heading: "Position",
+      lines: [
+        `Job title: ${c.appliedFor}`,
+        `Department: ${dept?.name ?? "-"}`,
+        `Employment: ${o.employmentType}${o.contractMonths ? `, ${o.contractMonths} months` : ""}${o.probationMonths ? `, ${o.probationMonths}-month probation` : ""}`,
+        `Start date: ${fmtDate(o.startDate)}`,
+      ],
+    },
+    {
+      heading: "Pay and benefits",
+      lines: [
+        `Basic salary: ${idr(o.salary)} per month`,
+        `Meal allowance: ${idr(meal)} per month`,
+        `Transport allowance: ${idr(transport)} per month`,
+        "THR: one month's salary, paid before Idul Fitri, pro rata in the first year",
+        "BPJS Kesehatan and BPJS Ketenagakerjaan (JHT, JKK, JKM, JP) from your start date",
+        "PPh 21 is withheld by the company under the TER method",
+      ],
+    },
+    {
+      heading: "Working time",
+      lines: [
+        kind === "office"
+          ? "Monday to Friday, 08.00 to 17.00"
+          : "Six working days a week in shifts, 40 hours a week, overtime paid under PP 35/2021",
+        "12 days of annual leave a year, accrued from your start date",
+      ],
+    },
+  ];
+  if (o.feedback) {
+    sections.push({ heading: "Additional terms", lines: [o.feedback] });
+  }
+  sections.push({
+    heading: "Acceptance",
+    lines: o.signedAt
+      ? [
+          `Signed electronically by ${o.signature?.name ?? c.name} on ${fmtDate(o.signedAt)}.`,
+          "This signed copy is the binding agreement between both parties.",
+        ]
+      : [
+          "Please review, sign and return this letter within 7 days.",
+          "",
+          "For the company: Human Capital, SBP Group",
+          "Candidate signature: ______________________",
+        ],
+  });
+  return sections;
+}
