@@ -30,10 +30,9 @@ export interface Branch {
   kind: "office" | "warehouse" | "factory" | "workshop";
   address: string;
   city: string;
-  lat: number;
-  lng: number;
-  /** Live-attendance geofence radius in metres. */
-  radius: number;
+  /** Site coordinates, when known. */
+  lat?: number;
+  lng?: number;
   umk: number;
 }
 
@@ -136,7 +135,6 @@ export const branches: Branch[] = [
     city: "Jakarta Barat",
     lat: -6.1376,
     lng: 106.8133,
-    radius: 100,
     umk: 5_729_876,
   },
   {
@@ -148,7 +146,6 @@ export const branches: Branch[] = [
     city: "Jakarta Utara",
     lat: -6.1162,
     lng: 106.7433,
-    radius: 150,
     umk: 5_729_876,
   },
   {
@@ -160,7 +157,6 @@ export const branches: Branch[] = [
     city: "Kabupaten Tangerang",
     lat: -6.2215,
     lng: 106.5096,
-    radius: 200,
     umk: 5_522_384,
   },
   {
@@ -172,7 +168,6 @@ export const branches: Branch[] = [
     city: "Jakarta Barat",
     lat: -6.1414,
     lng: 106.7006,
-    radius: 120,
     umk: 5_729_876,
   },
   {
@@ -184,7 +179,6 @@ export const branches: Branch[] = [
     city: "Kabupaten Bekasi",
     lat: -6.2997,
     lng: 107.1525,
-    radius: 200,
     umk: 5_938_885,
   },
 ];

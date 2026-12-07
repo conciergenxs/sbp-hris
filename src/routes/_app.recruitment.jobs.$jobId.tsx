@@ -50,6 +50,7 @@ import {
 } from "@/components/recruitment/filters";
 import { SourcingSheet } from "@/components/recruitment/sourcing-sheet";
 import { CandidateDialog } from "@/components/recruitment/candidate-dialog";
+import { mppLine } from "@/lib/api/recruitment-status";
 import {
   AdStatusBadge,
   SourceIcon,
@@ -224,6 +225,7 @@ function Page() {
                 Opened {fmtDate(r.createdAt)}
                 {r.closed ? `, closed ${fmtDate(r.closedAt ?? r.createdAt)}` : ""}
               </span>
+              {mppLine(r) ? <span>{mppLine(r)}</span> : null}
             </p>
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-sm">
               {sources.map((s) => (

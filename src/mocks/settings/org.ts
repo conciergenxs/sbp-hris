@@ -98,7 +98,8 @@ export const entityProfiles: Record<string, EntityProfile> = {
 export interface BranchMeta {
   code: string;
   phone: string;
-  attendance: "GPS" | "Face recognition" | "GPS and face recognition";
+  /** How people clock in at the site. */
+  attendance: "QR and selfie" | "QR and selfie or face terminal" | "Face terminal only";
   active: boolean;
 }
 
@@ -106,31 +107,31 @@ export const branchMeta: Record<string, BranchMeta> = {
   "br-asemka": {
     code: "HO-ASM",
     phone: "(021) 690 1188",
-    attendance: "GPS and face recognition",
+    attendance: "QR and selfie or face terminal",
     active: true,
   },
   "br-kapuk": {
     code: "DC-KPK",
     phone: "(021) 5596 3301",
-    attendance: "GPS and face recognition",
+    attendance: "QR and selfie or face terminal",
     active: true,
   },
   "br-cikupa": {
     code: "FC-CKP",
     phone: "(021) 5940 2211",
-    attendance: "Face recognition",
+    attendance: "QR and selfie or face terminal",
     active: true,
   },
   "br-kalideres": {
     code: "WS-KLD",
     phone: "(021) 5431 7720",
-    attendance: "GPS and face recognition",
+    attendance: "QR and selfie or face terminal",
     active: true,
   },
   "br-cikarang": {
     code: "PL-CKR",
     phone: "(021) 8983 4410",
-    attendance: "Face recognition",
+    attendance: "QR and selfie or face terminal",
     active: true,
   },
 };

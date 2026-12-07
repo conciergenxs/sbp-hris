@@ -12,7 +12,9 @@ import {
   attendanceForDate,
   attendanceRecord,
   attendanceOverrides,
+  decideReview,
   deriveRecord,
+  pendingReviews,
   employeeMonth,
   lockedMonths,
   recapFor,
@@ -81,6 +83,7 @@ import {
   toMin,
 } from "@/mocks/time/util";
 import { overtimePay } from "@/mocks/time/overtime-source";
+import { checksFor, stations, type SiteChecks, type Station } from "@/mocks/time/stations";
 import { approvedOvertime, attendanceInput } from "@/mocks/time/payroll-feed";
 import { bumpInputs } from "@/mocks/payroll/period";
 
@@ -99,7 +102,8 @@ export type {
   Shift,
   SchedulePattern,
 };
-export type { AttStatus, Punch, Method } from "@/mocks/time/attendance";
+export type { AttStatus, Punch, Method, CheckFlag, PunchReview } from "@/mocks/time/attendance";
+export type { Station, SiteChecks };
 export type { DayType } from "@/mocks/time/overtime";
 export { OT_LIMITS } from "@/mocks/time/overtime";
 
@@ -392,7 +396,21 @@ export interface LiveEvent {
   shiftCode: string;
   status: AttendanceRecord["status"];
   lateMinutes: number;
-  punch: AttendanceRecord["clockIn"] & object;
+  punch: NonNullable<AttendanceRecord["clockIn"]>;
+}
+
+export interface StationRow extends Station {
+  siteName: string;
+  /** The site's current pass thresholds. */
+  checks: SiteChecks;
+}
+
+function stationRows(): StationRow[] {
+  return stations.map((s) => ({
+    ...s,
+    siteName: branchById(s.branchId)?.name ?? "",
+    checks: checksFor(s.branchId),
+  }));
 }
 
 export function liveAttendance() {
@@ -414,8 +432,46 @@ export function liveAttendance() {
       (r) =>
         r.clockIn && !r.clockOut && shiftSpan(shiftByCode(r.shiftCode) ?? shifts[0]!).end > 1440,
     );
-    return { events, records, lastNight, generatedAt: new Date().toISOString() };
+    return {
+      events,
+      records,
+      lastNight,
+      /** Flagged clock-ins waiting for HR, oldest first. */
+      queue: pendingReviews(),
+      stations: stationRows(),
+      generatedAt: new Date().toISOString(),
+    };
   }, 200);
+}
+
+/** QR stations across the group, with their site name. */
+export function listStations() {
+  return mockRequest(stationRows);
+}
+
+/** Pass thresholds for the selfie checks at a site. */
+export function siteChecks(branchId: string) {
+  return mockRequest(() => checksFor(branchId));
+}
+
+/** HR decision on a flagged clock-in. Rejecting needs a reason the employee sees. */
+export function reviewClockIn(
+  employeeId: string,
+  date: string,
+  decision: "accepted" | "rejected",
+  note: string,
+  by: string,
+) {
+  return mockRequest(() => {
+    const e = must(employeeById(employeeId), "Employee");
+    const rec = deriveRecord(e, date);
+    const p = rec.clockIn ?? rec.rejectedIn;
+    if (!p || p.check !== "flagged") fail("This clock-in doesn't need a review.");
+    if (p.review?.status !== "pending") fail("This clock-in has already been reviewed.");
+    if (decision === "rejected" && !note.trim()) fail("Add a reason so the employee knows why.");
+    decideReview(e.id, date, decision, note.trim() || null, by);
+    return deriveRecord(e, date);
+  });
 }
 
 // ── Schedules ──────────────────────────────────────────────────────────────
@@ -1204,7 +1260,8 @@ export interface AttendanceSummary {
   timeOff: number;
   dayOff: number;
   holiday: number;
-  outsideGeofence: number;
+  /** Flagged clock-ins waiting for HR review. */
+  needsReview: number;
   attendanceRate: number;
 }
 
@@ -1221,7 +1278,7 @@ function summarize(records: AttendanceRecord[], date: string): AttendanceSummary
     timeOff: 0,
     dayOff: 0,
     holiday: 0,
-    outsideGeofence: 0,
+    needsReview: 0,
     attendanceRate: 0,
   };
   for (const r of records) {
@@ -1237,8 +1294,6 @@ function summarize(records: AttendanceRecord[], date: string): AttendanceSummary
       if (r.status === "Late") s.late++;
       if (r.status === "Early out") s.earlyOut++;
     }
-    if ((r.clockIn && !r.clockIn.insideGeofence) || (r.clockOut && !r.clockOut.insideGeofence))
-      s.outsideGeofence++;
   }
   const expected = s.scheduled - s.timeOff - s.notClockedInYet;
   s.attendanceRate = expected > 0 ? Math.round((s.present / expected) * 1000) / 10 : 100;
@@ -1251,7 +1306,9 @@ export function attendanceSummaryToday(entityIds: string[] = []) {
     const list = entityIds.length
       ? employees.filter((e) => entityIds.includes(e.entityId))
       : employees;
-    return summarize(attendanceForDate(day(0), list), day(0));
+    const s = summarize(attendanceForDate(day(0), list), day(0));
+    s.needsReview = pendingReviews(list).length;
+    return s;
   });
 }
 

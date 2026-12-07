@@ -172,22 +172,6 @@ export function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
-/** Distance in metres between two coordinates (equirectangular, fine at site scale). */
-export function distanceM(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 6_371_000;
-  const x = (((lng2 - lng1) * Math.PI) / 180) * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180);
-  const y = ((lat2 - lat1) * Math.PI) / 180;
-  return Math.sqrt(x * x + y * y) * R;
-}
-
-/** Coordinate `meters` away from a point at `bearingDeg`. */
-export function offsetCoord(lat: number, lng: number, meters: number, bearingDeg: number) {
-  const b = (bearingDeg * Math.PI) / 180;
-  const dLat = (meters * Math.cos(b)) / 111_320;
-  const dLng = (meters * Math.sin(b)) / (111_320 * Math.cos((lat * Math.PI) / 180));
-  return { lat: lat + dLat, lng: lng + dLng };
-}
-
 /** Keeps seeded timestamps in the past. */
 export function clampPast(iso: string, minutesBack = 45): string {
   return new Date(iso).getTime() > Date.now()

@@ -11,7 +11,9 @@ import { buildPdf, type PdfDocument } from "@/mocks/pdf";
 export type MockFile =
   | ({ kind: "pdf" } & PdfDocument)
   | { kind: "image"; label: string; hue?: number }
-  | { kind: "video"; caption: string };
+  | { kind: "video"; caption: string }
+  /** Anything else generated in the browser: an SVG scene, an uploaded photo, a poster. */
+  | { kind: "custom"; build: () => Blob | Promise<Blob> };
 
 const registry = new Map<string, MockFile | (() => MockFile)>();
 const cache = new Map<string, Promise<string>>();
@@ -143,6 +145,8 @@ async function build(file: MockFile): Promise<Blob> {
       } catch {
         return buildImage(file.caption);
       }
+    case "custom":
+      return file.build();
   }
 }
 

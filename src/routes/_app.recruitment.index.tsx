@@ -9,6 +9,7 @@ import { useSession } from "@/lib/session";
 import { fmtDate, fmtRelative, num } from "@/lib/format";
 import { listRecruitments, STAGE_GROUP_LABEL, type RecruitmentRow } from "@/lib/api/recruitment";
 import { OpenRecruitmentDialog } from "@/components/recruitment/open-recruitment-dialog";
+import { mppLine } from "@/lib/api/recruitment-status";
 import { AdStatusBadge, SourceIcon, useRecruitmentLive } from "@/components/recruitment/shared";
 
 export const Route = createFileRoute("/_app/recruitment/")({
@@ -37,6 +38,9 @@ function RunCard({ r, onOpen }: { r: RecruitmentRow; onOpen: () => void }) {
             >
               {r.branchName}
             </div>
+            {mppLine(r) ? (
+              <div className="mt-0.5 truncate text-xs text-muted-foreground">{mppLine(r)}</div>
+            ) : null}
           </div>
           {r.closed ? (
             <StatusBadge tone="neutral">Closed</StatusBadge>

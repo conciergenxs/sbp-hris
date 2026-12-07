@@ -355,6 +355,10 @@ export interface SiteRow {
   rate: number;
   lateCount: number;
   absentDays: number;
+  /** QR clock-ins whose selfie went to HR review. */
+  flaggedClockIns: number;
+  /** Of those, the ones HR rejected. */
+  rejectedClockIns: number;
   overtimeHours: number;
   overtimeCost: number;
 }
@@ -381,15 +385,28 @@ interface Agg {
   leave: number;
   late: number;
   absent: number;
+  flagged: number;
+  rejected: number;
   people: number;
 }
-const emptyAgg = (): Agg => ({ scheduled: 0, present: 0, leave: 0, late: 0, absent: 0, people: 0 });
+const emptyAgg = (): Agg => ({
+  scheduled: 0,
+  present: 0,
+  leave: 0,
+  late: 0,
+  absent: 0,
+  flagged: 0,
+  rejected: 0,
+  people: 0,
+});
 const addRecap = (a: Agg, r: MonthlyRecap) => {
   a.scheduled += r.scheduledDays;
   a.present += r.presentDays;
   a.leave += r.leaveDays;
   a.late += r.lateCount;
   a.absent += r.absentDays;
+  a.flagged += r.flaggedClockIns;
+  a.rejected += r.rejectedClockIns;
   a.people++;
 };
 const rateOf = (a: Agg) => {
@@ -480,6 +497,8 @@ function attendance(months: Period, entityIds: string[]): AttendanceReport {
         rate: rateOf(a),
         lateCount: a.late,
         absentDays: a.absent,
+        flaggedClockIns: a.flagged,
+        rejectedClockIns: a.rejected,
         overtimeHours: Math.round((ot?.hours ?? 0) * 10) / 10,
         overtimeCost: ot?.cost ?? 0,
       };

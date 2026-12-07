@@ -426,6 +426,22 @@ function SiteTable({ rows, period }: { rows: SiteRow[]; period: Period }) {
       sort: (s) => s.absentDays,
     },
     {
+      key: "flagged",
+      header: "Flagged clock-ins",
+      align: "right",
+      cell: (s) => num(s.flaggedClockIns),
+      sort: (s) => s.flaggedClockIns,
+      hideOnMobile: true,
+    },
+    {
+      key: "rejected",
+      header: "Rejected clock-ins",
+      cell: () => null,
+      csv: (s) => s.rejectedClockIns,
+      className: "hidden",
+      headClassName: "hidden",
+    },
+    {
       key: "oth",
       header: "Overtime hours",
       align: "right",

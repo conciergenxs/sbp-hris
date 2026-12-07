@@ -28,6 +28,7 @@ import {
   type EntityProfile,
 } from "@/mocks/settings/org";
 import { recordAudit } from "@/mocks/settings/audit";
+import { checksFor, siteChecks, type SiteChecks } from "@/mocks/time/stations";
 
 export type {
   EntityProfile,
@@ -640,6 +641,7 @@ export function deleteEmploymentStatus(id: string) {
 export interface LocationRow extends Branch {
   meta: BranchMeta;
   headcount: number;
+  checks: SiteChecks;
 }
 
 export function listLocations() {
@@ -649,10 +651,11 @@ export function listLocations() {
       meta: branchMeta[b.id] ?? {
         code: b.id.toUpperCase(),
         phone: "",
-        attendance: "GPS",
+        attendance: "QR and selfie",
         active: true,
       },
       headcount: countBy("branchId", b.id),
+      checks: checksFor(b.id),
     })),
   );
 }
@@ -665,12 +668,11 @@ export interface LocationInput {
   kind: Branch["kind"];
   address: string;
   city: string;
-  lat: number;
-  lng: number;
-  radius: number;
   umk: number;
   phone: string;
   attendance: BranchMeta["attendance"];
+  faceThreshold: number;
+  backgroundThreshold: number;
 }
 
 export function saveLocation(input: LocationInput) {
@@ -683,10 +685,10 @@ export function saveLocation(input: LocationInput) {
       "Company",
     );
     if (!input.address.trim()) fail("Enter the address.");
-    if (!(input.lat >= -11 && input.lat <= 6 && input.lng >= 95 && input.lng <= 141))
-      fail("The coordinates must be inside Indonesia.");
-    if (input.radius < 25 || input.radius > 1000)
-      fail("The geofence radius must be between 25 and 1.000 metres.");
+    if (input.faceThreshold < 50 || input.faceThreshold > 99)
+      fail("Set the face match threshold between 50% and 99%.");
+    if (input.backgroundThreshold < 30 || input.backgroundThreshold > 99)
+      fail("Set the background match threshold between 30% and 99%.");
     if (input.umk < 2_000_000) fail("Enter the UMK of the regency or city.");
     if (
       Object.entries(branchMeta).some(([id, m]) => m.code === input.code.trim() && id !== input.id)
@@ -698,36 +700,45 @@ export function saveLocation(input: LocationInput) {
       attendance: input.attendance,
       active: branchMeta[input.id ?? ""]?.active ?? true,
     };
+    const checks = { face: input.faceThreshold, background: input.backgroundThreshold };
     if (input.id) {
       const b = must(
         branches.find((x) => x.id === input.id),
         "Location",
       );
+      const before = checksFor(b.id);
       const changes = diff(b, input, {
         name: "Name",
         address: "Address",
-        radius: "Geofence radius (m)",
         umk: "UMK",
-        lat: "Latitude",
-        lng: "Longitude",
       });
+      if (before.face !== checks.face)
+        changes.push({
+          field: "Face match threshold",
+          before: `${before.face}%`,
+          after: `${checks.face}%`,
+        });
+      if (before.background !== checks.background)
+        changes.push({
+          field: "Background match threshold",
+          before: `${before.background}%`,
+          after: `${checks.background}%`,
+        });
       Object.assign(b, {
         name,
         entityId: input.entityId,
         kind: input.kind,
         address: input.address.trim(),
         city: input.city.trim(),
-        lat: input.lat,
-        lng: input.lng,
-        radius: input.radius,
         umk: input.umk,
       });
       branchMeta[b.id] = meta;
+      siteChecks[b.id] = checks;
       recordAudit({
         module: "Settings",
         action: "Location updated",
         target: name,
-        summary: `Geofence ${b.radius} m, UMK ${idr(b.umk)}`,
+        summary: `Face ${checks.face}%, background ${checks.background}%, UMK ${idr(b.umk)}`,
         changes,
         severity: "Notice",
       });
@@ -740,18 +751,16 @@ export function saveLocation(input: LocationInput) {
       kind: input.kind,
       address: input.address.trim(),
       city: input.city.trim(),
-      lat: input.lat,
-      lng: input.lng,
-      radius: input.radius,
       umk: input.umk,
     };
     branches.push(b);
     branchMeta[b.id] = meta;
+    siteChecks[b.id] = checks;
     recordAudit({
       module: "Settings",
       action: "Location added",
       target: name,
-      summary: `${input.city}, geofence ${b.radius} m`,
+      summary: `${input.city}, face ${checks.face}%, background ${checks.background}%`,
       severity: "Notice",
     });
     return b;

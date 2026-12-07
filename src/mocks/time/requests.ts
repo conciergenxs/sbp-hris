@@ -1,12 +1,17 @@
 /**
- * Attendance correction requests (forgot to clock out, out-of-geofence
- * punch, machine offline) and change-shift requests.
+ * Attendance correction requests (forgot to clock out, a clock-in HR
+ * rejected at review, machine offline) and change-shift requests.
  */
 import { createRng } from "@/mocks/rng";
-import { at, day, minutesAgo } from "@/mocks/dates";
-import { employees, type Employee } from "@/mocks/data/employees";
+import { at, day, minutesAgo, parseYmd } from "@/mocks/dates";
+import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import type { InboxStatus, InboxStep } from "@/mocks/inbox";
-import { deriveRecord, setAttendanceOverride } from "@/mocks/time/attendance";
+import {
+  deriveRecord,
+  rejectedClockIns,
+  setAttendanceOverride,
+  type AttendanceRecord,
+} from "@/mocks/time/attendance";
 import { setRosterShift, shiftByCode, shiftCodeFor, shiftFor } from "@/mocks/time/shifts";
 import { buildSteps, clampPast, employedOn } from "@/mocks/time/util";
 
@@ -22,7 +27,7 @@ export interface CorrectionRequest {
   category:
     | "Forgot to clock out"
     | "Forgot to clock in"
-    | "Outside geofence"
+    | "Clock-in rejected"
     | "Machine offline"
     | "Wrong time recorded";
   attachmentName: string | null;
@@ -57,26 +62,31 @@ function seedCorrections(): CorrectionRequest[] {
   const out: CorrectionRequest[] = [];
   const pool = employees.filter((e) => e.active);
   let tries = 0;
-  while (out.length < 22 && tries++ < 600) {
-    const e = rng.pick(pool);
-    const offset = -rng.int(1, 20);
-    const date = day(offset);
+  // Most clock-ins HR rejected come back as a correction request.
+  const rejected = rejectedClockIns(day(-20), day(-1)).filter(() => rng.chance(0.5));
+  while (out.length < 22 + rejected.length && tries++ < 700) {
+    const forced: AttendanceRecord | undefined = rejected[tries - 1];
+    const e = forced ? employeeById(forced.employeeId)! : rng.pick(pool);
+    const date = forced ? forced.date : day(-rng.int(1, 20));
+    const offset = Math.round((parseYmd(date).getTime() - parseYmd(day(0)).getTime()) / 86_400_000);
     if (!employedOn(e, date) || out.some((c) => c.employeeId === e.id && c.date === date)) continue;
-    const rec = deriveRecord(e, date);
+    const rec = forced ?? deriveRecord(e, date);
     const s = shiftFor(e, date);
     if (s.kind !== "work") continue;
     let category: CorrectionRequest["category"];
     let clockIn: string | null = hhmm(rec.clockIn?.at);
     let clockOut: string | null = hhmm(rec.clockOut?.at);
-    if (rec.status === "No clock out") {
+    if (rec.status === "No clock out" && !rec.rejectedIn) {
       category = "Forgot to clock out";
       clockOut = s.end;
-    } else if (rec.status === "Absent") {
+    } else if (rec.status === "Absent" && !rec.rejectedIn) {
       category = rng.pick(["Machine offline", "Forgot to clock in"] as const);
       clockIn = s.start;
       clockOut = s.end;
-    } else if (rec.clockIn && !rec.clockIn.insideGeofence) {
-      category = "Outside geofence";
+    } else if (rec.rejectedIn) {
+      category = "Clock-in rejected";
+      clockIn = hhmm(rec.rejectedIn.at);
+      clockOut = clockOut ?? s.end;
     } else if (rec.status === "Late" && rec.lateMinutes < 40 && rng.chance(0.5)) {
       category = "Wrong time recorded";
       clockIn = s.start;
@@ -91,10 +101,10 @@ function seedCorrections(): CorrectionRequest[] {
         "Came in through the loading dock and forgot to clock in.",
         "Was called straight to the line by my supervisor.",
       ],
-      "Outside geofence": [
-        "Clocked in from the customer's warehouse during a delivery.",
-        "GPS drifted; I was inside the site.",
-        "Attending the supplier meeting in Glodok.",
+      "Clock-in rejected": [
+        "I was at the gate; the selfie came out dark before sunrise.",
+        "Scanned at the dock because the gate queue was long. My supervisor can confirm.",
+        "Was sent to the supplier in Glodok first and came to site after.",
       ],
       "Machine offline": [
         "Face terminal at the gate was offline in the morning.",
@@ -151,7 +161,7 @@ function seedCorrections(): CorrectionRequest[] {
       reason: rng.pick(reasons[category]),
       category,
       attachmentName:
-        category === "Outside geofence" || rng.chance(0.3)
+        category === "Clock-in rejected" || rng.chance(0.3)
           ? rng.pick(["surat-jalan.jpg", "screenshot-app.png", "memo-supervisor.pdf"])
           : null,
       submittedAt,

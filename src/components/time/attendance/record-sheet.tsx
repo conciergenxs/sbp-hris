@@ -1,16 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  FileUp,
-  Loader2,
-  Lock,
-  MapPin,
-  Monitor,
-  PencilLine,
-  ScanFace,
-  ShieldAlert,
-  ShieldCheck,
-  Smartphone,
-} from "lucide-react";
+import { FileUp, Loader2, Lock, PencilLine, QrCode, ScanFace } from "lucide-react";
 import { toast } from "sonner";
 import {
   Sheet,
@@ -32,29 +21,34 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DetailList } from "@/components/app/page";
-import { EmployeeCell, PersonAvatar } from "@/components/app/person";
+import { EmployeeCell } from "@/components/app/person";
+import { StoredImage } from "@/components/time/station-image";
+import { ClockInSheet, ResultBadge, type ClockInEntry } from "@/components/time/clock-in-review";
 import { AttendanceBadge, PunchTime, ShiftChip, timeOf } from "@/components/time/shared";
-import { GeofenceMap } from "@/components/time/geo";
 import { cn } from "@/lib/utils";
 import { fmtDateDay, fmtDateTime, fmtDuration } from "@/lib/format";
-import { useMutation } from "@/lib/use-api";
+import { useApi, useMutation } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
-import { adjustAttendance, type AttendanceRecord, type Method, type Punch } from "@/lib/api/time";
+import {
+  adjustAttendance,
+  listStations,
+  type AttendanceRecord,
+  type Method,
+  type Punch,
+} from "@/lib/api/time";
 import { branchById } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
 
 export function MethodIcon({ method, className }: { method: Method; className?: string }) {
   const Icon =
-    method === "Mobile app"
-      ? Smartphone
-      : method === "Face recognition machine"
+    method === "QR and selfie"
+      ? QrCode
+      : method === "Face recognition terminal"
         ? ScanFace
-        : method === "Web"
-          ? Monitor
-          : method === "Attendance machine import"
-            ? FileUp
-            : PencilLine;
+        : method === "Attendance machine import"
+          ? FileUp
+          : PencilLine;
   return (
     <Icon className={cn("h-3.5 w-3.5 text-muted-foreground", className)} aria-label={method} />
   );
@@ -64,13 +58,15 @@ function PunchCard({
   title,
   punch,
   record,
+  stationName,
+  onOpen,
 }: {
   title: string;
   punch: Punch | null;
   record: AttendanceRecord;
+  stationName?: string;
+  onOpen?: () => void;
 }) {
-  const e = employeeById(record.employeeId)!;
-  const branch = branchById(e.branchId)!;
   if (!punch) {
     return (
       <div className="rounded-lg border border-dashed p-4">
@@ -79,84 +75,58 @@ function PunchCard({
       </div>
     );
   }
-  const selfie = punch.method === "Mobile app" || punch.method === "Face recognition machine";
+  const where =
+    punch.method === "QR and selfie"
+      ? (stationName ?? "QR station")
+      : (punch.device ?? punch.method);
+  const pending = punch.review?.status === "pending";
   return (
     <div className="rounded-lg border p-4">
-      <div className="flex items-start gap-3">
-        {selfie ? (
-          <div
-            className="relative shrink-0 overflow-hidden rounded-md border"
-            style={{ background: `hsl(${e.avatarHue} 35% 94%)` }}
+      <div className="mb-2 flex min-h-5 items-center justify-between gap-2">
+        <p className="text-xs font-medium text-muted-foreground">{title}</p>
+        {punch.check ? <ResultBadge punch={punch} /> : null}
+      </div>
+      <div className="flex items-center gap-3">
+        {punch.selfie ? (
+          <button
+            type="button"
+            onClick={onOpen}
+            className="shrink-0 cursor-pointer overflow-hidden rounded-md border"
+            aria-label={`Open ${title.toLowerCase()} selfie`}
           >
-            <PersonAvatar name={e.fullName} hue={e.avatarHue} size={64} className="rounded-none" />
-            <span className="absolute inset-x-0 bottom-0 bg-black/45 px-1 text-center text-[9px] font-medium text-white">
-              {punch.method === "Mobile app" ? "Selfie" : "Capture"}
-            </span>
-          </div>
+            <StoredImage path={punch.selfie} alt="Selfie" className="h-[64px] w-[48px]" />
+          </button>
         ) : null}
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-muted-foreground">{title}</p>
-          <p className="text-xl font-bold tabular">
+          <p
+            className={cn(
+              "text-xl font-bold tabular",
+              punch.review?.status === "rejected" && "text-muted-foreground line-through",
+            )}
+          >
             <PunchTime iso={punch.at} date={record.date} />
           </p>
-          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             <MethodIcon method={punch.method} />
-            {punch.method}
-            {punch.device ? `, ${punch.device}` : ""}
+            <span className="truncate">{where}</span>
           </p>
         </div>
       </div>
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-        <div>
-          <dt className="text-muted-foreground">Location</dt>
-          <dd
-            className={cn(
-              "mt-0.5 flex items-center gap-1 font-medium",
-              !punch.insideGeofence && "text-danger",
-            )}
-          >
-            <MapPin className="h-3.5 w-3.5" />
-            {punch.distance !== null
-              ? `${punch.distance} m from site`
-              : punch.method === "Web"
-                ? "Office network"
-                : "On-site device"}
+      {punch.check ? (
+        <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t pt-3 text-xs">
+          <dt className="text-muted-foreground">Face match</dt>
+          <dd className="text-right font-medium tabular">{Math.round(punch.faceMatch ?? 0)}%</dd>
+          <dt className="whitespace-nowrap text-muted-foreground">Background match</dt>
+          <dd className="text-right font-medium tabular">
+            {Math.round(punch.backgroundMatch ?? 0)}%
           </dd>
-          <dd className="text-muted-foreground">
-            {punch.insideGeofence
-              ? `Inside the ${branch.radius} m geofence`
-              : `Outside the ${branch.radius} m geofence`}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Liveness and face match</dt>
-          {punch.liveness ? (
-            <dd
-              className={cn(
-                "mt-0.5 flex items-center gap-1 font-medium",
-                punch.liveness === "Failed" ? "text-danger" : "text-success",
-              )}
-            >
-              {punch.liveness === "Failed" ? (
-                <ShieldAlert className="h-3.5 w-3.5" />
-              ) : (
-                <ShieldCheck className="h-3.5 w-3.5" />
-              )}
-              {punch.liveness === "Failed" ? "Liveness failed" : "Liveness passed"}
-            </dd>
-          ) : (
-            <dd className="mt-0.5 font-medium text-muted-foreground">Not required</dd>
-          )}
-          {punch.faceMatch !== null ? (
-            <dd className="text-muted-foreground">Face match {punch.faceMatch}%</dd>
-          ) : null}
-        </div>
-        {punch.lat !== null && punch.method === "Mobile app" ? (
-          <div className="col-span-2 text-muted-foreground">
-            GPS {punch.lat.toFixed(5)}, {punch.lng!.toFixed(5)}
-          </div>
-        ) : null}
-      </dl>
+        </dl>
+      ) : null}
+      {pending && onOpen ? (
+        <Button size="sm" variant="outline" className="mt-3 w-full" onClick={onOpen}>
+          Review clock-in
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -174,23 +144,11 @@ export function AttendanceSheet({
 }) {
   const e = record ? employeeById(record.employeeId) : undefined;
   const branch = e ? branchById(e.branchId) : undefined;
-  const dots =
-    record && branch
-      ? (
-          [
-            ["in", "Clock in", record.clockIn],
-            ["out", "Clock out", record.clockOut],
-          ] as const
-        )
-          .filter(([, , p]) => p && p.method === "Mobile app" && p.lat !== null)
-          .map(([id, label, p]) => ({
-            id,
-            label: `${label} ${timeOf(p!.at)}`,
-            lat: p!.lat!,
-            lng: p!.lng!,
-            inside: p!.insideGeofence,
-          }))
-      : [];
+  const { data: stations } = useApi(listStations, []);
+  const [clockIn, setClockIn] = useState<ClockInEntry | null>(null);
+  const stationName = (p: Punch | null) =>
+    stations?.find((s) => s.id === p?.stationId)?.name ?? undefined;
+  const inPunch = record ? (record.clockIn ?? record.rejectedIn) : null;
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
@@ -255,26 +213,25 @@ export function AttendanceSheet({
                   ...(record.note ? [{ label: "Note", value: record.note }] : []),
                 ]}
               />
-              {record.status !== "Day off" &&
-              record.status !== "Holiday" &&
-              record.status !== "Time off" ? (
+              {(record.status !== "Day off" &&
+                record.status !== "Holiday" &&
+                record.status !== "Time off") ||
+              inPunch ? (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <PunchCard title="Clock in" punch={record.clockIn} record={record} />
-                  <PunchCard title="Clock out" punch={record.clockOut} record={record} />
-                </div>
-              ) : record.clockIn ? (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <PunchCard title="Clock in" punch={record.clockIn} record={record} />
-                  <PunchCard title="Clock out" punch={record.clockOut} record={record} />
-                </div>
-              ) : null}
-              {dots.length && branch ? (
-                <div>
-                  <p className="mb-2 text-sm font-semibold">Punch location</p>
-                  <GeofenceMap branch={branch} dots={dots} size={300} />
-                  <p className="mt-1.5 text-xs text-muted-foreground">
-                    {branch.name}, geofence radius {branch.radius} m
-                  </p>
+                  <PunchCard
+                    title="Clock in"
+                    punch={inPunch}
+                    record={record}
+                    stationName={stationName(inPunch)}
+                    onOpen={() => setClockIn({ record, kind: "in" })}
+                  />
+                  <PunchCard
+                    title="Clock out"
+                    punch={record.clockOut}
+                    record={record}
+                    stationName={stationName(record.clockOut)}
+                    onOpen={() => setClockIn({ record, kind: "out" })}
+                  />
                 </div>
               ) : null}
               <div>
@@ -313,6 +270,12 @@ export function AttendanceSheet({
           </>
         ) : null}
       </SheetContent>
+      <ClockInSheet
+        entries={clockIn ? [clockIn] : []}
+        index={0}
+        open={!!clockIn}
+        onOpenChange={(o) => !o && setClockIn(null)}
+      />
     </Sheet>
   );
 }

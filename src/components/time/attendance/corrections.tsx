@@ -263,7 +263,7 @@ export function CorrectionsView({
 const CATEGORIES: CorrectionRequest["category"][] = [
   "Forgot to clock out",
   "Forgot to clock in",
-  "Outside geofence",
+  "Clock-in rejected",
   "Machine offline",
   "Wrong time recorded",
 ];

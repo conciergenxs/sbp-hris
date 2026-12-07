@@ -1,13 +1,5 @@
 import { useMemo, useState } from "react";
-import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCheck,
-  Loader2,
-  Lock,
-  MapPinOff,
-  Pencil,
-} from "lucide-react";
+import { ArrowRight, CheckCheck, Flag, Loader2, Lock, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Metric, Panel } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
@@ -162,7 +154,7 @@ export function DailyAttendance({
     {
       key: "in",
       header: "In",
-      cell: (r) => <PunchCell punch={r.clockIn} date={r.date} liveness />,
+      cell: (r) => <PunchCell punch={r.clockIn ?? r.rejectedIn} date={r.date} />,
       sort: (r) => r.clockIn?.at ?? "",
       csv: (r) => (r.clockIn ? new Date(r.clockIn.at).toTimeString().slice(0, 5) : ""),
     },
@@ -299,6 +291,21 @@ export function DailyAttendance({
               options: departments.map((d) => ({ value: d.id, label: d.name })),
               match: (r, v) => employeeById(r.employeeId)?.departmentId === v,
             },
+            {
+              key: "check",
+              label: "Selfie checks",
+              options: [
+                { value: "flagged", label: "Flagged" },
+                { value: "pending", label: "Needs review" },
+                { value: "accepted", label: "Accepted after review" },
+                { value: "rejected", label: "Rejected" },
+              ],
+              match: (r, v) => {
+                const p = r.clockIn ?? r.rejectedIn;
+                if (p?.check !== "flagged") return false;
+                return v === "flagged" || p.review?.status === v;
+              },
+            },
           ]}
           onRowClick={(r) => setSelectedId(r.id)}
           selectable={!locked && date <= day(0)}
@@ -348,25 +355,21 @@ export function DailyAttendance({
   );
 }
 
-function PunchCell({
-  punch,
-  date,
-  liveness,
-}: {
-  punch: Punch | null;
-  date: string;
-  liveness?: boolean;
-}) {
+function PunchCell({ punch, date }: { punch: Punch | null; date: string }) {
   if (!punch) return <span className="text-muted-foreground">-</span>;
+  const review = punch.review?.status;
   return (
     <span className="inline-flex items-center gap-1.5">
-      <PunchTime iso={punch.at} date={date} />
+      <PunchTime
+        iso={punch.at}
+        date={date}
+        className={review === "rejected" ? "text-muted-foreground line-through" : undefined}
+      />
       <MethodIcon method={punch.method} className="opacity-70" />
-      {!punch.insideGeofence ? (
-        <MapPinOff className="h-3.5 w-3.5 text-danger" aria-label="Outside geofence" />
-      ) : null}
-      {liveness && punch.liveness === "Failed" ? (
-        <AlertTriangle className="h-3.5 w-3.5 text-danger" aria-label="Liveness failed" />
+      {review === "pending" ? (
+        <Flag className="h-3.5 w-3.5 text-warning" aria-label="Clock-in needs review" />
+      ) : review === "rejected" ? (
+        <Flag className="h-3.5 w-3.5 text-danger" aria-label="Clock-in rejected" />
       ) : null}
     </span>
   );

@@ -390,7 +390,7 @@ interface AttendanceData {
   timeOff: number;
   dayOff: number;
   holiday: number;
-  outsideGeofence: number;
+  needsReview: number;
   attendanceRate: number;
 }
 
@@ -446,13 +446,17 @@ function AttendancePanel({ data }: { data: AttendanceData | undefined }) {
               </div>
             ))}
           </dl>
-          {data.outsideGeofence ? (
+          {data.needsReview ? (
             <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm">
               <span className="flex items-center gap-2 text-muted-foreground">
                 <span className="h-1.5 w-1.5 rounded-full bg-warning" />
-                {num(data.outsideGeofence)} clock-ins were outside the site geofence
+                {data.needsReview === 1
+                  ? "1 clock-in needs review"
+                  : `${num(data.needsReview)} clock-ins need review`}
               </span>
-              <PanelLink to="/time/live-attendance">Review clock-ins</PanelLink>
+              <PanelLink to="/time/live-attendance" search={{ tab: "review" }}>
+                Review clock-ins
+              </PanelLink>
             </div>
           ) : null}
         </>
