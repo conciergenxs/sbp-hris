@@ -6,6 +6,7 @@ import {
   Wallet,
   Receipt,
   BriefcaseBusiness,
+  ChartColumn,
   Settings,
   type LucideIcon,
 } from "lucide-react";
@@ -65,7 +66,6 @@ export const NAV: NavGroup[] = [
       { label: "Salary & components", to: "/payroll/components" },
       { label: "THR", to: "/payroll/thr" },
       { label: "Tax & BPJS", to: "/payroll/compliance" },
-      { label: "Reports", to: "/payroll/reports" },
     ],
   },
   {
@@ -87,6 +87,7 @@ export const NAV: NavGroup[] = [
       { label: "SBP Database", to: "/recruitment/candidates" },
     ],
   },
+  { key: "reports", label: "Reports", icon: ChartColumn, to: "/reports" },
   { key: "settings", label: "Settings", icon: Settings, to: "/settings" },
 ];
 

@@ -352,9 +352,17 @@ function waitedFor(at: string) {
   return days === 1 ? "1 day" : `${num(days)} days`;
 }
 
-function PanelLink({ to, children }: { to: string; children: ReactNode }) {
+function PanelLink({
+  to,
+  search,
+  children,
+}: {
+  to: string;
+  search?: Record<string, string>;
+  children: ReactNode;
+}) {
   return (
-    <Link to={to} className="text-sm font-medium text-primary hover:underline">
+    <Link to={to} search={search} className="text-sm font-medium text-primary hover:underline">
       {children}
     </Link>
   );
@@ -466,7 +474,11 @@ function PayrollTrendPanel({
   return (
     <Panel
       title="Employer payroll cost"
-      actions={<PanelLink to="/payroll/reports">Payroll reports</PanelLink>}
+      actions={
+        <PanelLink to="/reports" search={{ tab: "payroll" }}>
+          Payroll reports
+        </PanelLink>
+      }
     >
       <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="text-2xl font-semibold tracking-[-0.02em] tabular">

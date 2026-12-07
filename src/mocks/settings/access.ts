@@ -61,6 +61,13 @@ export const PERM_MODULES: PermModule[] = [
     nav: "recruitment",
   },
   {
+    key: "reports",
+    label: "Reports",
+    description: "Workforce, attendance, payroll and hiring reports",
+    actions: ["view", "export"],
+    nav: "reports",
+  },
+  {
     key: "settings",
     label: "Settings",
     description: "Company setup, users, security and integrations",

@@ -1,0 +1,267 @@
+/**
+ * Small chart building blocks shared by the report tabs: tooltip card,
+ * legend, ranked bars, segmented bars and the toolbar row. Marks follow the
+ * data-viz rules: thin bars with a 4px rounded data end, 2px lines, hairline
+ * solid grid, values in text colours (never the series colour).
+ */
+import { useState, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { CHART } from "@/lib/chart-colors";
+import { TEXT } from "@/components/reports/chart-theme";
+import { Segmented } from "@/components/app/page";
+import type { Period } from "@/lib/api/reports";
+
+export interface TipRow {
+  key: string;
+  label: string;
+  value: string;
+  color?: string;
+  shape?: "line" | "dot";
+}
+
+/** Tooltip card: the value leads, the series name follows, keyed by a short line. */
+export function TooltipCard({ title, rows }: { title: string; rows: TipRow[] }) {
+  return (
+    <div className="pointer-events-none min-w-[10rem] rounded-lg border bg-card px-3 py-2 text-xs shadow-md">
+      <div className="mb-1 text-muted-foreground">{title}</div>
+      <ul className="space-y-0.5">
+        {rows.map((r) => (
+          <li key={r.key} className="flex items-center gap-2 whitespace-nowrap">
+            {r.color ? (
+              <span
+                className={cn("shrink-0", r.shape === "dot" ? "h-2 w-2 rounded-full" : "h-0.5 w-3")}
+                style={{ background: r.color }}
+              />
+            ) : null}
+            <span className="font-semibold text-foreground tabular-nums">{r.value}</span>
+            <span className="text-muted-foreground">{r.label}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Legend for two or more series. Mirrors the mark: a square for bars, a line for lines. */
+export function ChartLegend({
+  items,
+  className,
+}: {
+  items: { label: string; color: string; shape?: "square" | "line" }[];
+  className?: string;
+}) {
+  return (
+    <ul
+      className={cn(
+        "mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground",
+        className,
+      )}
+    >
+      {items.map((i) => (
+        <li key={i.label} className="flex items-center gap-1.5">
+          <span
+            className={i.shape === "line" ? "h-0.5 w-3.5 rounded" : "h-2.5 w-2.5 rounded-[3px]"}
+            style={{ background: i.color }}
+          />
+          {i.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export interface RankedRow {
+  key: string;
+  label: ReactNode;
+  value: number;
+  /** Text printed at the bar's end. */
+  display: string;
+  /** Extra lines for the hover card. */
+  tip?: TipRow[];
+}
+
+/**
+ * Horizontal bars on one baseline, one hue. The value sits at the bar's end;
+ * hovering or focusing a row shows the detail card. Rows keep the order given.
+ */
+export function RankedBars({
+  rows,
+  color = CHART.plum,
+  colorOf,
+  labelWidth = "11rem",
+  title,
+}: {
+  rows: RankedRow[];
+  color?: string;
+  colorOf?: (row: RankedRow) => string;
+  labelWidth?: string;
+  /** Tooltip heading, from the row. */
+  title?: (row: RankedRow) => string;
+}) {
+  const [hover, setHover] = useState<string | null>(null);
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  return (
+    <ul className="space-y-1" onMouseLeave={() => setHover(null)}>
+      {rows.map((r) => {
+        const on = hover === r.key;
+        return (
+          <li
+            key={r.key}
+            tabIndex={0}
+            aria-label={`${typeof r.label === "string" ? r.label : r.key}: ${r.display}`}
+            onMouseEnter={() => setHover(r.key)}
+            onFocus={() => setHover(r.key)}
+            onBlur={() => setHover(null)}
+            className={cn(
+              "relative grid cursor-default grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-md px-2 py-1.5 outline-none transition-colors sm:grid-cols-[var(--lw)_minmax(0,1fr)_4.75rem] sm:py-1",
+              on && "bg-muted/60",
+            )}
+            style={{ ["--lw" as string]: labelWidth }}
+          >
+            <span className="truncate text-[13px] text-foreground">{r.label}</span>
+            <span className="order-last col-span-2 h-3 sm:order-none sm:col-span-1">
+              <span
+                className="block h-full rounded-r-[4px] transition-opacity"
+                style={{
+                  width: `${Math.max(0.5, (r.value / max) * 100)}%`,
+                  background: colorOf ? colorOf(r) : color,
+                  opacity: hover && !on ? 0.55 : 1,
+                }}
+              />
+            </span>
+            <span className="text-right text-[13px] font-medium tabular-nums text-foreground">
+              {r.display}
+            </span>
+            {on && r.tip?.length ? (
+              <div className="absolute bottom-full right-2 z-10 mb-1">
+                <TooltipCard
+                  title={title ? title(r) : typeof r.label === "string" ? r.label : ""}
+                  rows={r.tip}
+                />
+              </div>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export interface Part {
+  key: string;
+  label: string;
+  value: number;
+  color: string;
+  /** Near-black label on light fills (amber), white otherwise. */
+  darkText?: boolean;
+}
+
+/** One whole split into a few parts: a tall segmented bar with the share printed where it fits. */
+export function SegmentedBar({
+  parts,
+  name,
+  format = (v) => String(v),
+}: {
+  parts: Part[];
+  name: string;
+  format?: (v: number) => string;
+}) {
+  const [hover, setHover] = useState<string | null>(null);
+  const total = parts.reduce((s, p) => s + p.value, 0);
+  const shown = parts.filter((p) => p.value > 0);
+  return (
+    <div
+      className="relative flex h-7 w-full gap-[2px]"
+      role="img"
+      aria-label={`${name}: ${shown.map((p) => `${p.label} ${format(p.value)}`).join(", ")}`}
+      onMouseLeave={() => setHover(null)}
+    >
+      {total === 0 ? <div className="h-full w-full rounded bg-muted" /> : null}
+      {shown.map((p) => {
+        const share = (p.value / total) * 100;
+        return (
+          <div
+            key={p.key}
+            tabIndex={0}
+            onMouseEnter={() => setHover(p.key)}
+            onFocus={() => setHover(p.key)}
+            onBlur={() => setHover(null)}
+            className="relative flex h-full min-w-[3px] items-center overflow-visible rounded-[4px] px-2 outline-none transition-opacity"
+            style={{
+              width: `${share}%`,
+              background: p.color,
+              opacity: hover && hover !== p.key ? 0.6 : 1,
+            }}
+          >
+            {share >= 14 ? (
+              <span
+                className="text-xs font-semibold tabular-nums"
+                style={{ color: p.darkText ? TEXT : "#fff" }}
+              >
+                {Math.round(share)}%
+              </span>
+            ) : null}
+            {hover === p.key ? (
+              <div className="absolute bottom-full left-0 z-10 mb-1.5">
+                <TooltipCard
+                  title={name}
+                  rows={[
+                    {
+                      key: p.key,
+                      label: `${p.label}, ${Math.round(share)}%`,
+                      value: format(p.value),
+                      color: p.color,
+                      shape: "dot",
+                    },
+                  ]}
+                />
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The filter row under the tabs: period first, then tab-specific controls. */
+export function ReportToolbar({
+  period,
+  onPeriod,
+  children,
+  note,
+}: {
+  period?: Period;
+  onPeriod?: (p: Period) => void;
+  children?: ReactNode;
+  note?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {period && onPeriod ? (
+        <Segmented
+          variant="pill"
+          value={String(period) as "6" | "12"}
+          onChange={(v) => onPeriod(Number(v) as Period)}
+          options={[
+            { value: "6", label: "Last 6 months" },
+            { value: "12", label: "Last 12 months" },
+          ]}
+        />
+      ) : null}
+      {note ? <span className="text-[13px] text-muted-foreground">{note}</span> : null}
+      {children ? (
+        <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Wraps chart content so a refetch dims the previous render instead of flashing. */
+export function Refetching({ busy, children }: { busy: boolean; children: ReactNode }) {
+  return (
+    <div className={cn("transition-opacity", busy && "pointer-events-none opacity-60")}>
+      {children}
+    </div>
+  );
+}

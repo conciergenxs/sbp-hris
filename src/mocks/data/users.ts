@@ -1,7 +1,15 @@
 import { people, type Employee } from "@/mocks/data/employees";
 
 export type ModuleKey =
-  "home" | "inbox" | "employees" | "time" | "payroll" | "finance" | "recruitment" | "settings";
+  | "home"
+  | "inbox"
+  | "employees"
+  | "time"
+  | "payroll"
+  | "finance"
+  | "recruitment"
+  | "reports"
+  | "settings";
 
 export type RoleKey = "super-admin" | "hr-admin" | "payroll-admin" | "manager";
 
@@ -25,6 +33,7 @@ export const ROLES: Role[] = [
       "payroll",
       "finance",
       "recruitment",
+      "reports",
       "settings",
     ],
   },
@@ -32,13 +41,13 @@ export const ROLES: Role[] = [
     key: "payroll-admin",
     name: "Payroll Admin",
     description: "Runs payroll, manages compensation, reimbursements and loans.",
-    modules: ["home", "inbox", "employees", "time", "payroll", "finance"],
+    modules: ["home", "inbox", "employees", "time", "payroll", "finance", "reports"],
   },
   {
     key: "hr-admin",
     name: "HR Admin",
     description: "Manages employees, attendance and hiring for assigned companies.",
-    modules: ["home", "inbox", "employees", "time", "recruitment"],
+    modules: ["home", "inbox", "employees", "time", "recruitment", "reports"],
   },
   {
     key: "manager",
