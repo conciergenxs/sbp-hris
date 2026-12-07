@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import {
   ArrowRight,
   Check,
+  CheckCircle2,
+  Lock,
   Copy,
   ExternalLink,
   FileText,
@@ -88,12 +90,12 @@ import {
 } from "./shared";
 
 type Tab = "personal" | "assessment" | "interview" | "offering" | "onboarding";
-const TABS: { key: Tab; label: string }[] = [
-  { key: "personal", label: "Personal information" },
-  { key: "assessment", label: "Assessment" },
-  { key: "interview", label: "Interview" },
-  { key: "offering", label: "Offering" },
-  { key: "onboarding", label: "Onboarding" },
+const TABS: { key: Tab; label: string; short: string }[] = [
+  { key: "personal", label: "Personal information", short: "Profile" },
+  { key: "assessment", label: "Assessment", short: "Assessment" },
+  { key: "interview", label: "Interview", short: "Interview" },
+  { key: "offering", label: "Offering", short: "Offer" },
+  { key: "onboarding", label: "Onboarding", short: "Onboarding" },
 ];
 const STAGE_TAB: Record<Stage, Tab> = {
   sourced: "personal",
@@ -105,8 +107,6 @@ const STAGE_TAB: Record<Stage, Tab> = {
   offer: "offering",
   onboarding: "onboarding",
 };
-const tabsFor = (stage: Stage) =>
-  TABS.slice(0, TABS.findIndex((t) => t.key === STAGE_TAB[stage]) + 1);
 
 /** Runs one action at a time, toasts its outcome and refreshes the views. */
 function useAct() {
@@ -173,16 +173,36 @@ export function CandidateDialog({
             </DialogHeader>
             <NextStep c={c} />
             <Tabs key={c.id} defaultValue={STAGE_TAB[c.stage]} className="w-full min-w-0">
-              <TabsList className="h-auto w-full justify-start gap-6 overflow-x-auto rounded-none border-b bg-transparent p-0 scrollbar-thin">
-                {tabsFor(c.stage).map((t) => (
-                  <TabsTrigger
-                    key={t.key}
-                    value={t.key}
-                    className="-mb-px shrink-0 rounded-none border-b-2 border-transparent px-0 pb-2.5 pt-1 text-muted-foreground hover:text-foreground focus-visible:ring-offset-0 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
-                  >
-                    {t.label}
-                  </TabsTrigger>
-                ))}
+              <TabsList className="grid h-auto w-full grid-cols-5 gap-1 rounded-xl bg-muted p-1">
+                {TABS.map((t, i) => {
+                  const current = TABS.findIndex((x) => x.key === STAGE_TAB[c.stage]);
+                  const locked = i > current;
+                  const done = i < current;
+                  return (
+                    <TabsTrigger
+                      key={t.key}
+                      value={t.key}
+                      disabled={locked}
+                      title={
+                        locked
+                          ? `Opens when the candidate reaches ${t.label.toLowerCase()}`
+                          : undefined
+                      }
+                      className="flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[13px] font-medium text-muted-foreground hover:bg-card/60 hover:text-foreground focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+                    >
+                      {done ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />
+                      ) : locked ? (
+                        <Lock className="h-3 w-3 shrink-0" />
+                      ) : (
+                        <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-white">
+                          {i + 1}
+                        </span>
+                      )}
+                      <span className="truncate">{t.short}</span>
+                    </TabsTrigger>
+                  );
+                })}
               </TabsList>
               <TabsContent value="personal" className="mt-5 space-y-5">
                 <PersonalTab

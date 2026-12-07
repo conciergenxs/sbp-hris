@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CalendarClock,
   ChevronDown,
@@ -39,9 +39,6 @@ const STAGE_ICON: Record<StageKey, LucideIcon> = {
   offer: FileSignature,
   onboarding: UserCheck,
 };
-
-/** Cards shown per stage before "Show more". */
-const PAGE = 8;
 
 const isNew = (c: Candidate) => !c.firstOpenedAt;
 
@@ -90,7 +87,7 @@ function CandidateCard({ c, onOpen }: { c: Candidate; onOpen: () => void }) {
       onClick={onOpen}
       aria-label={`Open ${c.name}`}
       className={cn(
-        "flex min-w-0 cursor-pointer flex-col rounded-xl border bg-card text-left shadow-[0_1px_2px_rgba(58,18,54,0.04)] transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "flex w-[16.5rem] shrink-0 cursor-pointer flex-col rounded-xl border bg-card text-left shadow-[0_1px_2px_rgba(58,18,54,0.04)] transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         c.excluded && "opacity-55",
       )}
     >
@@ -168,6 +165,44 @@ function CandidateCard({ c, onOpen }: { c: Candidate; onOpen: () => void }) {
   );
 }
 
+/**
+ * A horizontal row of cards that fades at whichever edge has more to
+ * scroll, so a card cut by the edge reads as "there's more" rather than
+ * as a broken layout.
+ */
+function ScrollRow({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  const update = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    setEdges({ left: el.scrollLeft > 4, right: el.scrollLeft < max - 4 });
+  }, []);
+  useEffect(() => {
+    update();
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [update]);
+  const fade = 56;
+  const mask = `linear-gradient(to right, ${edges.left ? "transparent" : "#000"} 0, #000 ${
+    edges.left ? fade : 0
+  }px, #000 calc(100% - ${edges.right ? fade : 0}px), ${edges.right ? "transparent" : "#000"} 100%)`;
+  return (
+    <div
+      ref={ref}
+      onScroll={update}
+      className="flex gap-3 overflow-x-auto px-3 pb-1 scrollbar-thin sm:px-4"
+      style={{ maskImage: mask, WebkitMaskImage: mask }}
+    >
+      {children}
+    </div>
+  );
+}
+
 function StageGroup({
   stage,
   items,
@@ -178,11 +213,9 @@ function StageGroup({
   onOpen: (c: Candidate) => void;
 }) {
   const [open, setOpen] = useState(items.length > 0);
-  const [showAll, setShowAll] = useState(false);
   const Icon = STAGE_ICON[stage];
   const newCount = items.filter(isNew).length;
   const todo = items.filter((c) => needsHr(c) && !c.excluded).length;
-  const visible = showAll ? items : items.slice(0, PAGE);
 
   return (
     <section
@@ -214,28 +247,19 @@ function StageGroup({
         ) : null}
       </button>
       {open && items.length ? (
-        <div className="border-t bg-muted/35 p-3 sm:p-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {visible.map((c) => (
+        <div className="border-t bg-muted/35 py-3 sm:py-4">
+          <ScrollRow>
+            {items.map((c) => (
               <CandidateCard key={c.id} c={c} onOpen={() => onOpen(c)} />
             ))}
-          </div>
-          {items.length > PAGE ? (
-            <button
-              type="button"
-              onClick={() => setShowAll((s) => !s)}
-              className="mt-3 cursor-pointer text-sm font-medium text-primary hover:underline"
-            >
-              {showAll ? "Show fewer" : `Show ${items.length - PAGE} more`}
-            </button>
-          ) : null}
+          </ScrollRow>
         </div>
       ) : null}
     </section>
   );
 }
 
-/** One collapsible group per stage, each holding a grid of candidate cards. */
+/** One collapsible group per stage, each holding a horizontally scrolling row of candidate cards. */
 export function ProgressBoard({
   candidates,
   onOpen,
