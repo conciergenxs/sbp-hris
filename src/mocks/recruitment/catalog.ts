@@ -925,7 +925,7 @@ export function offerLetterLines(
       lines: [
         kind === "office"
           ? "Monday to Friday, 08.30 to 17.30"
-          : "Monday to Saturday, 07.30 to 16.30 with a half day to 12.30 on Saturday, overtime paid under PP 35/2021",
+          : "Monday to Friday 07.30 to 15.30 and Saturday 07.30 to 12.30, 40 hours a week, overtime paid under PP 35/2021",
         "12 days of annual leave a year, accrued from your start date",
       ],
     },
