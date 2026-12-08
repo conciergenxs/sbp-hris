@@ -228,7 +228,8 @@ export default defineDict({
 - Use sheets for choices, confirmations and short forms; use a full-screen celebration on success.
 - Make every tap go somewhere: a route, a sheet or a toast that names what happened.
 - Give every list an empty state and skeletons; keep pull to refresh on overview screens.
-- Show who a request is waiting on, by name.
+- Show who a request is waiting on, by name, on the detail screen. In lists the status is just "Menunggu".
+- Put a row's status or value on the right (`ListRow` does this), so rows are at most two lines. Use `metaBelow` only when the title would be cut.
 - Test at 390×844 inside the frame **and** at 360×640 full screen.
 
 **Don't**
@@ -241,6 +242,10 @@ export default defineDict({
 - Use native `alert`, `confirm` or `<select>`, or the dashboard's shadcn `Dialog`, `Sheet` or `DropdownMenu`. Use the kit.
 - Use sonner's `toast` directly, the `@/lib/utils` `cn`, or `new Date()` for "now" (use `appNow()`).
 - Show raw ids, English dashboard strings or AI scores to employees.
+- Explain the screen. No subtitles under titles that describe what the screen is for, no form hints that restate the label, no policy paragraphs (legal bases such as UU 13/2003 or PP 35/2021, pay formulas, accrual rules), no pep talk ("Catatan Anda bersih. Pertahankan."). If people need a rule, it belongs in the detail sheet or the Help screen.
+- Show internal codes: no shift codes (FD, FDS); use the shift name, its hours or a colour dot.
+- Decorate: no dots, orbits, dashed rings or tilted tiles around icons. Empty states are one tinted icon, one line, and an optional action.
+- Make the time on Beranda huge or let anything outshine the attendance block: on the dark top, the clock is the largest thing and Clock in the only filled button.
 
 ---
 
