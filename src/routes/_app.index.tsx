@@ -1,16 +1,17 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, type ReactNode } from "react";
-import { ArrowRight } from "lucide-react";
+import { Fragment, useMemo, type ReactNode } from "react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import { Panel, Metric, EmptyState } from "@/components/app/page";
+import { Panel } from "@/components/app/page";
+import { cn } from "@/lib/utils";
 import { EmployeeCell, PersonAvatar } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
 import { useApi } from "@/lib/use-api";
@@ -110,239 +111,299 @@ function HomePage() {
   const oldest = pending[0];
   const urgentContracts = openContracts.filter((c) => c.daysLeft <= 7).length;
 
+  const tiles: HeroTileProps[] = [
+    {
+      label: "Approvals",
+      value: inbox.data ? num(pending.length) : "-",
+      foot: oldest ? `Oldest waiting ${waitedFor(oldest.submittedAt)}` : "All caught up",
+      tone: pending.length ? "brand" : undefined,
+      onClick: () => navigate({ to: "/inbox" }),
+    },
+    {
+      label: "Contracts ending",
+      value: contracts.data ? num(openContracts.length) : "-",
+      foot: urgentContracts
+        ? `Next 30 days, ${num(urgentContracts)} within a week`
+        : "Next 30 days",
+      tone: urgentContracts ? "warning" : undefined,
+      onClick: () => navigate({ to: "/employees", search: { view: "ending" } }),
+    },
+    s.can("payroll") && payroll.data
+      ? {
+          label: "Payroll",
+          value: payroll.data.stage,
+          foot: `${payroll.data.label}, payday ${fmtDayMonth(payroll.data.paymentDate)}`,
+          tone:
+            payroll.data.daysToPayday <= 7 && payroll.data.stage !== "Paid" ? "warning" : undefined,
+          onClick: () => navigate({ to: "/payroll" }),
+        }
+      : {
+          label: "Absent today",
+          value: attendance.data ? num(attendance.data.absent) : "-",
+          foot: attendance.data ? `${num(attendance.data.late)} late so far` : undefined,
+          tone: (attendance.data?.absent ?? 0) > 0 ? "warning" : undefined,
+          onClick: () => navigate({ to: "/time/attendance" }),
+        },
+    s.can("recruitment") && recruit.data
+      ? {
+          label: "Hiring decisions",
+          value: num(recruit.data.todos.length),
+          foot: `${num(recruit.data.offersAwaitingHr)} offers to approve`,
+          tone: recruit.data.offersAwaitingHr > 0 ? "brand" : undefined,
+          onClick: () => navigate({ to: "/recruitment" }),
+        }
+      : {
+          label: "Off today",
+          value: off.data ? num(todayOff.length) : "-",
+          foot: `${num(offRows.length)} this week`,
+          onClick: () => navigate({ to: "/time/time-off" }),
+        },
+  ];
+
+  /* Main column (2/3) and side column (1/3) are laid out in rows, so panels side by side
+     share one height and every gap lines up. */
+  const main: ReactNode[] = [
+    <Panel
+      key="approvals"
+      title="Waiting for your approval"
+      actions={<PanelLink to="/inbox">Open Inbox</PanelLink>}
+      {...FILL}
+    >
+      {!inbox.data ? null : pending.length ? (
+        <>
+          <ul className="divide-y">
+            {pending.slice(0, ROWS).map((i) => {
+              const e = employeeById(i.employeeId);
+              return (
+                <li key={i.id}>
+                  <Link to="/inbox" search={{ item: i.id }} className={ROW_LINK}>
+                    {e ? <PersonAvatar name={e.fullName} hue={e.avatarHue} size={24} /> : null}
+                    <span className="w-40 shrink-0 truncate font-medium">{e?.fullName}</span>
+                    <span className="min-w-0 flex-1 truncate">{i.title}</span>
+                    <span className="hidden w-28 shrink-0 truncate text-[13px] text-muted-foreground md:block">
+                      {i.category}
+                    </span>
+                    <span className="hidden w-20 shrink-0 text-right text-[13px] text-muted-foreground tabular sm:block">
+                      {fmtRelative(i.submittedAt)}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          {pending.length > ROWS ? (
+            <PanelFoot to="/inbox">View all {num(pending.length)} requests</PanelFoot>
+          ) : null}
+        </>
+      ) : (
+        <PanelEmpty>You're all caught up.</PanelEmpty>
+      )}
+    </Panel>,
+    <AttendancePanel key="attendance" data={attendance.data} />,
+    s.can("payroll") && trend.data && trend.data.length ? (
+      <PayrollTrendPanel key="payroll" data={trend.data} />
+    ) : null,
+    head.data ? (
+      <HeadcountPanel
+        key="headcount"
+        total={head.data.total}
+        data={head.data.byEntity.length > 1 ? head.data.byEntity : head.data.byBranch}
+        byEntity={head.data.byEntity.length > 1}
+      />
+    ) : null,
+  ].filter(Boolean);
+
+  const side: ReactNode[] = [
+    s.can("recruitment") && recruit.data ? <HiringPanel key="hiring" data={recruit.data} /> : null,
+    <Panel
+      key="ending"
+      title="Ending soon"
+      actions={
+        <PanelLink to="/employees" search={{ view: "ending" }}>
+          View all
+        </PanelLink>
+      }
+      {...FILL}
+    >
+      {contractRows.length ? (
+        <ul className="divide-y">
+          {contractRows.slice(0, ROWS).map((c) => (
+            <li key={c.employeeId + c.kind} className={ROW}>
+              <EmployeeCell employeeId={c.employeeId} size={24} className="flex-1" />
+              <span className="shrink-0 text-[13px] text-muted-foreground">{c.kind}</span>
+              <span className="w-[4.75rem] shrink-0 text-right text-[13px] tabular">
+                {c.actionTaken ? (
+                  <span className="text-muted-foreground">{c.actionTaken}</span>
+                ) : c.daysLeft <= 1 ? (
+                  <StatusBadge tone="warning">{c.daysLeft <= 0 ? "Today" : "Tomorrow"}</StatusBadge>
+                ) : c.daysLeft <= 7 ? (
+                  <span>{c.daysLeft} days</span>
+                ) : (
+                  <span className="text-muted-foreground">{fmtDayMonth(c.endDate)}</span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <PanelEmpty>No contracts ending in the next 30 days.</PanelEmpty>
+      )}
+    </Panel>,
+    <Panel
+      key="off"
+      title="Off this week"
+      actions={<PanelLink to="/time/time-off">Time off</PanelLink>}
+      {...FILL}
+    >
+      {offRows.length ? (
+        <>
+          <ul className="divide-y">
+            {offRows.slice(0, ROWS).map((o) => (
+              <li key={o.requestId} className={ROW}>
+                <EmployeeCell employeeId={o.employeeId} size={24} className="flex-1" />
+                <span className="shrink-0 text-right text-[13px] text-muted-foreground tabular">
+                  {o.startDate === o.endDate
+                    ? fmtDayMonth(o.startDate)
+                    : `${fmtDayMonth(o.startDate)} to ${fmtDayMonth(o.endDate)}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {offRows.length > ROWS ? (
+            <PanelFoot to="/time/time-off">{num(offRows.length - ROWS)} more this week</PanelFoot>
+          ) : null}
+        </>
+      ) : (
+        <PanelEmpty>Everyone is in this week.</PanelEmpty>
+      )}
+    </Panel>,
+    <Panel key="upcoming" title="Coming up" {...FILL}>
+      {upcoming.length ? (
+        <ul className="divide-y">
+          {upcoming.slice(0, ROWS).map((u) => (
+            <li key={u.key} className={ROW}>
+              <span className="w-14 shrink-0 text-[13px] text-muted-foreground tabular">
+                {u.date === day(0) ? "Today" : fmtDayMonth(u.date)}
+              </span>
+              <span className="min-w-0 flex-1 truncate">{u.label}</span>
+              <span className="shrink-0 text-[13px] text-muted-foreground">{u.kind}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <PanelEmpty>No holidays or birthdays coming up.</PanelEmpty>
+      )}
+    </Panel>,
+  ].filter(Boolean);
+
+  const rowCount = Math.max(main.length, side.length);
+
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold leading-tight tracking-[-0.02em]">
-          {greeting()}, {s.employee.firstName}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+      <section
+        className="relative overflow-hidden rounded-2xl px-4 pb-4 pt-5 text-white shadow-[0_24px_48px_-28px_rgba(42,13,39,0.7)] sm:px-7 sm:pb-6 sm:pt-7"
+        style={{ background: HERO_SURFACE }}
+      >
+        <p className="text-[13px] text-white/60">
           {fmtDateDay(day(0))}
           {s.teamIds ? `, your team of ${num(s.teamIds.size)} people` : ""}
         </p>
-      </header>
-
-      {/* What needs attention: one number per decision, each opens the work. */}
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Metric
-          label="Approvals"
-          value={inbox.data ? num(pending.length) : "-"}
-          foot={oldest ? `Oldest waiting ${waitedFor(oldest.submittedAt)}` : "All caught up"}
-          tone={pending.length ? "brand" : "default"}
-          onClick={() => navigate({ to: "/inbox" })}
-        />
-        <Metric
-          label="Contracts ending"
-          value={contracts.data ? num(openContracts.length) : "-"}
-          foot={
-            urgentContracts ? `Next 30 days, ${num(urgentContracts)} within a week` : "Next 30 days"
-          }
-          tone={urgentContracts ? "warning" : "default"}
-          onClick={() => navigate({ to: "/employees", search: { view: "ending" } })}
-        />
-        {s.can("payroll") && payroll.data ? (
-          <Metric
-            label="Payroll"
-            value={payroll.data.stage}
-            foot={`${payroll.data.label}, payday ${fmtDayMonth(payroll.data.paymentDate)}`}
-            tone={
-              payroll.data.daysToPayday <= 7 && payroll.data.stage !== "Paid"
-                ? "warning"
-                : "default"
-            }
-            onClick={() => navigate({ to: "/payroll" })}
-          />
-        ) : (
-          <Metric
-            label="Absent today"
-            value={attendance.data ? num(attendance.data.absent) : "-"}
-            foot={attendance.data ? `${num(attendance.data.late)} late so far` : " "}
-            tone={(attendance.data?.absent ?? 0) > 0 ? "warning" : "default"}
-            onClick={() => navigate({ to: "/time/attendance" })}
-          />
-        )}
-        {s.can("recruitment") && recruit.data ? (
-          <Metric
-            label="Hiring decisions"
-            value={num(recruit.data.todos.length)}
-            foot={`${num(recruit.data.offersAwaitingHr)} offers to approve`}
-            tone={recruit.data.offersAwaitingHr > 0 ? "brand" : "default"}
-            onClick={() => navigate({ to: "/recruitment" })}
-          />
-        ) : (
-          <Metric
-            label="Off today"
-            value={off.data ? num(todayOff.length) : "-"}
-            foot={`${num(offRows.length)} this week`}
-            onClick={() => navigate({ to: "/time/time-off" })}
-          />
-        )}
-      </div>
+        <h1 className="mt-1 text-2xl font-bold sm:text-[1.75rem] leading-tight tracking-[-0.02em]">
+          {greeting()}, {s.employee.firstName}
+        </h1>
+        <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-3 xl:grid-cols-4">
+          {tiles.map((t) => (
+            <HeroTile key={t.label} {...t} />
+          ))}
+        </div>
+      </section>
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <div className="min-w-0 space-y-6 xl:col-span-2">
-          <Panel
-            title="Waiting for your approval"
-            actions={<PanelLink to="/inbox">Open Inbox</PanelLink>}
-            flush
-          >
-            {!inbox.data ? (
-              <div className="h-[264px]" />
-            ) : pending.length ? (
-              <>
-                <ul className="divide-y">
-                  {pending.slice(0, 6).map((i) => {
-                    const e = employeeById(i.employeeId);
-                    return (
-                      <li key={i.id}>
-                        <Link
-                          to="/inbox"
-                          search={{ item: i.id }}
-                          className="flex h-11 items-center gap-3 px-5 text-sm hover:bg-muted/50"
-                        >
-                          {e ? (
-                            <PersonAvatar name={e.fullName} hue={e.avatarHue} size={24} />
-                          ) : null}
-                          <span className="w-40 shrink-0 truncate font-medium">{e?.fullName}</span>
-                          <span className="min-w-0 flex-1 truncate">{i.title}</span>
-                          <span className="hidden w-28 shrink-0 truncate text-muted-foreground md:block">
-                            {i.category}
-                          </span>
-                          <span className="hidden w-24 shrink-0 text-right text-muted-foreground tabular sm:block">
-                            {fmtRelative(i.submittedAt)}
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {pending.length > 6 ? (
-                  <PanelFoot to="/inbox">View all {num(pending.length)} requests</PanelFoot>
-                ) : null}
-              </>
-            ) : (
-              <EmptyState title="You're all caught up" className="py-10" />
-            )}
-          </Panel>
-
-          <AttendancePanel data={attendance.data} />
-
-          {s.can("payroll") && trend.data && trend.data.length ? (
-            <PayrollTrendPanel data={trend.data} />
-          ) : null}
-
-          {head.data ? (
-            <HeadcountPanel
-              total={head.data.total}
-              data={head.data.byEntity.length > 1 ? head.data.byEntity : head.data.byBranch}
-              byEntity={head.data.byEntity.length > 1}
-            />
-          ) : null}
-        </div>
-
-        <div className="min-w-0 space-y-6">
-          {s.can("recruitment") && recruit.data ? <HiringPanel data={recruit.data} /> : null}
-
-          <Panel
-            title="Ending soon"
-            actions={
-              <Link
-                to="/employees"
-                search={{ view: "ending" }}
-                className="text-sm font-medium text-primary hover:underline"
-              >
-                View all
-              </Link>
-            }
-            flush
-          >
-            {contractRows.length ? (
-              <ul className="divide-y">
-                {contractRows.slice(0, 5).map((c) => (
-                  <li
-                    key={c.employeeId + c.kind}
-                    className="flex h-11 items-center gap-3 px-5 text-sm"
-                  >
-                    <EmployeeCell employeeId={c.employeeId} size={24} className="flex-1" />
-                    <span className="shrink-0 text-muted-foreground">{c.kind}</span>
-                    <span className="w-[4.5rem] shrink-0 text-right">
-                      {c.actionTaken ? (
-                        <span className="text-muted-foreground">{c.actionTaken}</span>
-                      ) : c.daysLeft <= 7 ? (
-                        <StatusBadge tone="warning">
-                          {c.daysLeft <= 0
-                            ? "Today"
-                            : c.daysLeft === 1
-                              ? "Tomorrow"
-                              : `${c.daysLeft} days`}
-                        </StatusBadge>
-                      ) : (
-                        <span className="text-muted-foreground tabular">
-                          {fmtDayMonth(c.endDate)}
-                        </span>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyState title="No contracts ending in the next 30 days." className="py-8" />
-            )}
-          </Panel>
-
-          <Panel
-            title="Off this week"
-            actions={<PanelLink to="/time/time-off">Time off</PanelLink>}
-            flush
-          >
-            {offRows.length ? (
-              <>
-                <ul className="divide-y">
-                  {offRows.slice(0, 5).map((o) => (
-                    <li key={o.requestId} className="flex h-11 items-center gap-3 px-5 text-sm">
-                      <EmployeeCell employeeId={o.employeeId} size={24} className="flex-1" />
-                      <span className="hidden max-w-[7rem] shrink-0 truncate text-muted-foreground sm:block xl:hidden 2xl:block">
-                        {o.policyName}
-                      </span>
-                      <span className="shrink-0 text-right text-muted-foreground tabular">
-                        {o.startDate === o.endDate
-                          ? fmtDayMonth(o.startDate)
-                          : `${fmtDayMonth(o.startDate)} to ${fmtDayMonth(o.endDate)}`}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                {offRows.length > 5 ? (
-                  <PanelFoot to="/time/time-off">
-                    {num(offRows.length - 5)} more this week
-                  </PanelFoot>
-                ) : null}
-              </>
-            ) : (
-              <EmptyState title="Everyone is in this week." className="py-8" />
-            )}
-          </Panel>
-
-          <Panel title="Coming up" flush>
-            {upcoming.length ? (
-              <ul className="divide-y">
-                {upcoming.map((u) => (
-                  <li key={u.key} className="flex h-11 items-center gap-3 px-5 text-sm">
-                    <span className="w-14 shrink-0 text-muted-foreground tabular">
-                      {u.date === day(0) ? "Today" : fmtDayMonth(u.date)}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">{u.label}</span>
-                    <span className="shrink-0 text-muted-foreground">{u.kind}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyState title="No holidays or birthdays coming up." className="py-8" />
-            )}
-          </Panel>
-        </div>
+        {Array.from({ length: rowCount }, (_, r) => {
+          const left = main[r];
+          const right = side[r];
+          const alone = !left || !right;
+          return (
+            <Fragment key={r}>
+              {left ? (
+                <div
+                  className={
+                    alone ? "min-w-0 xl:col-span-3" : "min-w-0 xl:col-span-2 xl:col-start-1"
+                  }
+                >
+                  {left}
+                </div>
+              ) : null}
+              {right ? (
+                <div className={alone ? "min-w-0 xl:col-span-3" : "min-w-0 xl:col-start-3"}>
+                  {right}
+                </div>
+              ) : null}
+            </Fragment>
+          );
+        })}
       </div>
     </div>
+  );
+}
+
+/** Rows per list panel, so panels side by side end on the same line. */
+const ROWS = 5;
+const ROW = "flex h-11 items-center gap-3 px-5 text-sm";
+const ROW_LINK = `${ROW} transition-colors hover:bg-muted/50`;
+/** Panel props that let a panel stretch to its row's height. */
+const FILL = {
+  flush: true,
+  className: "flex h-full flex-col",
+  bodyClassName: "flex flex-1 flex-col",
+} as const;
+
+const HERO_SURFACE = [
+  "radial-gradient(70% 120% at 100% 0%, rgb(196 0 122 / 0.42) 0%, transparent 60%)",
+  "radial-gradient(50% 90% at 0% 120%, rgb(243 183 25 / 0.16) 0%, transparent 65%)",
+  "linear-gradient(160deg, #4a1745 0%, #2a0d27 75%)",
+].join(", ");
+
+interface HeroTileProps {
+  label: string;
+  value: ReactNode;
+  foot?: string;
+  tone?: "brand" | "warning";
+  onClick: () => void;
+}
+
+function HeroTile({ label, value, foot, tone, onClick }: HeroTileProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group flex min-w-0 cursor-pointer flex-col rounded-xl bg-white/[0.07] px-3.5 py-3 text-left ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/[0.12] focus-visible:outline-white sm:px-5 sm:py-4"
+    >
+      <span className="flex items-center gap-1.5 text-xs text-white/70 sm:text-[13px]">
+        {tone ? (
+          <span
+            className={cn(
+              "h-1.5 w-1.5 shrink-0 rounded-full",
+              tone === "brand" ? "bg-[#ff5cb8]" : "bg-amber",
+            )}
+          />
+        ) : null}
+        <span className="truncate">{label}</span>
+        <ArrowUpRight className="ml-auto h-3.5 w-3.5 shrink-0 text-white/0 transition-colors group-hover:text-white/60" />
+      </span>
+      <span className="mt-2 truncate text-[1.35rem] font-semibold sm:text-[1.75rem] leading-none tracking-[-0.02em] tabular">
+        {value}
+      </span>
+      <span className="mt-2 truncate text-xs text-white/55">{foot ?? "\u00a0"}</span>
+    </button>
+  );
+}
+
+function PanelEmpty({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex flex-1 items-center justify-center px-6 py-10 text-center text-sm text-muted-foreground">
+      {children}
+    </p>
   );
 }
 
@@ -362,7 +423,7 @@ function PanelLink({
   children: ReactNode;
 }) {
   return (
-    <Link to={to} search={search} className="text-sm font-medium text-primary hover:underline">
+    <Link to={to} search={search} className="text-[13px] font-medium text-primary hover:underline">
       {children}
     </Link>
   );
@@ -372,7 +433,7 @@ function PanelFoot({ to, children }: { to: string; children: ReactNode }) {
   return (
     <Link
       to={to}
-      className="flex h-10 items-center gap-1 border-t px-5 text-sm text-muted-foreground hover:text-foreground"
+      className="mt-auto flex h-10 shrink-0 items-center gap-1 border-t px-5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
     >
       {children} <ArrowRight className="h-3.5 w-3.5" />
     </Link>
@@ -410,61 +471,74 @@ function AttendancePanel({ data }: { data: AttendanceData | undefined }) {
     <Panel
       title="Attendance today"
       actions={<PanelLink to="/time/attendance">Daily attendance</PanelLink>}
+      {...FILL}
     >
       {data ? (
         <>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-semibold tracking-[-0.02em] tabular">
-              {num(data.present)}
-            </span>
-            <span className="text-sm text-muted-foreground">
-              of {num(data.scheduled)} scheduled have clocked in
-            </span>
-          </div>
-          <div
-            className="mt-4 flex h-2 w-full gap-[2px] overflow-hidden rounded-full"
-            role="img"
-            aria-label="Attendance breakdown"
-          >
-            {segments
-              .filter((x) => x.value > 0)
-              .map((x) => (
-                <div
-                  key={x.key}
-                  title={`${x.key}: ${x.value}`}
-                  style={{ width: `${(x.value / total) * 100}%`, background: x.color }}
-                  className="h-full"
-                />
-              ))}
-          </div>
-          <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            {segments.map((x) => (
-              <div key={x.key} className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full" style={{ background: x.color }} />
-                <dt className="text-muted-foreground">{x.key}</dt>
-                <dd className="font-medium tabular">{num(x.value)}</dd>
-              </div>
-            ))}
-          </dl>
-          {data.needsReview ? (
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm">
-              <span className="flex items-center gap-2 text-muted-foreground">
-                <span className="h-1.5 w-1.5 rounded-full bg-warning" />
-                {data.needsReview === 1
-                  ? "1 clock-in needs review"
-                  : `${num(data.needsReview)} clock-ins need review`}
+          <div className="flex flex-1 flex-col p-5">
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl font-semibold tracking-[-0.02em] tabular">
+                {num(data.present)}
               </span>
-              <PanelLink to="/time/live-attendance" search={{ tab: "review" }}>
-                Review clock-ins
-              </PanelLink>
+              <span className="text-sm text-muted-foreground">
+                of {num(data.scheduled)} scheduled have clocked in
+              </span>
             </div>
+            <div
+              className="mt-4 flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full"
+              role="img"
+              aria-label="Attendance breakdown"
+            >
+              {segments
+                .filter((x) => x.value > 0)
+                .map((x) => (
+                  <div
+                    key={x.key}
+                    title={`${x.key}: ${x.value}`}
+                    style={{ width: `${(x.value / total) * 100}%`, background: x.color }}
+                    className="h-full"
+                  />
+                ))}
+            </div>
+            <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm sm:grid-cols-3">
+              {segments.map((x) => (
+                <div key={x.key} className="flex items-center gap-2">
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: x.color }} />
+                  <dt className="text-muted-foreground">{x.key}</dt>
+                  <dd className="font-medium tabular">{num(x.value)}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          {data.needsReview ? (
+            <Link
+              to="/time/live-attendance"
+              search={{ tab: "review" }}
+              className="mt-auto flex h-10 shrink-0 items-center gap-1 border-t px-5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {data.needsReview === 1
+                ? "1 clock-in needs review"
+                : `${num(data.needsReview)} clock-ins need review`}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           ) : null}
         </>
-      ) : (
-        <div className="h-28" />
-      )}
+      ) : null}
     </Panel>
   );
+}
+
+/** Round axis bounds to a step that gives at most 4 gridlines. */
+function niceTicks(values: number[]) {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = Math.max(max - min, max * 0.05);
+  const step = [5e7, 1e8, 2e8, 2.5e8, 5e8, 1e9].find((st) => span / st <= 3) ?? 1e9;
+  const lo = Math.floor((min - span * 0.15) / step) * step;
+  const hi = Math.ceil((max + span * 0.1) / step) * step;
+  const ticks: number[] = [];
+  for (let v = lo; v <= hi + 1; v += step) ticks.push(v);
+  return ticks;
 }
 
 function PayrollTrendPanel({
@@ -475,6 +549,7 @@ function PayrollTrendPanel({
   const last = data[data.length - 1]!;
   const prev = data[data.length - 2];
   const change = prev ? ((last.employerCost - prev.employerCost) / prev.employerCost) * 100 : 0;
+  const ticks = niceTicks(data.map((d) => d.employerCost));
   return (
     <Panel
       title="Employer payroll cost"
@@ -483,8 +558,10 @@ function PayrollTrendPanel({
           Payroll reports
         </PanelLink>
       }
+      {...FILL}
+      bodyClassName="flex flex-1 flex-col p-5"
     >
-      <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="text-2xl font-semibold tracking-[-0.02em] tabular">
           {idr(last.employerCost)}
         </span>
@@ -493,9 +570,15 @@ function PayrollTrendPanel({
           {change.toFixed(1)}% on the month before
         </span>
       </div>
-      <div className="h-48">
+      <div className="mt-4 h-44 min-h-44 flex-1">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+          <AreaChart data={data} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+            <defs>
+              <linearGradient id="home-cost-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={CHART.plum} stopOpacity={0.16} />
+                <stop offset="100%" stopColor={CHART.plum} stopOpacity={0} />
+              </linearGradient>
+            </defs>
             <CartesianGrid vertical={false} stroke={CHART.grid} />
             <XAxis
               dataKey="label"
@@ -504,11 +587,9 @@ function PayrollTrendPanel({
             />
             <YAxis
               {...axisProps}
-              width={56}
-              domain={[
-                (min: number) => Math.floor((min * 0.94) / 1e8) * 1e8,
-                (max: number) => Math.ceil((max * 1.03) / 1e8) * 1e8,
-              ]}
+              width={52}
+              domain={[ticks[0]!, ticks[ticks.length - 1]!]}
+              ticks={ticks}
               tickFormatter={(v: number) => idrShort(v).replace("Rp ", "")}
             />
             <Tooltip
@@ -516,16 +597,17 @@ function PayrollTrendPanel({
               contentStyle={{ borderRadius: 10, border: "1px solid #ebe2e8", fontSize: 12 }}
               formatter={(v) => [idr(Number(v)), "Employer cost"]}
             />
-            <Line
+            <Area
               type="monotone"
               dataKey="employerCost"
               stroke={CHART.plum}
               strokeWidth={2}
+              fill="url(#home-cost-fill)"
               dot={false}
               isAnimationActive={false}
               activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
             />
-          </LineChart>
+          </AreaChart>
         </ResponsiveContainer>
       </div>
     </Panel>
@@ -552,12 +634,12 @@ function HeadcountPanel({
     <Panel
       title={byEntity ? "Headcount by company" : "Headcount by site"}
       actions={<PanelLink to="/employees">Directory</PanelLink>}
-      flush
+      {...FILL}
     >
       <ul className="divide-y">
         {rows.map((r) => (
-          <li key={r.id} className="flex h-11 items-center gap-4 px-5 text-sm">
-            <span className="w-56 shrink-0 truncate">{r.short}</span>
+          <li key={r.id} className={cn(ROW, "gap-4")}>
+            <span className="w-52 shrink-0 truncate">{r.short}</span>
             <span className="hidden h-1.5 flex-1 overflow-hidden rounded-full bg-muted sm:block">
               <span
                 className="block h-full rounded-full bg-plum/70"
@@ -570,7 +652,7 @@ function HeadcountPanel({
           </li>
         ))}
       </ul>
-      <div className="flex h-10 items-center justify-between border-t px-5 text-sm text-muted-foreground">
+      <div className="mt-auto flex h-10 shrink-0 items-center justify-between border-t px-5 text-[13px] text-muted-foreground">
         <span>Active employees</span>
         <span className="font-medium text-foreground tabular">{num(total)}</span>
       </div>
@@ -588,31 +670,33 @@ const HIRING_KIND: Record<HiringTodo["kind"], string> = {
 /** Hiring work waiting for HR, one line each. */
 function HiringPanel({ data }: { data: RecruitmentSummary }) {
   return (
-    <Panel title="Hiring" actions={<PanelLink to="/recruitment">Recruitment</PanelLink>} flush>
+    <Panel title="Hiring" actions={<PanelLink to="/recruitment">Recruitment</PanelLink>} {...FILL}>
       {data.todos.length ? (
         <>
           <ul className="divide-y">
-            {data.todos.slice(0, 5).map((t) => (
+            {data.todos.slice(0, ROWS).map((t) => (
               <li key={t.id}>
                 <Link
                   to="/recruitment/jobs/$jobId"
                   params={{ jobId: t.recruitmentId }}
                   search={{ candidate: t.candidateId }}
                   title={`${t.title}. ${t.detail}`}
-                  className="flex h-11 items-center gap-3 px-5 text-sm hover:bg-muted/50"
+                  className={ROW_LINK}
                 >
                   <span className="min-w-0 flex-1 truncate">{t.title}</span>
-                  <span className="shrink-0 text-muted-foreground">{HIRING_KIND[t.kind]}</span>
+                  <span className="shrink-0 text-[13px] text-muted-foreground">
+                    {HIRING_KIND[t.kind]}
+                  </span>
                 </Link>
               </li>
             ))}
           </ul>
-          {data.todos.length > 5 ? (
-            <PanelFoot to="/recruitment">{num(data.todos.length - 5)} more decisions</PanelFoot>
+          {data.todos.length > ROWS ? (
+            <PanelFoot to="/recruitment">{num(data.todos.length - ROWS)} more decisions</PanelFoot>
           ) : null}
         </>
       ) : (
-        <EmptyState title="Nothing waiting for you in hiring." className="py-8" />
+        <PanelEmpty>Nothing waiting for you in hiring.</PanelEmpty>
       )}
     </Panel>
   );

@@ -26,7 +26,7 @@ import { PROBLEM, dayTone, shiftName, statusLabel } from "@/components/mobile/at
 /**
  * T7 Log absen, laid out like Talenta's attendance log: pick a month, see
  * the period and its figures (late, left early, absent, no clock-out; "show
- * more" adds on time, time off and HR review), each a filter; then one row
+ * more" adds on time and time off), each a filter; then one row
  * per day with the clock-in and clock-out times.
  */
 type Filter = "all" | "onTime" | "late" | "early" | "absent" | "noOut" | "leave" | "review";
@@ -103,7 +103,7 @@ function History_() {
     return new Date(d.getFullYear(), d.getMonth() + 1, 0);
   })();
   const main: Filter[] = ["late", "early", "absent", "noOut"];
-  const extra: Filter[] = ["onTime", "leave", "review"];
+  const extra: Filter[] = ["onTime", "leave"];
   const toggle = (k: Filter) => setSearch({ status: filter === k ? undefined : k });
 
   return (
@@ -169,8 +169,9 @@ function History_() {
             title={filter === "all" ? t("log.empty") : t("log.emptyFilter")}
           />
         ) : (
-          <section className="overflow-hidden rounded-app-card bg-app-surface shadow-app-card">
-            <div className="grid grid-cols-[1fr_64px_64px_18px] items-center gap-2 border-b border-app-line px-4 py-2.5 text-[12px] font-semibold text-app-ink-3">
+          // Edge to edge, like a table: no card, no side gutters.
+          <section className="-mx-5 border-y border-app-line bg-app-surface">
+            <div className="grid grid-cols-[1fr_64px_64px_16px] items-center gap-2 border-b border-app-line bg-app-sunken/50 px-5 py-2 text-[12px] font-semibold text-app-ink-3">
               <span>{t("log.date")}</span>
               <span className="text-center">{t("log.in")}</span>
               <span className="text-center">{t("log.out")}</span>
@@ -275,7 +276,7 @@ function LogRow({ r, divider }: { r: AttendanceRecord; divider: boolean }) {
     <AppLink
       to={`/app/kehadiran/riwayat/${r.date}`}
       className={cn(
-        "app-press-row grid min-h-[60px] grid-cols-[1fr_64px_64px_18px] items-center gap-2 px-4 py-2.5 outline-none",
+        "app-press-row grid min-h-[60px] grid-cols-[1fr_64px_64px_16px] items-center gap-2 px-5 py-2.5 outline-none",
         divider && "border-t border-app-line",
       )}
     >

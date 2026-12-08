@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarDays, LogIn, LogOut, ChevronRight, ShieldAlert } from "lucide-react";
+import { LogIn, LogOut, ChevronRight, ShieldAlert } from "lucide-react";
 import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
@@ -17,9 +17,7 @@ import {
   ScreenBody,
   SectionTitle,
   Skeleton,
-  IconButton,
 } from "@/components/mobile";
-import { useNavigate } from "@tanstack/react-router";
 import {
   AttendanceBackdrop,
   AttendanceBlock,
@@ -41,7 +39,6 @@ export const Route = createFileRoute("/app/kehadiran/")({
 function Attendance() {
   const me = useMe();
   const { t } = useT();
-  const navigate = useNavigate();
   const today = useApi(() => getTodayCard(me.id), [me.id]);
   return (
     <Screen
@@ -58,12 +55,6 @@ function Attendance() {
           <h1 className="text-[22px] leading-7 font-bold tracking-[-0.02em] text-white">
             {t("screen.kehadiran")}
           </h1>
-          <IconButton
-            icon={CalendarDays}
-            label={t("att.schedule")}
-            tone="glass"
-            onClick={() => navigate({ to: "/app/jadwal" })}
-          />
         </header>
         <div className="relative mt-5 px-5">
           {today.data ? <AttendanceBlock card={today.data} /> : <AttendanceBlockSkeleton />}
