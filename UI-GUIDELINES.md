@@ -21,9 +21,10 @@ These rules override earlier habits in the codebase. If a screen breaks one, fix
   - give the secondary fact its own column, if people scan or sort by it, or
   - drop it, if it isn't needed to act on the row (it stays in the detail view), or
   - merge it inline in muted text on the same line only when it is very short (for example "BKA-0012").
-- **Rows are 44px high.** Text is 14px. Muted text uses `text-muted-foreground`.
+- **Rows are 48px high.** Text is 15px. Muted text uses `text-muted-foreground`. Tables run 24px from the panel edge, matching the panel header.
 - **Person column:** a 28px avatar and the full name, one line. Nothing under it.
 - **About 7 columns at most.** Put the most identifying column first and the status near the end. Actions come last and are right-aligned.
+- **Tables must fit at 1440px without scrolling.** Cap long text columns with the column's `maxWidth` (the rest is cut with an ellipsis and shown on hover), or hide a low-value column below `2xl`.
 - **Numbers and dates** are right-aligned and tabular. Dates use the short form ("20 Mar 2023"). Money uses the full rupiah format in tables (`idr`), and the short format (`idrShort`) only in metrics and charts.
 - **Sorting** works on click. The sort icon shows only on the active column or on hover.
 - **Row actions:**
@@ -37,18 +38,19 @@ These rules override earlier habits in the codebase. If a screen breaks one, fix
 ## 3. Status and colour
 
 - **A badge marks a state worth noticing:** pending, late, rejected, overdue, ending soon. Normal or default states are plain text, or are omitted (Permanent, On time, Active, Paid on a past row).
-- **Badges are small and borderless:** 12px text and a soft background. Show a dot only when the status is live, for example "Waiting approval".
+- **Badges are small and borderless:** 13px text and a soft background. Show a dot only when the status is live, for example "Waiting approval".
 - **Colour carries meaning, not decoration.** Magenta is for primary actions, the active nav and links. Status colours appear only on status. Plum and amber are brand accents for the shell and charts.
 - **Numbers are never coloured** unless they are a status (overdue amount, a negative delta).
 
 ## 4. Typography and spacing
 
-- Page titles are 24px and 700 weight. Section titles are 15px and 600. Body text is 14px. Meta text is 12–13px muted.
+- Page titles are 26px and 700 weight. Section titles are 17px and 600. Body text is 15px. Meta text is 13–14px muted.
+  - The scale lives in `src/styles.css` (`--text-xs` 13px, `--text-sm` 15px, `--text-base` 17px, `--text-2xl` 26px), so `text-sm` is body and `text-xs` is meta. The employee app has its own sizes and isn't affected.
 - Use at most two text weights in any one component.
-- Spacing follows an 8px rhythm:
-  - 24px between page sections
-  - 16px gaps in grids
-  - 20px panel padding
+- Spacing follows a 4px grid:
+  - 28px between page sections
+  - 20px gaps in grids (metric rows, card grids, form grids)
+  - 24px panel padding; metric cards 20px across and 16px down
 - Panels have a 12px radius. Inputs and buttons have 8px. Badges are fully rounded.
 - Buttons come in two sizes:
   - Default (36px) for page actions.

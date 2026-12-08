@@ -124,7 +124,7 @@ export function ReprimandDialog({
           <DialogTitle>Issue reprimand</DialogTitle>
           <DialogDescription>The letter is generated as a PDF.</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2">
           <Field
             label="Employee"
             required
@@ -348,7 +348,7 @@ export function RehireDialog({
             Left on {fmtDate(e.resignDate)}. Their profile, documents and history are kept.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Rehire date" required>
             <Input type="date" value={joinDate} onChange={(ev) => setJoinDate(ev.target.value)} />
           </Field>

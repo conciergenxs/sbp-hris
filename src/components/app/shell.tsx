@@ -87,7 +87,7 @@ function isChildActive(pathname: string, to: string) {
 }
 
 const itemBase =
-  "group flex h-9 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[0.875rem] font-medium transition-colors duration-200";
+  "group flex h-9 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium transition-colors duration-200";
 
 function Badge({ n, dot }: { n: number; dot?: boolean }) {
   if (!n) return null;
@@ -96,7 +96,7 @@ function Badge({ n, dot }: { n: number; dot?: boolean }) {
       <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-primary ring-2 ring-sidebar" />
     );
   return (
-    <span className="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-white tabular">
+    <span className="rounded-full bg-primary px-1.5 py-px text-[12px] font-semibold text-white tabular">
       {n > 99 ? "99+" : n}
     </span>
   );
@@ -171,7 +171,7 @@ function SidebarGroup({
                   tabIndex={open ? 0 : -1}
                   onClick={onNavigate}
                   className={cn(
-                    "relative block truncate rounded-md px-3 py-1.5 text-[0.84rem] transition-colors duration-200",
+                    "relative block truncate rounded-md px-3 py-1.5 text-[0.875rem] transition-colors duration-200",
                     on
                       ? "bg-sidebar-accent font-semibold text-amber"
                       : "text-sidebar-muted hover:text-white",
@@ -312,7 +312,7 @@ function Sidebar({
           ) : null}
           <div className={cn("flex min-w-0 flex-1 items-center gap-2.5", slim && "lg:hidden")}>
             <img src="/brand/sbp-mark.png" alt="" className="h-7 w-7 shrink-0" />
-            <span className="truncate text-[0.95rem] font-semibold tracking-[-0.01em] text-white">
+            <span className="truncate text-[1.0625rem] font-semibold tracking-[-0.01em] text-white">
               SBP People
             </span>
             <button
@@ -614,7 +614,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               <Search className="h-4 w-4" />
               <span className="flex-1 text-left">Search employees or pages</span>
-              <kbd className="rounded border bg-card px-1.5 text-[10px] font-medium">⌘K</kbd>
+              <kbd className="rounded border bg-card px-1.5 text-[11px] font-medium">⌘K</kbd>
             </button>
             <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
               <button

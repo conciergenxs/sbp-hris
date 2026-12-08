@@ -385,7 +385,7 @@ function ThrRunDetail({ id }: { id: string }) {
         </div>
       </div>
 
-      <Panel bodyClassName="px-5 py-4">
+      <Panel bodyClassName="px-6 py-4">
         <Stepper steps={steps} className="max-w-3xl" />
       </Panel>
 
@@ -398,7 +398,7 @@ function ThrRunDetail({ id }: { id: string }) {
         </Panel>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
             <Metric
               label="Employees paid"
               value={num(r.totals.headcount)}

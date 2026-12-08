@@ -141,7 +141,7 @@ export function SecurityPage() {
         ) : null
       ) : (
         <>
-          <div className="mb-8 grid gap-4">
+          <div className="mb-8 grid gap-5">
             <PosturePanel score={data.score} checks={data.checks} onFix={fix} />
             <ProtectionSummary platform={data.platform} />
           </div>
@@ -187,9 +187,9 @@ function PosturePanel({
   const bar = score >= 85 ? "bg-success" : score >= 60 ? "bg-warning" : "bg-danger";
   return (
     <section className="overflow-hidden rounded-xl border bg-card shadow-[0_1px_2px_rgba(58,18,54,0.04)]">
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-4 px-5 py-5">
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-4 px-6 py-5">
         <div className="flex items-baseline gap-2">
-          <span className="text-[2rem] font-semibold leading-none tracking-[-0.03em] tabular">
+          <span className="text-[2.125rem] font-semibold leading-none tracking-[-0.03em] tabular">
             {score}
           </span>
           <span className="text-sm text-muted-foreground">of 100</span>
@@ -209,7 +209,7 @@ function PosturePanel({
       {open.map((c) => (
         <div
           key={c.key}
-          className="flex flex-wrap items-center gap-3 border-t bg-warning-soft/40 px-5 py-2.5 text-sm"
+          className="flex flex-wrap items-center gap-3 border-t bg-warning-soft/40 px-6 py-2.5 text-sm"
         >
           <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
           <span className="min-w-0 flex-1">
@@ -228,7 +228,7 @@ function PosturePanel({
             <li
               key={c.key}
               title={c.detail}
-              className="flex h-11 min-w-0 items-center gap-2.5 bg-card px-5 text-sm"
+              className="flex h-12 min-w-0 items-center gap-2.5 bg-card px-6 text-sm"
             >
               <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
               <span className="truncate">{c.label}</span>
@@ -263,7 +263,7 @@ function ProtectionSummary({ platform }: { platform: Platform }) {
     <Panel title="Platform safeguards" flush>
       <dl className="grid gap-px overflow-hidden rounded-b-xl bg-border sm:grid-cols-2 lg:grid-cols-3">
         {facts.map(([k, v, sub]) => (
-          <div key={k} className="bg-card px-5 py-4">
+          <div key={k} className="bg-card px-6 py-4">
             <dt className="text-xs text-muted-foreground">{k}</dt>
             <dd className="mt-1 text-sm font-medium">{v}</dd>
             <dd className="mt-0.5 text-xs text-muted-foreground">{sub}</dd>
@@ -325,12 +325,12 @@ function Policies({
     ? Math.round(((enrolment.active - enrolment.none) / enrolment.active) * 100)
     : 0;
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-5">
       <Panel
         title="Authentication"
         description="Two-factor authentication and single sign-on."
         className="scroll-mt-24"
-        bodyClassName="px-5 py-1"
+        bodyClassName="px-6 py-1"
       >
         <div id="sec-authentication" className="scroll-mt-24" />
         <SettingRow
@@ -505,7 +505,7 @@ function Policies({
       <Panel
         title="Password policy"
         description="Applies to accounts that sign in with a password."
-        bodyClassName="px-5 py-1"
+        bodyClassName="px-6 py-1"
       >
         <div id="sec-password" className="scroll-mt-24" />
         <SettingRow title="Minimum length">
@@ -586,7 +586,7 @@ function Policies({
       <Panel
         title="Sessions"
         description="How long admins stay signed in."
-        bodyClassName="px-5 py-1"
+        bodyClassName="px-6 py-1"
       >
         <div id="sec-sessions" className="scroll-mt-24" />
         <SettingRow title="Sign out after inactivity">
@@ -671,13 +671,13 @@ function IpAllowlist({ policy: p }: { policy: SecurityPolicy }) {
       bodyClassName="p-0"
     >
       <div id="sec-network" className="scroll-mt-24" />
-      <div className="flex flex-wrap items-center gap-2 border-b bg-muted/30 px-5 py-2.5 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 border-b bg-muted/30 px-6 py-2.5 text-xs text-muted-foreground">
         <ServerCog className="h-3.5 w-3.5" /> Your current IP is{" "}
         <span className="font-mono font-medium text-foreground">{myIp}</span>
       </div>
       <ul className="divide-y">
         {p.ipAllowlist.rules.map((r) => (
-          <li key={r.id} className="flex flex-wrap items-center gap-3 px-5 py-2.5">
+          <li key={r.id} className="flex flex-wrap items-center gap-3 px-6 py-2.5">
             <span className="w-40 font-mono text-sm">{r.cidr}</span>
             <span className="min-w-0 flex-1 text-sm">{r.label}</span>
             <span className="text-xs text-muted-foreground">
@@ -696,7 +696,7 @@ function IpAllowlist({ policy: p }: { policy: SecurityPolicy }) {
         ))}
       </ul>
       <form
-        className="flex flex-wrap items-end gap-2 border-t px-5 py-3"
+        className="flex flex-wrap items-end gap-2 border-t px-6 py-3"
         onSubmit={async (e) => {
           e.preventDefault();
           const ok = await attempt(() => add.run(cidr, label), "IP range added");
@@ -770,11 +770,11 @@ function Protection({
   apply: Apply;
 }) {
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-5">
       <Panel
         title="Field-level masking"
         description="Hidden on screens, exports and reports unless a role may see them in full."
-        bodyClassName="px-5 py-1"
+        bodyClassName="px-6 py-1"
       >
         <div id="sec-masking" className="scroll-mt-24" />
         {SENSITIVE_FIELDS.map((f) => (
@@ -808,7 +808,7 @@ function Protection({
         ))}
       </Panel>
 
-      <Panel title="Exports and downloads" bodyClassName="px-5 py-1">
+      <Panel title="Exports and downloads" bodyClassName="px-6 py-1">
         <SettingRow
           title="Mask sensitive fields in exports"
           description="CSV and Excel exports follow the same masking as the screen."
@@ -870,7 +870,7 @@ function Protection({
       <Panel title="Compliance" bodyClassName="p-0">
         <ul className="divide-y">
           {platform.compliance.map((c) => (
-            <li key={c.label} className="flex h-11 items-center gap-3 px-5 text-sm">
+            <li key={c.label} className="flex h-12 items-center gap-3 px-6 text-sm">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
               <span className="shrink-0 font-medium">{c.label}</span>
               <span
@@ -882,7 +882,7 @@ function Protection({
               <span className="ml-auto shrink-0 text-muted-foreground">{c.status}</span>
             </li>
           ))}
-          <li className="flex h-11 items-center gap-3 px-5 text-sm">
+          <li className="flex h-12 items-center gap-3 px-6 text-sm">
             <ShieldCheck className="h-4 w-4 shrink-0 text-plum" />
             <span className="shrink-0 font-medium">Data protection officer</span>
             <span className="ml-auto shrink-0">{employeeById(platform.dpo)?.fullName}</span>
@@ -890,7 +890,7 @@ function Protection({
         </ul>
       </Panel>
 
-      <Panel title="Data retention" bodyClassName="px-5 py-1">
+      <Panel title="Data retention" bodyClassName="px-6 py-1">
         <SettingRow
           title="Keep the audit log for"
           description="Entries can't be edited or deleted before then by any role."
@@ -962,7 +962,7 @@ function Sessions({ idle }: { idle: number }) {
     {
       key: "ip",
       header: "IP address",
-      cell: (s) => <span className="font-mono text-[13px]">{s.ip}</span>,
+      cell: (s) => <span className="font-mono text-[14px]">{s.ip}</span>,
       csv: (s) => s.ip,
       hideOnMobile: true,
     },
@@ -1103,7 +1103,7 @@ function History() {
     {
       key: "ip",
       header: "IP address",
-      cell: (r) => <span className="font-mono text-[13px]">{r.ip}</span>,
+      cell: (r) => <span className="font-mono text-[14px]">{r.ip}</span>,
       csv: (r) => r.ip,
       hideOnMobile: true,
     },

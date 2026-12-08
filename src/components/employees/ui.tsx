@@ -29,7 +29,7 @@ export function EmploymentStatus({ status }: { status: string }) {
 /** A removable chip that shows a filter applied from outside the table (a metric, a link). */
 export function FilterChip({ children, onClear }: { children: ReactNode; onClear: () => void }) {
   return (
-    <span className="inline-flex h-8 items-center gap-1 rounded-full bg-magenta-soft pl-3 pr-1 text-[13px] font-medium text-primary">
+    <span className="inline-flex h-8 items-center gap-1 rounded-full bg-magenta-soft pl-3 pr-1 text-[14px] font-medium text-primary">
       {children}
       <button
         type="button"
@@ -97,7 +97,7 @@ export function InlineProgress({
       <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted">
         <div className="h-full rounded-full bg-primary" style={{ width: `${p}%` }} />
       </div>
-      <span className="text-[13px] text-muted-foreground tabular">
+      <span className="text-[14px] text-muted-foreground tabular">
         {value} of {total}
       </span>
     </div>
@@ -125,8 +125,8 @@ export function StatStrip({
       )}
     >
       {items.map((it) => (
-        <div key={it.label} className="min-w-0 px-5 py-3">
-          <div className="truncate text-[13px] text-muted-foreground">{it.label}</div>
+        <div key={it.label} className="min-w-0 px-6 py-3">
+          <div className="truncate text-[14px] text-muted-foreground">{it.label}</div>
           <div className="mt-0.5 flex items-baseline gap-2">
             <span className="text-lg font-semibold tabular">{it.value}</span>
             {it.foot ? (

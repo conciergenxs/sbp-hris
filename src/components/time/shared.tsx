@@ -99,7 +99,7 @@ export function ShiftChip({
       <span
         className={cn(
           "inline-flex items-center justify-center rounded font-semibold leading-none",
-          small ? "h-[18px] min-w-[1.75rem] px-1 text-[11px]" : "h-5 min-w-[2rem] px-1.5 text-xs",
+          small ? "h-[18px] min-w-[1.75rem] px-1 text-[12px]" : "h-5 min-w-[2rem] px-1.5 text-xs",
         )}
         style={{ backgroundColor: `${color}1f`, color }}
       >
@@ -299,7 +299,7 @@ export function ApprovalTimeline({
           ) : s.status === "rejected" ? (
             <CircleX className="h-3.5 w-3.5" />
           ) : (
-            <span className="text-[10px] font-semibold">{i + 1}</span>
+            <span className="text-[11px] font-semibold">{i + 1}</span>
           );
         return (
           <li key={i} className="flex gap-3">
@@ -747,7 +747,7 @@ export function PunchTime({
   return (
     <span className={cn("tabular", className)}>
       {timeOf(iso)}
-      {nextDay ? <sup className="ml-0.5 text-[10px] text-muted-foreground">+1</sup> : null}
+      {nextDay ? <sup className="ml-0.5 text-[11px] text-muted-foreground">+1</sup> : null}
     </span>
   );
 }

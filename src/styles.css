@@ -6,6 +6,19 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Dashboard type scale, one step above Tailwind's default. The employee app (/app) uses its
+   own app-* sizes, so these only change the dashboard, sign-in and careers pages. */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.625rem;
+  --text-2xl: 1.625rem;
+  --text-2xl--line-height: 2rem;
+}
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

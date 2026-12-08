@@ -165,7 +165,7 @@ function UsersView() {
       key: "email",
       header: "Email",
       cell: (u) => (
-        <span className="block max-w-[15rem] truncate text-muted-foreground">
+        <span className="block max-w-[11.5rem] truncate text-muted-foreground">
           {employeeById(u.employeeId)?.email}
         </span>
       ),
@@ -184,7 +184,8 @@ function UsersView() {
       header: "Companies",
       cell: (u) => <span className="whitespace-nowrap text-sm">{scopeText(u.entityScope)}</span>,
       sort: (u) => scopeText(u.entityScope),
-      hideOnMobile: true,
+      headClassName: "hidden 2xl:table-cell",
+      className: "hidden 2xl:table-cell",
     },
     {
       key: "2fa",
@@ -473,7 +474,7 @@ function AccessDialog({
           <DialogTitle>Change role and companies</DialogTitle>
           <DialogDescription>{e ? `${e.fullName}, ${e.email}` : null}</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <Field label="Role">
             <RoleSelect value={roleKey} onChange={setRoleKey} roles={roles} />
           </Field>
@@ -554,7 +555,7 @@ function InviteDialog({
             first sign-in.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <Field
             label="Employee"
             error={touched ? errors.employee : null}
@@ -647,7 +648,7 @@ function RolesView() {
   };
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[18rem_minmax(0,1fr)]">
+    <div className="grid gap-5 xl:grid-cols-[18rem_minmax(0,1fr)]">
       <div className="grid content-start gap-2">
         {roles.map((r) => (
           <button
@@ -682,7 +683,7 @@ function RolesView() {
         ))}
       </div>
 
-      <div className="grid min-w-0 content-start gap-4">
+      <div className="grid min-w-0 content-start gap-5">
         <Panel
           title={role.name}
           description={`${role.description} Data scope: ${role.dataScope}.`}
@@ -716,7 +717,7 @@ function RolesView() {
             <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="border-b bg-muted/30 text-xs text-muted-foreground">
-                  <th className="px-5 py-2.5 text-left font-medium">Module</th>
+                  <th className="px-6 py-2.5 text-left font-medium">Module</th>
                   {PERM_ACTIONS.map((a) => (
                     <th key={a.key} className="px-2 py-2.5 text-center font-medium">
                       {a.label}
@@ -729,7 +730,7 @@ function RolesView() {
                   const p = role.permissions[m.key] ?? {};
                   return (
                     <tr key={m.key} className="border-b last:border-b-0 hover:bg-muted/20">
-                      <td className="px-5 py-3">
+                      <td className="px-6 py-3">
                         <div className="font-medium">{m.label}</div>
                         <div className="text-xs text-muted-foreground">{m.description}</div>
                       </td>
@@ -753,7 +754,7 @@ function RolesView() {
               </tbody>
             </table>
           </div>
-          <p className="border-t px-5 py-2.5 text-xs text-muted-foreground">
+          <p className="border-t px-6 py-2.5 text-xs text-muted-foreground">
             Granting any action also grants View. Removing View removes every action on that module.
           </p>
         </Panel>
@@ -868,7 +869,7 @@ function RoleDialog({
               : "Start from an existing role's permissions, then adjust them in the matrix."}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <Field label="Role name" htmlFor="role-name" error={touched ? err : null}>
             <Input
               id="role-name"

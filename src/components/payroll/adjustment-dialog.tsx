@@ -104,7 +104,7 @@ export function AdjustmentDialog({
             when you save.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <Field label="Employee" error={tried ? errors.employee : null}>
             <EmployeePicker
               value={employeeId}
@@ -113,7 +113,7 @@ export function AdjustmentDialog({
               invalid={tried && !!errors.employee}
             />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Type">
               <Select
                 value={kind}

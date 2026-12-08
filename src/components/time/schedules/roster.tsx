@@ -222,7 +222,7 @@ export function RosterView({
                         </span>
                         {hol ? (
                           <span
-                            className="block max-w-[7rem] truncate text-[11px] font-normal text-danger"
+                            className="block max-w-[7rem] truncate text-[12px] font-normal text-danger"
                             title={hol.name}
                           >
                             {hol.name}
@@ -366,7 +366,7 @@ function RosterCell({
     <span className="relative inline-flex">
       {cell.timeOff ? (
         <span
-          className="inline-flex h-[18px] items-center rounded bg-info-soft px-1.5 text-[11px] font-semibold text-info"
+          className="inline-flex h-[18px] items-center rounded bg-info-soft px-1.5 text-[12px] font-semibold text-info"
           title="Approved time off"
         >
           {cell.timeOff}

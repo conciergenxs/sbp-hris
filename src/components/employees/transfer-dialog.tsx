@@ -159,8 +159,8 @@ export function TransferDialog({
           <DialogTitle>New transfer</DialogTitle>
           <DialogDescription>Changes apply on the effective date.</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-5">
+          <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Employee" required error={errors.employee} className="sm:col-span-2">
               <EmployeePicker
                 value={employeeId}
@@ -190,8 +190,8 @@ export function TransferDialog({
           {to && employee ? (
             <>
               <div className="border-t pt-4">
-                <p className="mb-3 text-[15px] font-semibold">New placement</p>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <p className="mb-3 text-[16px] font-semibold">New placement</p>
+                <div className="grid gap-5 sm:grid-cols-2">
                   <Field label="Site" error={errors.site}>
                     <SelectField
                       value={to.branchId}

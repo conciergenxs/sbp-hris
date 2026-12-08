@@ -175,6 +175,7 @@ export function LiveAttendancePage({
       cell: (ev) => <span className="text-muted-foreground">{siteName(ev.employeeId)}</span>,
       sort: (ev) => siteName(ev.employeeId),
       hideOnMobile: true,
+      maxWidth: 130,
     },
     {
       key: "station",
@@ -185,6 +186,7 @@ export function LiveAttendancePage({
         </span>
       ),
       sort: (ev) => stationName(ev.punch),
+      maxWidth: 140,
     },
     {
       key: "kind",
@@ -216,6 +218,8 @@ export function LiveAttendancePage({
         </span>
       ),
       sort: (ev) => ev.punch.faceMatch ?? 0,
+      csv: (ev) => checkText(ev.punch),
+      maxWidth: 165,
       hideOnMobile: true,
     },
     {
@@ -378,7 +382,7 @@ export function LiveAttendancePage({
         <>
           <div
             className={cn(
-              "mb-4 grid grid-cols-2 gap-4",
+              "mb-4 grid grid-cols-2 gap-5",
               stats.missing ? "lg:grid-cols-4" : "lg:grid-cols-3",
             )}
           >

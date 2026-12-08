@@ -37,7 +37,7 @@ export const STATUS_COLORS = {
 };
 
 export const axisProps = {
-  tick: { fill: CHART.axis, fontSize: 12 },
+  tick: { fill: CHART.axis, fontSize: 13 },
   axisLine: false,
   tickLine: false,
 } as const;

@@ -186,7 +186,7 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
                 .map((o) => (
                   <li
                     key={o.policy.id}
-                    className="flex items-center justify-between px-5 py-2.5 text-sm"
+                    className="flex items-center justify-between px-6 py-2.5 text-sm"
                   >
                     <span>{o.policy.name}</span>
                     <span className="tabular text-muted-foreground">
@@ -195,7 +195,7 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
                   </li>
                 ))}
               {bal.data && !bal.data.others.some((o) => o.used > 0 || o.pending > 0) ? (
-                <li className="px-5 py-4 text-sm text-muted-foreground">
+                <li className="px-6 py-4 text-sm text-muted-foreground">
                   No other leave taken this year.
                 </li>
               ) : null}

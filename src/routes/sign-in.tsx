@@ -157,7 +157,7 @@ function SignIn() {
             {error ? (
               <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>
             ) : null}
-            <Button type="submit" className="h-11 w-full text-[0.95rem]" disabled={busy}>
+            <Button type="submit" className="h-11 w-full text-[1.0625rem]" disabled={busy}>
               {busy ? <Loader2 className="animate-spin" /> : null}
               Sign in
             </Button>

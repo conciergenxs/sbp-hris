@@ -221,7 +221,7 @@ function SettingsTab() {
             ["Tax method", PAYROLL_SETTINGS.taxMethod],
             ["Approval", "Payroll supervisor, HC manager, finance manager"],
           ].map(([label, value]) => (
-            <div key={label} className="flex justify-between gap-6 px-5 py-2.5">
+            <div key={label} className="flex justify-between gap-6 px-6 py-2.5">
               <dt className="shrink-0 text-muted-foreground">{label}</dt>
               <dd className="text-right text-foreground">{value}</dd>
             </div>
@@ -231,7 +231,7 @@ function SettingsTab() {
       <Panel title="Position allowance by level" flush>
         <dl className="divide-y text-sm">
           {jobLevels.map((l) => (
-            <div key={l.id} className="flex justify-between gap-6 px-5 py-2.5">
+            <div key={l.id} className="flex justify-between gap-6 px-6 py-2.5">
               <dt className="text-muted-foreground">
                 {l.grade} {l.name}
               </dt>

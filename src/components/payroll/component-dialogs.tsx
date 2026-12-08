@@ -85,8 +85,8 @@ export function NewComponentDialog({
             levels.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-5">
+          <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Name" htmlFor="cmp-name" error={tried ? errors.name : null}>
               <Input
                 id="cmp-name"
@@ -196,7 +196,7 @@ export function EditComponentDialog({
               <DialogTitle>Edit {c.name}</DialogTitle>
               <DialogDescription>{c.rule}</DialogDescription>
             </DialogHeader>
-            <div className="grid gap-4">
+            <div className="grid gap-5">
               {c.amount !== null ? (
                 <Field
                   label={c.basis === "Daily" ? "Amount per day" : "Monthly amount"}
@@ -291,7 +291,7 @@ export function UpdateSalaryDialog({
             {e?.fullName}, {lvl?.name} ({lvl?.grade}). Current basic salary {idr(currentBasic)}.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <Field
             label="New basic salary"
             htmlFor="sal-amount"
@@ -309,7 +309,7 @@ export function UpdateSalaryDialog({
               invalid={tried && !amount}
             />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Effective from payroll" hint="Earlier months are already closed.">
               <MonthSelect
                 value={month}

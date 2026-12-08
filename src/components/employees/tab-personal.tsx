@@ -26,7 +26,7 @@ export function PersonalTab({ profile, canEdit }: ProfileTabContext) {
   const e = profile.employee;
   const [sheet, setSheet] = useState<"personal" | "identity" | "emergency" | null>(null);
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-5">
       {profile.pendingDataChanges.length ? (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-info/20 bg-info-soft px-4 py-3 text-sm">
           <Inbox className="h-4 w-4 text-info" />
@@ -40,7 +40,7 @@ export function PersonalTab({ profile, canEdit }: ProfileTabContext) {
           </Button>
         </div>
       ) : null}
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-5 xl:grid-cols-2">
         <SectionCard
           title="Personal data"
           onEdit={canEdit ? () => setSheet("personal") : undefined}
@@ -190,7 +190,7 @@ export function PersonalSheet({
       onSave={submit}
       saving={pending}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         <Field label="First name" required error={errors.firstName}>
           <Input
             value={f.firstName}
@@ -310,7 +310,7 @@ function IdentitySheet({
       onSave={submit}
       saving={pending}
     >
-      <div className="grid gap-4">
+      <div className="grid gap-5">
         <Field
           label="NIK (KTP)"
           required
@@ -380,7 +380,7 @@ function EmergencySheet({
       onSave={submit}
       saving={pending}
     >
-      <div className="grid gap-4">
+      <div className="grid gap-5">
         <Field label="Name" required error={errors.name}>
           <Input value={f.name} onChange={(ev) => setF({ ...f, name: ev.target.value })} />
         </Field>

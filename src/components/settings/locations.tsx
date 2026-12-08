@@ -145,7 +145,7 @@ export function LocationsPage() {
                   </>
                 }
               >
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-b px-5 py-3 text-sm md:grid-cols-4">
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-b px-6 py-3 text-sm md:grid-cols-4">
                   <div className="min-w-0">
                     <dt className="text-xs text-muted-foreground">Employees</dt>
                     <dd className="mt-0.5 font-medium tabular">{num(b.headcount)}</dd>
@@ -173,7 +173,7 @@ export function LocationsPage() {
                       <li
                         key={s.id}
                         className={cn(
-                          "flex h-14 cursor-pointer items-center gap-3 px-5 hover:bg-accent/40",
+                          "flex h-14 cursor-pointer items-center gap-3 px-6 hover:bg-accent/40",
                           !s.active && "text-muted-foreground",
                         )}
                         onClick={() => setOpenId(s.id)}
@@ -349,7 +349,7 @@ function Threshold({
   return (
     <div className="grid gap-1.5">
       <div className="flex items-baseline justify-between">
-        <label htmlFor={id} className="text-[0.8rem] font-medium">
+        <label htmlFor={id} className="text-[0.875rem] font-medium">
           {label}
         </label>
         <span className="text-sm font-semibold tabular">{value}%</span>
@@ -487,7 +487,7 @@ function LocationSheet({ row, onClose }: { row: LocationRow | "new" | null; onCl
             </Field>
           </div>
 
-          <div className="grid gap-4 border-t pt-4">
+          <div className="grid gap-5 border-t pt-4">
             <p className="text-sm font-semibold">Clock-in</p>
             <Field label="Methods">
               <Select

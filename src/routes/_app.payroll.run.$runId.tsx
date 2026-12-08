@@ -413,7 +413,7 @@ function Page() {
         }
       />
 
-      <Panel className="mb-6" bodyClassName="px-5 py-4">
+      <Panel className="mb-6" bodyClassName="px-6 py-4">
         <Stepper
           steps={RUN_STEPS.map((label, i) => ({
             label,
@@ -434,7 +434,7 @@ function Page() {
         </Alert>
       ) : null}
 
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-5 lg:grid-cols-4">
         <Metric
           label="Employees"
           value={num(t?.headcount ?? 0)}
@@ -615,7 +615,7 @@ function Page() {
       ) : null}
 
       {tab === "summary" && t ? (
-        <div className="space-y-6">
+        <div className="space-y-7">
           <Panel title="Totals" flush>
             <dl className="grid divide-y sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
               {[
@@ -634,7 +634,7 @@ function Page() {
               ].map(([label, v]) => (
                 <div
                   key={label as string}
-                  className="flex items-center justify-between gap-4 border-b px-5 py-2.5 text-sm"
+                  className="flex items-center justify-between gap-4 border-b px-6 py-2.5 text-sm"
                 >
                   <dt className="text-muted-foreground">{label}</dt>
                   <dd className="font-medium text-foreground tabular">{idr(v as number)}</dd>

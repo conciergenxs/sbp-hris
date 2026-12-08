@@ -102,7 +102,7 @@ export function RunPayrollDialog({
             <li key={label} className="flex items-center gap-2">
               <span
                 className={cn(
-                  "flex h-6 w-6 items-center justify-center rounded-full border text-[11px] font-semibold",
+                  "flex h-6 w-6 items-center justify-center rounded-full border text-[12px] font-semibold",
                   i <= step
                     ? "border-primary bg-primary text-primary-foreground"
                     : "text-muted-foreground",
@@ -124,7 +124,7 @@ export function RunPayrollDialog({
         </ol>
 
         {step === 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Company">
               <CompanySelect
                 value={entityId}

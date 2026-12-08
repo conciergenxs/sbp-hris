@@ -67,7 +67,7 @@ export function ProfileHeader({
             at {branchName(e.branchId)}, {entityName(e.entityId)}
           </span>
         </p>
-        <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-muted-foreground">
+        <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[14px] text-muted-foreground">
           <span className="tabular">{e.employeeId}</span>
           <span>
             Joined {fmtDate(e.joinDate)} ({fmtTenure(e.joinDate, e.active ? null : e.resignDate)})

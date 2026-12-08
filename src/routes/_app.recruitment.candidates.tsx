@@ -255,7 +255,7 @@ function Page() {
                 <TableRow key={c.id} onClick={() => setSelected(c)} className="cursor-pointer">
                   <TableCell className="pl-4">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <CandidatePhoto c={c} round className="h-7 w-7 shrink-0 text-[10px]" />
+                      <CandidatePhoto c={c} round className="h-7 w-7 shrink-0 text-[11px]" />
                       <span className="truncate font-medium">{c.name}</span>
                     </div>
                   </TableCell>

@@ -131,7 +131,7 @@ export function Field({
 }) {
   return (
     <div className={cn("grid gap-1.5", className)}>
-      <Label htmlFor={htmlFor} className="text-[0.8rem] font-medium">
+      <Label htmlFor={htmlFor} className="text-[0.875rem] font-medium">
         {label}
         {optional ? (
           <span className="ml-1 font-normal text-muted-foreground">(optional)</span>

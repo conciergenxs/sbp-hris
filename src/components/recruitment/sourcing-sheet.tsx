@@ -38,7 +38,7 @@ function AdPoster({ rec }: { rec: RecruitmentRow }) {
       />
       <div className="relative flex items-center gap-2">
         <img src="/brand/sbp-logo-white.png" alt="SBP Group" className="h-6 w-auto" />
-        <span className="ml-auto rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium">
+        <span className="ml-auto rounded-full bg-white/15 px-2 py-0.5 text-[12px] font-medium">
           We're hiring
         </span>
       </div>
@@ -90,7 +90,7 @@ function AdCard({ rec }: { rec: RecruitmentRow }) {
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[15px] font-semibold">JobStreet ad</h3>
+        <h3 className="text-[16px] font-semibold">JobStreet ad</h3>
         <AdStatusBadge ad={ad} />
       </div>
 
@@ -244,7 +244,7 @@ function AdStats({ ad }: { ad: JobStreetAd }) {
   return (
     <section className="space-y-3 border-t pt-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[15px] font-semibold">Ad performance</h3>
+        <h3 className="text-[16px] font-semibold">Ad performance</h3>
         <span className="text-xs text-muted-foreground">Updated {fmtRelative(s.updatedAt)}</span>
       </div>
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-4">

@@ -316,7 +316,7 @@ function UploadDialog({
           <DialogTitle>Upload document</DialogTitle>
           <DialogDescription>PDF, JPG or PNG up to 10 MB.</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <Field label="File" required error={errors.file}>
             <button
               type="button"

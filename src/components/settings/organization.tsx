@@ -250,7 +250,7 @@ function DepartmentTree({
             </div>
           </div>
         </div>
-        <div className="hidden font-mono text-[13px] md:block">{r.costCenter}</div>
+        <div className="hidden font-mono text-[14px] md:block">{r.costCenter}</div>
         <div className="hidden text-sm text-muted-foreground md:block">{r.costType}</div>
         <div className="hidden min-w-0 items-center gap-2 md:flex">
           {head ? (
@@ -420,7 +420,7 @@ function DepartmentDialog({
             Departments group positions and carry the cost center used in payroll journals.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <Field label="Department name" htmlFor="dep-name" error={touched ? errs.name : null}>
             <Input
               id="dep-name"
@@ -429,7 +429,7 @@ function DepartmentDialog({
               placeholder="Research and Development"
             />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Parent department">
               <Select
                 value={form.parentId ?? "__root"}
@@ -717,7 +717,7 @@ function LevelDialog({
             The minimum can't be below the lowest UMK of SBP's sites.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <div className="grid grid-cols-[1fr_7rem] gap-3">
             <Field label="Level name" htmlFor="lv-name" error={touched ? errs.name : null}>
               <Input
@@ -823,7 +823,7 @@ function Positions({
     {
       key: "cc",
       header: "Cost center",
-      cell: (p) => <span className="font-mono text-[13px]">{dep(p.departmentId)?.costCenter}</span>,
+      cell: (p) => <span className="font-mono text-[14px]">{dep(p.departmentId)?.costCenter}</span>,
       csv: (p) => dep(p.departmentId)?.costCenter,
       hideOnMobile: true,
     },
@@ -952,7 +952,7 @@ function PositionDialog({
             Positions appear in the employee form, org chart and manpower planning.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <Field label="Position name" htmlFor="pos-name" error={touched ? err : null}>
             <Input
               id="pos-name"
@@ -1176,7 +1176,7 @@ function StatusDialog({
             Defaults pre-fill contract and probation end dates; reminders go to the manager and HR.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <Field
             label="Status name"
             htmlFor="es-name"

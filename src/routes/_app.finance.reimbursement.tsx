@@ -208,7 +208,7 @@ function Requests({ rows, loading }: { rows?: ReimbursementRow[]; loading: boole
 
   return (
     <>
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-5 lg:grid-cols-4">
         <Metric
           label="Waiting approval"
           tone={pending.length ? "warning" : undefined}
@@ -488,7 +488,7 @@ function BalanceCell({ b }: { b?: { used: number; limit: number | null; pending:
 function Policies() {
   const limited = reimbursementPolicies.filter((p) => !p.unlimited);
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <Panel title="Benefits" flush>
         <Table>
           <TableHeader>
@@ -601,7 +601,7 @@ function NewRequestDialog({
             Goes to the employee's manager and HC for approval, then into the next payroll.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <Field label="Employee" error={tried && !employeeId ? "Choose an employee." : null}>
             <EmployeePicker
               value={employeeId}
@@ -647,7 +647,7 @@ function NewRequestDialog({
               </div>
             ) : null
           ) : null}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Expense date" htmlFor="exp-date">
               <Input
                 id="exp-date"

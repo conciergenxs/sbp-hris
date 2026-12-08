@@ -1,6 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { CalendarDays, Check, ChevronDown, ChevronRight, ShieldAlert, History } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ShieldAlert,
+  History,
+} from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
@@ -14,7 +21,6 @@ import {
   BottomSheet,
   EmptyState,
   Header,
-  SheetOption,
   Screen,
   ScreenBody,
   Skeleton,
@@ -71,7 +77,6 @@ function History_() {
   const search = Route.useSearch();
   const filter = search.status ?? "all";
   const key = search.bulan ?? monthKey(0);
-  const months = Array.from({ length: -MIN_OFFSET + 1 }, (_, i) => monthKey(-i));
   const q = useApi(() => employeeAttendance(me.id, key), [me.id, key]);
   const [picker, setPicker] = useState(false);
   const [more, setMore] = useState(false);
@@ -184,22 +189,15 @@ function History_() {
         )}
       </ScreenBody>
 
-      <BottomSheet open={picker} onOpenChange={setPicker} title={t("log.chooseMonth")}>
-        <div className="-mx-2 flex flex-col gap-0.5">
-          {months.map((m) => (
-            <SheetOption
-              key={m}
-              title={f.month(m)}
-              selected={m === key}
-              onClick={() => {
-                setPicker(false);
-                setSearch({ bulan: m === monthKey(0) ? undefined : m, status: undefined });
-              }}
-              trailing={m === key ? <Check size={18} className="text-app-plum" /> : undefined}
-            />
-          ))}
-        </div>
-      </BottomSheet>
+      <MonthGridSheet
+        open={picker}
+        onOpenChange={setPicker}
+        value={key}
+        onPick={(m) => {
+          setPicker(false);
+          setSearch({ bulan: m === monthKey(0) ? undefined : m, status: undefined });
+        }}
+      />
     </Screen>
   );
 }
@@ -309,5 +307,86 @@ function LogRow({ r, divider }: { r: AttendanceRecord; divider: boolean }) {
       {time(r.clockOut, r.status === "Early out")}
       <ChevronRight size={18} className="text-app-ink-3" />
     </AppLink>
+  );
+}
+
+/**
+ * Month picker: a year switcher over a 3 x 4 grid. Months without records
+ * (before the history starts, or still to come) are shown but disabled.
+ */
+function MonthGridSheet({
+  open,
+  onOpenChange,
+  value,
+  onPick,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  value: string;
+  onPick: (month: string) => void;
+}) {
+  const { t } = useT();
+  const f = useFmt();
+  const min = monthKey(MIN_OFFSET);
+  const max = monthKey(0);
+  const [year, setYear] = useState(() => Number(value.slice(0, 4)));
+  const minYear = Number(min.slice(0, 4));
+  const maxYear = Number(max.slice(0, 4));
+  return (
+    <BottomSheet
+      open={open}
+      onOpenChange={(o) => {
+        if (o) setYear(Number(value.slice(0, 4)));
+        onOpenChange(o);
+      }}
+      title={t("log.chooseMonth")}
+    >
+      <div className="flex items-center justify-between px-1">
+        <button
+          type="button"
+          aria-label={t("log.prevYear")}
+          disabled={year <= minYear}
+          onClick={() => setYear((y) => y - 1)}
+          className="app-press flex h-10 w-10 items-center justify-center rounded-full bg-app-sunken text-app-ink outline-none disabled:opacity-35"
+        >
+          <ChevronLeft size={19} />
+        </button>
+        <span className="text-[17px] font-bold tabular-nums">{year}</span>
+        <button
+          type="button"
+          aria-label={t("log.nextYear")}
+          disabled={year >= maxYear}
+          onClick={() => setYear((y) => y + 1)}
+          className="app-press flex h-10 w-10 items-center justify-center rounded-full bg-app-sunken text-app-ink outline-none disabled:opacity-35"
+        >
+          <ChevronRight size={19} />
+        </button>
+      </div>
+      <div className="mt-4 grid grid-cols-3 gap-2 pb-1">
+        {f.monthsShort.map((label, i) => {
+          const m = `${year}-${String(i + 1).padStart(2, "0")}`;
+          const on = m === value;
+          const off = m < min || m > max;
+          return (
+            <button
+              key={m}
+              type="button"
+              disabled={off}
+              aria-pressed={on}
+              onClick={() => {
+                haptic();
+                onPick(m);
+              }}
+              className={cn(
+                "app-press h-12 rounded-[14px] text-[15px] font-semibold outline-none disabled:opacity-35",
+                on ? "bg-app-plum text-white" : "bg-app-sunken/70 text-app-ink",
+              )}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    </BottomSheet>
   );
 }

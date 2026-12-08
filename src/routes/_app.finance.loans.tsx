@@ -171,7 +171,7 @@ function Page() {
           </Button>
         }
       />
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-5 lg:grid-cols-4">
         <Metric
           label="Waiting approval"
           tone={pending.length ? "warning" : undefined}
@@ -506,7 +506,7 @@ function NewLoanDialog({
             open payroll.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <Field label="Employee" error={tried && !employeeId ? "Choose an employee." : null}>
             <EmployeePicker
               value={employeeId}
@@ -529,7 +529,7 @@ function NewLoanDialog({
               </SelectContent>
             </Select>
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <Field
               label="Amount"
               htmlFor="loan-amt"

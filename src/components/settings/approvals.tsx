@@ -162,7 +162,7 @@ export function ApprovalRulesPage() {
               ))}
             </div>
           </nav>
-          <div className="grid content-start gap-4">
+          <div className="grid content-start gap-5">
             {rules.map((r) => (
               <RuleCard
                 key={r.id}
@@ -212,12 +212,12 @@ function ChainPreview({ steps, type }: { steps: ApprovalRule["steps"]; type: Req
             {i > 0 ? <ChevronRight className="h-4 w-4 text-muted-foreground" /> : null}
             <span
               className={cn(
-                "flex h-8 items-center gap-2 rounded-lg border bg-card pl-1.5 pr-3 text-[13px]",
+                "flex h-8 items-center gap-2 rounded-lg border bg-card pl-1.5 pr-3 text-[14px]",
                 c.skipped && "opacity-50",
               )}
               title={p ? `${p.fullName}, for a request from ${requester.fullName}` : undefined}
             >
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[12px] font-semibold text-muted-foreground">
                 {i + 1}
               </span>
               <span className="font-medium">{stepLabel(c.step)}</span>
@@ -246,14 +246,14 @@ function RuleCard({
   const auto = autoText(r);
   return (
     <Panel bodyClassName="p-0" className={cn(!r.active && "opacity-75")}>
-      <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 px-6 pt-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-[15px] font-semibold">{r.name}</h3>
+            <h3 className="text-[16px] font-semibold">{r.name}</h3>
             {!r.active ? <StatusBadge tone="neutral">Paused</StatusBadge> : null}
           </div>
           <p
-            className="mt-0.5 text-[13px] text-muted-foreground"
+            className="mt-0.5 text-[14px] text-muted-foreground"
             title={`Updated ${fmtDate(r.updatedAt)} by ${employeeById(r.updatedById)?.fullName}`}
           >
             {conditionText(r)},{" "}
@@ -286,9 +286,9 @@ function RuleCard({
           </DropdownMenu>
         </div>
       </div>
-      <div className="space-y-3 px-5 pb-4 pt-3">
+      <div className="space-y-3 px-6 pb-4 pt-3">
         <ChainPreview steps={r.steps} type={r.requestType} />
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-[14px] text-muted-foreground">
           {[
             auto,
             `Escalates after ${r.escalateAfterDays} day${r.escalateAfterDays > 1 ? "s" : ""}`,
@@ -388,7 +388,7 @@ function RuleSheet({
           </SheetDescription>
         </SheetHeader>
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Request type">
               <Select
                 value={form.requestType}
@@ -428,7 +428,7 @@ function RuleSheet({
             </Field>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Applies when">
               <Select
                 value={form.condition.kind}

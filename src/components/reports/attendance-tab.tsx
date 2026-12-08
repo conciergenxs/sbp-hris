@@ -97,7 +97,7 @@ export function AttendanceTab({
       ) : (
         <Refetching busy={busy}>
           <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
               <Metric
                 label={`Attendance rate, ${latest.label}`}
                 value={pct(latest.rate)}
@@ -124,7 +124,7 @@ export function AttendanceTab({
               />
             </div>
 
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-5 lg:grid-cols-2">
               <Panel
                 title="Attendance by month"
                 description="Present ÷ scheduled days, less approved time off"

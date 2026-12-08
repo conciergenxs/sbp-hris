@@ -80,7 +80,7 @@ export function IntegrationsPage() {
         <LoadingBlock />
       ) : data ? (
         <>
-          <div className="mb-6 grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+          <div className="mb-6 grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
             {data.integrations.map((i) => {
               const Icon = ICONS[i.id] ?? Plug;
               return (
@@ -91,19 +91,19 @@ export function IntegrationsPage() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="truncate text-[15px] font-semibold">{i.name}</h3>
+                        <h3 className="truncate text-[16px] font-semibold">{i.name}</h3>
                         {i.status === "Needs attention" ? (
                           <StatusBadge tone="warning">Needs attention</StatusBadge>
                         ) : (
                           <span className="shrink-0 text-xs text-muted-foreground">{i.status}</span>
                         )}
                       </div>
-                      <p className="text-[13px] text-muted-foreground">{i.category}</p>
+                      <p className="text-[14px] text-muted-foreground">{i.category}</p>
                     </div>
                   </div>
                   <p className="mt-3 text-sm text-muted-foreground">{i.description}</p>
                   {i.status !== "Not connected" ? (
-                    <dl className="mt-4 grid gap-2 border-t pt-4 text-[13px]">
+                    <dl className="mt-4 grid gap-2 border-t pt-4 text-[14px]">
                       <div className="flex justify-between gap-3">
                         <dt className="text-muted-foreground">Account</dt>
                         <dd className="truncate text-right">{i.account}</dd>
@@ -122,7 +122,7 @@ export function IntegrationsPage() {
                       </div>
                     </dl>
                   ) : (
-                    <ul className="mt-4 space-y-1.5 border-t pt-4 text-[13px] text-muted-foreground">
+                    <ul className="mt-4 space-y-1.5 border-t pt-4 text-[14px] text-muted-foreground">
                       {i.scopes.map((s) => (
                         <li key={s} className="flex items-center gap-1.5">
                           <CheckCircle2 className="h-3 w-3" /> {s}
@@ -212,7 +212,7 @@ function ConnectDialog({ target, onClose }: { target: Integration | null; onClos
             SBP People will be able to: {target?.scopes.join(", ").toLowerCase()}.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <Field
             label="Account ID"
             htmlFor="int-acc"
@@ -280,12 +280,14 @@ function Devices({ devices }: { devices: AttendanceDevice[] }) {
       cell: (d) => <span className="whitespace-nowrap font-medium">{d.name}</span>,
       sort: (d) => d.name,
       csv: (d) => d.name,
+      maxWidth: 180,
     },
     {
       key: "site",
       header: "Site",
       cell: (d) => <span className="whitespace-nowrap">{branchById(d.branchId)?.name}</span>,
       sort: (d) => branchById(d.branchId)?.name ?? "",
+      maxWidth: 150,
     },
     {
       key: "model",
@@ -298,9 +300,10 @@ function Devices({ devices }: { devices: AttendanceDevice[] }) {
     {
       key: "ip",
       header: "IP address",
-      cell: (d) => <span className="font-mono text-[13px]">{d.ip}</span>,
+      cell: (d) => <span className="font-mono text-[14px]">{d.ip}</span>,
       csv: (d) => d.ip,
-      hideOnMobile: true,
+      headClassName: "hidden 2xl:table-cell",
+      className: "hidden 2xl:table-cell",
     },
     {
       key: "status",

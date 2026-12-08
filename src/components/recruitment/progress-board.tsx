@@ -73,7 +73,7 @@ function MatchScore({ c }: { c: Candidate }) {
           style={{ width: `${score}%` }}
         />
       </div>
-      <div className="mt-1 text-[11px] text-muted-foreground">{scoreWord(score)}</div>
+      <div className="mt-1 text-[12px] text-muted-foreground">{scoreWord(score)}</div>
     </div>
   );
 }
@@ -238,7 +238,7 @@ function StageGroup({
           )}
         />
         <Icon className="h-4 w-4 shrink-0 text-plum" />
-        <span className="text-[15px] font-semibold">{STAGE_LABEL[stage]}</span>
+        <span className="text-[16px] font-semibold">{STAGE_LABEL[stage]}</span>
         <span className="text-sm text-muted-foreground tabular">{items.length}</span>
         {todo > 0 ? <StatusBadge tone="brand">{`${todo} to action`}</StatusBadge> : null}
         {newCount > 0 ? <StatusBadge tone="success">{`${newCount} new`}</StatusBadge> : null}

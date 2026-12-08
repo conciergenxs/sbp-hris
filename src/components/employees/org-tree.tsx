@@ -214,7 +214,7 @@ function NodeCard({
           type="button"
           onClick={onToggle}
           className={cn(
-            "absolute -bottom-3 left-1/2 inline-flex -translate-x-1/2 cursor-pointer items-center gap-1 rounded-full border bg-card px-2 py-0.5 text-[11px] font-medium shadow-sm hover:border-primary/40 hover:text-primary",
+            "absolute -bottom-3 left-1/2 inline-flex -translate-x-1/2 cursor-pointer items-center gap-1 rounded-full border bg-card px-2 py-0.5 text-[12px] font-medium shadow-sm hover:border-primary/40 hover:text-primary",
             open ? "text-muted-foreground" : "text-foreground",
           )}
           aria-label={open ? "Collapse reports" : "Expand reports"}
@@ -243,7 +243,7 @@ function CompactCard({ employee: e, highlighted }: { employee: Employee; highlig
       <PersonAvatar name={e.fullName} hue={e.avatarHue} size={26} />
       <span className="min-w-0 leading-tight">
         <span className="block truncate text-xs font-semibold">{e.fullName}</span>
-        <span className="block truncate text-[11px] text-muted-foreground">
+        <span className="block truncate text-[12px] text-muted-foreground">
           {positionName(e.positionId)}
         </span>
       </span>

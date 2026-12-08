@@ -70,7 +70,7 @@ export function RecruitmentTab({
       ) : (
         <Refetching busy={busy}>
           <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
               <Metric
                 label="Open roles"
                 value={num(r.openRuns)}
@@ -101,7 +101,7 @@ export function RecruitmentTab({
               />
             </div>
 
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-5 lg:grid-cols-2">
               <Panel title="Hiring funnel" description="Candidates who reached each stage">
                 <div className="-mx-2">
                   <RankedBars
@@ -174,7 +174,7 @@ export function RecruitmentTab({
                       key={k}
                       className="grid items-center gap-x-4 gap-y-1.5 sm:grid-cols-[9rem_minmax(0,1fr)_3rem]"
                     >
-                      <span className="text-[13px] text-foreground">{label}</span>
+                      <span className="text-[14px] text-foreground">{label}</span>
                       <SegmentedBar
                         name={label}
                         format={(v) => num(v)}
@@ -185,7 +185,7 @@ export function RecruitmentTab({
                           ...SOURCE_COLOR[s.key],
                         }))}
                       />
-                      <span className="hidden text-right text-[13px] font-medium tabular-nums sm:block">
+                      <span className="hidden text-right text-[14px] font-medium tabular-nums sm:block">
                         {num(total)}
                       </span>
                     </div>

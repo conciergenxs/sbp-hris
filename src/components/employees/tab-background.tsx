@@ -65,7 +65,7 @@ export function BackgroundTab({ profile, canEdit }: ProfileTabContext) {
       </Button>
     ) : null;
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-5">
       <Panel title="Family" flush actions={addBtn("family", "Add family member")}>
         {data.family.length ? (
           <div className="overflow-x-auto">
@@ -121,14 +121,14 @@ export function BackgroundTab({ profile, canEdit }: ProfileTabContext) {
           />
         )}
       </Panel>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-5 xl:grid-cols-2">
         <Panel title="Formal education" flush actions={addBtn("education", "Add education")}>
           {data.education.length ? (
             <ul className="divide-y">
               {[...data.education]
                 .sort((a, b) => b.endYear - a.endYear)
                 .map((r) => (
-                  <li key={r.id} className="flex h-11 items-center gap-3 px-5 text-sm">
+                  <li key={r.id} className="flex h-12 items-center gap-3 px-6 text-sm">
                     <span className="min-w-0 flex-1 truncate">
                       <span className="font-medium">{r.institution}</span>
                       <span className="text-muted-foreground">
@@ -151,7 +151,7 @@ export function BackgroundTab({ profile, canEdit }: ProfileTabContext) {
           {data.experience.length ? (
             <ul className="divide-y">
               {data.experience.map((r) => (
-                <li key={r.id} className="flex h-11 items-center gap-3 px-5 text-sm">
+                <li key={r.id} className="flex h-12 items-center gap-3 px-6 text-sm">
                   <span className="min-w-0 flex-1 truncate">
                     <span className="font-medium">{r.position}</span>
                     <span className="text-muted-foreground"> at {r.company}</span>
@@ -270,7 +270,7 @@ function FamilyDialog({
             Spouse and up to 3 children are covered by BPJS Kesehatan at no extra cost.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Full name" required error={errors.name} className="sm:col-span-2">
             <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
           </Field>
@@ -376,7 +376,7 @@ function EducationDialog({
         <DialogHeader>
           <DialogTitle>Add education</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Level" required>
             <SelectField
               value={f.level}
@@ -471,7 +471,7 @@ function ExperienceDialog({
         <DialogHeader>
           <DialogTitle>Add working experience</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Company" required error={errors.company} className="sm:col-span-2">
             <Input value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} />
           </Field>

@@ -188,7 +188,7 @@ export function CandidateDialog({
                           ? `Opens when the candidate reaches ${t.label.toLowerCase()}`
                           : undefined
                       }
-                      className="flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[13px] font-medium text-muted-foreground hover:bg-card/60 hover:text-foreground focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+                      className="flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[14px] font-medium text-muted-foreground hover:bg-card/60 hover:text-foreground focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm"
                     >
                       {done ? (
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />
@@ -468,13 +468,13 @@ function AiPanel({
   return (
     <div className="overflow-hidden rounded-xl border bg-card">
       <div className="grid sm:grid-cols-[11rem_1fr]">
-        <div className="flex flex-col justify-center border-b bg-muted/30 px-5 py-4 sm:border-b-0 sm:border-r">
+        <div className="flex flex-col justify-center border-b bg-muted/30 px-6 py-4 sm:border-b-0 sm:border-r">
           {side}
         </div>
-        <div className="min-w-0 space-y-3 px-5 py-4">{children}</div>
+        <div className="min-w-0 space-y-3 px-6 py-4">{children}</div>
       </div>
       {note ? (
-        <div className="border-t px-5 py-2.5 text-xs text-muted-foreground">{note}</div>
+        <div className="border-t px-6 py-2.5 text-xs text-muted-foreground">{note}</div>
       ) : null}
     </div>
   );
@@ -542,7 +542,7 @@ export function CvMatchCard({
         >
           <p className="text-sm leading-relaxed">{match.summary}</p>
           {match.strengths.length || match.gaps.length ? (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2">
               <div>
                 <div className="mb-1.5 text-xs font-medium text-muted-foreground">Matches</div>
                 <ul className="space-y-1.5 text-sm">
@@ -647,11 +647,11 @@ function IntakeFormCard({ c }: { c: Candidate }) {
         Sent by email and WhatsApp{intake.sentAt ? ` on ${fmtDateTime(intake.sentAt)}` : ""}. When
         the candidate submits it, AI sends the assessment.
       </p>
-      <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg bg-muted/50 px-3 py-2.5 font-sans text-[13px] leading-relaxed">
+      <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg bg-muted/50 px-3 py-2.5 font-sans text-[14px] leading-relaxed">
         {intake.message}
       </pre>
       {intake.openedAt ? (
-        <Waiting className="text-[13px]">
+        <Waiting className="text-[14px]">
           Opened {fmtDateTime(intake.openedAt)}, the candidate is filling it in…
         </Waiting>
       ) : null}
@@ -730,7 +730,7 @@ function RejectConfirm({
   const act = useAct();
   return (
     <div className="space-y-3 rounded-lg border border-danger/25 p-4">
-      <div className="text-[15px] font-semibold">Reject {c.name}?</div>
+      <div className="text-[16px] font-semibold">Reject {c.name}?</div>
       <div className="space-y-1.5">
         <label htmlFor="reject-feedback" className="text-sm font-medium">
           Reason
@@ -1002,7 +1002,7 @@ function RecordedAnswers({ c }: { c: Candidate }) {
 function ScoreRow({ label, value }: { label: string; value: number }) {
   return (
     <div className="grid grid-cols-[minmax(0,8.5rem)_1fr_2.25rem] items-center gap-3 py-2.5">
-      <dt className="truncate text-[13px] text-muted-foreground">{label}</dt>
+      <dt className="truncate text-[14px] text-muted-foreground">{label}</dt>
       <div className="h-1.5 overflow-hidden rounded-full bg-muted">
         <div
           className={cn("h-full rounded-full", scoreBar(value))}
@@ -1031,7 +1031,7 @@ function ScoreCard({ c }: { c: Candidate }) {
     >
       <div className="overflow-hidden rounded-xl border bg-card">
         <div className="grid sm:grid-cols-[11rem_1fr]">
-          <div className="flex flex-col justify-center border-b bg-muted/30 px-5 py-4 sm:border-b-0 sm:border-r">
+          <div className="flex flex-col justify-center border-b bg-muted/30 px-6 py-4 sm:border-b-0 sm:border-r">
             <span className="text-xs text-muted-foreground">Composite score</span>
             <span className="mt-1 text-4xl font-semibold leading-none tracking-[-0.02em] tabular">
               {a.composite ?? "-"}
@@ -1044,14 +1044,14 @@ function ScoreCard({ c }: { c: Candidate }) {
               />
             </div>
           </div>
-          <dl className="divide-y px-5 py-1.5">
+          <dl className="divide-y px-6 py-1.5">
             <ScoreRow label="Technical skills" value={s.technical} />
             <ScoreRow label="Problem solving" value={s.problemSolving} />
             <ScoreRow label="Communication" value={s.communication} />
           </dl>
         </div>
         {a.summary || a.tags.length ? (
-          <div className="space-y-3 border-t px-5 py-4">
+          <div className="space-y-3 border-t px-6 py-4">
             {a.summary ? (
               <div>
                 <div className="text-xs font-medium text-muted-foreground">AI summary</div>
@@ -1358,7 +1358,7 @@ function InterviewReviewCard({ c, showWaiting }: { c: Candidate; showWaiting?: b
       >
         <p className="text-sm leading-relaxed">{review.summary}</p>
         {review.approvedSalary != null && c.expectedSalary ? (
-          <dl className="grid grid-cols-2 gap-4 border-t pt-3 text-sm">
+          <dl className="grid grid-cols-2 gap-5 border-t pt-3 text-sm">
             <div>
               <dt className="text-xs text-muted-foreground">Candidate asked</dt>
               <dd className="mt-0.5 font-medium tabular">{idr(c.expectedSalary)}</dd>
@@ -1396,7 +1396,7 @@ function OfferSalaryConfirm({
   const act = useAct();
   return (
     <div className="space-y-3 rounded-lg border p-4">
-      <div className="text-[15px] font-semibold">Confirm the offer salary</div>
+      <div className="text-[16px] font-semibold">Confirm the offer salary</div>
       <DetailList
         items={[
           { label: "Approved by AI review", value: approved != null ? idr(approved) : "Not set" },

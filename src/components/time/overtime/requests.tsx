@@ -94,7 +94,7 @@ export function OvertimeRequestsView({
       header: "Employee",
       cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[13rem]",
+      className: "min-w-[12rem]",
     },
     {
       key: "date",

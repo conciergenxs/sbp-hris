@@ -205,7 +205,7 @@ export function PlansView({
                       const e = employeeById(id)!;
                       const claim = open.claims[id] ?? "Not yet claimed";
                       return (
-                        <li key={id} className="flex h-11 items-center gap-3">
+                        <li key={id} className="flex h-12 items-center gap-3">
                           <PersonAvatar name={e.fullName} hue={e.avatarHue} size={28} />
                           <span className="min-w-0 flex-1 truncate text-sm">{e.fullName}</span>
                           {claim === "Claimed" ? (
@@ -619,8 +619,8 @@ export function MonthlySummaryView() {
             .map((b) => ({ value: b.id, label: b.name }))}
         />
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        <div className="grid grid-cols-2 gap-5">
           <Metric label="Overtime pay" value={idrShort(total)} foot="Approved, paid next payroll" />
           <Metric label="Overtime hours" value={`${num(hours, 0)} h`} />
           <Metric label="Employees with overtime" value={num(rows.length)} />

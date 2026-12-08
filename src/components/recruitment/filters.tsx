@@ -275,7 +275,7 @@ export function CandidateFilters({
           >
             <SlidersHorizontal className="h-4 w-4 text-muted-foreground" /> More filters
             {moreCount ? (
-              <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold text-white tabular">
+              <span className="rounded-full bg-primary px-1.5 text-[12px] font-semibold text-white tabular">
                 {moreCount}
               </span>
             ) : null}

@@ -128,7 +128,7 @@ export function Stepper({
           </div>
           <p
             className={cn(
-              "mt-2 truncate pr-2 text-[13px] font-medium",
+              "mt-2 truncate pr-2 text-[14px] font-medium",
               s.state === "todo" ? "text-muted-foreground" : "text-foreground",
               s.state === "rejected" && "text-danger",
             )}

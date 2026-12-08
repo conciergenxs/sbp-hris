@@ -512,7 +512,7 @@ export function BalancesView() {
   ];
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
         <Metric
           label="Annual leave outstanding"
           value={`${num(totals.remaining, 0)} days`}

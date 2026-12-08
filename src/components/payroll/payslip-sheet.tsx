@@ -225,7 +225,7 @@ export function PayslipSheet({
                   ["Overtime h", p.attendance.overtimeHours],
                 ].map(([l, v]) => (
                   <div key={l as string} className="rounded-lg border px-2 py-2 text-center">
-                    <p className="text-[11px] text-muted-foreground">{l}</p>
+                    <p className="text-[12px] text-muted-foreground">{l}</p>
                     <p className="text-sm font-semibold tabular">{num(v as number, 1)}</p>
                   </div>
                 ))}

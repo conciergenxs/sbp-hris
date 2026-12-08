@@ -31,9 +31,9 @@ function RunCard({ r, onOpen }: { r: RecruitmentRow; onOpen: () => void }) {
       <div className="space-y-4 p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-[15px] font-semibold">Opened {fmtDate(r.createdAt)}</div>
+            <div className="text-[16px] font-semibold">Opened {fmtDate(r.createdAt)}</div>
             <div
-              className="mt-0.5 truncate text-[13px] text-muted-foreground"
+              className="mt-0.5 truncate text-[14px] text-muted-foreground"
               title={`${r.entityName}, ${r.branchName}`}
             >
               {r.branchName}
@@ -58,7 +58,7 @@ function RunCard({ r, onOpen }: { r: RecruitmentRow; onOpen: () => void }) {
             </span>
           </div>
           {r.groups.length || r.rejected ? (
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[14px]">
               {r.groups.map((g) => (
                 <span key={g.group} className="whitespace-nowrap">
                   <span className="font-medium tabular">{num(g.count)}</span>{" "}
@@ -77,7 +77,7 @@ function RunCard({ r, onOpen }: { r: RecruitmentRow; onOpen: () => void }) {
           ) : null}
         </div>
       </div>
-      <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-5 py-3 text-xs text-muted-foreground">
+      <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-6 py-3 text-xs text-muted-foreground">
         {r.platforms.includes("jobstreet") ? <AdStatusBadge ad={r.ad} /> : null}
         {r.platforms.includes("database") ? (
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title="SBP Database">
@@ -160,7 +160,7 @@ function Page() {
           />
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {roleRuns.map((r) => (
             <RunCard
               key={r.id}

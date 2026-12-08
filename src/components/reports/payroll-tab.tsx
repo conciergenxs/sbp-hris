@@ -145,7 +145,7 @@ export function PayrollTab({
       ) : (
         <Refetching busy={report.loading}>
           <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
               <Metric
                 label="Employer cost"
                 value={idrShort(cur?.employerCost ?? 0)}
@@ -218,7 +218,7 @@ export function PayrollTab({
               )}
             </Panel>
 
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-5 lg:grid-cols-2">
               <Panel
                 title="Employer cost by"
                 description={fmtMonth(month)}

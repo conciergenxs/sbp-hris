@@ -63,7 +63,7 @@ export function SettingsNav() {
       {/* Desktop: left rail */}
       <nav className="hidden lg:block" aria-label="Settings sections">
         <div className="sticky top-20 space-y-6">
-          <p className="px-2.5 pt-1.5 text-[15px] font-semibold text-foreground">Settings</p>
+          <p className="px-2.5 pt-1.5 text-[16px] font-semibold text-foreground">Settings</p>
           {groups.map((g) => (
             <div key={g}>
               <p className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">{g}</p>

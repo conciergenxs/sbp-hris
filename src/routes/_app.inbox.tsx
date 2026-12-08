@@ -446,7 +446,7 @@ function InboxPage() {
                 return (
                   <div key={g.name} role="group" aria-label={g.name}>
                     {category === "all" ? (
-                      <div className="flex h-9 items-center gap-3 border-b bg-muted/40 px-4 text-[13px]">
+                      <div className="flex h-9 items-center gap-3 border-b bg-muted/40 px-4 text-[14px]">
                         {selectable ? (
                           <Checkbox
                             aria-label={`Select all ${g.name} requests`}
@@ -580,7 +580,7 @@ function InboxPage() {
 
 function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border bg-muted px-1 font-sans text-[11px] font-medium text-muted-foreground">
+    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border bg-muted px-1 font-sans text-[12px] font-medium text-muted-foreground">
       {children}
     </kbd>
   );
@@ -793,7 +793,7 @@ function RequestDetail({
         ) : null}
 
         <section>
-          <h3 className="mb-3 text-[15px] font-semibold">Approval chain</h3>
+          <h3 className="mb-3 text-[16px] font-semibold">Approval chain</h3>
           <ol>
             {item.steps.map((s, i) => {
               const a = employeeById(s.approverId);
@@ -807,7 +807,7 @@ function RequestDetail({
                   ) : null}
                   <span
                     className={cn(
-                      "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
+                      "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold",
                       done && "bg-success-soft text-success",
                       bad && "bg-danger-soft text-danger",
                       isCurrent && "bg-magenta-soft text-primary ring-2 ring-primary/30",

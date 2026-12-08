@@ -47,6 +47,8 @@ export interface Column<T> {
   headClassName?: string;
   /** Hidden below the md breakpoint. */
   hideOnMobile?: boolean;
+  /** Caps a long text column (px); the rest is cut with an ellipsis and shown on hover. */
+  maxWidth?: number;
 }
 
 export interface Filter<T> {
@@ -187,7 +189,7 @@ export function DataTable<T>({
   return (
     <div className={cn("min-w-0", className)}>
       {showToolbar ? (
-        <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2 border-b px-6 py-3.5">
           {searchText ? (
             <div className="relative w-full sm:w-60">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -216,7 +218,7 @@ export function DataTable<T>({
                     .slice(2)
                     .filter((f) => filterValues[f.key] && filterValues[f.key] !== "__all")
                     .length ? (
-                    <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold text-white tabular">
+                    <span className="rounded-full bg-primary px-1.5 text-[12px] font-semibold text-white tabular">
                       {
                         filters
                           .slice(2)
@@ -264,7 +266,7 @@ export function DataTable<T>({
       ) : null}
 
       {selectable && selectedRows.length > 0 && bulkActions ? (
-        <div className="flex flex-wrap items-center gap-3 border-b bg-magenta-soft/50 px-4 py-2 text-sm">
+        <div className="flex flex-wrap items-center gap-3 border-b bg-magenta-soft/50 px-6 py-2.5 text-sm">
           <span className="font-medium text-primary">{num(selectedRows.length)} selected</span>
           {bulkActions(selectedRows, () => setSelected(new Set()))}
           <Button
@@ -382,7 +384,17 @@ export function DataTable<T>({
                         c.className,
                       )}
                     >
-                      {c.cell(r)}
+                      {c.maxWidth ? (
+                        <span
+                          className="block truncate"
+                          style={{ maxWidth: c.maxWidth }}
+                          title={String(c.csv?.(r) ?? c.sort?.(r) ?? "")}
+                        >
+                          {c.cell(r)}
+                        </span>
+                      ) : (
+                        c.cell(r)
+                      )}
                     </TableCell>
                   ))}
                 </TableRow>
@@ -393,7 +405,7 @@ export function DataTable<T>({
       )}
 
       {filtered.length > pageSize ? (
-        <div className="flex items-center justify-between gap-3 border-t px-4 py-2.5 text-xs text-muted-foreground">
+        <div className="flex items-center justify-between gap-3 border-t px-6 py-3 text-xs text-muted-foreground">
           <span className="tabular">
             {num(page * pageSize + 1)}–{num(Math.min(filtered.length, (page + 1) * pageSize))} of{" "}
             {num(filtered.length)}
@@ -425,7 +437,7 @@ export function DataTable<T>({
           </div>
         </div>
       ) : rows && filtered.length > 0 ? (
-        <div className="flex items-center justify-between border-t px-4 py-2 text-xs text-muted-foreground tabular">
+        <div className="flex items-center justify-between border-t px-6 py-2.5 text-xs text-muted-foreground tabular">
           <span>
             {num(filtered.length)} {filtered.length === 1 ? "row" : "rows"}
           </span>

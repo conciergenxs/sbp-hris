@@ -3,7 +3,7 @@ import { CHART } from "@/lib/chart-colors";
 
 export const TEXT = "#241a22";
 export const MUTED = "#74656f";
-export const TICK = { fill: MUTED, fontSize: 12 } as const;
+export const TICK = { fill: MUTED, fontSize: 13 } as const;
 export const GRID = CHART.grid;
 /** Hover wash behind the bar group under the pointer. */
 export const BAR_CURSOR = { fill: "rgba(101,39,97,0.05)" } as const;

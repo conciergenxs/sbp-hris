@@ -247,7 +247,7 @@ export function CalendarPage({
               aria-pressed={on}
               onClick={() => toggleLayer(l.value)}
               className={cn(
-                "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-[13px] transition-colors hover:bg-accent",
+                "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-[14px] transition-colors hover:bg-accent",
                 on ? "text-foreground" : "text-muted-foreground line-through decoration-1",
               )}
             >
@@ -258,7 +258,7 @@ export function CalendarPage({
         })}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <Panel flush className="overflow-hidden">
           <div className="grid grid-cols-7 border-b bg-muted/40 text-xs font-medium text-muted-foreground">
             {WEEKDAYS.map((w, i) => (
@@ -317,7 +317,7 @@ export function CalendarPage({
                         <span
                           key={e.id}
                           className={cn(
-                            "truncate rounded px-1.5 py-0.5 text-[11px] font-medium leading-tight",
+                            "truncate rounded px-1.5 py-0.5 text-[12px] font-medium leading-tight",
                             KIND[e.kind].pill,
                             !inMonth && "opacity-60",
                           )}
@@ -327,7 +327,7 @@ export function CalendarPage({
                         </span>
                       ))}
                       {more > 0 ? (
-                        <span className="px-1 text-[11px] text-muted-foreground">{more} more</span>
+                        <span className="px-1 text-[12px] text-muted-foreground">{more} more</span>
                       ) : null}
                     </div>
                     <div className="flex flex-wrap gap-0.5 sm:hidden">
@@ -341,7 +341,7 @@ export function CalendarPage({
                     {cell.off.length > 0 ? (
                       <span
                         className={cn(
-                          "mt-auto inline-flex w-fit items-center gap-1 px-1 text-[11px] tabular-nums text-muted-foreground",
+                          "mt-auto inline-flex w-fit items-center gap-1 px-1 text-[12px] tabular-nums text-muted-foreground",
                           !inMonth && "opacity-60",
                         )}
                       >
@@ -442,7 +442,7 @@ export function CalendarPage({
 
           <Panel title={`In ${monthTitle(month).split(" ")[0]}`} bodyClassName="p-0">
             {monthList.length === 0 ? (
-              <p className="px-5 py-4 text-sm text-muted-foreground">
+              <p className="px-6 py-4 text-sm text-muted-foreground">
                 No holidays or events this month.
               </p>
             ) : (
@@ -452,7 +452,7 @@ export function CalendarPage({
                     <button
                       type="button"
                       onClick={() => setSelected(e.date < `${month}-01` ? `${month}-01` : e.date)}
-                      className="flex w-full cursor-pointer items-center gap-3 px-5 py-2.5 text-left hover:bg-accent/50"
+                      className="flex w-full cursor-pointer items-center gap-3 px-6 py-2.5 text-left hover:bg-accent/50"
                     >
                       <span className="w-12 shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
                         {fmtDayMonth(e.date)}

@@ -131,7 +131,7 @@ function Page() {
       key: "purpose",
       header: "Purpose",
       cell: (r) => (
-        <span className="block max-w-[16rem] truncate" title={`${r.category}, ${r.destination}`}>
+        <span className="block max-w-[12.5rem] truncate" title={`${r.category}, ${r.destination}`}>
           {r.purpose}
         </span>
       ),
@@ -192,7 +192,7 @@ function Page() {
           </Button>
         }
       />
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-5 lg:grid-cols-4">
         <Metric
           label="Waiting approval"
           tone={pending.length ? "warning" : undefined}
@@ -498,8 +498,8 @@ function NewAdvanceDialog({
             Approved by the employee's manager and the finance manager.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-5">
+          <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Employee">
               <EmployeePicker
                 value={employeeId}
@@ -535,7 +535,7 @@ function NewAdvanceDialog({
               placeholder="e.g. Supplier audit, metal findings vendor"
             />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Destination" htmlFor="ca-dest">
               <Input
                 id="ca-dest"

@@ -89,7 +89,7 @@ export function WorkforceTab({
       ) : (
         <Refetching busy={busy}>
           <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
               <Metric
                 label="Headcount"
                 value={num(r.headcount)}
@@ -108,7 +108,7 @@ export function WorkforceTab({
               />
             </div>
 
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-5 lg:grid-cols-2">
               <Panel
                 title="Headcount"
                 description="Employees at each month end, today for this month"

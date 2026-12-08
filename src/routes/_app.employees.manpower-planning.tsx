@@ -275,7 +275,7 @@ function Page() {
             {u > 100 ? (
               <StatusBadge tone="danger">{pct(u, 0)}</StatusBadge>
             ) : (
-              <span className="text-[13px] text-muted-foreground tabular">{pct(u, 0)}</span>
+              <span className="text-[14px] text-muted-foreground tabular">{pct(u, 0)}</span>
             )}
           </div>
         );
@@ -397,7 +397,7 @@ function Page() {
           </Button>
         }
       />
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-5 lg:grid-cols-4">
         <Metric
           label={`Planned headcount ${year}`}
           value={num(totals.planned)}
@@ -680,7 +680,7 @@ function PlanDialog({ row, onClose }: { row: MppRow | null; onClose: () => void 
               : ""}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <Field label="Planned headcount at year end" required>
             <Input
               type="number"
@@ -810,7 +810,7 @@ function RequestDialog({
             Goes to Human Capital and the director for approval.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Request type" required className="sm:col-span-2">
             <Segmented
               variant="pill"

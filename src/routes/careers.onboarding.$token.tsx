@@ -129,7 +129,7 @@ function FormBody({ d, token }: { d: OnboardingFormView; token: string }) {
       </p>
       {sections.map((section) => (
         <CareersCard key={section} title={section}>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             {d.questions
               .filter((q) => q.section === section)
               .map((q) => (

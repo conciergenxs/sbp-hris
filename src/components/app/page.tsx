@@ -18,7 +18,7 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-6 flex flex-wrap items-center justify-between gap-4", className)}>
+    <div className={cn("mb-7 flex flex-wrap items-center justify-between gap-4", className)}>
       <div className="min-w-0">
         {breadcrumb?.length ? (
           <nav className="mb-1.5 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
@@ -72,10 +72,10 @@ export function Panel({
       className={cn("rounded-xl border bg-card shadow-[0_1px_2px_rgba(58,18,54,0.04)]", className)}
     >
       {title || actions ? (
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b px-6 py-4">
           <div className="min-w-0">
             {title ? (
-              <h2 className="text-[0.95rem] font-semibold text-foreground">{title}</h2>
+              <h2 className="text-[1.0625rem] font-semibold text-foreground">{title}</h2>
             ) : null}
             {description ? (
               <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
@@ -84,7 +84,7 @@ export function Panel({
           {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
         </header>
       ) : null}
-      <div className={cn(flush ? "" : "p-5", bodyClassName)}>{children}</div>
+      <div className={cn(flush ? "" : "p-6", bodyClassName)}>{children}</div>
     </section>
   );
 }
@@ -125,20 +125,20 @@ export function Metric({
       type={onClick ? "button" : undefined}
       onClick={onClick}
       className={cn(
-        "flex flex-col items-stretch justify-start rounded-xl border bg-card px-4 py-3 text-left",
+        "flex flex-col items-stretch justify-start rounded-xl border bg-card px-5 py-4 text-left",
         onClick && "cursor-pointer transition-colors hover:border-primary/30",
         active && "border-primary/50 ring-1 ring-primary/30",
         className,
       )}
     >
-      <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-[14px] text-muted-foreground">
         {marker ? <span className={cn("h-1.5 w-1.5 rounded-full", marker)} /> : null}
         <span className="truncate">{label}</span>
       </div>
-      <div className="mt-1 text-[1.4rem] font-semibold leading-tight tracking-[-0.02em] text-foreground tabular">
+      <div className="mt-1.5 text-[1.625rem] font-semibold leading-tight tracking-[-0.02em] text-foreground tabular">
         {value}
       </div>
-      {foot ? <div className="mt-0.5 truncate text-xs text-muted-foreground">{foot}</div> : null}
+      {foot ? <div className="mt-1 truncate text-xs text-muted-foreground">{foot}</div> : null}
     </Comp>
   );
 }
@@ -252,7 +252,7 @@ export function Segmented<T extends string>({
             type="button"
             onClick={() => onChange(o.value)}
             className={cn(
-              "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors",
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-[14px] font-medium transition-colors",
               value === o.value
                 ? "bg-card text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground",
@@ -295,7 +295,7 @@ export function Segmented<T extends string>({
             {o.count !== undefined ? (
               <span
                 className={cn(
-                  "rounded-full px-1.5 text-[11px] font-semibold tabular",
+                  "rounded-full px-1.5 text-[12px] font-semibold tabular",
                   on ? "bg-magenta-soft text-primary" : "bg-muted text-muted-foreground",
                 )}
               >

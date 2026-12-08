@@ -180,10 +180,10 @@ function HomePage() {
                     {e ? <PersonAvatar name={e.fullName} hue={e.avatarHue} size={24} /> : null}
                     <span className="w-40 shrink-0 truncate font-medium">{e?.fullName}</span>
                     <span className="min-w-0 flex-1 truncate">{i.title}</span>
-                    <span className="hidden w-28 shrink-0 truncate text-[13px] text-muted-foreground md:block">
+                    <span className="hidden w-28 shrink-0 truncate text-[14px] text-muted-foreground md:block">
                       {i.category}
                     </span>
-                    <span className="hidden w-20 shrink-0 text-right text-[13px] text-muted-foreground tabular sm:block">
+                    <span className="hidden w-20 shrink-0 text-right text-[14px] text-muted-foreground tabular sm:block">
                       {fmtRelative(i.submittedAt)}
                     </span>
                   </Link>
@@ -230,8 +230,8 @@ function HomePage() {
           {contractRows.slice(0, ROWS).map((c) => (
             <li key={c.employeeId + c.kind} className={ROW}>
               <EmployeeCell employeeId={c.employeeId} size={24} className="flex-1" />
-              <span className="shrink-0 text-[13px] text-muted-foreground">{c.kind}</span>
-              <span className="w-[4.75rem] shrink-0 text-right text-[13px] tabular">
+              <span className="shrink-0 text-[14px] text-muted-foreground">{c.kind}</span>
+              <span className="w-[4.75rem] shrink-0 text-right text-[14px] tabular">
                 {c.actionTaken ? (
                   <span className="text-muted-foreground">{c.actionTaken}</span>
                 ) : c.daysLeft <= 1 ? (
@@ -261,7 +261,7 @@ function HomePage() {
             {offRows.slice(0, ROWS).map((o) => (
               <li key={o.requestId} className={ROW}>
                 <EmployeeCell employeeId={o.employeeId} size={24} className="flex-1" />
-                <span className="shrink-0 text-right text-[13px] text-muted-foreground tabular">
+                <span className="shrink-0 text-right text-[14px] text-muted-foreground tabular">
                   {o.startDate === o.endDate
                     ? fmtDayMonth(o.startDate)
                     : `${fmtDayMonth(o.startDate)} to ${fmtDayMonth(o.endDate)}`}
@@ -282,11 +282,11 @@ function HomePage() {
         <ul className="divide-y">
           {upcoming.slice(0, ROWS).map((u) => (
             <li key={u.key} className={ROW}>
-              <span className="w-14 shrink-0 text-[13px] text-muted-foreground tabular">
+              <span className="w-14 shrink-0 text-[14px] text-muted-foreground tabular">
                 {u.date === day(0) ? "Today" : fmtDayMonth(u.date)}
               </span>
               <span className="min-w-0 flex-1 truncate">{u.label}</span>
-              <span className="shrink-0 text-[13px] text-muted-foreground">{u.kind}</span>
+              <span className="shrink-0 text-[14px] text-muted-foreground">{u.kind}</span>
             </li>
           ))}
         </ul>
@@ -299,16 +299,16 @@ function HomePage() {
   const rowCount = Math.max(main.length, side.length);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <section
         className="relative overflow-hidden rounded-2xl px-4 pb-4 pt-5 text-white shadow-[0_24px_48px_-28px_rgba(42,13,39,0.7)] sm:px-7 sm:pb-6 sm:pt-7"
         style={{ background: HERO_SURFACE }}
       >
-        <p className="text-[13px] text-white/60">
+        <p className="text-[14px] text-white/60">
           {fmtDateDay(day(0))}
           {s.teamIds ? `, your team of ${num(s.teamIds.size)} people` : ""}
         </p>
-        <h1 className="mt-1 text-2xl font-bold sm:text-[1.75rem] leading-tight tracking-[-0.02em]">
+        <h1 className="mt-1 text-2xl font-bold sm:text-[1.875rem] leading-tight tracking-[-0.02em]">
           {greeting()}, {s.employee.firstName}
         </h1>
         <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-3 xl:grid-cols-4">
@@ -349,7 +349,7 @@ function HomePage() {
 
 /** Rows per list panel, so panels side by side end on the same line. */
 const ROWS = 5;
-const ROW = "flex h-11 items-center gap-3 px-5 text-sm";
+const ROW = "flex h-12 items-center gap-3 px-6 text-sm";
 const ROW_LINK = `${ROW} transition-colors hover:bg-muted/50`;
 /** Panel props that let a panel stretch to its row's height. */
 const FILL = {
@@ -377,9 +377,9 @@ function HeroTile({ label, value, foot, tone, onClick }: HeroTileProps) {
     <button
       type="button"
       onClick={onClick}
-      className="group flex min-w-0 cursor-pointer flex-col rounded-xl bg-white/[0.07] px-3.5 py-3 text-left ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/[0.12] focus-visible:outline-white sm:px-5 sm:py-4"
+      className="group flex min-w-0 cursor-pointer flex-col rounded-xl bg-white/[0.07] px-3.5 py-3 text-left ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/[0.12] focus-visible:outline-white sm:px-6 sm:py-4"
     >
-      <span className="flex items-center gap-1.5 text-xs text-white/70 sm:text-[13px]">
+      <span className="flex items-center gap-1.5 text-xs text-white/70 sm:text-[14px]">
         {tone ? (
           <span
             className={cn(
@@ -391,7 +391,7 @@ function HeroTile({ label, value, foot, tone, onClick }: HeroTileProps) {
         <span className="truncate">{label}</span>
         <ArrowUpRight className="ml-auto h-3.5 w-3.5 shrink-0 text-white/0 transition-colors group-hover:text-white/60" />
       </span>
-      <span className="mt-2 truncate text-[1.35rem] font-semibold sm:text-[1.75rem] leading-none tracking-[-0.02em] tabular">
+      <span className="mt-2 truncate text-[1.5rem] font-semibold sm:text-[1.875rem] leading-none tracking-[-0.02em] tabular">
         {value}
       </span>
       <span className="mt-2 truncate text-xs text-white/55">{foot ?? "\u00a0"}</span>
@@ -423,7 +423,7 @@ function PanelLink({
   children: ReactNode;
 }) {
   return (
-    <Link to={to} search={search} className="text-[13px] font-medium text-primary hover:underline">
+    <Link to={to} search={search} className="text-[14px] font-medium text-primary hover:underline">
       {children}
     </Link>
   );
@@ -433,7 +433,7 @@ function PanelFoot({ to, children }: { to: string; children: ReactNode }) {
   return (
     <Link
       to={to}
-      className="mt-auto flex h-10 shrink-0 items-center gap-1 border-t px-5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+      className="mt-auto flex h-10 shrink-0 items-center gap-1 border-t px-6 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
     >
       {children} <ArrowRight className="h-3.5 w-3.5" />
     </Link>
@@ -514,7 +514,7 @@ function AttendancePanel({ data }: { data: AttendanceData | undefined }) {
             <Link
               to="/time/live-attendance"
               search={{ tab: "review" }}
-              className="mt-auto flex h-10 shrink-0 items-center gap-1 border-t px-5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+              className="mt-auto flex h-10 shrink-0 items-center gap-1 border-t px-6 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
             >
               {data.needsReview === 1
                 ? "1 clock-in needs review"
@@ -652,7 +652,7 @@ function HeadcountPanel({
           </li>
         ))}
       </ul>
-      <div className="mt-auto flex h-10 shrink-0 items-center justify-between border-t px-5 text-[13px] text-muted-foreground">
+      <div className="mt-auto flex h-10 shrink-0 items-center justify-between border-t px-6 text-[14px] text-muted-foreground">
         <span>Active employees</span>
         <span className="font-medium text-foreground tabular">{num(total)}</span>
       </div>
@@ -684,7 +684,7 @@ function HiringPanel({ data }: { data: RecruitmentSummary }) {
                   className={ROW_LINK}
                 >
                   <span className="min-w-0 flex-1 truncate">{t.title}</span>
-                  <span className="shrink-0 text-[13px] text-muted-foreground">
+                  <span className="shrink-0 text-[14px] text-muted-foreground">
                     {HIRING_KIND[t.kind]}
                   </span>
                 </Link>

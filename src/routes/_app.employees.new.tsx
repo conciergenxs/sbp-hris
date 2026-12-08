@@ -276,9 +276,9 @@ function Page() {
       </ol>
 
       {step === 0 ? (
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <Panel title="Personal data" description="As written on the KTP.">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2">
               <Field label="First name" required error={errors.firstName}>
                 <Input
                   value={f.firstName}
@@ -359,7 +359,7 @@ function Page() {
             </div>
           </Panel>
           <Panel title="Identity and address">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2">
               <Field label="NIK (KTP)" required error={errors.nik}>
                 <Input
                   inputMode="numeric"
@@ -389,7 +389,7 @@ function Page() {
             </div>
           </Panel>
           <Panel title="Emergency contact">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2">
               <Field label="Contact name">
                 <Input
                   value={f.emergencyContact.name}
@@ -421,7 +421,7 @@ function Page() {
             </div>
           </Panel>
           <Panel title="Last education">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2">
               <Field label="Level">
                 <SelectField
                   value={f.education.level}
@@ -455,7 +455,7 @@ function Page() {
             idPreview ? `Employee ID ${idPreview} will be assigned automatically.` : undefined
           }
         >
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <Field
               label="Site"
               required
@@ -608,9 +608,9 @@ function Page() {
       ) : null}
 
       {step === 2 ? (
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <Panel title="Salary and tax">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2">
               <Field
                 label="Basic salary (monthly)"
                 required
@@ -640,7 +640,7 @@ function Page() {
             </div>
           </Panel>
           <Panel title="Bank account">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2">
               <Field label="Bank" required>
                 <SelectField
                   value={f.bank.name}
@@ -666,7 +666,7 @@ function Page() {
             </div>
           </Panel>
           <Panel title="BPJS" description="Leave empty to register during onboarding.">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2">
               <Field
                 label="BPJS Ketenagakerjaan number"
                 error={errors.tk}
@@ -695,7 +695,7 @@ function Page() {
       ) : null}
 
       {step === 3 ? (
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <ReviewCard title="Personal data" onEdit={() => setStep(0)}>
             <DetailList
               columns={3}

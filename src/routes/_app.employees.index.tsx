@@ -228,7 +228,7 @@ function Page() {
       key: "position",
       header: "Position",
       cell: (r) => (
-        <span className="block max-w-[200px] truncate">{positionName(r.positionId)}</span>
+        <span className="block max-w-[160px] truncate">{positionName(r.positionId)}</span>
       ),
       sort: (r) => positionName(r.positionId),
     },
@@ -236,7 +236,7 @@ function Page() {
       key: "department",
       header: "Department",
       cell: (r) => (
-        <span className="block max-w-[180px] truncate">{departmentName(r.departmentId)}</span>
+        <span className="block max-w-[150px] truncate">{departmentName(r.departmentId)}</span>
       ),
       sort: (r) => departmentName(r.departmentId),
       hideOnMobile: true,
@@ -244,7 +244,7 @@ function Page() {
     {
       key: "site",
       header: "Site",
-      cell: (r) => <span className="block max-w-[200px] truncate">{branchName(r.branchId)}</span>,
+      cell: (r) => <span className="block max-w-[150px] truncate">{branchName(r.branchId)}</span>,
       sort: (r) => branchName(r.branchId),
       hideOnMobile: true,
     },
@@ -452,7 +452,7 @@ function Page() {
       />
 
       {metricCards.length ? (
-        <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="mb-6 grid grid-cols-2 gap-5 lg:grid-cols-4">
           {metricCards.map((m) => (
             <Metric
               key={m.key}

@@ -118,7 +118,7 @@ export function RankedBars({
             )}
             style={{ ["--lw" as string]: labelWidth }}
           >
-            <span className="truncate text-[13px] text-foreground">{r.label}</span>
+            <span className="truncate text-[14px] text-foreground">{r.label}</span>
             <span className="order-last col-span-2 h-3 sm:order-none sm:col-span-1">
               <span
                 className="block h-full rounded-r-[4px] transition-opacity"
@@ -129,7 +129,7 @@ export function RankedBars({
                 }}
               />
             </span>
-            <span className="text-right text-[13px] font-medium tabular-nums text-foreground">
+            <span className="text-right text-[14px] font-medium tabular-nums text-foreground">
               {r.display}
             </span>
             {on && r.tip?.length ? (
@@ -249,7 +249,7 @@ export function ReportToolbar({
           ]}
         />
       ) : null}
-      {note ? <span className="text-[13px] text-muted-foreground">{note}</span> : null}
+      {note ? <span className="text-[14px] text-muted-foreground">{note}</span> : null}
       {children ? (
         <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
       ) : null}

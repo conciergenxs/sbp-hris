@@ -214,7 +214,7 @@ export function MonthlyRecapView() {
           <span className="px-1 text-sm text-muted-foreground">Month to date</span>
         ) : null}
       </div>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
         <Metric
           label="Attendance rate"
           value={totals.expected ? pct((totals.present / totals.expected) * 100) : "-"}

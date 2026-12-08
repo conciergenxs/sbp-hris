@@ -152,7 +152,7 @@ export function Block({
     <section className={cn("space-y-3 border-t pt-5 first:border-t-0 first:pt-0", className)}>
       {title || actions ? (
         <div className="flex min-h-6 items-center justify-between gap-3">
-          {title ? <h3 className="text-[15px] font-semibold">{title}</h3> : <span />}
+          {title ? <h3 className="text-[16px] font-semibold">{title}</h3> : <span />}
           {actions}
         </div>
       ) : null}

@@ -297,7 +297,7 @@ function IntakeFormBody({ d, token }: { d: IntakeForm; token: string }) {
               onFile={(f) => setFiles((x) => ({ ...x, [q.index]: f }))}
             />
           ))}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <div>
               <FieldLabel htmlFor="birthDate" required>
                 Date of birth
@@ -354,7 +354,7 @@ function IntakeFormBody({ d, token }: { d: IntakeForm; token: string }) {
 
       <CareersCard title="Salary and CV">
         <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <div>
               <FieldLabel htmlFor="currentSalary" help="Leave empty if you're not working now.">
                 Current salary a month (Rp)

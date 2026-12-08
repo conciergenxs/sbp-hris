@@ -29,14 +29,14 @@ export function PayrollTab({ profile, canSeePayroll, canEditPayroll }: ProfileTa
   const show = (v: string) => (canSeePayroll ? v : hidden);
   const overtime = (level?.rank ?? 9) >= 6;
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-5">
       {!canSeePayroll ? (
         <div className="flex items-center gap-2.5 rounded-xl border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
           <Lock className="h-4 w-4" />
           Salary, bank account and BPJS numbers are visible to payroll admins and Super Admins only.
         </div>
       ) : null}
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-5 xl:grid-cols-2">
         <SectionCard
           title="Salary"
           onEdit={canEditPayroll && e.active ? () => setOpen(true) : undefined}
@@ -207,7 +207,7 @@ function PayrollSheet({
       onSave={submit}
       saving={pending}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Basic salary" required error={errors.salary} className="sm:col-span-2">
           <MoneyInput
             value={f.basicSalary}

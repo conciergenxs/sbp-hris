@@ -52,7 +52,7 @@ export function NotificationsPage() {
       {!data && loading ? (
         <LoadingBlock />
       ) : data ? (
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           {!data.whatsappConnected ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warning-soft px-4 py-3 text-sm">
               <span>WhatsApp is not connected, so WhatsApp delivery is off.</span>
@@ -77,7 +77,7 @@ export function NotificationsPage() {
                   </colgroup>
                   <thead>
                     <tr className="border-b bg-muted/30 text-xs text-muted-foreground">
-                      <th className="px-5 py-2.5 text-left font-medium">Event</th>
+                      <th className="px-6 py-2.5 text-left font-medium">Event</th>
                       <th className="px-3 py-2.5 text-left font-medium">Who is notified</th>
                       <th className="px-2 py-2.5 text-center font-medium">Email</th>
                       <th className="px-2 py-2.5 text-center font-medium">App</th>
@@ -89,7 +89,7 @@ export function NotificationsPage() {
                       .filter((r) => r.group === g)
                       .map((r) => (
                         <tr key={r.id} className="h-11 border-b last:border-b-0 hover:bg-muted/20">
-                          <td className="px-5">
+                          <td className="px-6">
                             <div
                               className="flex min-w-0 items-center gap-1.5"
                               title={r.description}

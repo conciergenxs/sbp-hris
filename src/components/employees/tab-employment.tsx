@@ -43,7 +43,7 @@ export function EmploymentTab({ profile, canEdit, session }: ProfileTabContext) 
   const end = e.status === "Probation" ? e.probationEnd : e.contractEnd;
   const t = profile.pendingTransfer;
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-5">
       {t ? (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-info/20 bg-info-soft px-4 py-3 text-sm">
           <ArrowRightLeft className="h-4 w-4 text-info" />
@@ -60,7 +60,7 @@ export function EmploymentTab({ profile, canEdit, session }: ProfileTabContext) 
           </Link>
         </div>
       ) : null}
-      <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+      <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
         <SectionCard
           title="Employment data"
           onEdit={canEdit && e.active ? () => setOpen(true) : undefined}
@@ -107,7 +107,7 @@ export function EmploymentTab({ profile, canEdit, session }: ProfileTabContext) 
             ]}
           />
         </SectionCard>
-        <div className="grid content-start gap-4">
+        <div className="grid content-start gap-5">
           <Panel title="Manager" description="Approves time off, overtime and claims">
             {profile.manager ? (
               <EmployeeCell employee={profile.manager} size={36} />
@@ -127,7 +127,7 @@ export function EmploymentTab({ profile, canEdit, session }: ProfileTabContext) 
             {profile.directReports.length ? (
               <ul className="max-h-80 divide-y overflow-y-auto">
                 {profile.directReports.map((r) => (
-                  <li key={r.id} className="px-5 py-2.5">
+                  <li key={r.id} className="px-6 py-2.5">
                     <EmployeeCell employee={r} size={30} />
                   </li>
                 ))}
@@ -214,11 +214,11 @@ function EmploymentSheet({
       onSave={submit}
       saving={pending}
     >
-      <p className="mb-5 flex gap-2 text-[13px] text-muted-foreground">
+      <p className="mb-5 flex gap-2 text-[14px] text-muted-foreground">
         <Info className="mt-0.5 h-4 w-4 shrink-0" />
         For corrections only. Promotions and moves go through a transfer.
       </p>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Site" required hint={entityId ? entityById(entityId)?.legalName : undefined}>
           <SelectField
             value={f.branchId}

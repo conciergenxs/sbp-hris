@@ -108,11 +108,11 @@ export function ResignDialog({
           <DialogTitle>Resign employee</DialogTitle>
           <DialogDescription>Severance is estimated under PP 35/2021.</DialogDescription>
         </DialogHeader>
-        <p className="flex items-center gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-warning">
+        <p className="flex items-center gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[14px] text-warning">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           Payroll, ESS access and approval lines end after the last working day.
         </p>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Employee" required error={errors.employee} className="sm:col-span-2">
             <EmployeePicker
               value={employeeId}

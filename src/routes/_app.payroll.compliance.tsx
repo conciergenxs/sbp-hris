@@ -148,6 +148,7 @@ function Monthly() {
       ),
       sort: (r) => entityCode(r.entityId),
       csv: (r) => entityName(r.entityId),
+      maxWidth: 200,
     },
     {
       key: "type",
@@ -223,8 +224,8 @@ function Monthly() {
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div className="space-y-7">
+      <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
         <Metric
           label="To deposit"
           tone={open.length ? "warning" : undefined}
@@ -578,7 +579,7 @@ function PaymentDialog({
                 through {TYPE_TO[row.type]}.
               </DialogDescription>
             </DialogHeader>
-            <div className="grid gap-4">
+            <div className="grid gap-5">
               <Field label="Payment date" htmlFor="paid-on">
                 <Input
                   id="paid-on"
@@ -722,7 +723,7 @@ function AnnualA1() {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
         <Metric
           label="Forms"
           value={rows ? num(rows.length) : "-"}

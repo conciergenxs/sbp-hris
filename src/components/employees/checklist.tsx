@@ -67,7 +67,7 @@ export function Checklist({
     <div className="grid min-w-0 gap-5">
       {groups.map((g) => (
         <div key={g} className="min-w-0">
-          <p className="mb-1 text-[13px] font-semibold text-foreground">{g}</p>
+          <p className="mb-1 text-[14px] font-semibold text-foreground">{g}</p>
           <ul className="divide-y border-y">
             {tasks
               .filter((t) => t.category === g)
@@ -75,7 +75,7 @@ export function Checklist({
                 const a = employeeById(t.assigneeId);
                 const overdue = t.status !== "Done" && t.dueDate < day(0);
                 return (
-                  <li key={t.id} className="flex min-h-11 items-center gap-3 py-1.5 text-sm">
+                  <li key={t.id} className="flex min-h-12 items-center gap-3 py-1.5 text-sm">
                     {busy === t.id ? (
                       <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                     ) : (
@@ -98,7 +98,7 @@ export function Checklist({
                     {t.documentPath ? (
                       <a
                         href={t.documentPath}
-                        className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-primary hover:underline"
+                        className="inline-flex shrink-0 items-center gap-1 text-[14px] font-medium text-primary hover:underline"
                       >
                         <FileText className="h-3.5 w-3.5" /> Letter
                       </a>
@@ -106,13 +106,13 @@ export function Checklist({
                     {t.status === "In progress" ? (
                       <StatusBadge tone="info">In progress</StatusBadge>
                     ) : null}
-                    <span className="hidden w-36 shrink-0 items-center gap-1.5 truncate text-[13px] text-muted-foreground sm:inline-flex">
+                    <span className="hidden w-36 shrink-0 items-center gap-1.5 truncate text-[14px] text-muted-foreground sm:inline-flex">
                       {a ? <PersonAvatar name={a.fullName} hue={a.avatarHue} size={18} /> : null}
                       <span className="truncate">
                         {t.assigneeId === newJoinerId ? "Employee" : (a?.fullName ?? "-")}
                       </span>
                     </span>
-                    <span className="w-24 shrink-0 text-right text-[13px] tabular">
+                    <span className="w-24 shrink-0 text-right text-[14px] tabular">
                       {overdue ? (
                         <StatusBadge tone="danger">{`Due ${fmtDate(t.dueDate).replace(/ \d{4}$/, "")}`}</StatusBadge>
                       ) : (

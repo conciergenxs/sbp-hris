@@ -190,7 +190,7 @@ function Page() {
               </Button>
             ) : null}
             <div className="ml-auto flex items-center gap-1">
-              <span className="mr-2 hidden text-[13px] text-muted-foreground tabular sm:inline">
+              <span className="mr-2 hidden text-[14px] text-muted-foreground tabular sm:inline">
                 {num(people.length)} people
               </span>
               <Button variant="ghost" size="sm" onClick={() => api.current?.expandAll()}>

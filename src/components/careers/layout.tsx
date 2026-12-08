@@ -32,7 +32,7 @@ function StaffBar({ ctx }: { ctx: CareersContext | null }) {
             <ArrowLeft className="h-3.5 w-3.5" /> Back to SBP People
           </Link>
         )}
-        <span className="truncate text-[11px] text-white/60">Viewing as the candidate</span>
+        <span className="truncate text-[12px] text-white/60">Viewing as the candidate</span>
       </div>
     </div>
   );
@@ -122,7 +122,7 @@ export function CareersCard({
         className,
       )}
     >
-      {title ? <h2 className="text-[17px] font-semibold">{title}</h2> : null}
+      {title ? <h2 className="text-[18px] font-semibold">{title}</h2> : null}
       {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
       <div className={title || description ? "mt-5" : ""}>{children}</div>
     </section>

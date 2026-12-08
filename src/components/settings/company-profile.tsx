@@ -55,7 +55,7 @@ export function CompanyProfilePage() {
       {loading && !data ? (
         <LoadingBlock />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-5 xl:grid-cols-2">
           {rows.map((c) => (
             <CompanyCard key={c.id} company={c} onEdit={() => setEditing(c)} />
           ))}
@@ -109,11 +109,11 @@ function CompanyCard({ company: c, onEdit }: { company: CompanyProfile; onEdit: 
   };
   return (
     <Panel bodyClassName="p-0">
-      <div className="flex items-center gap-3 border-b px-5 py-4">
+      <div className="flex items-center gap-3 border-b px-6 py-4">
         <Logo company={c} />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[15px] font-semibold text-foreground">{c.legalName}</h2>
-          <p className="truncate text-[13px] text-muted-foreground">{c.description}</p>
+          <h2 className="truncate text-[16px] font-semibold text-foreground">{c.legalName}</h2>
+          <p className="truncate text-[14px] text-muted-foreground">{c.description}</p>
         </div>
         <input
           ref={fileRef}
@@ -259,7 +259,7 @@ function EditCompanySheet({
         </SheetHeader>
         {form ? (
           <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
-            <section className="grid gap-4">
+            <section className="grid gap-5">
               <h3 className="text-sm font-semibold">Legal entity</h3>
               <Field
                 label="Legal name"
@@ -272,7 +272,7 @@ function EditCompanySheet({
                   onChange={(e) => set("legalName", e.target.value)}
                 />
               </Field>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-5 sm:grid-cols-2">
                 <Field label="Short name" htmlFor="c-short">
                   <Input
                     id="c-short"
@@ -308,7 +308,7 @@ function EditCompanySheet({
                   onChange={(e) => set("address", e.target.value)}
                 />
               </Field>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-5 sm:grid-cols-2">
                 <Field label="Phone" htmlFor="c-phone">
                   <Input
                     id="c-phone"
@@ -326,9 +326,9 @@ function EditCompanySheet({
                 </Field>
               </div>
             </section>
-            <section className="grid gap-4">
+            <section className="grid gap-5">
               <h3 className="text-sm font-semibold">Tax</h3>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-5 sm:grid-cols-2">
                 <Field label="NPWP" htmlFor="c-npwp" hint="Format 00.000.000.0-000.000">
                   <Input
                     id="c-npwp"
@@ -382,9 +382,9 @@ function EditCompanySheet({
                 </Field>
               </div>
             </section>
-            <section className="grid gap-4">
+            <section className="grid gap-5">
               <h3 className="text-sm font-semibold">BPJS and payroll</h3>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-5 sm:grid-cols-2">
                 <Field label="NPP BPJS Ketenagakerjaan" htmlFor="c-npp" hint="8 digits">
                   <Input
                     id="c-npp"

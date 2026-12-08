@@ -283,7 +283,7 @@ export function DatabaseDetailDialog({
               ) : null}
               {c.assessment?.composite != null ? (
                 <div className="space-y-1.5 border-t pt-4">
-                  <div className="text-[15px] font-semibold">
+                  <div className="text-[16px] font-semibold">
                     Assessment, {c.assessment.status.replace("-", " ")}
                   </div>
                   <div className="text-sm">Composite score: {c.assessment.composite}</div>
