@@ -780,19 +780,20 @@ function Home6({ who, end }: { who: Who; end: boolean }) {
                 {who === "dewi" ? "Dewi Nugroho" : "Hendra Saputra"}
               </p>
             </div>
-            <Status who={who} />
           </div>
 
-          <p className="mt-6 text-[13px] font-medium text-white/55">{DATE}</p>
-          <div className="mt-0.5 flex items-baseline justify-between gap-3">
-            <p className="text-[34px] leading-[40px] font-bold tracking-[-0.035em] text-white tabular-nums">
+          {/* Centred: state, the time, then date and schedule as one quiet caption. */}
+          <div className="mt-7 flex flex-col items-center text-center">
+            <Status who={who} />
+            <p className="mt-3 text-[44px] leading-[48px] font-bold tracking-[-0.045em] text-white tabular-nums">
               10:30
             </p>
-            <p className="text-[13px] font-medium text-white/55 tabular-nums">
+            <p className="mt-2 text-[14px] font-medium text-white/60">{DATE}</p>
+            <p className="mt-0.5 text-[13px] font-medium text-white/45 tabular-nums">
               Jadwal 07:30 – 15:30
             </p>
           </div>
-          <div className="mt-4">
+          <div className="mt-6">
             <SmallButtons who={who} />
           </div>
         </div>
