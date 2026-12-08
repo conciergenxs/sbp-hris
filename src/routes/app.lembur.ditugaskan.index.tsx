@@ -68,6 +68,7 @@ function Group({ title, items }: { title: string; items: AssignedOvertime[] }) {
           tone="violet"
           title={a.plan.name}
           subtitle={`${f.weekdayDate(a.plan.date)}, ${a.plan.startTime}–${a.endTime}`}
+          metaBelow
           meta={
             a.state === "unclaimed" ? (
               <span className="text-app-magenta">{t("ot.claimNow")}</span>

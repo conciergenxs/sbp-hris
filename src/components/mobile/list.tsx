@@ -45,6 +45,8 @@ export interface ListRowProps {
   subtitle?: ReactNode;
   /** Third line under the subtitle (e.g. who a request is waiting on). */
   meta?: ReactNode;
+  /** Put `meta` under the subtitle instead of on the right (when titles are long). */
+  metaBelow?: boolean;
   /** Right-aligned value, e.g. "8 hari" or a time. */
   value?: ReactNode;
   /** Custom trailing element (StatusPill, Switch…). */
@@ -65,6 +67,7 @@ export function ListRow({
   title,
   subtitle,
   meta,
+  metaBelow,
   value,
   trailing,
   to,
@@ -91,14 +94,17 @@ export function ListRow({
         {subtitle && (
           <span className="mt-0.5 block truncate text-app-subhead text-app-ink-2">{subtitle}</span>
         )}
+        {meta && metaBelow && (
+          <span className="mt-1.5 block text-app-footnote font-semibold">{meta}</span>
+        )}
       </span>
       {/* Value and status sit on the right, so a row is never more than two lines. */}
-      {(value !== undefined || meta) && (
+      {(value !== undefined || (meta && !metaBelow)) && (
         <span className="flex max-w-[42%] shrink-0 flex-col items-end gap-1 text-right">
           {value !== undefined && (
             <span className="text-[15px] font-medium text-app-ink-2 tabular-nums">{value}</span>
           )}
-          {meta && (
+          {meta && !metaBelow && (
             <span className="max-w-full truncate text-app-footnote font-semibold">{meta}</span>
           )}
         </span>
