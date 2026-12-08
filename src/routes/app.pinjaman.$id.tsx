@@ -192,7 +192,6 @@ function LoanDetail() {
             />
           </ListGroup>
         )}
-        <p className="-mt-3 px-4 text-app-footnote text-app-ink-2">{t("ln.viewOnly")}</p>
       </ScreenBody>
     </Screen>
   );

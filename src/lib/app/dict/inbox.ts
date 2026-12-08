@@ -215,8 +215,7 @@ export default defineDict({
     "gen.Reason": "Alasan",
 
     // ── Persetujuan ──
-    "appr.subtitle": (v) =>
-      Number(v.n) ? `${v.n} pengajuan menunggu keputusan Anda` : "Tidak ada yang menunggu Anda",
+    "appr.subtitle": (v) => (Number(v.n) ? `${v.n} menunggu` : "Tidak ada yang menunggu"),
     "appr.all": "Semua",
     "appr.approveAll": "Setujui semua",
     "appr.swipeHint": "Geser ke kanan untuk menyetujui",
@@ -561,10 +560,7 @@ export default defineDict({
     "gen.Employees": "Employees",
     "gen.Reason": "Reason",
 
-    "appr.subtitle": (v) =>
-      Number(v.n)
-        ? `${v.n} ${Number(v.n) === 1 ? "request is" : "requests are"} waiting for you`
-        : "Nothing is waiting for you",
+    "appr.subtitle": (v) => (Number(v.n) ? `${v.n} waiting` : "Nothing waiting"),
     "appr.all": "All",
     "appr.approveAll": "Approve all",
     "appr.swipeHint": "Swipe right to approve",

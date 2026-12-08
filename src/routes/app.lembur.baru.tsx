@@ -200,9 +200,6 @@ function OvertimeForm() {
                       ? t("ot.day.Public holiday")
                       : t("ot.dayOff")}
                 </p>
-                <p className="text-app-footnote text-app-ink-2">
-                  {workday ? t("ot.shiftHint") : t("ot.restHint")}
-                </p>
               </div>
             </div>
           )}

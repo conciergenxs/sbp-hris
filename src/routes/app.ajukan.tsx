@@ -6,7 +6,7 @@ import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
 import { describeRequest } from "@/lib/app/describe";
 import { CATEGORY_META, REQUEST_TYPES, myRequestPath } from "@/lib/app/requests";
-import { myRequests, waitingOn } from "@/lib/api/app";
+import { myRequests } from "@/lib/api/app";
 import { resignationLastDay } from "@/lib/api/app-requests";
 import {
   Header,
@@ -29,25 +29,11 @@ function RequestHub() {
   const main = REQUEST_TYPES.filter((r) => r.group === "main");
   const other = REQUEST_TYPES.filter((r) => r.group === "other");
   const row = (r: (typeof REQUEST_TYPES)[number]) => (
-    <ListRow
-      key={r.key}
-      icon={r.icon}
-      tone={r.tone}
-      title={t(r.labelKey)}
-      subtitle={t(r.hintKey)}
-      to={r.to}
-    />
+    <ListRow key={r.key} icon={r.icon} tone={r.tone} title={t(r.labelKey)} to={r.to} />
   );
   return (
     <Screen
-      header={
-        <Header
-          large
-          title={t("req.ajukan.title")}
-          subtitle={t("req.ajukan.subtitle")}
-          backTo="/app"
-        />
-      }
+      header={<Header large title={t("req.ajukan.title")} backTo="/app" />}
       onRefresh={async () => {
         invalidate();
         await pending.reload();
@@ -57,13 +43,7 @@ function RequestHub() {
         <ListGroup>{main.map(row)}</ListGroup>
         <ListGroup title={t("request.other")}>
           {other.map(row)}
-          <ListRow
-            icon={Landmark}
-            tone="slate"
-            title={t("req.ajukan.loans")}
-            subtitle={t("req.ajukan.loansHint")}
-            to="/app/pinjaman"
-          />
+          <ListRow icon={Landmark} tone="slate" title={t("req.ajukan.loans")} to="/app/pinjaman" />
         </ListGroup>
         {!pending.data ? (
           <SkeletonList rows={2} />
@@ -84,7 +64,6 @@ function RequestHub() {
                       }),
                     }
                   : describeRequest(item, t, f);
-              const who = waitingOn(item);
               return (
                 <ListRow
                   key={item.id}
@@ -93,11 +72,7 @@ function RequestHub() {
                   title={line.title}
                   subtitle={line.subtitle}
                   to={myRequestPath(item)}
-                  meta={
-                    <LiveStatus>
-                      {who ? t("status.waitingFor", { name: who.fullName }) : t("status.pending")}
-                    </LiveStatus>
-                  }
+                  meta={<LiveStatus>{t("status.pending")}</LiveStatus>}
                 />
               );
             })}

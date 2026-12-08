@@ -146,11 +146,11 @@ function Summary({ data }: { data: Awaited<ReturnType<typeof overtimeMonth>> }) 
       >
         {shown ? f.money(data.approvedPay) : "Rp ••••••"}
       </button>
-      <p className="mt-1 text-app-footnote text-white/65">
-        {data.pendingPay > 0 && shown
-          ? t("ot.estimatePending", { amount: f.money(data.pendingPay) })
-          : t("ot.estimateNote")}
-      </p>
+      {data.pendingPay > 0 && shown && (
+        <p className="mt-1 text-app-footnote text-white/65">
+          {t("ot.estimatePending", { amount: f.money(data.pendingPay) })}
+        </p>
+      )}
       <div className="mt-5 grid grid-cols-3 gap-2 border-t border-white/12 pt-4">
         {[
           [t("ot.requested"), data.requestedMinutes],
@@ -202,7 +202,8 @@ function List({ items }: { items: Awaited<ReturnType<typeof overtimeMonth>>["ite
           icon={Timer}
           tone="violet"
           title={f.weekdayDate(r.date)}
-          subtitle={`${r.startTime}–${r.endTime}, ${f.duration(r.minutes)}, ${t(`ot.day.${r.dayType}`).toLowerCase()}`}
+          // Day type only when it is not an ordinary workday.
+          subtitle={`${r.startTime}–${r.endTime}, ${f.duration(r.minutes)}${r.dayType === "Workday" ? "" : `, ${t(`ot.day.${r.dayType}`).toLowerCase()}`}`}
           meta={<RowStatus status={r.status} steps={r.steps} />}
           to={`/app/lembur/${r.id}`}
         />

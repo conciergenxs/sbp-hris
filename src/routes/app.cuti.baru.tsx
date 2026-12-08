@@ -174,7 +174,7 @@ function LeaveForm() {
   };
 
   const titles: Record<Step, [string, string]> = {
-    1: [t("leave.form.typeTitle"), t("leave.form.typeSub")],
+    1: [t("leave.form.typeTitle"), ""],
     2: [
       t("leave.form.datesTitle"),
       half ? t("leave.form.datesSubSingle") : t("leave.form.datesSub"),

@@ -10,7 +10,6 @@ import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
-import { waitingOn } from "@/lib/api/app";
 import { myCorrections, type CorrectionCategory } from "@/lib/api/app-attendance";
 import type { CorrectionRequest } from "@/lib/api/time";
 import {
@@ -57,7 +56,6 @@ export function CorrectionList({
   }
 
   const row = (c: CorrectionRequest) => {
-    const who = waitingOn(c);
     return (
       <ListRow
         key={c.id}
@@ -67,9 +65,7 @@ export function CorrectionList({
         subtitle={`${f.weekdayShort(c.date)} ${f.dayMonth(c.date)}, ${c.clockIn ?? "--:--"}–${c.clockOut ?? "--:--"}`}
         meta={
           c.status === "pending" ? (
-            <LiveStatus>
-              {who ? t("status.waitingFor", { name: who.fullName }) : t("status.pending")}
-            </LiveStatus>
+            <LiveStatus>{t("status.pending")}</LiveStatus>
           ) : (
             <LiveStatus
               tone={

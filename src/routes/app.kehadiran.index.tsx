@@ -240,17 +240,13 @@ function Week() {
                 <span
                   className={cn(
                     "mt-0.5 rounded-full px-1.5 py-0.5 text-[11px] leading-[14px] font-bold",
-                    isToday
-                      ? "bg-white/18 text-white"
-                      : work
-                        ? "bg-app-sunken text-app-ink-2"
-                        : "text-app-ink-3",
+                    isToday ? "text-white" : work ? "text-app-plum/60" : "text-app-ink-3",
                   )}
                 >
                   {d.timeOff ? (
                     <TreePalm size={12} strokeWidth={2.4} className="my-px" />
                   ) : work ? (
-                    d.code
+                    <span className="my-[5px] block h-1 w-1 rounded-full bg-current" />
                   ) : (
                     "–"
                   )}

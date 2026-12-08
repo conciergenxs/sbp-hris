@@ -131,9 +131,11 @@ function PhotoScreen() {
           <h1 className="mt-4 text-app-title3 text-app-ink">
             {picked ? t("photo.previewTitle") : t("photo.currentTitle")}
           </h1>
-          <p className="mt-1 max-w-[300px] text-app-callout text-app-ink-2">
-            {picked ? t("photo.previewBody") : t("photo.currentBody")}
-          </p>
+          {picked && (
+            <p className="mt-1 max-w-[300px] text-app-callout text-app-ink-2">
+              {t("photo.previewBody")}
+            </p>
+          )}
           <div className="mt-5 flex w-full gap-2.5">
             <button
               type="button"
@@ -216,7 +218,6 @@ function PhotoScreen() {
             </div>
             <LockKeyhole size={18} className="shrink-0 text-app-ink-3" />
           </div>
-          <Note className="mt-3">{t("photo.faceNote")}</Note>
         </section>
       </ScreenBody>
     </Screen>

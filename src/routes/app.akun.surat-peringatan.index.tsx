@@ -64,12 +64,7 @@ function Reprimands() {
           ) : !mine.data ? (
             <SkeletonList rows={2} />
           ) : !mine.data.length ? (
-            <EmptyState
-              icon={ShieldCheck}
-              tone="green"
-              title={t("sp.emptyTitle")}
-              body={t("sp.emptyBody")}
-            />
+            <EmptyState icon={ShieldCheck} tone="green" title={t("sp.emptyTitle")} />
           ) : (
             <ListGroup footer={t("sp.listNote")}>
               {mine.data.map((r) => (

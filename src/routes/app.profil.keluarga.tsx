@@ -118,7 +118,6 @@ function Family() {
                 />
               ))}
             </ListGroup>
-            <Note>{t("family.note")}</Note>
           </>
         )}
       </ScreenBody>

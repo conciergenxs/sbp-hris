@@ -4,7 +4,6 @@ import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
-import { waitingOn } from "@/lib/api/app";
 import { myShiftChanges } from "@/lib/api/app-attendance";
 import type { ShiftChangeRequest } from "@/lib/api/time";
 import {
@@ -41,7 +40,6 @@ function ShiftRequests() {
   const name = (code: string) => shiftName(t, code, shiftByCode(code)?.name);
 
   const row = (r: ShiftChangeRequest) => {
-    const who = waitingOn(r);
     return (
       <ListRow
         key={r.id}
@@ -51,9 +49,7 @@ function ShiftRequests() {
         subtitle={t("swap.summary", { from: name(r.fromShift), to: name(r.toShift) })}
         meta={
           r.status === "pending" ? (
-            <LiveStatus>
-              {who ? t("status.waitingFor", { name: who.fullName }) : t("status.pending")}
-            </LiveStatus>
+            <LiveStatus>{t("status.pending")}</LiveStatus>
           ) : (
             <LiveStatus
               tone={
@@ -86,12 +82,7 @@ function ShiftRequests() {
         {!q.data ? (
           <SkeletonList rows={4} />
         ) : !q.data.length ? (
-          <EmptyState
-            icon={Repeat2}
-            tone="teal"
-            title={t("swap.empty")}
-            body={t("swap.emptyLine")}
-          />
+          <EmptyState icon={Repeat2} tone="teal" title={t("swap.empty")} />
         ) : (
           <>
             {pending.length > 0 && (

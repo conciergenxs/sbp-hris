@@ -85,7 +85,6 @@ function Account() {
             icon={UserRound}
             tone="plum"
             title={t("screen.profil.pribadi")}
-            subtitle={t("account.personalHint")}
             to="/app/profil/pribadi"
             meta={
               pending.some((c) => ["address", "marital", "phone"].includes(kindOf(c))) ? (
@@ -104,14 +103,12 @@ function Account() {
             icon={Users}
             tone="teal"
             title={t("screen.profil.keluarga")}
-            subtitle={t("account.familyHint")}
             to="/app/profil/keluarga"
           />
           <ListRow
             icon={GraduationCap}
             tone="violet"
             title={t("screen.profil.pendidikan")}
-            subtitle={t("account.educationHint")}
             to="/app/profil/pendidikan"
           />
           <ListRow
@@ -136,20 +133,8 @@ function Account() {
         </ListGroup>
 
         <ListGroup title={t("account.docs")}>
-          <ListRow
-            icon={Wallet}
-            tone="magenta"
-            title={t("screen.slip-gaji")}
-            subtitle={t("account.payslipHint")}
-            to="/app/slip-gaji"
-          />
-          <ListRow
-            icon={FolderOpen}
-            tone="blue"
-            title={t("account.myDocs")}
-            subtitle={t("account.docsHint")}
-            to="/app/dokumen"
-          />
+          <ListRow icon={Wallet} tone="magenta" title={t("screen.slip-gaji")} to="/app/slip-gaji" />
+          <ListRow icon={FolderOpen} tone="blue" title={t("account.myDocs")} to="/app/dokumen" />
           <ListRow
             icon={FileWarning}
             tone="rose"
@@ -164,23 +149,15 @@ function Account() {
             icon={Settings}
             tone="slate"
             title={t("screen.akun.pengaturan")}
-            subtitle={t("account.settingsHint")}
             to="/app/akun/pengaturan"
           />
           <ListRow
             icon={LifeBuoy}
             tone="green"
             title={t("account.help")}
-            subtitle={t("account.helpHint")}
             onClick={() => setHelp(true)}
           />
-          <ListRow
-            icon={DoorOpen}
-            tone="rose"
-            title={t("request.resign")}
-            subtitle={t("request.resign.hint")}
-            to="/app/resign"
-          />
+          <ListRow icon={DoorOpen} tone="rose" title={t("request.resign")} to="/app/resign" />
         </ListGroup>
 
         <ListGroup>

@@ -140,7 +140,6 @@ export function CorrectionSheet({
         open={open}
         onOpenChange={onOpenChange}
         title={t("cor.formTitle")}
-        description={t("cor.formLine")}
         footer={
           <PillButton block loading={send.pending} onClick={submit}>
             {t("cor.submit")}

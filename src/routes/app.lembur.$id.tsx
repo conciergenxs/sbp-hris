@@ -120,9 +120,6 @@ function OvertimeDetail() {
               </span>
             </div>
           </div>
-          <p className="mt-2 px-4 text-app-footnote text-app-ink-2">
-            {t("ot.payNote", { rate: f.money(calc.hourlyRate) })}
-          </p>
         </section>
 
         <ListGroup>

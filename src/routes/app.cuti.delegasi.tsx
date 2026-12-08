@@ -36,14 +36,7 @@ function Delegated() {
 
   return (
     <Screen
-      header={
-        <Header
-          large
-          title={t("leave.deleg.title")}
-          subtitle={t("leave.deleg.sub")}
-          backTo="/app/cuti"
-        />
-      }
+      header={<Header large title={t("leave.deleg.title")} backTo="/app/cuti" />}
       onRefresh={async () => {
         invalidate();
         await q.reload();
@@ -55,12 +48,7 @@ function Delegated() {
         ) : !q.data ? (
           <SkeletonList rows={3} />
         ) : !q.data.length ? (
-          <EmptyState
-            icon={UserRoundCheck}
-            tone="blue"
-            title={t("leave.deleg.emptyTitle")}
-            body={t("leave.deleg.emptyBody")}
-          />
+          <EmptyState icon={UserRoundCheck} tone="blue" title={t("leave.deleg.emptyTitle")} />
         ) : (
           groups.map(([k, rows]) => (
             <ListGroup

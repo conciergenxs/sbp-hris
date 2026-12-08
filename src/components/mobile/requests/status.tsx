@@ -6,7 +6,6 @@
 import { Banknote, Check, CheckCheck, Clock3, Hourglass, X } from "lucide-react";
 import { useT } from "@/lib/app/i18n";
 import { StatusPill, LiveStatus, type StatusTone } from "@/components/mobile/status-pill";
-import { employeeById } from "@/mocks/data/employees";
 import type { InboxStep } from "@/mocks/inbox";
 import type { ClaimState } from "@/lib/api/app-requests";
 
@@ -86,13 +85,7 @@ export function RowStatus({
 }) {
   const { t } = useT();
   if (status === "Pending" || status === "pending") {
-    const w = steps.find((s) => s.status === "waiting");
-    const who = w ? employeeById(w.approverId) : null;
-    return (
-      <LiveStatus>
-        {who ? t("status.waitingFor", { name: who.fullName }) : t("status.pending")}
-      </LiveStatus>
-    );
+    return <LiveStatus>{t("status.pending")}</LiveStatus>;
   }
   const tone =
     status === "Rejected" || status === "rejected"

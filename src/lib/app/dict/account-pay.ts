@@ -4,7 +4,7 @@ import { defineDict } from "@/lib/app/i18n";
 export default defineDict({
   id: {
     "payslip.lock.title": "Buka slip gaji",
-    "payslip.lock.body": "Masukkan PIN aplikasi Anda. Slip gaji hanya untuk Anda.",
+    "payslip.lock.body": "Masukkan PIN aplikasi",
     "payslip.lock.wrong": (v) => `PIN salah (${v.n} kesempatan lagi)`,
     "payslip.lock.locked": "PIN salah 3 kali. Silakan masuk lagi dengan kata sandi.",
     "payslip.lock.forgot": "Lupa PIN?",
@@ -118,7 +118,7 @@ export default defineDict({
   },
   en: {
     "payslip.lock.title": "Open payslips",
-    "payslip.lock.body": "Enter your app PIN. Payslips are for your eyes only.",
+    "payslip.lock.body": "Enter your app PIN",
     "payslip.lock.wrong": (v) => `Wrong PIN (${v.n} ${v.n === 1 ? "try" : "tries"} left)`,
     "payslip.lock.locked": "Wrong PIN 3 times. Sign in again with your password.",
     "payslip.lock.forgot": "Forgot PIN?",

@@ -236,10 +236,12 @@ function CodeChip({ d }: { d: ScheduleDay }) {
   if (d.kind !== "work")
     return <span className="w-10 text-center text-[13px] font-bold text-app-ink-3">–</span>;
   return (
-    <span className="flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-app-sunken pr-2.5 pl-2 text-[13px] font-bold text-app-ink">
-      <span className="h-2 w-2 rounded-full" style={{ background: d.color }} />
-      {d.code}
-    </span>
+    // The shift's colour only: its name and hours are already on the row.
+    <span
+      aria-hidden
+      className="h-2.5 w-2.5 shrink-0 rounded-full"
+      style={{ background: d.color }}
+    />
   );
 }
 
@@ -377,7 +379,6 @@ function MonthView({ onOpen }: { onOpen: (d: ScheduleDay) => void }) {
                 className="inline-flex items-center gap-1.5 text-[13px] font-medium text-app-ink-2"
               >
                 <span className="h-1.5 w-4 rounded-full" style={{ background: d.color }} />
-                <span className="font-bold text-app-ink">{d.code}</span>
                 {shiftName(t, d.code, d.name)}
               </span>
             ))}

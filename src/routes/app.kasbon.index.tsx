@@ -60,12 +60,7 @@ function CashAdvances() {
             <SkeletonList rows={3} />
           </>
         ) : !q.data.length ? (
-          <EmptyState
-            icon={HandCoins}
-            tone="amber"
-            title={t("ca.emptyTitle")}
-            body={t("ca.emptyBody")}
-          />
+          <EmptyState icon={HandCoins} tone="amber" title={t("ca.emptyTitle")} />
         ) : (
           <>
             {toSettle && <SettleHero c={toSettle} />}

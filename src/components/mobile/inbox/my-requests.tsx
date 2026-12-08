@@ -9,7 +9,6 @@ import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { CATEGORY_META } from "@/lib/app/requests";
-import { waitingOn } from "@/lib/api/app";
 import type { InboxCategory, InboxItem, InboxStatus } from "@/mocks/inbox";
 import {
   BottomSheet,
@@ -226,13 +225,10 @@ function MyRequestRow({ item }: { item: InboxItem }) {
   const f = useFmt();
   const m = CATEGORY_META[item.category];
   const line = describeItem(item, t, f);
-  const who = waitingOn(item);
   const decidedAt = [...item.steps].reverse().find((s) => s.actedAt)?.actedAt;
   const meta =
     item.status === "pending" ? (
-      <LiveStatus>
-        {who ? t("status.waitingFor", { name: who.fullName }) : t("status.pending")}
-      </LiveStatus>
+      <LiveStatus>{t("status.pending")}</LiveStatus>
     ) : item.status === "rejected" ? (
       <LiveStatus tone="danger">
         {t("status.rejected")}

@@ -91,11 +91,16 @@ export function ListRow({
         {subtitle && (
           <span className="mt-0.5 block truncate text-app-subhead text-app-ink-2">{subtitle}</span>
         )}
-        {meta && <span className="mt-1.5 block text-app-footnote font-semibold">{meta}</span>}
       </span>
-      {value !== undefined && (
-        <span className="shrink-0 text-right text-[15px] font-medium text-app-ink-2 tabular-nums">
-          {value}
+      {/* Value and status sit on the right, so a row is never more than two lines. */}
+      {(value !== undefined || meta) && (
+        <span className="flex max-w-[42%] shrink-0 flex-col items-end gap-1 text-right">
+          {value !== undefined && (
+            <span className="text-[15px] font-medium text-app-ink-2 tabular-nums">{value}</span>
+          )}
+          {meta && (
+            <span className="max-w-full truncate text-app-footnote font-semibold">{meta}</span>
+          )}
         </span>
       )}
       {trailing}

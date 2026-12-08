@@ -58,7 +58,6 @@ export function SegmentedPills<V extends string>({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [labels]);
 
   useLayoutEffect(() => {

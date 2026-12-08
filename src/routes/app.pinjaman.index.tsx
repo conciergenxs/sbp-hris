@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ChevronRight, Info, Landmark } from "lucide-react";
+import { ChevronRight, Landmark } from "lucide-react";
 import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
@@ -19,7 +19,7 @@ import {
   Skeleton,
   SkeletonList,
 } from "@/components/mobile";
-import { LOAN_ICON, LoadError, Meter, Note } from "@/components/mobile/requests";
+import { LOAN_ICON, LoadError, Meter } from "@/components/mobile/requests";
 
 export const Route = createFileRoute("/app/pinjaman/")({ component: Loans });
 
@@ -64,9 +64,6 @@ function Loans() {
             ))}
             {pending.length > 0 && <Rows title={t("ln.pending")} rows={pending} />}
             {past.length > 0 && <Rows title={t("ln.history")} rows={past} />}
-            <Note icon={Info} tone="plum">
-              {t("ln.viewOnly")}
-            </Note>
           </>
         )}
       </ScreenBody>

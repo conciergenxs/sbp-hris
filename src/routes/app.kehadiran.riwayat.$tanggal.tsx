@@ -171,24 +171,22 @@ function Summary({ r }: { r: AttendanceRecord }) {
         : statusLabel(t, r.status);
   return (
     <Card className="p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[15px] font-semibold text-app-ink-2">
-            {shiftName(t, r.shiftCode, r.shiftName)}
-          </p>
-          <p className="mt-1 text-[30px] leading-9 font-[750] tracking-[-0.035em] text-app-ink tabular-nums">
-            {r.scheduleIn ? `${r.scheduleIn}–${r.scheduleOut}` : statusLabel(t, r.status)}
-          </p>
-          {s?.breakStart && r.scheduleIn && (
-            <p className="mt-0.5 text-app-subhead text-app-ink-2">
-              {t("day.break")} {s.breakStart}–{s.breakEnd}
-            </p>
-          )}
-        </div>
-        <StatusPill tone={TONE_PILL[dayTone(r.status)]} className="mt-0.5">
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 truncate text-[15px] font-semibold text-app-ink-2">
+          {shiftName(t, r.shiftCode, r.shiftName)}
+        </p>
+        <StatusPill tone={TONE_PILL[dayTone(r.status)]} className="shrink-0">
           {label}
         </StatusPill>
       </div>
+      <p className="mt-1 text-[30px] leading-9 font-[750] tracking-[-0.035em] whitespace-nowrap text-app-ink tabular-nums">
+        {r.scheduleIn ? `${r.scheduleIn}–${r.scheduleOut}` : statusLabel(t, r.status)}
+      </p>
+      {s?.breakStart && r.scheduleIn && (
+        <p className="mt-0.5 text-app-subhead text-app-ink-2">
+          {t("day.break")} {s.breakStart}–{s.breakEnd}
+        </p>
+      )}
       {(r.timeOff || r.holiday) && (
         <div className="mt-4 flex items-center gap-2.5 border-t border-app-line pt-4 text-app-callout text-app-ink">
           {r.timeOff ? (

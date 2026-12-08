@@ -62,7 +62,7 @@ function Balances() {
 }
 
 function Annual({ annual }: { annual: AnnualBalance }) {
-  const { t, lang } = useT();
+  const { t } = useT();
   const f = useFmt();
   const [all, setAll] = useState(false);
   const total = Math.max(annual.entitlement + annual.adjustments, annual.taken + annual.remaining);
@@ -118,14 +118,6 @@ function Annual({ annual }: { annual: AnnualBalance }) {
             })}
           </p>
         )}
-        <div className="mt-5 flex flex-col gap-2 border-t border-app-line pt-4 text-app-subhead text-app-ink-2">
-          <p>{t("leave.saldo.accrual")}</p>
-          <p>{t("leave.saldo.carryRule")}</p>
-          <p>{t("leave.saldo.expiryRule")}</p>
-          <p className="text-app-footnote text-app-ink-3">
-            {t("leave.saldo.basis")}: {basis("UU 13/2003 art. 79(3)", lang)}
-          </p>
-        </div>
       </section>
 
       {ledger.length > 0 && (

@@ -224,10 +224,8 @@ function ResignForm() {
             <div className="flex flex-col items-center px-4 pt-4 text-center">
               <span className="relative flex h-20 w-20 items-center justify-center rounded-[26px] bg-[#fde7eb] text-[#be2848]">
                 <MessageCircleHeart size={36} strokeWidth={1.8} />
-                <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-app-amber ring-[3px] ring-app-canvas" />
               </span>
               <h2 className="mt-5 text-app-title1 text-app-ink">{t("rs.introTitle")}</h2>
-              <p className="mt-2 text-app-callout text-app-ink-2">{t("rs.introBody")}</p>
             </div>
             <ol className="flex flex-col gap-0.5 rounded-app-card bg-app-surface p-2 shadow-app-card">
               {[CalendarCheck, FileSignature, ShieldCheck, Sparkles].map((Icon, i) => (

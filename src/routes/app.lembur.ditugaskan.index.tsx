@@ -27,14 +27,7 @@ function Assigned() {
   const rest = q.data?.filter((a) => a.state !== "unclaimed" && a.state !== "upcoming") ?? [];
   return (
     <Screen
-      header={
-        <Header
-          large
-          title={t("screen.lembur.ditugaskan")}
-          subtitle={t("ot.assignedSub")}
-          backTo="/app/lembur"
-        />
-      }
+      header={<Header large title={t("screen.lembur.ditugaskan")} backTo="/app/lembur" />}
       onRefresh={async () => {
         invalidate();
         await q.reload();

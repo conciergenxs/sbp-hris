@@ -19,7 +19,6 @@ import {
   appToast,
   haptic,
 } from "@/components/mobile";
-import { Note } from "@/components/mobile/account/bits";
 import { valueT } from "@/components/mobile/account/text";
 
 export const Route = createFileRoute("/app/onboarding/formulir")({
@@ -97,8 +96,6 @@ function OnboardingForm() {
       }
     >
       <ScreenBody className="gap-6 pt-3">
-        <Note>{t("form.intro")}</Note>
-
         <section className="flex flex-col gap-4">
           <SectionTitle title={t("screen.profil.kontak-darurat")} className="mb-0" />
           <TextField

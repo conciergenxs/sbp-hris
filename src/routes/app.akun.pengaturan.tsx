@@ -88,7 +88,7 @@ function SettingsScreen() {
   return (
     <Screen header={<Header title={t("screen.akun.pengaturan")} large backTo="/app/akun" />}>
       <ScreenBody className="pt-0">
-        <ListGroup title={t("settings.language")} footer={t("settings.languageNote")}>
+        <ListGroup title={t("settings.language")}>
           {(["id", "en"] as const).map((l) => (
             <ListRow
               key={l}
@@ -119,14 +119,12 @@ function SettingsScreen() {
             icon={KeyRound}
             tone="plum"
             title={t("settings.changePin")}
-            subtitle={t("settings.changePinHint")}
             onClick={() => setSheet("pin")}
           />
           <ListRow
             icon={session?.biometric ? ScanFace : Fingerprint}
             tone="plum"
             title={t("settings.biometric")}
-            subtitle={t("settings.biometricHint")}
             trailing={
               <Toggle
                 checked={!!session?.biometric}
@@ -142,7 +140,6 @@ function SettingsScreen() {
             icon={LockKeyhole}
             tone="plum"
             title={t("settings.autoLock")}
-            subtitle={t("settings.autoLockHint")}
             value={t(`settings.lock.${prefs.autoLock}`)}
             onClick={() => setSheet("lock")}
           />
@@ -150,7 +147,6 @@ function SettingsScreen() {
             icon={LogIn}
             tone="plum"
             title={t("settings.password")}
-            subtitle={t("settings.passwordHint")}
             onClick={() => setSheet("password")}
           />
         </ListGroup>
@@ -167,7 +163,6 @@ function SettingsScreen() {
             icon={AlarmClock}
             tone="magenta"
             title={t("settings.remindIn")}
-            subtitle={t("settings.remindInHint")}
             trailing={
               <Toggle
                 checked={prefs.reminders.clockIn}
@@ -180,7 +175,6 @@ function SettingsScreen() {
             icon={AlarmClock}
             tone="violet"
             title={t("settings.remindOut")}
-            subtitle={t("settings.remindOutHint")}
             trailing={
               <Toggle
                 checked={prefs.reminders.clockOut}
@@ -205,7 +199,6 @@ function SettingsScreen() {
               icon={NOTIFY_ICON[k]}
               tone="slate"
               title={t(`settings.notify.${k}`)}
-              subtitle={t(`settings.notify.${k}.hint`)}
               trailing={
                 <Toggle
                   checked={prefs.notifications[k]}

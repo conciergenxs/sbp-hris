@@ -157,9 +157,6 @@ function AnnualHero({ annual }: { annual: AnnualBalance }) {
             {daysToExpiry <= 60 && free > 0
               ? t("leave.expiresSoon", { n: free, date: f.dayMonth(annual.expiresOn) })
               : t("leave.expires", { date: f.date(annual.expiresOn) })}
-            {annual.carryForwardNext > 0 && daysToExpiry <= 60
-              ? ` ${t("leave.carryNext", { n: annual.carryForwardNext })}`
-              : ""}
           </p>
         </>
       )}
