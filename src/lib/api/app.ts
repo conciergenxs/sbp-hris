@@ -12,7 +12,7 @@ import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import { branchById, entityById, positionById } from "@/mocks/data/company";
 import { attendanceForDate, attendanceRecord } from "@/mocks/time/attendance";
 import { shiftFor, type Shift } from "@/mocks/time/shifts";
-import { stationById } from "@/mocks/time/stations";
+import { placeOf, type GeoFix } from "@/mocks/time/geo";
 import { nextHolidays, type CalendarEvent } from "@/mocks/time/holidays";
 import { profilePhoto } from "@/mocks/time/photos";
 import { registerMockFile } from "@/mocks/files";
@@ -102,7 +102,9 @@ export type TodayState =
 
 export interface TodayPunch {
   at: string;
-  station: string | null;
+  /** The site's name, or the street when outside it. */
+  place: string | null;
+  inside: boolean | null;
   check: "passed" | "flagged" | null;
 }
 
@@ -127,11 +129,15 @@ const at = (date: string, hhmm: string) => {
   return d;
 };
 
-function punchOf(p: { at: string; stationId: string | null; check: string | null } | null) {
+function punchOf(
+  p: { at: string; location: GeoFix | null; check: string | null } | null,
+  branchId: string,
+) {
   if (!p) return null;
   return {
     at: p.at,
-    station: stationById(p.stationId)?.name ?? null,
+    place: placeOf(p.location, branchId),
+    inside: p.location ? p.location.inside : null,
     check: (p.check as TodayPunch["check"]) ?? null,
   };
 }
@@ -165,8 +171,8 @@ export function todayCardSync(employeeId: string): TodayCard {
       breakStart: shift.breakStart,
       breakEnd: shift.breakEnd,
     },
-    clockIn: punchOf(rec?.clockIn ?? null),
-    clockOut: punchOf(rec?.clockOut ?? null),
+    clockIn: punchOf(rec?.clockIn ?? null, e.branchId),
+    clockOut: punchOf(rec?.clockOut ?? null, e.branchId),
     windowOpensAt: null,
     lateMinutes: rec?.lateMinutes ?? 0,
     timeOffName: rec?.timeOff?.name ?? null,

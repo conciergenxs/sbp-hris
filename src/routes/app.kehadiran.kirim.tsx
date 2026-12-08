@@ -13,8 +13,9 @@ import "@/components/mobile/attendance/attendance.css";
 
 /**
  * T4 Submit. Sends the punch with the selfie and shows the short check
- * ("Memeriksa wajah & lokasi…") while the server matches the face and the
- * station background and stamps the server time. Then the result.
+ * ("Memeriksa wajah & lokasi…") while the server matches the face, checks
+ * the location against the site's radius and stamps the server time. Then
+ * the result.
  */
 export const Route = createFileRoute("/app/kehadiran/kirim")({
   component: Submit,
@@ -28,6 +29,7 @@ const KNOWN: ClockError[] = [
   "dayOff",
   "onLeave",
   "alreadyDone",
+  "noteRequired",
 ];
 
 function Submit() {
@@ -42,8 +44,8 @@ function Submit() {
   const started = useRef(false);
 
   useEffect(() => {
-    if (!flow?.selfie || !flow.station) {
-      navigate({ to: "/app/kehadiran/scan", replace: true });
+    if (!flow?.selfie) {
+      navigate({ to: "/app/kehadiran/lokasi", replace: true });
       return;
     }
     if (started.current) return;
@@ -56,7 +58,7 @@ function Submit() {
     void submitPunch({
       employeeId: me.id,
       kind: flow.kind,
-      stationId: flow.station.id,
+      location: flow.location,
       selfie: flow.selfie.blob,
       note: flow.note,
       dark: flow.selfie.dark,
@@ -89,11 +91,11 @@ function Submit() {
     return () => window.clearTimeout(id);
   }, [done, step, navigate]);
 
-  if (!flow?.selfie || !flow.station) return <div className="app-night-surface absolute inset-0" />;
+  if (!flow?.selfie) return <div className="app-night-surface absolute inset-0" />;
 
   const steps = [
     t("submit.face"),
-    t("submit.place", { station: flow.station.name }),
+    flow.location.inside ? t("submit.place", { site: flow.site.name }) : t("submit.placeOut"),
     t("submit.time", {
       kind: t(flow.kind === "in" ? "today.clockIn" : "today.clockOut").toLowerCase(),
     }),

@@ -8,15 +8,10 @@ import {
   type LocationInput,
   type LocationRow,
 } from "@/lib/api/settings";
-import {
-  listStationsAdmin,
-  setStationActive,
-  type StationAdminRow,
-} from "@/lib/api/settings-stations";
-import { fmtDate, idr, num } from "@/lib/format";
+import { idr, num } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { entities } from "@/mocks/data/company";
-import { EmptyState, LoadingBlock, Panel } from "@/components/app/page";
+import { LoadingBlock, Panel } from "@/components/app/page";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,12 +39,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SettingsHeader } from "@/components/settings/nav";
 import { ConfirmDialog, Field, attempt } from "@/components/settings/shared";
-import {
-  RegenerateQrDialog,
-  StationNameDialog,
-  StationSheet,
-} from "@/components/settings/stations";
-import { StoredImage } from "@/components/time/station-image";
+import { SiteMap } from "@/components/geo/site-map";
+import { siteCenter } from "@/mocks/time/geo";
 import { cn } from "@/lib/utils";
 
 const KIND_LABEL = {
@@ -61,25 +52,17 @@ const KIND_LABEL = {
 
 export function LocationsPage() {
   const { data, loading } = useApi(listLocations, []);
-  const { data: stations } = useApi(listStationsAdmin, []);
   const session = useSession();
   const [editing, setEditing] = useState<LocationRow | "new" | null>(null);
   const [deactivating, setDeactivating] = useState<LocationRow | null>(null);
-  const [adding, setAdding] = useState<LocationRow | null>(null);
-  const [renaming, setRenaming] = useState<StationAdminRow | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [regenerating, setRegenerating] = useState<StationAdminRow | null>(null);
-  const [stationOff, setStationOff] = useState<StationAdminRow | null>(null);
   const toggle = useMutation(setLocationActive);
-  const toggleStation = useMutation(setStationActive);
   const rows = (data ?? []).filter((b) => session.entityIdsInView.includes(b.entityId));
-  const open = stations?.find((s) => s.id === openId) ?? null;
 
   return (
     <div>
       <SettingsHeader
         title="Locations"
-        description="Work sites, their QR clock-in stations and the UMK used in payroll."
+        description="Work sites, the area employees clock in from, and the UMK used in payroll."
         actions={
           <Button onClick={() => setEditing("new")}>
             <Plus /> Add location
@@ -91,7 +74,7 @@ export function LocationsPage() {
       ) : (
         <div className="space-y-6">
           {rows.map((b) => {
-            const list = (stations ?? []).filter((s) => s.branchId === b.id);
+            const pin = siteCenter(b.id);
             return (
               <Panel
                 key={b.id}
@@ -109,8 +92,8 @@ export function LocationsPage() {
                 description={`${KIND_LABEL[b.kind]}, ${entities.find((e) => e.id === b.entityId)?.legalName ?? ""}`}
                 actions={
                   <>
-                    <Button size="sm" variant="outline" onClick={() => setAdding(b)}>
-                      <Plus /> Add station
+                    <Button size="sm" variant="outline" onClick={() => setEditing(b)}>
+                      <Pencil /> Edit area
                     </Button>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -161,119 +144,21 @@ export function LocationsPage() {
                     <dd className="mt-0.5 font-medium">{b.meta.attendance}</dd>
                   </div>
                   <div className="min-w-0">
-                    <dt className="text-xs text-muted-foreground">Selfie checks pass at</dt>
+                    <dt className="text-xs text-muted-foreground">Attendance area</dt>
                     <dd className="mt-0.5 font-medium tabular">
-                      Face {b.checks.face}%, background {b.checks.background}%
+                      {b.checks.radius} m radius, face {b.checks.face}%
                     </dd>
                   </div>
                 </dl>
-                {list.length ? (
-                  <ul className="divide-y">
-                    {list.map((s) => (
-                      <li
-                        key={s.id}
-                        className={cn(
-                          "flex h-14 cursor-pointer items-center gap-3 px-6 hover:bg-accent/40",
-                          !s.active && "text-muted-foreground",
-                        )}
-                        onClick={() => setOpenId(s.id)}
-                      >
-                        {s.photos[0] ? (
-                          <StoredImage
-                            path={s.photos[0].path}
-                            alt=""
-                            className="h-9 w-9 shrink-0 rounded-md border"
-                          />
-                        ) : (
-                          <span className="h-9 w-9 shrink-0 rounded-md border border-dashed" />
-                        )}
-                        <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                          {s.name}
-                          <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">
-                            {s.code}
-                          </span>
-                        </span>
-                        <span className="hidden w-48 truncate text-sm text-muted-foreground md:block">
-                          QR version {s.qrVersion}, {fmtDate(s.qrIssuedAt)}
-                        </span>
-                        <span className="hidden w-36 text-sm text-muted-foreground lg:block">
-                          {s.photos.length === 0 ? (
-                            <StatusBadge tone="warning">No reference photo</StatusBadge>
-                          ) : s.photos.length === 1 ? (
-                            "1 reference photo"
-                          ) : (
-                            `${s.photos.length} reference photos`
-                          )}
-                        </span>
-                        {!s.active ? <StatusBadge tone="neutral">Inactive</StatusBadge> : null}
-                        <a
-                          href={s.posterPath}
-                          onClick={(e) => e.stopPropagation()}
-                          className={cn(
-                            "hidden h-8 items-center rounded-md px-3 text-sm font-medium text-primary hover:bg-magenta-soft/60 sm:inline-flex",
-                            !s.active && "pointer-events-none opacity-50",
-                          )}
-                        >
-                          Print QR poster
-                        </a>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 shrink-0"
-                              aria-label={`Actions for ${s.name}`}
-                            >
-                              <MoreHorizontal />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                            <DropdownMenuItem onSelect={() => setOpenId(s.id)}>
-                              Open station
-                            </DropdownMenuItem>
-                            <DropdownMenuItem asChild disabled={!s.active}>
-                              <a href={s.posterPath}>Print QR poster</a>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setRenaming(s)}>
-                              Rename
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              disabled={!s.active}
-                              onSelect={() => setRegenerating(s)}
-                            >
-                              Regenerate QR
-                            </DropdownMenuItem>
-                            {s.active ? (
-                              <DropdownMenuItem onSelect={() => setStationOff(s)}>
-                                Deactivate
-                              </DropdownMenuItem>
-                            ) : (
-                              <DropdownMenuItem
-                                onSelect={() =>
-                                  void attempt(
-                                    () => toggleStation.run(s.id, true),
-                                    `${s.name} activated`,
-                                  )
-                                }
-                              >
-                                Activate
-                              </DropdownMenuItem>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <EmptyState
-                    title="No QR stations at this site yet."
-                    action={
-                      <Button size="sm" variant="outline" onClick={() => setAdding(b)}>
-                        <Plus /> Add station
-                      </Button>
-                    }
-                  />
-                )}
+                <SiteMap
+                  className="h-[220px] rounded-b-xl"
+                  site={{ ...pin, radius: b.checks.radius }}
+                  siteLabel={b.name}
+                  fit
+                  zoom={17}
+                  padding={34}
+                  label={`Attendance area of ${b.name}`}
+                />
               </Panel>
             );
           })}
@@ -288,33 +173,6 @@ export function LocationsPage() {
         confirmLabel="Deactivate"
         onConfirm={() => attempt(() => toggle.run(deactivating!.id, false), "Location deactivated")}
       />
-      <StationNameDialog
-        mode={adding ? { kind: "add", branchId: adding.id, siteName: adding.name } : null}
-        onClose={() => setAdding(null)}
-        onCreated={(s) => setOpenId(s.id)}
-      />
-      <StationNameDialog
-        mode={renaming ? { kind: "rename", station: renaming } : null}
-        onClose={() => setRenaming(null)}
-      />
-      <RegenerateQrDialog station={regenerating} onClose={() => setRegenerating(null)} />
-      <ConfirmDialog
-        open={!!stationOff}
-        onOpenChange={(o) => !o && setStationOff(null)}
-        title={`Deactivate ${stationOff?.name}?`}
-        description="Its QR code stops working right away. Clock-ins already recorded there stay as they are."
-        confirmLabel="Deactivate station"
-        onConfirm={() =>
-          attempt(() => toggleStation.run(stationOff!.id, false), `${stationOff?.name} deactivated`)
-        }
-      />
-      <StationSheet
-        station={open}
-        onClose={() => setOpenId(null)}
-        onRename={(s) => setRenaming(s)}
-        onRegenerate={(s) => setRegenerating(s)}
-        onDeactivate={(s) => setStationOff(s)}
-      />
     </div>
   );
 }
@@ -328,9 +186,11 @@ const EMPTY: LocationInput = {
   city: "",
   umk: 5_729_876,
   phone: "",
-  attendance: "QR and selfie or face terminal",
+  attendance: "GPS and selfie or face terminal",
+  lat: -6.1754,
+  lng: 106.8272,
+  radius: 100,
   faceThreshold: 85,
-  backgroundThreshold: 70,
 };
 
 function Threshold({
@@ -388,8 +248,10 @@ function LocationSheet({ row, onClose }: { row: LocationRow | "new" | null; onCl
         umk: row.umk,
         phone: row.meta.phone,
         attendance: row.meta.attendance,
+        lat: siteCenter(row.id).lat,
+        lng: siteCenter(row.id).lng,
+        radius: row.checks.radius,
         faceThreshold: row.checks.face,
-        backgroundThreshold: row.checks.background,
       });
     } else if (row === "new") setForm(EMPTY);
   }
@@ -407,7 +269,7 @@ function LocationSheet({ row, onClose }: { row: LocationRow | "new" | null; onCl
       <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
         <SheetHeader className="border-b px-6 py-4">
           <SheetTitle>{row === "new" ? "Add location" : "Edit location"}</SheetTitle>
-          <SheetDescription>Threshold changes apply to the next clock-in.</SheetDescription>
+          <SheetDescription>Changes apply to the next clock-in.</SheetDescription>
         </SheetHeader>
         <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
           <div className="grid grid-cols-[1fr_8rem] gap-3">
@@ -498,9 +360,9 @@ function LocationSheet({ row, onClose }: { row: LocationRow | "new" | null; onCl
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="QR and selfie">QR and selfie</SelectItem>
-                  <SelectItem value="QR and selfie or face terminal">
-                    QR and selfie or face terminal
+                  <SelectItem value="GPS and selfie">GPS and selfie</SelectItem>
+                  <SelectItem value="GPS and selfie or face terminal">
+                    GPS and selfie or face terminal
                   </SelectItem>
                   <SelectItem value="Face terminal only">Face terminal only</SelectItem>
                 </SelectContent>
@@ -513,16 +375,59 @@ function LocationSheet({ row, onClose }: { row: LocationRow | "new" | null; onCl
               min={50}
               onChange={(v) => set("faceThreshold", v)}
             />
-            <Threshold
-              id="loc-bg"
-              label="Background match to pass"
-              value={form.backgroundThreshold}
-              min={30}
-              onChange={(v) => set("backgroundThreshold", v)}
-            />
-            <p className="-mt-1 text-xs text-muted-foreground">
-              A selfie below either threshold goes to HR review.
-            </p>
+            <div className="grid gap-3">
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Pin latitude" htmlFor="loc-lat">
+                  <Input
+                    id="loc-lat"
+                    type="number"
+                    step="0.0001"
+                    className="tabular"
+                    value={form.lat}
+                    onChange={(e) => set("lat", e.target.valueAsNumber || 0)}
+                  />
+                </Field>
+                <Field label="Pin longitude" htmlFor="loc-lng">
+                  <Input
+                    id="loc-lng"
+                    type="number"
+                    step="0.0001"
+                    className="tabular"
+                    value={form.lng}
+                    onChange={(e) => set("lng", e.target.valueAsNumber || 0)}
+                  />
+                </Field>
+              </div>
+              <div className="grid gap-1.5">
+                <div className="flex items-baseline justify-between">
+                  <label htmlFor="loc-radius" className="text-[0.875rem] font-medium">
+                    Attendance radius
+                  </label>
+                  <span className="text-sm font-semibold tabular">{form.radius} m</span>
+                </div>
+                <input
+                  id="loc-radius"
+                  type="range"
+                  min={30}
+                  max={1000}
+                  step={10}
+                  value={form.radius}
+                  onChange={(e) => set("radius", Number(e.target.value))}
+                  className="w-full cursor-pointer accent-[var(--magenta)]"
+                />
+              </div>
+              <SiteMap
+                className="h-[200px] rounded-lg border"
+                site={{ lat: form.lat, lng: form.lng, radius: form.radius }}
+                fit
+                padding={28}
+                label="Attendance area preview"
+              />
+              <p className="text-xs text-muted-foreground">
+                Clock-ins outside the circle need a note and go to HR review, as do selfies below
+                the face match.
+              </p>
+            </div>
           </div>
 
           <Field

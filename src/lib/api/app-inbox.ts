@@ -26,7 +26,7 @@ import { calcOvertime, limitCheck, overtimeRequests } from "@/mocks/time/overtim
 import { OT_LIMITS } from "@/mocks/time/overtime-source";
 import { correctionRequests, shiftChangeRequests } from "@/mocks/time/requests";
 import { shiftByCode, shiftFor } from "@/mocks/time/shifts";
-import { stationById } from "@/mocks/time/stations";
+import { placeOf } from "@/mocks/time/geo";
 import { eventsBetween } from "@/mocks/time/holidays";
 import {
   balancesFor as reimbBalances,
@@ -652,7 +652,7 @@ export interface AppNotification {
   clock?: {
     date: string;
     time: string;
-    station: string | null;
+    place: string | null;
     result: "passed" | "flagged" | "accepted" | "rejected" | null;
   };
   announcement?: { id: string; title: { id: string; en: string }; category: string };
@@ -776,7 +776,7 @@ function buildNotifications(me: string): AppNotification[] {
       clock: {
         date,
         time: hhmm(p.at) ?? "",
-        station: stationById(p.stationId)?.name ?? null,
+        place: placeOf(p.location, employeeById(me)?.branchId ?? ""),
         result,
       },
     });

@@ -83,16 +83,17 @@ export const companyFiles: CompanyFile[] = [
     size: "310 KB",
     path: "/docs/company/sop-attendance",
     siteKinds: [],
-    title: { id: "SOP absensi QR dan selfie", en: "QR and selfie attendance SOP" },
+    title: { id: "SOP absensi lokasi dan selfie", en: "Location and selfie attendance SOP" },
     summary: {
       id: "Cara clock in, koreksi absen dan apa yang terjadi saat offline.",
       en: "How to clock in, correct attendance and what happens offline.",
     },
     body: [
-      "1. Pindai QR di titik absen lokasi Anda, lalu ambil selfie langsung.",
-      "2. Clock in dibuka 60 menit sebelum shift dimulai.",
-      "3. Lupa absen? Ajukan koreksi absen paling lambat 3 hari setelahnya.",
-      "4. Saat offline, absen disimpan di ponsel dan dikirim otomatis saat sinyal kembali.",
+      "1. Clock in dari dalam area kantor (terlihat di peta), lalu ambil selfie langsung.",
+      "2. Di luar area? Tetap bisa absen dengan catatan alasannya; HR akan memeriksa.",
+      "3. Clock in dibuka 60 menit sebelum shift dimulai.",
+      "4. Lupa absen? Ajukan koreksi absen paling lambat 3 hari setelahnya.",
+      "5. Saat offline, absen disimpan di ponsel dan dikirim otomatis saat sinyal kembali.",
     ],
   },
   {

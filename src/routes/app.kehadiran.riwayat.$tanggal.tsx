@@ -18,7 +18,7 @@ import { useMe } from "@/lib/app/session";
 import { holidayName } from "@/lib/app/describe";
 import { day } from "@/mocks/dates";
 import { employeeById } from "@/mocks/data/employees";
-import { stationById } from "@/mocks/time/stations";
+import { placeOf } from "@/mocks/time/geo";
 import { shiftByCode } from "@/mocks/time/shifts";
 import { getAttendance, type AttendanceRecord, type Punch } from "@/lib/api/time";
 import { myCorrections } from "@/lib/api/app-attendance";
@@ -47,7 +47,7 @@ import {
 import { CorrectionSheet } from "@/components/mobile/attendance/correction-sheet";
 
 /**
- * T8 Day detail: the shift, each punch with its selfie, station and check
+ * T8 Day detail: the shift, each punch with its selfie, place, note and check
  * result, the figures of the day, HR's changes, and a correction when the
  * day needs one.
  */
@@ -231,6 +231,7 @@ function PunchCard({
 }) {
   const { t } = useT();
   const f = useFmt();
+  const me = useMe();
   const label = t(kind === "in" ? "day.clockIn" : "day.clockOut");
   if (!punch)
     return (
@@ -244,11 +245,10 @@ function PunchCard({
         </div>
       </div>
     );
-  const station = stationById(punch.stationId);
   const pill = checkPill(t, punch);
   const late = kind === "in" ? r.lateMinutes : r.earlyMinutes;
   const where =
-    station?.name ??
+    placeOf(punch.location, me.branchId) ??
     (punch.method === "Face recognition terminal"
       ? [t("day.terminal"), punch.device?.replace(/\s*(face )?terminal$/i, "")]
           .filter(Boolean)
@@ -306,6 +306,9 @@ function PunchCard({
           </StatusPill>
         )}
       </div>
+      {punch.note && (
+        <p className="mx-3.5 mb-3.5 text-app-footnote text-app-ink-2">“{punch.note}”</p>
+      )}
       {punch.review?.note && (
         <p className="mx-3.5 mb-3.5 rounded-[12px] bg-app-sunken px-3 py-2 text-app-footnote text-app-ink">
           {punch.review.note}

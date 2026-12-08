@@ -1,9 +1,10 @@
 /**
  * State of one clock-in or clock-out as it moves through the full-screen
- * steps: scan (station) → selfie → submit → result. Kept in memory for the
- * tab; a screen opened without the step before it sends you back to the scan.
+ * steps: location → selfie (and note) → submit → result. Kept in memory for
+ * the tab; a screen opened without the step before it goes back to location.
  */
-import type { PunchResult, StationLite } from "@/lib/api/app-attendance";
+import type { PunchResult, SiteArea } from "@/lib/api/app-attendance";
+import type { GeoFix } from "@/mocks/time/geo";
 
 export interface Selfie {
   blob: Blob;
@@ -14,15 +15,16 @@ export interface Selfie {
 
 export interface ClockFlow {
   kind: "in" | "out";
-  station: StationLite | null;
-  /** Real time (ms) of the scan; the selfie must follow within 2 minutes. */
+  site: SiteArea;
+  location: GeoFix;
+  /** Real time (ms) the location was confirmed; the selfie must follow within 2 minutes. */
   scannedMs: number;
   selfie: Selfie | null;
   note: string;
   result: PunchResult | null;
 }
 
-/** The selfie session after a scan (spec T3, error E6). */
+/** The selfie session after the location step (spec T3, error E6). */
 export const SELFIE_SESSION_MS = 2 * 60_000;
 
 let flow: ClockFlow | null = null;
@@ -31,9 +33,9 @@ export function getFlow(): ClockFlow | null {
   return flow;
 }
 
-export function startFlow(kind: "in" | "out", station: StationLite) {
+export function startFlow(kind: "in" | "out", site: SiteArea, location: GeoFix) {
   if (flow?.selfie) URL.revokeObjectURL(flow.selfie.url);
-  flow = { kind, station, scannedMs: Date.now(), selfie: null, note: "", result: null };
+  flow = { kind, site, location, scannedMs: Date.now(), selfie: null, note: "", result: null };
 }
 
 export function updateFlow(patch: Partial<ClockFlow>) {

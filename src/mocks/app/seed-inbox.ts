@@ -61,19 +61,19 @@ function forgotClockOut(employeeId: string) {
   const rec = attendanceRecord(e.id, date);
   const clockIn = hhmm(rec?.clockIn?.at);
   if (!clockIn) return;
-  // The punch on file: clocked in by QR, no clock-out (the phone died).
+  // The punch on file: clocked in on the app, no clock-out (the phone died).
   setAttendanceOverride(
     e.id,
     date,
     {
       clockIn,
       clockOut: null,
-      method: "QR and selfie",
-      source: "QR and selfie",
+      method: "GPS and selfie",
+      source: "GPS and selfie",
       note: null,
     },
     e.id,
-    "Clock in by QR and selfie; no clock-out recorded",
+    "Clock in by GPS and selfie; no clock-out recorded",
   );
   correctionRequests.unshift({
     id: `cor-app-${e.id}-${date}`,

@@ -82,7 +82,7 @@ import { Route as AppKasbonBaruRouteImport } from './routes/app.kasbon.baru'
 import { Route as AppKehadiranIndexRouteImport } from './routes/app.kehadiran.index'
 import { Route as AppKehadiranHasilRouteImport } from './routes/app.kehadiran.hasil'
 import { Route as AppKehadiranKirimRouteImport } from './routes/app.kehadiran.kirim'
-import { Route as AppKehadiranScanRouteImport } from './routes/app.kehadiran.scan'
+import { Route as AppKehadiranLokasiRouteImport } from './routes/app.kehadiran.lokasi'
 import { Route as AppKehadiranSelfieRouteImport } from './routes/app.kehadiran.selfie'
 import { Route as AppKotakMasukIndexRouteImport } from './routes/app.kotak-masuk.index'
 import { Route as AppKotakMasukIdRouteImport } from './routes/app.kotak-masuk.$id'
@@ -508,9 +508,9 @@ const AppKehadiranKirimRoute = AppKehadiranKirimRouteImport.update({
   path: '/kehadiran/kirim',
   getParentRoute: () => Char91appChar93Route,
 } as any)
-const AppKehadiranScanRoute = AppKehadiranScanRouteImport.update({
-  id: '/kehadiran/scan',
-  path: '/kehadiran/scan',
+const AppKehadiranLokasiRoute = AppKehadiranLokasiRouteImport.update({
+  id: '/kehadiran/lokasi',
+  path: '/kehadiran/lokasi',
   getParentRoute: () => Char91appChar93Route,
 } as any)
 const AppKehadiranSelfieRoute = AppKehadiranSelfieRouteImport.update({
@@ -871,7 +871,7 @@ export interface FileRoutesByFullPath {
   '/app/kasbon/baru': typeof AppKasbonBaruRoute
   '/app/kehadiran/hasil': typeof AppKehadiranHasilRoute
   '/app/kehadiran/kirim': typeof AppKehadiranKirimRoute
-  '/app/kehadiran/scan': typeof AppKehadiranScanRoute
+  '/app/kehadiran/lokasi': typeof AppKehadiranLokasiRoute
   '/app/kehadiran/selfie': typeof AppKehadiranSelfieRoute
   '/app/kotak-masuk/$id': typeof AppKotakMasukIdRoute
   '/app/lembur/$id': typeof AppLemburIdRoute
@@ -1001,7 +1001,7 @@ export interface FileRoutesByTo {
   '/app/kasbon/baru': typeof AppKasbonBaruRoute
   '/app/kehadiran/hasil': typeof AppKehadiranHasilRoute
   '/app/kehadiran/kirim': typeof AppKehadiranKirimRoute
-  '/app/kehadiran/scan': typeof AppKehadiranScanRoute
+  '/app/kehadiran/lokasi': typeof AppKehadiranLokasiRoute
   '/app/kehadiran/selfie': typeof AppKehadiranSelfieRoute
   '/app/kotak-masuk/$id': typeof AppKotakMasukIdRoute
   '/app/lembur/$id': typeof AppLemburIdRoute
@@ -1135,7 +1135,7 @@ export interface FileRoutesById {
   '/app/kasbon/baru': typeof AppKasbonBaruRoute
   '/app/kehadiran/hasil': typeof AppKehadiranHasilRoute
   '/app/kehadiran/kirim': typeof AppKehadiranKirimRoute
-  '/app/kehadiran/scan': typeof AppKehadiranScanRoute
+  '/app/kehadiran/lokasi': typeof AppKehadiranLokasiRoute
   '/app/kehadiran/selfie': typeof AppKehadiranSelfieRoute
   '/app/kotak-masuk/$id': typeof AppKotakMasukIdRoute
   '/app/lembur/$id': typeof AppLemburIdRoute
@@ -1269,7 +1269,7 @@ export interface FileRouteTypes {
     | '/app/kasbon/baru'
     | '/app/kehadiran/hasil'
     | '/app/kehadiran/kirim'
-    | '/app/kehadiran/scan'
+    | '/app/kehadiran/lokasi'
     | '/app/kehadiran/selfie'
     | '/app/kotak-masuk/$id'
     | '/app/lembur/$id'
@@ -1399,7 +1399,7 @@ export interface FileRouteTypes {
     | '/app/kasbon/baru'
     | '/app/kehadiran/hasil'
     | '/app/kehadiran/kirim'
-    | '/app/kehadiran/scan'
+    | '/app/kehadiran/lokasi'
     | '/app/kehadiran/selfie'
     | '/app/kotak-masuk/$id'
     | '/app/lembur/$id'
@@ -1532,7 +1532,7 @@ export interface FileRouteTypes {
     | '/app/kasbon/baru'
     | '/app/kehadiran/hasil'
     | '/app/kehadiran/kirim'
-    | '/app/kehadiran/scan'
+    | '/app/kehadiran/lokasi'
     | '/app/kehadiran/selfie'
     | '/app/kotak-masuk/$id'
     | '/app/lembur/$id'
@@ -2135,11 +2135,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppKehadiranKirimRouteImport
       parentRoute: typeof Char91appChar93Route
     }
-    '/app/kehadiran/scan': {
-      id: '/app/kehadiran/scan'
-      path: '/kehadiran/scan'
-      fullPath: '/app/kehadiran/scan'
-      preLoaderRoute: typeof AppKehadiranScanRouteImport
+    '/app/kehadiran/lokasi': {
+      id: '/app/kehadiran/lokasi'
+      path: '/kehadiran/lokasi'
+      fullPath: '/app/kehadiran/lokasi'
+      preLoaderRoute: typeof AppKehadiranLokasiRouteImport
       parentRoute: typeof Char91appChar93Route
     }
     '/app/kehadiran/selfie': {
@@ -2659,7 +2659,7 @@ interface Char91appChar93RouteChildren {
   AppKasbonBaruRoute: typeof AppKasbonBaruRoute
   AppKehadiranHasilRoute: typeof AppKehadiranHasilRoute
   AppKehadiranKirimRoute: typeof AppKehadiranKirimRoute
-  AppKehadiranScanRoute: typeof AppKehadiranScanRoute
+  AppKehadiranLokasiRoute: typeof AppKehadiranLokasiRoute
   AppKehadiranSelfieRoute: typeof AppKehadiranSelfieRoute
   AppKotakMasukIdRoute: typeof AppKotakMasukIdRoute
   AppLemburIdRoute: typeof AppLemburIdRoute
@@ -2735,7 +2735,7 @@ const Char91appChar93RouteChildren: Char91appChar93RouteChildren = {
   AppKasbonBaruRoute: AppKasbonBaruRoute,
   AppKehadiranHasilRoute: AppKehadiranHasilRoute,
   AppKehadiranKirimRoute: AppKehadiranKirimRoute,
-  AppKehadiranScanRoute: AppKehadiranScanRoute,
+  AppKehadiranLokasiRoute: AppKehadiranLokasiRoute,
   AppKehadiranSelfieRoute: AppKehadiranSelfieRoute,
   AppKotakMasukIdRoute: AppKotakMasukIdRoute,
   AppLemburIdRoute: AppLemburIdRoute,

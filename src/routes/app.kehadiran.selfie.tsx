@@ -19,9 +19,9 @@ import { SELFIE_SESSION_MS, getFlow, updateFlow } from "@/components/mobile/atte
 import "@/components/mobile/attendance/attendance.css";
 
 /**
- * T3 Selfie. Opens the front camera straight after a valid scan. Live only:
- * no gallery, no file picker. The face guide is an outline, so the station
- * behind the person stays visible (the background is checked too).
+ * T3 Selfie. Opens the front camera straight after the location step. Live
+ * only: no gallery, no file picker. Then the note (required outside the
+ * attendance area) and send.
  */
 export const Route = createFileRoute("/app/kehadiran/selfie")({
   component: Selfie,
@@ -43,11 +43,11 @@ function Selfie() {
   // Front camera by default; switch to the back one if the front fails or
   // the person flips it (the selfie is then taken by someone else).
   const [facing, setFacing] = useState<"user" | "environment">("user");
-  const cam = useCamera(facing, !!flow?.station && !shot);
+  const cam = useCamera(facing, !!flow && !shot);
 
-  // Opened without a scan: start over.
+  // Opened without the location step: start over.
   useEffect(() => {
-    if (!flow?.station) navigate({ to: "/app/kehadiran/scan", replace: true });
+    if (!flow) navigate({ to: "/app/kehadiran/lokasi", replace: true });
   }, [flow, navigate]);
 
   useEffect(() => {
@@ -63,9 +63,11 @@ function Selfie() {
     if (flow && !shot && left <= 0 && !error) setError("timeout");
   }, [left, flow, shot, error]);
 
-  if (!flow?.station) return <div className="app-night-surface absolute inset-0" />;
-  const station = flow.station;
+  if (!flow) return <div className="app-night-surface absolute inset-0" />;
+  const { site, location } = flow;
   const kind = flow.kind;
+  // Outside the area the note says why; HR reads it.
+  const needsNote = !location.inside && !note.trim();
 
   const capture = async () => {
     const v = cam.videoRef.current;
@@ -137,14 +139,16 @@ function Selfie() {
             icon={ChevronLeft}
             label={t("common.back")}
             tone="glass"
-            onClick={() => navigate({ to: "/app/kehadiran/scan", replace: true })}
+            onClick={() => navigate({ to: "/app/kehadiran/lokasi", replace: true })}
           />
           <div className="flex min-w-0 flex-1 justify-center">
             <span className="inline-flex h-9 max-w-full items-center gap-1.5 rounded-full bg-white/14 pr-3.5 pl-2.5 text-[14px] font-semibold backdrop-blur-md">
-              <MapPin size={16} strokeWidth={2.4} className="shrink-0 text-app-amber" />
-              <span className="truncate">
-                {station.name}, {station.code}
-              </span>
+              <MapPin
+                size={16}
+                strokeWidth={2.4}
+                className={cn("shrink-0", location.inside ? "text-[#5fe0a8]" : "text-app-amber")}
+              />
+              <span className="truncate">{location.inside ? site.name : t("loc.outside")}</span>
             </span>
           </div>
           <span className="flex w-10 justify-end">
@@ -202,26 +206,43 @@ function Selfie() {
                   {f.time(now)}
                 </p>
               </div>
-              <div className="min-w-0 pb-1 text-right">
-                <p className="truncate text-[15px] font-semibold">{station.name}</p>
-                <p className="truncate text-[13px] text-white/60">
-                  {t(kind === "in" ? "today.clockIn" : "today.clockOut")}, {station.siteName}
+              <div className="min-w-0 max-w-[55%] pb-1 text-right">
+                <p className="truncate text-[15px] font-semibold">
+                  {location.inside ? site.name : location.address}
+                </p>
+                <p className="truncate text-[13px] text-white/60 tabular-nums">
+                  {t(kind === "in" ? "today.clockIn" : "today.clockOut")},{" "}
+                  {f.distance(location.distance)}
                 </p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setNoteOpen(true)}
-              className="app-press mt-3 flex min-h-11 w-full items-center gap-2.5 rounded-[16px] bg-white/8 px-3.5 text-left text-[14px] font-medium text-white/80"
+              className={cn(
+                "app-press mt-3 flex min-h-11 w-full items-center gap-2.5 rounded-[16px] px-3.5 text-left text-[14px] font-medium",
+                needsNote
+                  ? "bg-app-amber/15 text-[#ffd977] ring-1 ring-app-amber/50"
+                  : "bg-white/8 text-white/80",
+              )}
             >
-              <NotebookPen size={18} className="shrink-0 text-white/60" />
-              <span className="min-w-0 flex-1 truncate">{note || t("selfie.note")}</span>
+              <NotebookPen
+                size={18}
+                className={cn("shrink-0", needsNote ? "text-app-amber" : "text-white/60")}
+              />
+              <span className="min-w-0 flex-1 truncate">
+                {note || t(needsNote ? "selfie.noteNeeded" : "selfie.note")}
+              </span>
             </button>
             <div className="mt-3 flex gap-2">
               <PillButton variant="glass" icon={RotateCcw} onClick={retake} className="px-5">
                 {t("selfie.retake")}
               </PillButton>
-              <PillButton block onClick={send} className="flex-1">
+              <PillButton
+                block
+                onClick={needsNote ? () => setNoteOpen(true) : send}
+                className="flex-1"
+              >
                 {t(kind === "in" ? "selfie.sendIn" : "selfie.sendOut")}
               </PillButton>
             </div>
@@ -252,7 +273,7 @@ function Selfie() {
         onClose={() => {
           const e = error;
           setError(null);
-          if (e === "timeout") navigate({ to: "/app/kehadiran/scan", replace: true });
+          if (e === "timeout") navigate({ to: "/app/kehadiran/lokasi", replace: true });
         }}
         onRetry={() => {
           setError(null);

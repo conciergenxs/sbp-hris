@@ -118,20 +118,22 @@ export const announcements: Announcement[] = [
     branchIds: [],
     attachment: null,
     title: {
-      id: "Absen pakai QR dan selfie",
-      en: "Clock in with QR and a selfie",
+      id: "Absen pakai lokasi dan selfie",
+      en: "Clock in with your location and a selfie",
     },
     summary: {
-      id: "Scan poster QR di pos absen, lalu selfie. Selesai dalam 10 detik.",
-      en: "Scan the QR poster at the station, then take a selfie.",
+      id: "Clock in dari area kantor, lalu selfie. Selesai dalam 10 detik.",
+      en: "Clock in from the work area, then take a selfie.",
     },
     body: {
       id: [
-        "Absen sekarang lewat aplikasi SBP People. Buka tab Kehadiran, ketuk Clock in, arahkan kamera ke poster QR di pos absen, lalu ambil selfie.",
+        "Absen sekarang lewat aplikasi SBP People. Buka tab Kehadiran, ketuk Clock in, tunggu lokasi Anda muncul di peta, lalu ambil selfie. Tambahkan catatan bila perlu.",
+        "Clock in di luar area kantor tetap bisa, misalnya saat kunjungan ke supplier. Tulis alasannya di catatan, HR akan memeriksanya.",
         "Pastikan wajah terlihat jelas dan tidak memakai masker saat selfie. Bila clock-in Anda ditandai untuk diperiksa, HR akan mengecek dan Anda mendapat notifikasi.",
       ],
       en: [
-        "Clock in with the SBP People app. Open Attendance, tap Clock in, point the camera at the QR poster at the station, then take a selfie.",
+        "Clock in with the SBP People app. Open Attendance, tap Clock in, wait for your location to show on the map, then take a selfie. Add a note if needed.",
+        "You can still clock in outside the work area, for example on a supplier visit. Say why in the note and HR reviews it.",
         "Keep your face clearly visible and take off your mask for the selfie. If your clock-in is flagged, HR reviews it and you get a notification.",
       ],
     },

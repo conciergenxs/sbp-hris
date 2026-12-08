@@ -109,7 +109,7 @@ export function AttendanceActions({ card }: { card: TodayCard }) {
             <button
               type="button"
               disabled={card.state === "scheduled"}
-              onClick={() => go("/app/kehadiran/scan")}
+              onClick={() => go("/app/kehadiran/lokasi")}
               className={cn(btn, card.state === "scheduled" ? btnOff : btnFilled)}
             >
               <LogIn size={17} strokeWidth={2.3} />
@@ -129,7 +129,7 @@ export function AttendanceActions({ card }: { card: TodayCard }) {
                 if (card.state === "open") {
                   haptic();
                   setConfirm(true);
-                } else go("/app/kehadiran/scan");
+                } else go("/app/kehadiran/lokasi");
               }}
               className={cn(
                 btn,
@@ -179,7 +179,7 @@ export function AttendanceActions({ card }: { card: TodayCard }) {
               block
               onClick={() => {
                 setConfirm(false);
-                go("/app/kehadiran/scan?out=1");
+                go("/app/kehadiran/lokasi?out=1");
               }}
             >
               {t("home.confirmOut.go")}

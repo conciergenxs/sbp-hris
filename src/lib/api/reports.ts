@@ -355,7 +355,7 @@ export interface SiteRow {
   rate: number;
   lateCount: number;
   absentDays: number;
-  /** QR clock-ins whose selfie went to HR review. */
+  /** App clock-ins (face or location) that went to HR review. */
   flaggedClockIns: number;
   /** Of those, the ones HR rejected. */
   rejectedClockIns: number;

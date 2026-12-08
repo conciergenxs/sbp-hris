@@ -8,11 +8,11 @@ import {
   ExternalLink,
   MapPin,
   PartyPopper,
-  QrCode,
   Rocket,
   ScrollText,
   ShieldCheck,
 } from "lucide-react";
+import { SiteMap } from "@/components/geo/site-map";
 import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
@@ -366,27 +366,23 @@ function Site({ o }: { o: MyOnboarding }) {
           </div>
         </div>
       </div>
-      {o.site.stations.length > 0 && (
+      {o.site.lat != null && o.site.lng != null && (
         <>
           <p className="mt-5 mb-3 flex items-center gap-2 px-1 text-[15px] font-semibold text-app-ink">
-            <QrCode size={17} className="text-app-plum" />
+            <MapPin size={17} className="text-app-plum" />
             {t("onb.stations")}
           </p>
-          <div className="app-no-scrollbar -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-5 px-5 pb-1">
-            {o.site.stations.map((s) => (
-              <div
-                key={s.id}
-                className="w-[200px] shrink-0 snap-start overflow-hidden rounded-[22px] bg-app-surface shadow-app-card"
-              >
-                <img src={s.photo} alt="" className="h-[120px] w-full object-cover" />
-                <div className="px-3.5 py-3">
-                  <p className="truncate text-[15px] font-semibold text-app-ink">{s.name}</p>
-                  <p className="text-app-footnote text-app-ink-3 tabular-nums">{s.code}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-          <p className="mt-2 px-1 text-app-footnote text-app-ink-2">{t("onb.stationsNote")}</p>
+          <SiteMap
+            className="h-[180px] rounded-[22px] shadow-app-card"
+            site={{ lat: o.site.lat, lng: o.site.lng, radius: o.site.radius }}
+            fit
+            zoom={17}
+            padding={28}
+            label={t("onb.stations")}
+          />
+          <p className="mt-2 px-1 text-app-footnote text-app-ink-2">
+            {t("onb.stationsNote", { r: `${o.site.radius} m` })}
+          </p>
         </>
       )}
     </section>

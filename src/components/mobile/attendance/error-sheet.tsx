@@ -9,7 +9,7 @@ import {
   CameraOff,
   Clock3,
   MapPinOff,
-  QrCode,
+  NotebookPen,
   TimerOff,
   TreePalm,
   WifiOff,
@@ -24,10 +24,8 @@ import type { TileTone } from "@/components/mobile/icon-tile";
 export type FlowError = ClockError | "camera" | "timeout" | "generic";
 
 const META: Record<FlowError, { icon: LucideIcon; tone: TileTone }> = {
-  notSbp: { icon: QrCode, tone: "rose" },
-  expired: { icon: QrCode, tone: "rose" },
-  inactive: { icon: MapPinOff, tone: "rose" },
-  otherSite: { icon: MapPinOff, tone: "orange" },
+  noLocation: { icon: MapPinOff, tone: "rose" },
+  noteRequired: { icon: NotebookPen, tone: "amber" },
   tooEarly: { icon: Clock3, tone: "amber" },
   tooLate: { icon: Clock3, tone: "orange" },
   outClosed: { icon: Clock3, tone: "orange" },
@@ -39,9 +37,6 @@ const META: Record<FlowError, { icon: LucideIcon; tone: TileTone }> = {
   generic: { icon: WifiOff, tone: "slate" },
 };
 
-/** Errors fixed by scanning again (the sheet resumes the scanner). */
-const RESCAN: FlowError[] = ["notSbp", "expired", "inactive", "otherSite"];
-
 export function ClockErrorSheet({
   error,
   vars = {},
@@ -50,7 +45,7 @@ export function ClockErrorSheet({
 }: {
   error: FlowError | null;
   vars?: Record<string, string>;
-  /** Dismiss: resume scanning, or leave the flow. */
+  /** Dismiss: stay on the step, or leave the flow. */
   onClose: () => void;
   /** For camera and network errors. */
   onRetry?: () => void;
@@ -67,15 +62,16 @@ export function ClockErrorSheet({
 
   let primary: { label: string; onClick: () => void };
   let secondary: { label: string; onClick: () => void } | null = null;
-  if (RESCAN.includes(shown) || shown === "timeout")
-    primary = { label: t("err.rescan"), onClick: onClose };
+  if (shown === "timeout") primary = { label: t("err.rescan"), onClick: onClose };
+  else if (shown === "noteRequired")
+    primary = { label: t("selfie.noteTitle"), onClick: onRetry ?? onClose };
   else if (shown === "tooLate" || shown === "outClosed") {
     primary = { label: t("err.correction"), onClick: () => go("/app/kehadiran/koreksi/baru") };
     secondary = { label: t("err.ok"), onClick: onClose };
   } else if (shown === "dayOff") {
     primary = { label: t("err.overtime"), onClick: () => go("/app/lembur/baru") };
     secondary = { label: t("err.ok"), onClick: onClose };
-  } else if (shown === "camera" || shown === "generic") {
+  } else if (shown === "camera" || shown === "generic" || shown === "noLocation") {
     primary = { label: t("common.retry"), onClick: onRetry ?? onClose };
     secondary =
       shown === "camera"

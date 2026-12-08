@@ -28,7 +28,7 @@ import {
   type EntityProfile,
 } from "@/mocks/settings/org";
 import { recordAudit } from "@/mocks/settings/audit";
-import { checksFor, siteChecks, type SiteChecks } from "@/mocks/time/stations";
+import { checksFor, siteChecks, type SiteChecks } from "@/mocks/time/geo";
 
 export type {
   EntityProfile,
@@ -651,7 +651,7 @@ export function listLocations() {
       meta: branchMeta[b.id] ?? {
         code: b.id.toUpperCase(),
         phone: "",
-        attendance: "QR and selfie",
+        attendance: "GPS and selfie",
         active: true,
       },
       headcount: countBy("branchId", b.id),
@@ -671,8 +671,11 @@ export interface LocationInput {
   umk: number;
   phone: string;
   attendance: BranchMeta["attendance"];
+  lat: number;
+  lng: number;
+  /** Attendance radius in metres. */
+  radius: number;
   faceThreshold: number;
-  backgroundThreshold: number;
 }
 
 export function saveLocation(input: LocationInput) {
@@ -687,8 +690,10 @@ export function saveLocation(input: LocationInput) {
     if (!input.address.trim()) fail("Enter the address.");
     if (input.faceThreshold < 50 || input.faceThreshold > 99)
       fail("Set the face match threshold between 50% and 99%.");
-    if (input.backgroundThreshold < 30 || input.backgroundThreshold > 99)
-      fail("Set the background match threshold between 30% and 99%.");
+    if (!(input.lat >= -11 && input.lat <= 6 && input.lng >= 95 && input.lng <= 141))
+      fail("Enter coordinates in Indonesia, for example -6.2215, 106.5096.");
+    if (input.radius < 30 || input.radius > 1000)
+      fail("Set the attendance radius between 30 m and 1,000 m.");
     if (input.umk < 2_000_000) fail("Enter the UMK of the regency or city.");
     if (
       Object.entries(branchMeta).some(([id, m]) => m.code === input.code.trim() && id !== input.id)
@@ -700,7 +705,7 @@ export function saveLocation(input: LocationInput) {
       attendance: input.attendance,
       active: branchMeta[input.id ?? ""]?.active ?? true,
     };
-    const checks = { face: input.faceThreshold, background: input.backgroundThreshold };
+    const checks = { face: input.faceThreshold, radius: Math.round(input.radius) };
     if (input.id) {
       const b = must(
         branches.find((x) => x.id === input.id),
@@ -718,11 +723,17 @@ export function saveLocation(input: LocationInput) {
           before: `${before.face}%`,
           after: `${checks.face}%`,
         });
-      if (before.background !== checks.background)
+      if (before.radius !== checks.radius)
         changes.push({
-          field: "Background match threshold",
-          before: `${before.background}%`,
-          after: `${checks.background}%`,
+          field: "Attendance radius",
+          before: `${before.radius} m`,
+          after: `${checks.radius} m`,
+        });
+      if (b.lat !== input.lat || b.lng !== input.lng)
+        changes.push({
+          field: "Pin",
+          before: `${b.lat ?? "-"}, ${b.lng ?? "-"}`,
+          after: `${input.lat}, ${input.lng}`,
         });
       Object.assign(b, {
         name,
@@ -730,6 +741,8 @@ export function saveLocation(input: LocationInput) {
         kind: input.kind,
         address: input.address.trim(),
         city: input.city.trim(),
+        lat: input.lat,
+        lng: input.lng,
         umk: input.umk,
       });
       branchMeta[b.id] = meta;
@@ -738,7 +751,7 @@ export function saveLocation(input: LocationInput) {
         module: "Settings",
         action: "Location updated",
         target: name,
-        summary: `Face ${checks.face}%, background ${checks.background}%, UMK ${idr(b.umk)}`,
+        summary: `Radius ${checks.radius} m, face ${checks.face}%, UMK ${idr(b.umk)}`,
         changes,
         severity: "Notice",
       });
@@ -751,6 +764,8 @@ export function saveLocation(input: LocationInput) {
       kind: input.kind,
       address: input.address.trim(),
       city: input.city.trim(),
+      lat: input.lat,
+      lng: input.lng,
       umk: input.umk,
     };
     branches.push(b);
@@ -760,7 +775,7 @@ export function saveLocation(input: LocationInput) {
       module: "Settings",
       action: "Location added",
       target: name,
-      summary: `${input.city}, face ${checks.face}%, background ${checks.background}%`,
+      summary: `${input.city}, radius ${checks.radius} m, face ${checks.face}%`,
       severity: "Notice",
     });
     return b;

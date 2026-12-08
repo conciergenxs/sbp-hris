@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FileUp, Loader2, Lock, PencilLine, QrCode, ScanFace } from "lucide-react";
+import { FileUp, Loader2, Lock, MapPin, PencilLine, ScanFace } from "lucide-react";
 import { toast } from "sonner";
 import {
   Sheet,
@@ -29,21 +29,16 @@ import { cn } from "@/lib/utils";
 import { fmtDateDay, fmtDateTime, fmtDuration } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
-import {
-  adjustAttendance,
-  listStations,
-  type AttendanceRecord,
-  type Method,
-  type Punch,
-} from "@/lib/api/time";
+import { adjustAttendance, type AttendanceRecord, type Method, type Punch } from "@/lib/api/time";
 import { branchById } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
+import { fmtDistance, placeOf } from "@/mocks/time/geo";
 
 export function MethodIcon({ method, className }: { method: Method; className?: string }) {
   const Icon =
-    method === "QR and selfie"
-      ? QrCode
+    method === "GPS and selfie"
+      ? MapPin
       : method === "Face recognition terminal"
         ? ScanFace
         : method === "Attendance machine import"
@@ -58,13 +53,11 @@ function PunchCard({
   title,
   punch,
   record,
-  stationName,
   onOpen,
 }: {
   title: string;
   punch: Punch | null;
   record: AttendanceRecord;
-  stationName?: string;
   onOpen?: () => void;
 }) {
   if (!punch) {
@@ -75,9 +68,10 @@ function PunchCard({
       </div>
     );
   }
+  const branchId = employeeById(record.employeeId)?.branchId ?? "";
   const where =
-    punch.method === "QR and selfie"
-      ? (stationName ?? "QR station")
+    punch.method === "GPS and selfie"
+      ? (placeOf(punch.location, branchId) ?? "App")
       : (punch.device ?? punch.method);
   const pending = punch.review?.status === "pending";
   return (
@@ -116,11 +110,19 @@ function PunchCard({
         <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t pt-3 text-xs">
           <dt className="text-muted-foreground">Face match</dt>
           <dd className="text-right font-medium tabular">{Math.round(punch.faceMatch ?? 0)}%</dd>
-          <dt className="whitespace-nowrap text-muted-foreground">Background match</dt>
-          <dd className="text-right font-medium tabular">
-            {Math.round(punch.backgroundMatch ?? 0)}%
+          <dt className="whitespace-nowrap text-muted-foreground">Distance from site pin</dt>
+          <dd
+            className={cn(
+              "text-right font-medium tabular",
+              punch.location && !punch.location.inside && "text-warning",
+            )}
+          >
+            {punch.location ? fmtDistance(punch.location.distance) : "-"}
           </dd>
         </dl>
+      ) : null}
+      {punch.note ? (
+        <p className="mt-3 rounded-md bg-muted/60 px-3 py-2 text-xs">{punch.note}</p>
       ) : null}
       {pending && onOpen ? (
         <Button size="sm" variant="outline" className="mt-3 w-full" onClick={onOpen}>
@@ -144,10 +146,7 @@ export function AttendanceSheet({
 }) {
   const e = record ? employeeById(record.employeeId) : undefined;
   const branch = e ? branchById(e.branchId) : undefined;
-  const { data: stations } = useApi(listStations, []);
   const [clockIn, setClockIn] = useState<ClockInEntry | null>(null);
-  const stationName = (p: Punch | null) =>
-    stations?.find((s) => s.id === p?.stationId)?.name ?? undefined;
   const inPunch = record ? (record.clockIn ?? record.rejectedIn) : null;
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -222,14 +221,12 @@ export function AttendanceSheet({
                     title="Clock in"
                     punch={inPunch}
                     record={record}
-                    stationName={stationName(inPunch)}
                     onOpen={() => setClockIn({ record, kind: "in" })}
                   />
                   <PunchCard
                     title="Clock out"
                     punch={record.clockOut}
                     record={record}
-                    stationName={stationName(record.clockOut)}
                     onOpen={() => setClockIn({ record, kind: "out" })}
                   />
                 </div>

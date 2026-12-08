@@ -17,7 +17,7 @@ import {
 } from "@/mocks/time/attendance";
 import { annualBalance, leaveRequests } from "@/mocks/time/leave";
 import { shiftFor } from "@/mocks/time/shifts";
-import { stationById } from "@/mocks/time/stations";
+import { placeOf } from "@/mocks/time/geo";
 import { eventsBetween } from "@/mocks/time/holidays";
 
 export type TeamStatus =
@@ -115,7 +115,8 @@ export interface TeamMemberProfile {
   position: string;
   site: string;
   today: TeamMemberDay | null;
-  station: string | null;
+  /** Where today's clock-in was: the site, or a street outside it. */
+  place: string | null;
   /** Shifts for the next 7 days, from today. */
   week: { date: string; code: string; start: string; end: string; off: boolean; leave: boolean }[];
   leave: { remaining: number; entitlement: number; pending: number; expiresOn: string };
@@ -177,7 +178,7 @@ export function teamMember(managerId: string, employeeId: string) {
       position: positionOf(e),
       site: siteOf(e),
       today: rec ? memberDay(rec, false) : null,
-      station: stationById(rec?.clockIn?.stationId)?.name ?? null,
+      place: placeOf(rec?.clockIn?.location, e.branchId),
       week,
       leave: {
         remaining: bal.remaining,

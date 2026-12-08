@@ -92,8 +92,8 @@ function lineOf(n: AppNotification, t: TFn, f: Fmt, lang: "id" | "en"): Line {
             ? t("notif.clock.flaggedBody")
             : r === "rejected"
               ? t("notif.clock.rejectedBody")
-              : c.station
-                ? t("notif.clock.at", { station: c.station })
+              : c.place
+                ? t("notif.clock.at", { place: c.place })
                 : t("notif.clock.passedBody"),
       };
     }

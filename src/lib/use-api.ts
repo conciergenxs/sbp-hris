@@ -81,7 +81,7 @@ export function useMutation<A extends unknown[], R>(fn: (...args: A) => Promise<
         setPending(false);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
     [fn],
   );
   return { run, pending };

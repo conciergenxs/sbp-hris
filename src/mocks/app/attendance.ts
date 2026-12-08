@@ -1,5 +1,5 @@
 /**
- * Punches recorded in the employee app (QR scan, then a live selfie). The
+ * Punches recorded in the employee app (location, then a live selfie). The
  * attendance generator reads this store before its deterministic seed, so a
  * clock-in made on a phone shows on Beranda, in Time › Attendance and in
  * Live attendance straight away (same tab, same session).

@@ -27,8 +27,7 @@ import {
   toMin,
 } from "@/mocks/time/util";
 import { addMockFileDescriber } from "@/mocks/files";
-import { sceneOf, seededStations, stationById } from "@/mocks/time/stations";
-import { type SceneSpec } from "@/mocks/time/scenes";
+import { checksFor, fixAt, type GeoFix } from "@/mocks/time/geo";
 import { fetchPhoto, selfiePhoto } from "@/mocks/time/photos";
 import { liveDay, liveFlagged } from "@/mocks/app/attendance";
 
@@ -45,11 +44,14 @@ export type AttStatus =
   | "Scheduled";
 
 export type Method =
-  "QR and selfie" | "Face recognition terminal" | "Attendance machine import" | "Manual adjustment";
+  | "GPS and selfie"
+  | "Face recognition terminal"
+  | "Attendance machine import"
+  | "Manual adjustment";
 
 /** What the AI checks decided when the selfie was taken. */
 export type CheckResult = "passed" | "flagged";
-export type CheckFlag = "face" | "background";
+export type CheckFlag = "face" | "location";
 
 export interface PunchReview {
   status: "pending" | "accepted" | "rejected";
@@ -61,16 +63,16 @@ export interface PunchReview {
 export interface Punch {
   at: string;
   method: Method;
-  /** QR station scanned; null for terminals, imports and manual entries. */
-  stationId: string | null;
+  /** Where the phone was (GPS and selfie only). */
+  location: GeoFix | null;
+  /** The employee's note on the punch. */
+  note: string | null;
   /** Face terminal name, or the import source. */
   device: string | null;
   /** Live selfie taken after the scan. */
   selfie: string | null;
   /** Selfie face against the employee's registered photo, in percent. */
   faceMatch: number | null;
-  /** Selfie background against the station's reference photos, in percent. */
-  backgroundMatch: number | null;
   check: CheckResult | null;
   /** Which checks fell below the site threshold. */
   flags: CheckFlag[];
@@ -104,7 +106,7 @@ export interface AttendanceRecord {
   timeOff: { requestId: string; policyId: string; code: string; name: string } | null;
   holiday: string | null;
   source:
-    | "QR and selfie"
+    | "GPS and selfie"
     | "Attendance machine"
     | "Manual adjustment"
     | "Correction request"
@@ -126,37 +128,26 @@ interface Raw {
   /** Small stable offsets for rest-day overtime punch times. */
   jitA: number;
   jitB: number;
-  inStation: string | null;
-  outStation: string | null;
+  /** Where in the site each punch was taken: metres from the pin, bearing, GPS accuracy. */
+  inSpot: [number, number, number];
+  outSpot: [number, number, number];
   inFace: number;
-  inBg: number;
   outFace: number;
-  outBg: number;
-  /** Which check a QR clock-in fails, if any. */
-  inFlag: "face" | "background" | "both" | null;
-  /** Elsewhere the flagged selfie was taken (background flags). */
+  /** Which check a GPS clock-in fails, if any. */
+  inFlag: "face" | "location" | "both" | null;
+  /** How far outside the site a location-flagged clock-in was (home or a street nearby). */
   away: "home" | "street";
+  /** Index into the note lists, or -1 for no note. */
+  inNote: number;
+  outNote: number;
   /** How HR settled a flagged clock-in once reviewed. */
   verdict: "accepted" | "rejected";
   reviewAfter: number;
   device: string;
 }
 
-/** Share of QR clock-ins whose selfie fails a check: a handful a day across the group. */
+/** Share of GPS clock-ins whose selfie fails a check: a handful a day across the group. */
 const FLAG_RATE = 0.03;
-
-/** The station someone normally clocks in at: stable per person. */
-const usualCache = new Map<string, string | null>();
-function usualStation(e: Employee): string | null {
-  let s = usualCache.get(e.id);
-  if (s === undefined) {
-    const list = seededStations(e.branchId);
-    const r = rngFor("usual-station", e.id);
-    s = list.length ? r.weighted(list.map((x) => [x.id, x.weight] as const)) : null;
-    usualCache.set(e.id, s);
-  }
-  return s;
-}
 
 // Daily odds before the per-person factor. With the factor's mean of about
 // 0.85 for absence, the floor loses roughly 1.3–1.6% of scheduled days to
@@ -267,24 +258,22 @@ function rawFor(e: Employee, date: string): Raw {
           ? 0.55
           : 0.42;
   const pickMethod = (): Method =>
-    r.next() < qrShare ? "QR and selfie" : "Face recognition terminal";
-  const sites = seededStations(branch.id);
-  const usual = usualStation(e);
-  const pickStation = () =>
-    !sites.length
-      ? null
-      : r.chance(0.86) && usual
-        ? usual
-        : r.weighted(sites.map((s) => [s.id, s.weight] as const));
+    r.next() < qrShare ? "GPS and selfie" : "Face recognition terminal";
+  // Inside the site: mostly near the pin, sometimes out by the gate.
+  const radius = checksFor(branch.id).radius;
+  const spot = (): [number, number, number] => [
+    radius * (0.08 + r.next() * 0.72),
+    r.int(0, 359),
+    r.int(5, 24),
+  ];
   const inFlag = r.chance(FLAG_RATE)
     ? r.weighted([
-        ["background", 55],
+        ["location", 55],
         ["face", 35],
         ["both", 10],
       ] as const)
     : null;
   const faceFail = inFlag === "face" || inFlag === "both";
-  const bgFail = inFlag === "background" || inFlag === "both";
   const raw: Raw = {
     outcome,
     inDelta,
@@ -293,14 +282,14 @@ function rawFor(e: Employee, date: string): Raw {
     outMethod: pickMethod(),
     jitA: r.int(0, 359),
     jitB: r.int(0, 359),
-    inStation: pickStation(),
-    outStation: pickStation(),
+    inSpot: spot(),
+    outSpot: spot(),
     inFace: faceFail ? 41 + r.next() * 38 : 87 + r.next() * 12.4,
-    inBg: bgFail ? 9 + r.next() * 42 : 74 + r.next() * 23,
     outFace: 87 + r.next() * 12.4,
-    outBg: 74 + r.next() * 23,
     inFlag,
     away: r.chance(0.6) ? "home" : "street",
+    inNote: r.chance(0.07) ? r.int(0, 99) : -1,
+    outNote: r.chance(0.06) ? r.int(0, 99) : -1,
     verdict: r.chance(0.85) ? "accepted" : "rejected",
     reviewAfter: r.int(12, 240),
     device: r.pick(DEVICES[branch.id] ?? ["Face terminal"]),
@@ -377,13 +366,35 @@ const ACCEPT_NOTES = [
   null,
   null,
   "Confirmed with the shift supervisor.",
-  "Low light at the station; face confirmed on CCTV.",
-  "Station area under renovation; background differs.",
+  "Low light at the gate; face confirmed on CCTV.",
+  "Supplier visit approved by the supervisor.",
 ];
 const REJECT_NOTES = [
-  "Selfie was not taken at the station.",
+  "Clock-in was not taken at the site.",
   "Face does not match the registered photo.",
   "Selfie taken away from the site. Submit a correction with your supervisor's note.",
+];
+
+/** Notes employees leave on a punch, in their own words. */
+const IN_NOTES = [
+  "Macet di tol Jakarta–Tangerang",
+  "Antar anak sekolah dulu",
+  "Hujan deras, motor mogok sebentar",
+  "Masuk sesuai jadwal tukar shift",
+  "Kereta KRL tertahan di Duri",
+];
+const OUT_NOTES = [
+  "Pulang sesuai jadwal",
+  "Lanjut lembur sesuai SPL",
+  "Izin pulang, sudah lapor supervisor",
+  "Serah terima shift ke tim malam",
+];
+const AWAY_NOTES = [
+  "Kunjungan ke supplier di Pasar Pagi",
+  "Antar sampel ke klien dulu",
+  "Meeting di Head Office pagi ini",
+  "Ban motor bocor, absen dari bengkel",
+  "Ambil dokumen di kantor pajak",
 ];
 
 export function selfiePath(employeeId: string, date: string, kind: "in" | "out"): string {
@@ -404,11 +415,11 @@ function punch(
   const empty: Punch = {
     at,
     method,
-    stationId: null,
+    location: null,
+    note: null,
     device: null,
     selfie: null,
     faceMatch: null,
-    backgroundMatch: null,
     check: null,
     flags: [],
     review: null,
@@ -416,12 +427,27 @@ function punch(
   if (method === "Face recognition terminal") return { ...empty, device: raw.device };
   if (method === "Attendance machine import")
     return { ...empty, device: "Fingerprint machine (imported)" };
-  if (method !== "QR and selfie") return empty;
+  if (method !== "GPS and selfie") return empty;
 
   const face = Math.round((kind === "in" ? raw.inFace : raw.outFace) * 10) / 10;
-  const bg = Math.round((kind === "in" ? raw.inBg : raw.outBg) * 10) / 10;
   const flag = kind === "in" ? raw.inFlag : null;
-  const flags: CheckFlag[] = flag === "both" ? ["face", "background"] : flag ? [flag] : [];
+  const flags: CheckFlag[] = flag === "both" ? ["face", "location"] : flag ? [flag] : [];
+  const away = flags.includes("location");
+  const [m, bearing, acc] = kind === "in" ? raw.inSpot : raw.outSpot;
+  const meters = away
+    ? raw.away === "home"
+      ? 1800 + ((raw.jitA * 37) % 7200)
+      : checksFor(e.branchId).radius + 60 + ((raw.jitB * 13) % 520)
+    : m;
+  const location = fixAt(e.branchId, meters, bearing, away ? acc + 6 : acc, raw.jitA);
+  const noteIdx = kind === "in" ? raw.inNote : raw.outNote;
+  const note = away
+    ? AWAY_NOTES[raw.jitB % AWAY_NOTES.length]!
+    : noteIdx >= 0
+      ? (kind === "in" ? IN_NOTES : OUT_NOTES)[
+          noteIdx % (kind === "in" ? IN_NOTES : OUT_NOTES).length
+        ]!
+      : null;
   let review: PunchReview | null = null;
   if (flags.length) {
     const id = `${e.id}|${date}`;
@@ -442,10 +468,10 @@ function punch(
   }
   return {
     ...empty,
-    stationId: kind === "in" ? raw.inStation : raw.outStation,
+    location,
+    note,
     selfie: selfiePath(e.id, date, kind),
     faceMatch: face,
-    backgroundMatch: bg,
     check: flags.length ? "flagged" : "passed",
     flags,
     review,
@@ -501,7 +527,7 @@ export function deriveRecord(
       const outMin = toMin(ot.endTime) + (raw.jitB % 11);
       rec.clockIn = punch(e, date, inMin, raw.inMethod, raw, "in", nowMs);
       rec.clockOut = punch(e, date, outMin, raw.outMethod, raw, "out", nowMs);
-      rec.source = raw.inMethod === "QR and selfie" ? "QR and selfie" : "Attendance machine";
+      rec.source = raw.inMethod === "GPS and selfie" ? "GPS and selfie" : "Attendance machine";
       maskFuture(rec, nowMs);
       dropRejected(rec);
       if (rec.clockIn && rec.clockOut)
@@ -534,9 +560,9 @@ export function deriveRecord(
   if (live) {
     inMin = null;
     outMin = null;
-    inMethod = "QR and selfie";
-    outMethod = "QR and selfie";
-    rec.source = live.in || live.out ? "QR and selfie" : null;
+    inMethod = "GPS and selfie";
+    outMethod = "GPS and selfie";
+    rec.source = live.in || live.out ? "GPS and selfie" : null;
   } else if (override) {
     inMin = override.clockIn ? toMin(override.clockIn) : null;
     outMin = override.clockOut ? toMin(override.clockOut) : null;
@@ -563,7 +589,7 @@ export function deriveRecord(
     }
     inMethod = raw.inMethod;
     outMethod = raw.outMethod;
-    rec.source = inMethod === "QR and selfie" ? "QR and selfie" : "Attendance machine";
+    rec.source = inMethod === "GPS and selfie" ? "GPS and selfie" : "Attendance machine";
   }
 
   if (live) {
@@ -679,7 +705,7 @@ export interface MonthlyRecap {
   leaveDays: number;
   workMinutes: number;
   overtimeMinutes: number;
-  /** QR clock-ins whose selfie failed a check and went to HR review. */
+  /** GPS clock-ins that failed a check and went a check and went to HR review. */
   flaggedClockIns: number;
   /** Flagged clock-ins HR rejected. */
   rejectedClockIns: number;

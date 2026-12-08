@@ -125,6 +125,12 @@ export function makeFmt(lang: Lang) {
       if (abs >= 1e3) return `${sign}Rp ${Math.round(abs / 1e3)} ${lang === "id" ? "rb" : "K"}`;
       return `${sign}Rp ${abs}`;
     },
+    /** "38 m" / "2,4 km" */
+    distance(m: number) {
+      if (m < 1000) return `${Math.round(m)} m`;
+      const km = (m / 1000).toFixed(m < 10_000 ? 1 : 0);
+      return `${lang === "id" ? km.replace(".", ",") : km} km`;
+    },
     /** "12.500" */
     num(n: number, digits = 0) {
       return new Intl.NumberFormat(lang === "id" ? "id-ID" : "en-US", {

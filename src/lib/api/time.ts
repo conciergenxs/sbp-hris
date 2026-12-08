@@ -83,7 +83,7 @@ import {
   toMin,
 } from "@/mocks/time/util";
 import { overtimePay } from "@/mocks/time/overtime-source";
-import { checksFor, stations, type SiteChecks, type Station } from "@/mocks/time/stations";
+import { checksFor, siteCenter, type GeoFix, type SiteChecks } from "@/mocks/time/geo";
 import { approvedOvertime, attendanceInput } from "@/mocks/time/payroll-feed";
 import { bumpInputs } from "@/mocks/payroll/period";
 
@@ -103,7 +103,7 @@ export type {
   SchedulePattern,
 };
 export type { AttStatus, Punch, Method, CheckFlag, PunchReview } from "@/mocks/time/attendance";
-export type { Station, SiteChecks };
+export type { SiteChecks, GeoFix };
 export type { DayType } from "@/mocks/time/overtime";
 export { OT_LIMITS } from "@/mocks/time/overtime";
 
@@ -399,17 +399,21 @@ export interface LiveEvent {
   punch: NonNullable<AttendanceRecord["clockIn"]>;
 }
 
-export interface StationRow extends Station {
-  siteName: string;
-  /** The site's current pass thresholds. */
+/** A site's attendance area: its pin, radius and face threshold. */
+export interface SiteArea {
+  branchId: string;
+  name: string;
+  lat: number;
+  lng: number;
   checks: SiteChecks;
 }
 
-function stationRows(): StationRow[] {
-  return stations.map((s) => ({
-    ...s,
-    siteName: branchById(s.branchId)?.name ?? "",
-    checks: checksFor(s.branchId),
+function siteAreas(): SiteArea[] {
+  return branches.map((b) => ({
+    branchId: b.id,
+    name: b.name,
+    ...siteCenter(b.id),
+    checks: checksFor(b.id),
   }));
 }
 
@@ -432,16 +436,16 @@ export function liveAttendance() {
       records,
       /** Flagged clock-ins waiting for HR, oldest first. */
       queue: pendingReviews(),
-      stations: stationRows(),
+      sites: siteAreas(),
       /** The attendance clock the feed was built at. */
       generatedAt: attendanceNow().toISOString(),
     };
   }, 200);
 }
 
-/** QR stations across the group, with their site name. */
-export function listStations() {
-  return mockRequest(stationRows);
+/** Every site's attendance area. */
+export function listSiteAreas() {
+  return mockRequest(siteAreas);
 }
 
 /** Pass thresholds for the selfie checks at a site. */

@@ -1,5 +1,5 @@
 /**
- * Employee app API for Kehadiran and Jadwal: the QR-then-selfie clock-in,
+ * Employee app API for Kehadiran and Jadwal: the location-then-selfie clock-in,
  * my attendance month and day, my corrections and my shift changes.
  *
  * Punches go into the app punch store (`src/mocks/app/attendance.ts`), which
@@ -12,13 +12,13 @@ import { fail, mockRequest, must } from "@/mocks/runtime";
 import { attendanceNowMs, day, parseYmd } from "@/mocks/dates";
 import { branchById } from "@/mocks/data/company";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
-import { deriveRecord, type Punch } from "@/mocks/time/attendance";
+import { deriveRecord, type CheckFlag, type Punch } from "@/mocks/time/attendance";
 import { putLivePunch } from "@/mocks/app/attendance";
 import { correctionRequests, shiftChangeRequests } from "@/mocks/time/requests";
 import { shiftByCode, shiftCodeFor, shiftFor, rosterOverrides } from "@/mocks/time/shifts";
 import { holidayOn } from "@/mocks/time/holidays";
 import { leaveOn } from "@/mocks/time/leave";
-import { stations, stationById, type Station } from "@/mocks/time/stations";
+import { checksFor, fixAt, siteCenter, type GeoFix } from "@/mocks/time/geo";
 import { bumpVersion, rngFor } from "@/mocks/time/util";
 import { registerMockFile } from "@/mocks/files";
 import { appNow } from "@/lib/app/clock";
@@ -34,10 +34,8 @@ import {
 
 /** Error catalogue (spec T6). The app maps each code to copy. */
 export type ClockError =
-  | "notSbp" // E1
-  | "expired" // E2
-  | "inactive" // E3
-  | "otherSite" // E5
+  | "noLocation" // GPS off or denied
+  | "noteRequired" // outside the area without a note
   | "tooEarly" // E8
   | "tooLate" // E9
   | "outClosed" // E10
@@ -45,11 +43,14 @@ export type ClockError =
   | "onLeave" // E12
   | "alreadyDone"; // E14
 
-export interface StationLite {
-  id: string;
-  code: string;
+/** The employee's site as the app draws it: the pin and the attendance radius. */
+export interface SiteArea {
+  branchId: string;
   name: string;
-  siteName: string;
+  address: string;
+  lat: number;
+  lng: number;
+  radius: number;
 }
 
 export type Precheck =
@@ -57,8 +58,7 @@ export type Precheck =
       ok: true;
       kind: "in" | "out";
       card: TodayCard;
-      siteName: string;
-      stations: StationLite[];
+      site: SiteArea;
       /** Clock-out before the shift end (minus grace): minutes early. */
       earlyMinutes: number;
     }
@@ -74,12 +74,14 @@ function atTime(date: string, t: string) {
   return d;
 }
 
-function lite(s: Station): StationLite {
+function siteArea(branchId: string): SiteArea {
+  const b = branchById(branchId);
   return {
-    id: s.id,
-    code: s.code,
-    name: s.name,
-    siteName: branchById(s.branchId)?.name ?? "",
+    branchId,
+    name: b?.name ?? "",
+    address: b?.address ?? "",
+    ...siteCenter(branchId),
+    radius: checksFor(branchId).radius,
   };
 }
 
@@ -90,7 +92,6 @@ function lite(s: Station): StationLite {
 function precheckSync(employeeId: string, forceOut = false): Precheck {
   const e = must(employeeById(employeeId), "Employee");
   const card = todayCardSync(employeeId);
-  const siteName = branchById(e.branchId)?.name ?? "";
   const no = (error: ClockError, vars: Record<string, string> = {}): Precheck => ({
     ok: false,
     error,
@@ -119,63 +120,29 @@ function precheckSync(employeeId: string, forceOut = false): Precheck {
     const early = Math.round((end - now) / 60_000);
     if (early > shift.graceOut) earlyMinutes = early;
   }
-  return {
-    ok: true,
-    kind,
-    card,
-    siteName,
-    stations: stations.filter((s) => s.branchId === e.branchId && s.active).map(lite),
-    earlyMinutes,
-  };
+  return { ok: true, kind, card, site: siteArea(e.branchId), earlyMinutes };
 }
 
-/** What the scanner should do right now: clock in, clock out, or why not. */
+/** What the clock-in screen should do right now: clock in, clock out, or why not. */
 export function clockPrecheck(employeeId: string, forceOut = false) {
   return mockRequest(() => precheckSync(employeeId, forceOut), 0);
 }
 
-// ── Clock-in: station validation ───────────────────────────────────────────
+// ── Clock-in: location ─────────────────────────────────────────────────────
 
-const QR_URL = /^https?:\/\/people\.sbpgroup\.id\/clock\/([A-Za-z0-9-]+)\?k=([0-9A-Fa-f]+)$/;
-const CODE = /^([A-Za-z]{3})\s*-?\s*(\d{1,2})$/;
-
-export type StationCheck =
-  | { ok: true; station: StationLite; scannedAt: string }
-  | { ok: false; error: ClockError; vars: Record<string, string> };
-
-function checkStationSync(employeeId: string, input: string, typed: boolean): StationCheck {
-  const e = must(employeeById(employeeId), "Employee");
-  const raw = input.trim();
-  let code: string | null = null;
-  let token: string | null = null;
-  const url = QR_URL.exec(raw);
-  if (url) {
-    code = url[1]!.toUpperCase();
-    token = url[2]!.toUpperCase();
-  } else {
-    const m = CODE.exec(raw);
-    if (m) code = `${m[1]!.toUpperCase()}-${m[2]!.padStart(2, "0")}`;
-  }
-  if (!code) return { ok: false, error: typed ? "inactive" : "notSbp", vars: {} };
-  const s = stations.find((x) => x.code === code);
-  if (!s || !s.active) return { ok: false, error: "inactive", vars: { code } };
-  if (token && token !== s.qrToken.toUpperCase())
-    return { ok: false, error: "expired", vars: { station: s.name } };
-  if (s.branchId !== e.branchId)
-    return {
-      ok: false,
-      error: "otherSite",
-      vars: {
-        site: branchById(s.branchId)?.name ?? "",
-        mine: branchById(e.branchId)?.name ?? "",
-      },
-    };
-  return { ok: true, station: lite(s), scannedAt: appNow().toISOString() };
-}
-
-/** Validates a scanned QR payload, or a station code typed from the poster. */
-export function checkStation(employeeId: string, input: string, typed = false) {
-  return mockRequest(() => checkStationSync(employeeId, input, typed), 0);
+/**
+ * The phone's position. The demo has no real GPS at the factory, so it places
+ * the phone just inside the site (or, with `outside`, a couple of kilometres
+ * away) and judges it against the site's radius like the server would.
+ */
+export function locateMe(employeeId: string, outside = false): Promise<GeoFix> {
+  return mockRequest(() => {
+    const e = must(employeeById(employeeId), "Employee");
+    const r = rngFor("app-gps", e.id, day(0), String(outside));
+    const radius = checksFor(e.branchId).radius;
+    const meters = outside ? 1900 + r.int(0, 900) : radius * (0.15 + r.next() * 0.35);
+    return fixAt(e.branchId, meters, r.int(0, 359), r.int(6, 14), r.int(0, 9));
+  }, 1400);
 }
 
 // ── Clock-in: submit ───────────────────────────────────────────────────────
@@ -183,7 +150,7 @@ export function checkStation(employeeId: string, input: string, typed = false) {
 export interface PunchInput {
   employeeId: string;
   kind: "in" | "out";
-  stationId: string;
+  location: GeoFix;
   selfie: Blob;
   note: string;
   /** The selfie was too dark to see a face (measured on the phone). */
@@ -194,13 +161,15 @@ export interface PunchResult {
   kind: "in" | "out";
   at: string;
   check: "passed" | "flagged";
-  flags: ("face" | "background")[];
+  flags: CheckFlag[];
   lateMinutes: number;
   earlyMinutes: number;
   workMinutes: number;
   /** A clock-out recorded without any clock-in that day. */
   noClockIn: boolean;
-  station: StationLite;
+  site: SiteArea;
+  location: GeoFix;
+  note: string | null;
   shift: { code: string; name: string; start: string; end: string };
   selfie: string;
 }
@@ -208,17 +177,19 @@ export interface PunchResult {
 let punchSeq = 0;
 
 /**
- * Records a clock-in or clock-out at server time. The face and background
- * checks run here: a selfie too dark to show a face can't be matched, so it
- * goes to HR review (the dashboard's Needs review queue) instead of passing.
+ * Records a clock-in or clock-out at server time. The face and location
+ * checks run here: a selfie too dark to show a face, or a punch outside the
+ * site's radius, goes to HR review (the dashboard's Needs review queue).
+ * Outside the radius the employee must say why in the note.
  */
 export function submitPunch(input: PunchInput): Promise<PunchResult> {
   return mockRequest(() => {
     const pre = precheckSync(input.employeeId, input.kind === "out");
     if (!pre.ok) fail(pre.error);
     if (pre.kind !== input.kind) fail("alreadyDone");
+    const note = input.note.trim();
+    if (!input.location.inside && !note) fail("noteRequired");
     const e = must(employeeById(input.employeeId), "Employee");
-    const s = must(stationById(input.stationId), "Station");
     const date = day(0);
     // Server time. Never ahead of the attendance clock, so the dashboard's
     // live feed (which stops at that clock) always includes the punch.
@@ -228,15 +199,18 @@ export function submitPunch(input: PunchInput): Promise<PunchResult> {
     registerMockFile(path, { kind: "custom", build: () => blob });
 
     const r = rngFor("app-punch", e.id, date, input.kind);
-    const flags: PunchResult["flags"] = input.kind === "in" && input.dark ? ["face"] : [];
+    const flags: CheckFlag[] = [];
+    if (input.kind === "in" && input.dark) flags.push("face");
+    if (!input.location.inside) flags.push("location");
     const punch: Punch = {
       at: now.toISOString(),
-      method: "QR and selfie",
-      stationId: s.id,
+      method: "GPS and selfie",
+      location: input.location,
+      note: note || null,
       device: null,
       selfie: path,
-      faceMatch: Math.round((flags.length ? 48 + r.next() * 20 : 90 + r.next() * 8) * 10) / 10,
-      backgroundMatch: Math.round((78 + r.next() * 18) * 10) / 10,
+      faceMatch:
+        Math.round((flags.includes("face") ? 48 + r.next() * 20 : 90 + r.next() * 8) * 10) / 10,
       check: flags.length ? "flagged" : "passed",
       flags,
       review: flags.length ? { status: "pending", byId: null, at: null, note: null } : null,
@@ -258,7 +232,9 @@ export function submitPunch(input: PunchInput): Promise<PunchResult> {
       earlyMinutes: rec.earlyMinutes,
       workMinutes: rec.workMinutes,
       noClockIn: input.kind === "out" && !rec.clockIn,
-      station: lite(s),
+      site: pre.site,
+      location: input.location,
+      note: punch.note,
       shift: { code: shift.code, name: shift.name, start: shift.start, end: shift.end },
       selfie: path,
     };

@@ -175,3 +175,20 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Site map: the person's pin drops in. */
+@keyframes geo-drop {
+  from {
+    transform: translateY(-28px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="geo-drop"] {
+    animation: none !important;
+  }
+}

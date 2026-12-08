@@ -11,7 +11,7 @@ import "@/components/mobile/attendance/attendance.css";
 
 /**
  * T5 Result. Accepted: the celebration, with the server time, on time or
- * late, the station and what comes next. Flagged: "Sedang ditinjau HR",
+ * late, where it was taken, the note and what comes next. Flagged: "Sedang ditinjau HR",
  * calm, with what happens now. Errors before this point are sheets (T6).
  */
 export const Route = createFileRoute("/app/kehadiran/hasil")({
@@ -114,7 +114,10 @@ function Result() {
 
           {flagged && (
             <p className="att-rise mt-3 max-w-[320px] text-app-body text-white/80 [animation-delay:400ms]">
-              {t("result.flaggedBody", { time: f.time(result.at) })}
+              {t(
+                result.flags.includes("location") ? "result.flaggedLocation" : "result.flaggedBody",
+                { time: f.time(result.at) },
+              )}
             </p>
           )}
 
@@ -133,11 +136,23 @@ function Result() {
             )}
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 truncate text-[16px] leading-[22px] font-semibold">
-                <MapPin size={15} strokeWidth={2.4} className="shrink-0 text-app-amber" />
-                <span className="truncate">{result.station.name}</span>
+                <MapPin
+                  size={15}
+                  strokeWidth={2.4}
+                  className={cn(
+                    "shrink-0",
+                    result.location.inside ? "text-[#5fe0a8]" : "text-app-amber",
+                  )}
+                />
+                <span className="truncate">
+                  {result.location.inside ? result.site.name : result.location.address}
+                </span>
               </p>
-              <p className="mt-0.5 truncate text-[14px] leading-5 text-white/65">
-                {result.station.siteName}
+              <p className="mt-0.5 truncate text-[14px] leading-5 text-white/65 tabular-nums">
+                {t("loc.distance", {
+                  d: f.distance(result.location.distance),
+                  site: result.site.name,
+                })}
               </p>
               <p className="mt-0.5 truncate text-[14px] leading-5 text-white/65">
                 {t("result.shift", { name: shiftName(t, result.shift.code, result.shift.name) })},{" "}
@@ -145,6 +160,11 @@ function Result() {
               </p>
             </div>
           </div>
+          {result.note && (
+            <p className="att-rise mt-2 w-full max-w-[350px] rounded-[18px] bg-white/[0.06] px-4 py-3 text-left text-[14px] leading-5 text-white/80 [animation-delay:520ms]">
+              “{result.note}”
+            </p>
+          )}
 
           <p className="att-rise mt-5 max-w-[320px] text-[15px] leading-[22px] text-white/70 [animation-delay:560ms]">
             {next}

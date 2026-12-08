@@ -26,13 +26,13 @@ import {
   LiveBadge,
 } from "@/components/mobile/attendance-block";
 import { StoredPhoto } from "@/components/mobile/attendance/shared";
-import { stationById } from "@/mocks/time/stations";
+import { placeOf } from "@/mocks/time/geo";
 
 /**
  * T1 Kehadiran tab, laid out like Talenta's Live Attendance: the live clock,
  * today's schedule and the two buttons on a dark top (the same block as
  * Beranda), then today's attendance log (each punch with its selfie, the
- * station and the time; "Lihat log" opens the attendance log).
+ * place and the time; "Lihat log" opens the attendance log).
  */
 export const Route = createFileRoute("/app/kehadiran/")({
   component: Attendance,
@@ -153,7 +153,7 @@ function TodayLog() {
                   )
                 }
                 title={t(kind === "in" ? "today.clockIn" : "today.clockOut")}
-                subtitle={stationById(p.stationId)?.name ?? undefined}
+                subtitle={placeOf(p.location, me.branchId) ?? undefined}
                 value={f.time(p.at)}
                 meta={
                   review ? <span className="text-app-warning">{t("att.inReview")}</span> : undefined

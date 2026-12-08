@@ -228,7 +228,7 @@ export function TeamMemberSheet({
                   {shiftName(t, p.today.shift.code)}, {p.today.shift.start}–{p.today.shift.end}
                 </p>
               )}
-              {p.station && <p className="mt-0.5 text-app-footnote text-app-ink-2">{p.station}</p>}
+              {p.place && <p className="mt-0.5 text-app-footnote text-app-ink-2">{p.place}</p>}
             </div>
           )}
 

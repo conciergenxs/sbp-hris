@@ -73,7 +73,7 @@ function LeaveForm() {
 | List                             | `Header large` with an action, `SegmentedPills` when there are 2–4 views, then grouped `ListGroup`s by month or status. The primary "Ajukan …" button goes in the footer                                                                                                    |
 | Detail                           | Plain `Header`. A summary card at the top (icon tile, big title, the key number, `RequestStatusPill`), then `ListGroup` of `DetailRow`s, then a status timeline. Footer: the next step. Cancel is a destructive `ListRow` or a ghost button that opens a confirmation sheet |
 | Form                             | Plain `Header`, fields in order, live summary card, footer primary "Kirim / Ajukan …". On success: `SuccessScreen`                                                                                                                                                          |
-| Flow step (scanner, selfie, PIN) | Full bleed, `background="night"`, `statusBar="light"`, no header, or `Header tone="light"`                                                                                                                                                                                  |
+| Flow step (location, selfie, PIN) | Full bleed, `background="night"`, `statusBar="light"`, no header, or `Header tone="light"`                                                                                                                                                                                  |
 
 ---
 
@@ -278,20 +278,21 @@ The seeds start at `seedAppState()` in `src/mocks/app/seed.ts`, which also runs 
 ### Presenter script
 
 1. **Sign in.** Open `/app` (laptop: the phone frame). Type `BKA-0045` and any password of 6+ characters, or long-press the logo and pick Dewi. Create a PIN (any 6 digits, twice), then skip or turn on Face ID.
-2. **QR clock-in.** Beranda shows "Belum clock in". Tap **Clock in**. The scanner finds the station by itself after about 2.6 seconds (Dewi's site's first station, `CKP-01` Main gate); a real station poster also works. There is no typed code or station list. Take the selfie, check it, tap **Kirim clock in**. The result screen shows the time and any lateness (for example "Terlambat 3 jam"); Beranda, Kehadiran, and the dashboard's Time › Attendance and Live attendance update in the same tab.
-3. **The flagged path.** Cover the front camera with a finger when you take the selfie. The dark photo fails the face check: the result says "Sedang ditinjau HR", the Today card shows "Menunggu pemeriksaan HR", and the Kehadiran tab gets a small dot. Clock-out still works as normal. In the dashboard, Time › Live attendance › Needs review lists it with the selfie; accept it there and the dot clears.
-4. **Errors (spec T6).** The station-code errors show under the code field; the rest open an error sheet. Copy is in `err.<code>.*` (`src/lib/app/dict/attendance.ts`):
+2. **Clock-in by location (Talenta's Live Attendance).** Beranda shows "Belum clock in". Tap **Clock in**. The map opens on Dewi's site (Factory Cikupa, 250 m circle) and finds her about 1.4 seconds later, inside the area. Tap **Ambil selfie**, take it, add a note if you like, tap **Kirim clock in**. The result screen shows the time, any lateness, where it was taken and the note; Beranda, Kehadiran, and the dashboard's Time › Attendance and Live attendance (map and table) update in the same tab.
+3. **Outside the area.** Open `/app/kehadiran/lokasi?luar=1` instead: the phone is placed about 2 km away, the card turns amber ("Di luar area kantor"), and the note becomes required before sending. The punch records, the result says "Sedang ditinjau HR", and Time › Live attendance › Needs review lists it with the map, the distance and the note; accept it there.
+   Covering the front camera for a dark selfie still fails the face check the same way.
+4. **Errors (spec T6).** Each opens an error sheet. Copy is in `err.<code>.*` (`src/lib/app/dict/attendance.ts`):
 
 | Try                                        | Error                                            |
 | ------------------------------------------ | ------------------------------------------------ |
-| Any QR that isn't an SBP poster            | E1 `notSbp`: "Ini bukan QR absen"                |
-| An old poster (token rotated)              | E2 `expired`: "QR sudah tidak berlaku"           |
-| A poster for a deactivated station         | E3 `inactive`: "Pos tidak dikenal"               |
-| A Kapuk poster (`KPK-01`) as Dewi          | E5 `otherSite`: "Pos di lokasi lain"             |
+| Outside the area with no note              | `noteRequired`: "Tulis catatan dulu"             |
+| GPS off or denied                          | `noLocation`: "Lokasi tidak terdeteksi"          |
 | Before 06:30 (Dewi's shift starts 07:30)   | E8 `tooEarly`: "Belum waktunya clock in"         |
 | After the window, or a second clock-out    | E9 `tooLate`, E10 `outClosed`, E14 `alreadyDone` |
 | Weekend or leave day                       | E11 `dayOff`, E12 `onLeave`                      |
 | Camera blocked, or 2 minutes on the selfie | `camera`, `timeout` (a failing front camera falls back to the back one) |
+
+Each site's pin and radius are set in Settings › Locations (dashboard). Map tiles load from CARTO (OpenStreetMap data); offline, the circle and pins still draw on a plain ground.
 
 5. **Requests.** Tap (+), pick Cuti, choose dates, submit: the success screen names Wawan Rahayu as the next approver, and the request appears in the dashboard Inbox.
 6. **Manager.** Sign out (Akun › Pengaturan), sign in as `BKA-0002` (Hendra). Beranda shows "Perlu persetujuan" with nine requests and Tim hari ini; approve one, or select several in Persetujuan and approve them together.
@@ -311,7 +312,7 @@ The seeds start at `seedAppState()` in `src/mocks/app/seed.ts`, which also runs 
 
 ## 11. Notes for each feature agent
 
-- **Attendance.** You own `todayCardSync()` (`src/lib/api/app.ts`) and the punch store [N1]. The featured accounts currently show a seeded clock-in from the deterministic data. For a live demo, make their today start "Belum clock in" until they punch in the app; that is your call. The scan button already links to `/app/kehadiran/scan`. Reuse `TodayCard` on the Kehadiran tab.
+- **Attendance.** You own `todayCardSync()` (`src/lib/api/app.ts`) and the punch store [N1]. The featured accounts currently show a seeded clock-in from the deterministic data. For a live demo, make their today start "Belum clock in" until they punch in the app; that is your call. The Clock in button links to `/app/kehadiran/lokasi`. Reuse `TodayCard` on the Kehadiran tab.
 - **Requests.** The Ajukan sheet routes come from `REQUEST_TYPES`; keep the paths in section 12. Use `describeRequest` for history rows. Every submit ends in `SuccessScreen`.
 - **Money and profile.** Gate payslips with `PinDots` and `PinPad` against `session.pin` (use `useAppSession()`). The language toggle lives in Akun › Pengaturan (`setLang`). Sign-out calls `signOut()` and then goes to `/app/masuk`. Announcements are already seeded (`listAnnouncements`, `getAnnouncement`).
 - **Inbox and manager.** `myApprovals(me)` (first waiting step is mine), `myRequests(me)`, `waitingOn(item)`, `approveInboxItem` and `rejectInboxItem` (`@/lib/api/inbox`). Repoint `useInboxBadge` to your notification feed. Beranda links to `/app/persetujuan`, `/app/tim?status=late` and `/app/kotak-masuk?tab=pengajuan`; support those search params.
@@ -336,7 +337,7 @@ IDs refer to `08-mobile-app.md` section 2.5. `$x` is a path parameter. Files are
 | Route                             | File                                 | Screen                           |
 | --------------------------------- | ------------------------------------ | -------------------------------- |
 | `/app/kehadiran`                  | `app.kehadiran.index.tsx`            | T1 Attendance tab (tab root)     |
-| `/app/kehadiran/scan`             | `app.kehadiran.scan.tsx`             | T2 QR scanner                    |
+| `/app/kehadiran/lokasi`           | `app.kehadiran.lokasi.tsx`           | T2 Location (map)                |
 | `/app/kehadiran/selfie`           | `app.kehadiran.selfie.tsx`           | T3 Selfie camera                 |
 | `/app/kehadiran/kirim`            | `app.kehadiran.kirim.tsx`            | T4 Confirm and submit            |
 | `/app/kehadiran/hasil`            | `app.kehadiran.hasil.tsx`            | T5 Result (T6 errors are sheets) |

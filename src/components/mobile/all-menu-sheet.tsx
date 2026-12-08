@@ -37,7 +37,7 @@ export const MENU_GROUPS: { key: string; manager?: boolean; items: Item[] }[] = 
   {
     key: "attendance",
     items: [
-      ["clock", ScanLine, "magenta", "/app/kehadiran/scan"],
+      ["clock", ScanLine, "magenta", "/app/kehadiran/lokasi"],
       ["history", History, "plum", "/app/kehadiran/riwayat"],
       ["correction", CalendarClock, "orange", "/app/kehadiran/koreksi"],
       ["schedule", CalendarDays, "teal", "/app/jadwal"],

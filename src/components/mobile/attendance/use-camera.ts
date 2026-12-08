@@ -1,6 +1,6 @@
 /**
- * Live camera for the clock-in flow: the rear camera for the QR scan, the
- * front camera for the selfie. Never a file picker. Stops the stream when the
+ * Live camera for the clock-in selfie: the front camera, or the rear one
+ * when the front fails. Never a file picker. Stops the stream when the
  * screen unmounts or the tab is hidden.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -107,67 +107,6 @@ export function useCamera(facing: "environment" | "user", enabled = true) {
     toggleTorch,
     retry: () => setAttempt((n) => n + 1),
     stop,
-  };
-}
-
-/** Reads QR codes from a playing video: BarcodeDetector where available, else jsQR. */
-export function createQrReader() {
-  type Detector = { detect: (s: CanvasImageSource) => Promise<{ rawValue: string }[]> };
-  let detector: Detector | null = null;
-  let jsqr: typeof import("jsqr").default | null = null;
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-
-  const ready = (async () => {
-    const BD = (window as unknown as { BarcodeDetector?: new (o: object) => Detector })
-      .BarcodeDetector;
-    if (BD) {
-      try {
-        const formats = await (
-          BD as unknown as { getSupportedFormats?: () => Promise<string[]> }
-        ).getSupportedFormats?.();
-        if (!formats || formats.includes("qr_code")) {
-          detector = new BD({ formats: ["qr_code"] });
-          return;
-        }
-      } catch {
-        /* fall back */
-      }
-    }
-    jsqr = (await import("jsqr")).default;
-  })();
-
-  return async function read(video: HTMLVideoElement): Promise<string | null> {
-    await ready;
-    if (!video.videoWidth || video.readyState < 2) return null;
-    if (detector) {
-      try {
-        const found = await detector.detect(video);
-        return found[0]?.rawValue ?? null;
-      } catch {
-        detector = null;
-        jsqr = (await import("jsqr")).default;
-      }
-    }
-    if (!jsqr || !ctx) return null;
-    // Centre square, downscaled: the frame on screen and fast enough for cheap phones.
-    const side = Math.min(video.videoWidth, video.videoHeight);
-    const size = Math.min(520, side);
-    canvas.width = size;
-    canvas.height = size;
-    ctx.drawImage(
-      video,
-      (video.videoWidth - side) / 2,
-      (video.videoHeight - side) / 2,
-      side,
-      side,
-      0,
-      0,
-      size,
-      size,
-    );
-    const img = ctx.getImageData(0, 0, size, size);
-    return jsqr(img.data, size, size, { inversionAttempts: "attemptBoth" })?.data ?? null;
   };
 }
 

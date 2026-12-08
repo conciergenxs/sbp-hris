@@ -81,7 +81,7 @@ export function OrganizationPage() {
   const deps = useMemo(
     () => (data?.departments ?? []).filter((d) => inView(d.entityIds)),
     [data, session.entityIdsInView],
-  ); // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const depIds = new Set(deps.map((d) => d.id));
   const positions = (data?.positions ?? []).filter((p) => depIds.has(p.departmentId));
 

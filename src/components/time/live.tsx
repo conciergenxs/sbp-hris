@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { MessageSquareText, RefreshCw } from "lucide-react";
+import { SiteMap, type MapPin } from "@/components/geo/site-map";
 import { toast } from "sonner";
 import { PageHeader, Panel, Metric, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
@@ -14,6 +15,7 @@ import {
   ResultBadge,
   checkText,
   failedChecks,
+  locationText,
   resultLabel,
   type ClockInEntry,
 } from "@/components/time/clock-in-review";
@@ -22,12 +24,7 @@ import { cn } from "@/lib/utils";
 import { num } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
-import {
-  liveAttendance,
-  type AttendanceRecord,
-  type LiveEvent,
-  type StationRow,
-} from "@/lib/api/time";
+import { liveAttendance, type AttendanceRecord, type LiveEvent, type Punch } from "@/lib/api/time";
 import { branches } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
 import { attendanceNowMs, day } from "@/mocks/dates";
@@ -62,7 +59,6 @@ export function LiveAttendancePage({
   const [refreshing, setRefreshing] = useState(false);
   const sites = branches.filter((b) => scope.entityIds.includes(b.entityId));
   const [siteId, setSiteId] = useState<string>("all");
-  const [stationId, setStationId] = useState<string>("all");
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [sheet, setSheet] = useState<{ entries: ClockInEntry[]; index: number } | null>(null);
   const [recordId, setRecordId] = useState<string | null>(null);
@@ -81,34 +77,22 @@ export function LiveAttendancePage({
     }
   }, [refreshing, loading]);
 
-  const stationList = useMemo(
-    () =>
-      (data?.stations ?? []).filter(
-        (s) =>
-          scope.entityIds.includes(branches.find((b) => b.id === s.branchId)?.entityId ?? "") &&
-          (siteId === "all" || s.branchId === siteId),
-      ),
-    [data, scope, siteId],
-  );
-  const stationById = useMemo(() => new Map((data?.stations ?? []).map((s) => [s.id, s])), [data]);
-
-  const inView = (employeeId: string, punchStation: string | null) => {
+  const inView = (employeeId: string) => {
     const e = employeeById(employeeId);
     if (!e || !scope.visibleEmployee(e)) return false;
     if (siteId !== "all" && e.branchId !== siteId) return false;
-    if (stationId !== "all" && punchStation !== stationId) return false;
     return true;
   };
 
   const events = useMemo(
-    () => (data?.events ?? []).filter((ev) => inView(ev.employeeId, ev.punch.stationId)),
+    () => (data?.events ?? []).filter((ev) => inView(ev.employeeId)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, scope, siteId, stationId],
+    [data, scope, siteId],
   );
   const queue = useMemo(
-    () => (data?.queue ?? []).filter((r) => inView(r.employeeId, r.clockIn?.stationId ?? null)),
+    () => (data?.queue ?? []).filter((r) => inView(r.employeeId)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, scope, siteId, stationId],
+    [data, scope, siteId],
   );
   const stats = useMemo(() => {
     const visible = (r: AttendanceRecord) => {
@@ -149,8 +133,33 @@ export function LiveAttendancePage({
 
   const siteName = (employeeId: string) =>
     branches.find((b) => b.id === employeeById(employeeId)?.branchId)?.name ?? "";
-  const stationName = (p: LiveEvent["punch"]) =>
-    p.stationId ? (stationById.get(p.stationId)?.name ?? "-") : (p.device ?? "Face terminal");
+  // The map follows the site filter; with all sites, the busiest one.
+  const mapSite = useMemo(() => {
+    const areas = (data?.sites ?? []).filter((a) => sites.some((b) => b.id === a.branchId));
+    if (siteId !== "all") return areas.find((a) => a.branchId === siteId) ?? null;
+    const count = (id: string) =>
+      events.filter((ev) => employeeById(ev.employeeId)?.branchId === id).length;
+    return [...areas].sort((a, b) => count(b.branchId) - count(a.branchId))[0] ?? null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, siteId, events, scope]);
+  const mapPins = useMemo<MapPin[]>(
+    () =>
+      events
+        .filter(
+          (ev) =>
+            ev.punch.location &&
+            ev.kind === "Clock in" &&
+            employeeById(ev.employeeId)?.branchId === mapSite?.branchId,
+        )
+        .map((ev) => ({
+          id: ev.id,
+          kind: ev.punch.location!.inside ? "in" : "out",
+          lat: ev.punch.location!.lat,
+          lng: ev.punch.location!.lng,
+          label: employeeById(ev.employeeId)?.fullName,
+        })),
+    [events, mapSite],
+  );
 
   const feedColumns: Column<LiveEvent>[] = [
     {
@@ -178,15 +187,12 @@ export function LiveAttendancePage({
       maxWidth: 130,
     },
     {
-      key: "station",
-      header: "Station",
-      cell: (ev) => (
-        <span className={cn("whitespace-nowrap", !ev.punch.stationId && "text-muted-foreground")}>
-          {stationName(ev.punch)}
-        </span>
-      ),
-      sort: (ev) => stationName(ev.punch),
-      maxWidth: 140,
+      key: "location",
+      header: "Location",
+      cell: (ev) => <LocationCell punch={ev.punch} />,
+      sort: (ev) => (ev.punch.location ? ev.punch.location.distance : -1),
+      csv: (ev) => (ev.punch.location ? locationText(ev.punch) : (ev.punch.device ?? "")),
+      maxWidth: 170,
     },
     {
       key: "kind",
@@ -245,20 +251,20 @@ export function LiveAttendancePage({
       className: "min-w-[13rem] max-w-[16rem]",
     },
     {
-      key: "station",
-      header: "Station",
-      cell: (r) => {
-        const s = stationById.get(r.clockIn?.stationId ?? "");
-        return (
-          <span className="whitespace-nowrap">
-            {s?.name}
-            {siteId === "all" ? (
-              <span className="text-muted-foreground">, {s?.siteName}</span>
-            ) : null}
-          </span>
-        );
-      },
-      sort: (r) => stationById.get(r.clockIn?.stationId ?? "")?.name,
+      key: "location",
+      header: "Location",
+      cell: (r) => <LocationCell punch={r.clockIn} />,
+      sort: (r) => r.clockIn?.location?.distance,
+    },
+    {
+      key: "note",
+      header: "Note",
+      cell: (r) => (
+        <span className="block max-w-[16rem] truncate text-muted-foreground">
+          {r.clockIn?.note ?? "-"}
+        </span>
+      ),
+      hideOnMobile: true,
     },
     {
       key: "time",
@@ -275,10 +281,7 @@ export function LiveAttendancePage({
     {
       key: "reason",
       header: "Failed check",
-      cell: (r) => {
-        const s = stationById.get(r.clockIn?.stationId ?? "");
-        return <span className="whitespace-nowrap">{failedChecks(r.clockIn!)}</span>;
-      },
+      cell: (r) => <span className="whitespace-nowrap">{failedChecks(r.clockIn!)}</span>,
       hideOnMobile: true,
     },
     {
@@ -311,11 +314,6 @@ export function LiveAttendancePage({
       ),
     },
   ];
-
-  const stationOptions = stationList.map((s: StationRow) => ({
-    value: s.id,
-    label: siteId === "all" ? `${s.name}, ${s.siteName}` : s.name,
-  }));
 
   return (
     <div>
@@ -363,18 +361,9 @@ export function LiveAttendancePage({
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <FilterSelect
           value={siteId}
-          onChange={(v) => {
-            setSiteId(v);
-            setStationId("all");
-          }}
+          onChange={setSiteId}
           allLabel="All sites"
           options={sites.map((b) => ({ value: b.id, label: b.name }))}
-        />
-        <FilterSelect
-          value={stationId}
-          onChange={setStationId}
-          allLabel="All stations"
-          options={stationOptions}
         />
       </div>
 
@@ -419,6 +408,36 @@ export function LiveAttendancePage({
               }
             />
           </div>
+          {mapSite ? (
+            <Panel
+              flush
+              className="mb-4"
+              title={mapSite.name}
+              description={`Clock-ins today, ${mapSite.checks.radius} m attendance radius`}
+              actions={
+                <span className="flex items-center gap-4 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#12805c]" /> Inside
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#d97706]" /> Outside
+                  </span>
+                </span>
+              }
+            >
+              <SiteMap
+                className="h-[320px] rounded-b-xl"
+                site={{ lat: mapSite.lat, lng: mapSite.lng, radius: mapSite.checks.radius }}
+                siteLabel={mapSite.name}
+                pins={mapPins}
+                fit
+                zoom={17}
+                minZoom={16.4}
+                padding={30}
+                label={`Map of today's clock-ins at ${mapSite.name}`}
+              />
+            </Panel>
+          ) : null}
           <Panel flush>
             <DataTable
               rows={data ? events : undefined}
@@ -438,6 +457,16 @@ export function LiveAttendancePage({
                   match: (ev, v) => resultLabel(ev.punch) === v,
                 },
                 {
+                  key: "area",
+                  label: "Locations",
+                  options: [
+                    { value: "inside", label: "Inside the area" },
+                    { value: "outside", label: "Outside the area" },
+                  ],
+                  match: (ev, v) =>
+                    !!ev.punch.location && ev.punch.location.inside === (v === "inside"),
+                },
+                {
                   key: "kind",
                   label: "Punches",
                   options: [
@@ -452,7 +481,7 @@ export function LiveAttendancePage({
               onRowClick={openEvent}
               exportName={`clock-ins-${day(0)}`}
               emptyTitle="No clock-ins match these filters"
-              emptyDescription="Pick another site or station."
+              emptyDescription="Pick another site or clear the filters."
               initialSort={{ key: "time", dir: "desc" }}
             />
           </Panel>
@@ -466,7 +495,7 @@ export function LiveAttendancePage({
             rowKey={(r) => r.id}
             onRowClick={(r) => openQueue(queue.indexOf(r))}
             emptyTitle="No clock-ins need review"
-            emptyDescription="Flagged selfies show up here as employees clock in."
+            emptyDescription="Clock-ins with an unclear face or outside the area show up here."
             pageSize={50}
           />
         </Panel>
@@ -491,5 +520,34 @@ export function LiveAttendancePage({
         onOpenChange={(o) => !o && setAdjustId(null)}
       />
     </div>
+  );
+}
+
+/** "Inside, 38 m" quietly, "Outside, 2.4 km" as a warning, or the terminal; a note icon when the employee left one. */
+function LocationCell({ punch }: { punch: Punch | null | undefined }) {
+  if (!punch) return null;
+  const note = punch.note ? (
+    <MessageSquareText
+      className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+      aria-label={`Note: ${punch.note}`}
+    >
+      <title>{punch.note}</title>
+    </MessageSquareText>
+  ) : null;
+  if (!punch.location)
+    return (
+      <span className="whitespace-nowrap text-muted-foreground">
+        {punch.device ?? "Face terminal"}
+      </span>
+    );
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      {punch.location.inside ? (
+        <span className="text-muted-foreground tabular">{locationText(punch)}</span>
+      ) : (
+        <StatusBadge tone="warning">{locationText(punch)}</StatusBadge>
+      )}
+      {note}
+    </span>
   );
 }

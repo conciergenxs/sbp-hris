@@ -4,7 +4,7 @@ import { defineDict } from "@/lib/app/i18n";
 export default defineDict({
   id: {
     "screen.kehadiran": "Kehadiran",
-    "screen.kehadiran.scan": "Scan QR",
+    "screen.kehadiran.lokasi": "Lokasi absen",
     "screen.kehadiran.selfie": "Selfie",
     "screen.kehadiran.kirim": "Kirim absen",
     "screen.kehadiran.hasil": "Hasil absen",
@@ -78,7 +78,7 @@ export default defineDict({
   },
   en: {
     "screen.kehadiran": "Attendance",
-    "screen.kehadiran.scan": "Scan QR",
+    "screen.kehadiran.lokasi": "Clock-in location",
     "screen.kehadiran.selfie": "Selfie",
     "screen.kehadiran.kirim": "Submit punch",
     "screen.kehadiran.hasil": "Clock-in result",

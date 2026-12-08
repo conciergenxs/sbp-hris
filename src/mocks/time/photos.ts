@@ -1,10 +1,8 @@
 /**
- * Photos behind the QR + selfie clock-in: employee selfies and station
- * reference photos, served from /public/attendance (see CREDITS.md there).
- * Picks are deterministic per employee, date and station so the same
- * clock-in always shows the same picture.
+ * Photos behind the GPS + selfie clock-in: employee selfies, served from
+ * /public/attendance (see CREDITS.md there). Picks are deterministic per
+ * employee and date so the same clock-in always shows the same picture.
  */
-import type { SceneKind } from "@/mocks/time/scenes";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 
 const FACE_COUNT = { Female: 24, Male: 27 };
@@ -17,27 +15,6 @@ const FACES = {
     { length: FACE_COUNT.Male },
     (_, i) => `/attendance/faces/m-${String(i + 1).padStart(2, "0")}.jpg`,
   ),
-};
-const AWAY = {
-  Female: Array.from(
-    { length: 4 },
-    (_, i) => `/attendance/away/f-${String(i + 1).padStart(2, "0")}.jpg`,
-  ),
-  Male: Array.from(
-    { length: 3 },
-    (_, i) => `/attendance/away/m-${String(i + 1).padStart(2, "0")}.jpg`,
-  ),
-};
-const PLACE_KIND: Record<SceneKind, string> = {
-  gate: "gate",
-  production: "production",
-  workshop: "production",
-  warehouse: "warehouse",
-  lobby: "lobby",
-  canteen: "canteen",
-  office: "office",
-  home: "lobby",
-  street: "gate",
 };
 
 function hash(s: string): number {
@@ -164,31 +141,21 @@ export function profilePhoto(employeeId: string, gender: Gender): string {
 }
 
 /**
- * The selfie for one punch. A failed face check shows someone else; a
- * failed background check shows a selfie taken away from the site.
+ * The selfie for one punch: the person's own face, or someone else's when
+ * the face check failed.
  */
 export function selfiePhoto(
   employeeId: string,
   gender: Gender,
-  flag: "face" | "background" | "both" | null,
+  flag: "face" | "location" | "both" | null,
   seed: string,
 ): string {
-  if (flag === "background" || flag === "both") {
-    const list = AWAY[gender];
-    return list[hash(seed) % list.length]!;
-  }
-  if (flag === "face") {
+  if (flag === "face" || flag === "both") {
     const list = FACES[gender];
     const own = faceIndex(employeeId, gender);
     return list[(own + 1 + (hash(seed) % (list.length - 1))) % list.length]!;
   }
   return facePhoto(employeeId, gender);
-}
-
-/** A reference photo of a station's spot; `view` picks one of three angles. */
-export function placePhoto(kind: SceneKind, view: number): string {
-  const k = PLACE_KIND[kind] ?? "gate";
-  return `/attendance/places/${k}-${(Math.abs(view) % 3) + 1}.jpg`;
 }
 
 export async function fetchPhoto(url: string): Promise<Blob> {

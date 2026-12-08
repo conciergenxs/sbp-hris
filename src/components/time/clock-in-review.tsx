@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
+import { SiteMap } from "@/components/geo/site-map";
 import { toast } from "sonner";
 import {
   Sheet,
@@ -20,15 +21,11 @@ import { cn } from "@/lib/utils";
 import { fmtDateDay, fmtDateTime, fmtDuration } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
-import {
-  listStations,
-  reviewClockIn,
-  type AttendanceRecord,
-  type Punch,
-  type StationRow,
-} from "@/lib/api/time";
+import { listSiteAreas, reviewClockIn, type AttendanceRecord, type Punch } from "@/lib/api/time";
 import { branchById } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
+import { fmtDistance } from "@/mocks/time/geo";
+import { facePhoto } from "@/mocks/time/photos";
 
 export interface ClockInEntry {
   record: AttendanceRecord;
@@ -39,7 +36,7 @@ export function punchOf(e: ClockInEntry): Punch | null {
   return e.kind === "in" ? (e.record.clockIn ?? e.record.rejectedIn) : e.record.clockOut;
 }
 
-/** One-word result of a QR punch, for tables and badges. */
+/** One-word result of a GPS punch, for tables and badges. */
 export function resultLabel(p: Punch | null | undefined): string {
   if (!p || p.check === null) return "Passed";
   if (p.check === "passed") return "Passed";
@@ -60,22 +57,29 @@ export function ResultBadge({ punch }: { punch: Punch | null | undefined }) {
   return <span className="text-sm text-muted-foreground">{label}</span>;
 }
 
-/** "Face 96%, background 88%" in quiet text. */
+/** "Face 96%, 38 m from the pin" in quiet text. */
 export function checkText(p: Punch | null | undefined): string {
   if (!p || p.faceMatch === null) return "Face terminal";
-  return `Face ${Math.round(p.faceMatch)}%, background ${Math.round(p.backgroundMatch ?? 0)}%`;
+  const loc = p.location ? `, ${fmtDistance(p.location.distance)}` : "";
+  return `Face ${Math.round(p.faceMatch)}%${loc}`;
 }
 
-/** "Face", "Background" or "Face and background". */
+/** Where the punch was: "Inside, 38 m" or "Outside, 2.4 km". */
+export function locationText(p: Punch | null | undefined): string {
+  if (!p?.location) return "-";
+  return `${p.location.inside ? "Inside" : "Outside"}, ${fmtDistance(p.location.distance)}`;
+}
+
+/** "Face", "Location" or "Face and location". */
 export function failedChecks(p: Punch): string {
   const face = p.flags.includes("face");
-  const bg = p.flags.includes("background");
-  return face && bg ? "Face and background" : face ? "Face" : bg ? "Background" : "-";
+  const loc = p.flags.includes("location");
+  return face && loc ? "Face and location" : face ? "Face" : loc ? "Location" : "-";
 }
 
 /**
- * The selfie next to the station's reference photo, with both check scores
- * and the shift. Flagged clock-ins can be accepted or rejected here; in a
+ * The selfie next to the registered photo, the map of where it was taken
+ * against the site's attendance circle, the employee's note and the shift. Flagged clock-ins can be accepted or rejected here; in a
  * queue the sheet moves on to the next one after each decision.
  */
 export function ClockInSheet({
@@ -92,19 +96,18 @@ export function ClockInSheet({
   onOpenChange: (o: boolean) => void;
 }) {
   const session = useSession();
-  const { data: stations } = useApi(listStations, []);
+  const { data: areas } = useApi(listSiteAreas, []);
   const review = useMutation(reviewClockIn);
   const [updated, setUpdated] = useState<Record<string, AttendanceRecord>>({});
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [refIdx, setRefIdx] = useState(0);
 
   const raw = entries[index];
   const entry = raw ? { ...raw, record: updated[raw.record.id] ?? raw.record } : undefined;
   const p = entry ? punchOf(entry) : null;
-  const station: StationRow | undefined = stations?.find((s) => s.id === p?.stationId);
   const e = entry ? employeeById(entry.record.employeeId) : undefined;
+  const area = areas?.find((a) => a.branchId === e?.branchId);
   const pending = p?.review?.status === "pending";
   const queue = entries.length > 1;
 
@@ -112,7 +115,6 @@ export function ClockInSheet({
     setRejecting(false);
     setReason("");
     setError(null);
-    setRefIdx(0);
   }, [index, open]);
   useEffect(() => {
     if (!open) setUpdated({});
@@ -158,8 +160,7 @@ export function ClockInSheet({
     }
   };
 
-  const checks = station?.checks ?? { face: 85, background: 70 };
-  const ref = station?.photos[Math.min(refIdx, Math.max(0, (station?.photos.length ?? 1) - 1))];
+  const checks = area?.checks ?? { face: 85, radius: 150 };
   const reviewer = p?.review?.byId ? employeeById(p.review.byId) : undefined;
 
   return (
@@ -229,62 +230,83 @@ export function ClockInSheet({
                   </figcaption>
                 </figure>
                 <figure className="min-w-0">
-                  {ref ? (
-                    <StoredImage
-                      path={ref.path}
-                      alt={`Reference photo of ${station?.name}`}
-                      className="aspect-[3/4] w-full rounded-lg border"
-                    />
-                  ) : (
-                    <div className="flex aspect-[3/4] w-full items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm text-muted-foreground">
-                      No reference photo for this station
-                    </div>
-                  )}
-                  <figcaption className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span className="truncate">Reference, {station?.name ?? "station"}</span>
-                    {station && station.photos.length > 1 ? (
-                      <span className="flex shrink-0 gap-1">
-                        {station.photos.map((ph, i) => (
-                          <button
-                            key={ph.id}
-                            type="button"
-                            aria-label={`Reference photo ${i + 1}`}
-                            onClick={() => setRefIdx(i)}
-                            className={cn(
-                              "h-2 w-2 cursor-pointer rounded-full",
-                              i === refIdx
-                                ? "bg-primary"
-                                : "bg-border hover:bg-muted-foreground/40",
-                            )}
-                          />
-                        ))}
-                      </span>
-                    ) : null}
+                  <img
+                    src={facePhoto(e.id, e.gender)}
+                    alt={`Registered photo of ${e.fullName}`}
+                    className="aspect-[3/4] w-full rounded-lg border object-cover"
+                  />
+                  <figcaption className="mt-1.5 truncate text-xs text-muted-foreground">
+                    Registered photo
                   </figcaption>
                 </figure>
               </div>
+
+              {p.note ? (
+                <div className="rounded-lg bg-muted/60 px-4 py-3">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {e.firstName}&apos;s note
+                  </p>
+                  <p className="mt-0.5 text-sm">{p.note}</p>
+                </div>
+              ) : null}
+
+              {p.location && area ? (
+                <figure>
+                  <SiteMap
+                    className="h-[220px] rounded-lg border"
+                    site={{ lat: area.lat, lng: area.lng, radius: checks.radius }}
+                    siteLabel={area.name}
+                    fit
+                    padding={40}
+                    label={`Map of where ${e.fullName} ${entry.kind === "in" ? "clocked in" : "clocked out"}`}
+                    pins={[
+                      {
+                        id: "punch",
+                        kind: p.location.inside ? "in" : "out",
+                        lat: p.location.lat,
+                        lng: p.location.lng,
+                        accuracy: p.location.accuracy,
+                      },
+                    ]}
+                  />
+                  <figcaption className="mt-1.5 flex justify-between gap-3 text-xs text-muted-foreground">
+                    <span className="truncate">
+                      {p.location.inside ? area.name : p.location.address}
+                    </span>
+                    <span className="shrink-0 tabular">
+                      {p.location.lat.toFixed(5)}, {p.location.lng.toFixed(5)} (±
+                      {p.location.accuracy} m)
+                    </span>
+                  </figcaption>
+                </figure>
+              ) : null}
 
               <div>
                 <p className="mb-2 text-sm font-semibold">Checks</p>
                 <ul className="divide-y rounded-lg border text-sm">
                   {(
                     [
-                      ["Face match", p.faceMatch, checks.face, p.flags.includes("face")],
                       [
-                        "Background match",
-                        p.backgroundMatch,
-                        checks.background,
-                        p.flags.includes("background"),
+                        "Face match",
+                        p.faceMatch === null ? "-" : `${Math.round(p.faceMatch)}%`,
+                        `Pass at ${checks.face}%`,
+                        p.flags.includes("face"),
+                        "Below threshold",
+                      ],
+                      [
+                        "Distance from site pin",
+                        p.location ? fmtDistance(p.location.distance) : "-",
+                        `Within ${checks.radius} m`,
+                        p.flags.includes("location"),
+                        "Outside the area",
                       ],
                     ] as const
-                  ).map(([label, score, min, failed]) => (
+                  ).map(([label, score, rule, failed, failText]) => (
                     <li key={label} className="flex items-center gap-3 px-4 py-2.5">
                       <span className="flex-1 text-muted-foreground">{label}</span>
-                      <span className="w-14 text-right font-medium tabular">
-                        {score === null ? "-" : `${Math.round(score)}%`}
-                      </span>
+                      <span className="w-16 text-right font-medium tabular">{score}</span>
                       <span className="hidden w-28 text-right text-xs text-muted-foreground tabular sm:inline">
-                        Pass at {min}%
+                        {rule}
                       </span>
                       <span
                         className={cn(
@@ -293,7 +315,7 @@ export function ClockInSheet({
                         )}
                       >
                         {failed ? <X className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
-                        {failed ? "Below threshold" : "Passed"}
+                        {failed ? failText : "Passed"}
                       </span>
                     </li>
                   ))}
@@ -304,8 +326,12 @@ export function ClockInSheet({
                 columns={2}
                 items={[
                   {
-                    label: "Station",
-                    value: station ? `${station.name} (${station.code})` : "-",
+                    label: "Location",
+                    value: p.location
+                      ? p.location.inside
+                        ? (area?.name ?? "-")
+                        : (p.location.address ?? "Outside the area")
+                      : "-",
                   },
                   {
                     label: "Shift",
@@ -333,7 +359,7 @@ export function ClockInSheet({
                   },
                   {
                     label: "Capture",
-                    value: "Live selfie after QR scan",
+                    value: "GPS and live selfie in the app",
                   },
                   ...(p.review && p.review.status !== "pending"
                     ? [
@@ -341,7 +367,7 @@ export function ClockInSheet({
                           label: p.review.status === "accepted" ? "Accepted by" : "Rejected by",
                           value: `${reviewer?.fullName ?? "HR"}, ${p.review.at ? fmtDateTime(p.review.at) : ""}`,
                         },
-                        ...(p.review.note ? [{ label: "Note", value: p.review.note }] : []),
+                        ...(p.review.note ? [{ label: "HR note", value: p.review.note }] : []),
                       ]
                     : []),
                 ]}
@@ -368,7 +394,7 @@ export function ClockInSheet({
                           void decide("rejected");
                         }
                       }}
-                      placeholder="For example: selfie was not taken at the station"
+                      placeholder="For example: clock-in was not taken at the site"
                     />
                     {error ? <p className="text-xs text-danger">{error}</p> : null}
                     <div className="flex justify-end gap-2">

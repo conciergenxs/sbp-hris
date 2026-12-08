@@ -36,8 +36,8 @@ import { a1Employees, computeA1, type A1 } from "@/mocks/payroll/compliance";
 import { a1Path, payslipPath } from "@/mocks/payroll/docs";
 import { leaveRequests } from "@/mocks/time/leave";
 import { eventsBetween, type CalendarEvent } from "@/mocks/time/holidays";
-import { seededStations, type Station } from "@/mocks/time/stations";
-import { photoUploads, placePhoto } from "@/mocks/time/photos";
+import { checksFor } from "@/mocks/time/geo";
+import { photoUploads } from "@/mocks/time/photos";
 import {
   companyFiles,
   extraContacts,
@@ -670,7 +670,8 @@ export interface MyOnboarding {
     city: string;
     lat?: number;
     lng?: number;
-    stations: (Pick<Station, "id" | "code" | "name"> & { photo: string })[];
+    /** Attendance radius around the site pin, in metres. */
+    radius: number;
   };
   teammates: Employee[];
   manager: Employee | null;
@@ -695,15 +696,7 @@ export function myOnboarding(employeeId: string): Promise<MyOnboarding> {
         city: b?.city ?? "",
         lat: b?.lat,
         lng: b?.lng,
-        stations: seededStations(e.branchId)
-          .filter((s) => s.active)
-          .slice(0, 4)
-          .map((s) => ({
-            id: s.id,
-            code: s.code,
-            name: s.name,
-            photo: placePhoto(s.scene, 0),
-          })),
+        radius: checksFor(e.branchId).radius,
       },
       teammates: teamOf(e).slice(0, 12),
       manager: employeeById(e.managerId) ?? null,
