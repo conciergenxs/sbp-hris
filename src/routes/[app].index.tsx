@@ -338,7 +338,7 @@ function ForYou({ manager }: { manager: boolean }) {
           tile ? (
             <ForYouCard key={tile.key} tile={tile} />
           ) : (
-            <Skeleton key={i} className="h-[124px] rounded-[22px]" />
+            <Skeleton key={i} className="h-[132px] rounded-[22px]" />
           ),
         )}
       </div>
@@ -346,61 +346,75 @@ function ForYou({ manager }: { manager: boolean }) {
   );
 }
 
+/**
+ * A soft card in its own tone: a small icon on white, the label in the tone,
+ * one number and one line; the icon repeats large and faint in the corner.
+ * A manager's waiting team requests use the magenta gradient instead.
+ */
 function ForYouCard({ tile }: { tile: Tile }) {
   const hot = !!tile.hot;
   return (
     <AppLink
       to={tile.to}
       className={cn(
-        "app-press flex h-[124px] min-w-0 flex-col rounded-[22px] p-4 outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/20",
+        "app-press relative flex h-[132px] min-w-0 flex-col overflow-hidden rounded-[22px] p-4 outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/20",
         hot
           ? "bg-[linear-gradient(150deg,#c4007a,#652761)] text-white shadow-[0_16px_30px_-18px_rgb(196_0_122/0.9)]"
-          : "bg-[#f6f2f5] text-app-ink",
+          : TILE_TONES[tile.tone],
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span
-          className={cn(
-            "truncate text-[14px] font-semibold",
-            hot ? "text-white/85" : "text-app-ink-2",
-          )}
-        >
-          {tile.label}
-        </span>
-        <span
-          className={cn(
-            "flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px]",
-            hot ? "bg-white/18 text-white" : TILE_TONES[tile.tone],
-          )}
-        >
-          <tile.icon size={15} strokeWidth={2.2} />
-        </span>
-      </div>
-      <p className="mt-auto flex items-baseline gap-1 tabular-nums">
-        <span className="text-[28px] leading-[32px] font-bold tracking-[-0.03em]">
-          {tile.value}
-        </span>
-        {tile.unit && (
-          <span
-            className={cn("text-[14px] font-semibold", hot ? "text-white/70" : "text-app-ink-2")}
-          >
-            {tile.unit}
-          </span>
-        )}
-      </p>
-      <div
+      <tile.icon
+        aria-hidden
+        size={88}
+        strokeWidth={1.6}
         className={cn(
-          "mt-1 truncate text-[13px] font-medium",
-          hot
-            ? "text-white/75"
-            : tile.noteTone === "warn"
-              ? "font-semibold text-app-warning"
-              : tile.noteTone === "brand"
-                ? "font-semibold text-app-magenta"
-                : "text-app-ink-3",
+          "pointer-events-none absolute -right-4 -bottom-5",
+          hot ? "text-white opacity-[0.12]" : "opacity-[0.1]",
+        )}
+      />
+      <span
+        className={cn(
+          "relative flex h-8 w-8 items-center justify-center rounded-[10px]",
+          hot ? "bg-white/18 text-white" : "bg-app-surface",
         )}
       >
-        {tile.note}
+        <tile.icon size={16} strokeWidth={2.2} />
+      </span>
+      <div className="relative mt-auto min-w-0">
+        <p className={cn("truncate text-[13px] font-semibold", hot && "text-white/85")}>
+          {tile.label}
+        </p>
+        <p className="flex items-baseline gap-1 tabular-nums">
+          <span
+            className={cn(
+              "text-[26px] leading-[30px] font-bold tracking-[-0.03em]",
+              hot ? "text-white" : "text-app-ink",
+            )}
+          >
+            {tile.value}
+          </span>
+          {tile.unit && (
+            <span
+              className={cn("text-[14px] font-semibold", hot ? "text-white/70" : "text-app-ink-2")}
+            >
+              {tile.unit}
+            </span>
+          )}
+        </p>
+        <div
+          className={cn(
+            "truncate text-[12.5px] font-medium",
+            hot
+              ? "text-white/75"
+              : tile.noteTone === "warn"
+                ? "font-semibold text-app-warning"
+                : tile.noteTone === "brand"
+                  ? "font-semibold text-app-magenta"
+                  : "text-app-ink-2",
+          )}
+        >
+          {tile.note}
+        </div>
       </div>
     </AppLink>
   );
