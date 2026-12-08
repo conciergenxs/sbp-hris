@@ -278,7 +278,7 @@ The seeds start at `seedAppState()` in `src/mocks/app/seed.ts`, which also runs 
 ### Presenter script
 
 1. **Sign in.** Open `/app` (laptop: the phone frame). Type `BKA-0045` and any password of 6+ characters, or long-press the logo and pick Dewi. Create a PIN (any 6 digits, twice), then skip or turn on Face ID.
-2. **QR clock-in.** Beranda shows "Belum clock in". Tap **Clock in**. Point the camera at a station poster, or tap **Ketik kode** and enter `CKP-01` (Dewi's factory gate). Take the selfie, check it, tap **Kirim clock in**. The result screen shows the time and any lateness (for example "Terlambat 3 jam"); Beranda, Kehadiran, and the dashboard's Time › Attendance and Live attendance update in the same tab.
+2. **QR clock-in.** Beranda shows "Belum clock in". Tap **Clock in**. The scanner finds the station by itself after about 2.6 seconds (Dewi's site's first station, `CKP-01` Main gate); a real station poster also works. There is no typed code or station list. Take the selfie, check it, tap **Kirim clock in**. The result screen shows the time and any lateness (for example "Terlambat 3 jam"); Beranda, Kehadiran, and the dashboard's Time › Attendance and Live attendance update in the same tab.
 3. **The flagged path.** Cover the front camera with a finger when you take the selfie. The dark photo fails the face check: the result says "Sedang ditinjau HR", the Today card shows "Menunggu pemeriksaan HR", and the Kehadiran tab gets a small dot. Clock-out still works as normal. In the dashboard, Time › Live attendance › Needs review lists it with the selfie; accept it there and the dot clears.
 4. **Errors (spec T6).** The station-code errors show under the code field; the rest open an error sheet. Copy is in `err.<code>.*` (`src/lib/app/dict/attendance.ts`):
 
@@ -286,12 +286,12 @@ The seeds start at `seedAppState()` in `src/mocks/app/seed.ts`, which also runs 
 | ------------------------------------------ | ------------------------------------------------ |
 | Any QR that isn't an SBP poster            | E1 `notSbp`: "Ini bukan QR absen"                |
 | An old poster (token rotated)              | E2 `expired`: "QR sudah tidak berlaku"           |
-| `CKP-99`                                   | E3 `inactive`: "Pos tidak dikenal"               |
-| `KPK-01` (Kapuk) as Dewi                   | E5 `otherSite`: "Pos di lokasi lain"             |
+| A poster for a deactivated station         | E3 `inactive`: "Pos tidak dikenal"               |
+| A Kapuk poster (`KPK-01`) as Dewi          | E5 `otherSite`: "Pos di lokasi lain"             |
 | Before 06:30 (Dewi's shift starts 07:30)   | E8 `tooEarly`: "Belum waktunya clock in"         |
 | After the window, or a second clock-out    | E9 `tooLate`, E10 `outClosed`, E14 `alreadyDone` |
 | Weekend or leave day                       | E11 `dayOff`, E12 `onLeave`                      |
-| Camera blocked, or 2 minutes on the selfie | `camera`, `timeout`                              |
+| Camera blocked, or 2 minutes on the selfie | `camera`, `timeout` (a failing front camera falls back to the back one) |
 
 5. **Requests.** Tap (+), pick Cuti, choose dates, submit: the success screen names Wawan Rahayu as the next approver, and the request appears in the dashboard Inbox.
 6. **Manager.** Sign out (Akun › Pengaturan), sign in as `BKA-0002` (Hendra). Beranda shows "Perlu persetujuan" with nine requests and Tim hari ini; approve one, or select several in Persetujuan and approve them together.
