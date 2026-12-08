@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { CircleUserRound, Clock3, House, Inbox, Plus, type LucideIcon } from "lucide-react";
+import { CalendarCheck2, House, Inbox, Plus, type LucideIcon } from "lucide-react";
+import { employeeById } from "@/mocks/data/employees";
+import { Avatar } from "@/components/mobile/avatar";
 import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
 import { useAttendanceDot, useInboxBadge } from "@/lib/app/badges";
@@ -16,9 +18,14 @@ export function isTabRoot(pathname: string) {
   return TAB_ROOTS.includes(p);
 }
 
+/**
+ * One tab: the active one sits in a soft pill with a bold label. `avatar`
+ * replaces the icon (the Akun tab shows the person's photo).
+ */
 function Tab({
   to,
   icon: Icon,
+  avatar,
   label,
   active,
   badge,
@@ -26,7 +33,8 @@ function Tab({
   dotLabel,
 }: {
   to: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
+  avatar?: ReactNode;
   label: string;
   active: boolean;
   badge?: number;
@@ -41,30 +49,38 @@ function Tab({
       onClick={() => haptic()}
       aria-current={active ? "page" : undefined}
       aria-label={dot && dotLabel ? `${label}, ${dotLabel}` : undefined}
-      className="app-press relative flex min-w-0 flex-1 flex-col items-center gap-1 pt-2.5 outline-none"
+      className="app-press relative flex min-w-0 flex-1 flex-col items-center gap-1 pt-2 outline-none"
     >
-      <span className="relative">
-        <Icon
-          size={25}
-          strokeWidth={active ? 2.3 : 1.9}
-          className={cn(
-            "transition-all duration-300 ease-app-spring",
-            active ? "scale-105 text-app-plum" : "text-app-ink-3",
-          )}
-        />
+      <span
+        className={cn(
+          "relative flex h-8 w-[52px] items-center justify-center rounded-full transition-colors duration-300",
+          active && !avatar ? "bg-app-plum-tint" : "bg-transparent",
+        )}
+      >
+        {avatar ??
+          (Icon && (
+            <Icon
+              size={22}
+              strokeWidth={active ? 2.2 : 1.8}
+              className={cn(
+                "transition-colors duration-300",
+                active ? "text-app-plum" : "text-app-ink-3",
+              )}
+            />
+          ))}
         {!!badge && (
-          <span className="absolute -top-1.5 -right-2.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-app-magenta px-1 text-[11px] font-bold text-white ring-2 ring-app-surface">
+          <span className="absolute -top-1 right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-app-magenta px-1 text-[11px] font-bold text-white ring-2 ring-app-surface">
             {badge > 99 ? "99+" : badge}
           </span>
         )}
         {dot && !badge && (
-          <span className="absolute -top-0.5 -right-1 h-2.5 w-2.5 rounded-full bg-app-warning ring-2 ring-app-surface" />
+          <span className="absolute top-0 right-2.5 h-2.5 w-2.5 rounded-full bg-app-warning ring-2 ring-app-surface" />
         )}
       </span>
       <span
         className={cn(
           "max-w-full truncate px-0.5 text-[12px] leading-4 tracking-[-0.005em] whitespace-nowrap transition-colors",
-          active ? "font-bold text-app-plum" : "font-semibold text-app-ink-3",
+          active ? "font-bold text-app-ink" : "font-medium text-app-ink-3",
         )}
       >
         {label}
@@ -79,23 +95,26 @@ export function TabBar({ employeeId }: { employeeId: string }) {
   const [open, setOpen] = useState(false);
   const badge = useInboxBadge(employeeId);
   const flagged = useAttendanceDot(employeeId);
+  const me = employeeById(employeeId);
+  const onAccount = pathname === "/app/akun";
   return (
     <>
       <nav
         aria-label={t("tab.nav")}
-        className="absolute inset-x-0 bottom-0 z-40 animate-app-fade border-t border-app-line/70 bg-app-surface/88 pb-[calc(var(--app-sab)+2px)] backdrop-blur-xl backdrop-saturate-150"
+        className="absolute inset-x-0 bottom-0 z-40 animate-app-fade border-t border-app-line/70 bg-app-surface/92 pb-[calc(var(--app-sab)+2px)] backdrop-blur-xl backdrop-saturate-150"
       >
-        <div className="flex h-[62px] items-start px-1.5">
+        <div className="flex h-[62px] items-start px-1">
           <Tab to="/app" icon={House} label={t("tab.home")} active={pathname === "/app"} />
           <Tab
             to="/app/kehadiran"
-            icon={Clock3}
+            icon={CalendarCheck2}
             label={t("tab.attendance")}
             active={pathname === "/app/kehadiran"}
             dot={flagged}
             dotLabel={t("tab.attendanceFlagged")}
           />
           <div className="flex min-w-0 flex-1 flex-col items-center">
+            {/* The request action: a wide pill lifted out of the bar. */}
             <button
               type="button"
               aria-label={t("tab.request")}
@@ -104,18 +123,18 @@ export function TabBar({ employeeId }: { employeeId: string }) {
                 haptic();
                 setOpen(true);
               }}
-              className="app-press -mt-[25px] flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[linear-gradient(150deg,#d6158c_0%,#c4007a_45%,#8f0f6a_100%)] text-white shadow-app-fab ring-[5px] ring-app-canvas outline-none focus-visible:ring-app-magenta/30"
+              className="app-press -mt-[22px] flex h-[50px] w-[72px] items-center justify-center rounded-full bg-[linear-gradient(160deg,#d6158c_0%,#c4007a_50%,#9c0f70_100%)] text-white shadow-[0_10px_22px_-10px_rgb(196_0_122/0.8),inset_0_1px_0_rgb(255_255_255/0.25)] ring-[6px] ring-app-surface outline-none focus-visible:ring-app-magenta/30"
             >
               <Plus
-                size={28}
-                strokeWidth={2.6}
+                size={26}
+                strokeWidth={2.5}
                 className={cn(
                   "transition-transform duration-300 ease-app-spring",
                   open && "rotate-45",
                 )}
               />
             </button>
-            <span className="mt-1 max-w-full truncate px-0.5 text-[12px] leading-4 font-semibold whitespace-nowrap text-app-ink-3">
+            <span className="mt-1 max-w-full truncate px-0.5 text-[12px] leading-4 font-medium whitespace-nowrap text-app-ink-3">
               {t("tab.request")}
             </span>
           </div>
@@ -128,9 +147,22 @@ export function TabBar({ employeeId }: { employeeId: string }) {
           />
           <Tab
             to="/app/akun"
-            icon={CircleUserRound}
             label={t("tab.account")}
-            active={pathname === "/app/akun"}
+            active={onAccount}
+            avatar={
+              me ? (
+                <Avatar
+                  employee={me}
+                  size={28}
+                  className={cn(
+                    "transition-shadow duration-300",
+                    onAccount
+                      ? "ring-2 ring-app-plum ring-offset-2 ring-offset-app-surface"
+                      : "ring-1 ring-app-line",
+                  )}
+                />
+              ) : undefined
+            }
           />
         </div>
       </nav>

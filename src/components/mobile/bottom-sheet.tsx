@@ -1,18 +1,20 @@
 import { useRef, useState, type ReactNode, type PointerEvent as RPointerEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { X, type LucideIcon } from "lucide-react";
+import { type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
 import { useAppViewport } from "@/components/mobile/device";
 import { IconTile, type TileTone } from "@/components/mobile/icon-tile";
 
 /**
- * Bottom sheet: grabber, drag down to dismiss, focus trap, Escape to close.
- * Forms, pickers, confirmations and request pickers all live in sheets.
+ * Bottom sheet: a floating card inset from the screen edges, its corners
+ * following the phone's, with a grabber on top. Drag down, tap outside or
+ * press Escape to close; there is no close button. Forms, pickers,
+ * confirmations and request pickers all live in sheets.
  *
  * - `icon` + `title` gives the centred "detail" header (big tile, title,
- *   description), as in a subscription-detail sheet.
- * - Without `icon` the title sits left with a close button.
+ *   description).
+ * - Without `icon` the title (and description) are centred too.
  * - `footer` is pinned to the bottom (put the one PillButton there).
  * - A sheet with its own header in `children` (no `title`) passes `label`,
  *   the name screen readers announce for it.
@@ -106,7 +108,7 @@ export function BottomSheet({
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Portal container={container}>
-        <Dialog.Overlay className="app-overlay absolute inset-0 z-[60] bg-[#1a0718]/45 backdrop-blur-[2px]" />
+        <Dialog.Overlay className="app-overlay absolute inset-0 z-[60] bg-[#1a0718]/35 backdrop-blur-[3px]" />
         <Dialog.Content
           ref={sheetRef}
           data-dragged={dragged || undefined}
@@ -117,46 +119,45 @@ export function BottomSheet({
           onPointerCancel={onPointerUp}
           onOpenAutoFocus={(e) => e.preventDefault()}
           className={cn(
-            "app-sheet sbp-app absolute inset-x-0 bottom-0 z-[61] flex max-h-[calc(100%-var(--app-sat)-8px)] flex-col rounded-t-app-sheet bg-app-surface shadow-app-sheet outline-none",
+            "app-sheet sbp-app absolute inset-x-2 bottom-2 z-[61] flex max-h-[calc(100%-var(--app-sat)-16px)] flex-col overflow-hidden rounded-[38px] bg-app-surface shadow-[0_24px_60px_-20px_rgb(42_13_39/0.45)] outline-none",
             className,
           )}
         >
           <div
             data-sheet-handle
-            className="flex shrink-0 cursor-grab justify-center pt-2.5 pb-1.5 active:cursor-grabbing"
+            className="flex shrink-0 cursor-grab justify-center pt-3 pb-2 active:cursor-grabbing"
           >
-            <span className="h-[5px] w-10 rounded-full bg-app-ink/15" />
+            <span className="h-[5px] w-10 rounded-full bg-app-ink/12" />
           </div>
 
           {icon ? (
             <div
               data-sheet-handle
-              className="flex shrink-0 flex-col items-center px-6 pt-3 pb-2 text-center"
+              className="flex shrink-0 flex-col items-center px-7 pt-4 pb-3 text-center"
             >
-              <IconTile icon={icon} tone={tone} size="xl" className="shadow-app-card" />
-              <Dialog.Title className="mt-4 text-app-title2 text-app-ink">{title}</Dialog.Title>
+              <IconTile icon={icon} tone={tone} size="xl" />
+              <Dialog.Title className="mt-5 text-[19px] leading-6 font-bold tracking-[-0.015em] text-app-ink">
+                {title}
+              </Dialog.Title>
               {description && (
-                <Dialog.Description className="mt-1.5 text-app-callout text-app-ink-2">
+                <Dialog.Description className="mt-2 max-w-[300px] text-[15px] leading-[22px] text-app-ink-2">
                   {description}
                 </Dialog.Description>
               )}
             </div>
           ) : title ? (
-            <div data-sheet-handle className="flex shrink-0 items-start gap-3 px-5 pt-1 pb-3">
-              <div className="min-w-0 flex-1 pt-1.5">
-                <Dialog.Title className="text-app-title3 text-app-ink">{title}</Dialog.Title>
-                {description && (
-                  <Dialog.Description className="mt-1 text-app-subhead text-app-ink-2">
-                    {description}
-                  </Dialog.Description>
-                )}
-              </div>
-              <Dialog.Close
-                aria-label={t("common.close")}
-                className="app-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-app-sunken text-app-ink-2 outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/20"
-              >
-                <X size={18} strokeWidth={2.4} />
-              </Dialog.Close>
+            <div
+              data-sheet-handle
+              className="flex shrink-0 flex-col items-center px-7 pt-2 pb-4 text-center"
+            >
+              <Dialog.Title className="text-[19px] leading-6 font-bold tracking-[-0.015em] text-app-ink">
+                {title}
+              </Dialog.Title>
+              {description && (
+                <Dialog.Description className="mt-1.5 max-w-[300px] text-[15px] leading-[22px] text-app-ink-2">
+                  {description}
+                </Dialog.Description>
+              )}
             </div>
           ) : (
             <Dialog.Title className="sr-only">{label ?? t("common.options")}</Dialog.Title>
@@ -166,7 +167,7 @@ export function BottomSheet({
             ref={bodyRef}
             className={cn(
               "app-no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4",
-              !footer && "pb-[calc(var(--app-sab)+20px)]",
+              !footer && "pb-[calc(max(var(--app-sab)_-_8px,0px)_+_20px)]",
               bodyClassName,
             )}
           >
@@ -174,7 +175,9 @@ export function BottomSheet({
           </div>
 
           {footer && (
-            <div className="shrink-0 px-5 pt-2 pb-[calc(var(--app-sab)+14px)]">{footer}</div>
+            <div className="shrink-0 px-5 pt-3 pb-[calc(max(var(--app-sab)_-_8px,0px)_+_18px)]">
+              {footer}
+            </div>
           )}
         </Dialog.Content>
       </Dialog.Portal>

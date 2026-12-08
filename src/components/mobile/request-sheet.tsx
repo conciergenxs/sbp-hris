@@ -29,7 +29,6 @@ export function RequestSheet({
       icon={r.icon}
       tone={r.tone}
       title={t(r.labelKey)}
-      hint={t(r.hintKey)}
       onClick={() => go(r.to)}
       trailing={<ChevronRight size={18} className="shrink-0 text-app-ink-3" />}
     />
