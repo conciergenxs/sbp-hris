@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   CalendarClock,
   CalendarDays,
@@ -42,9 +42,11 @@ import {
   ScreenBody,
   SectionTitle,
   Skeleton,
+  haptic,
   type TileTone,
 } from "@/components/mobile";
 import { AttendanceBlock, AttendanceBlockSkeleton } from "@/components/mobile/attendance-block";
+import { AllMenuSheet } from "@/components/mobile/all-menu-sheet";
 import { TILE_TONES } from "@/components/mobile/icon-tile";
 
 export const Route = createFileRoute("/app/")({
@@ -138,7 +140,8 @@ function HomeHeader() {
 
 function QuickActions() {
   const { t } = useT();
-  const items: { icon: LucideIcon; key: string; tone: TileTone; to: string }[] = [
+  const [all, setAll] = useState(false);
+  const items: { icon: LucideIcon; key: string; tone: TileTone; to?: string }[] = [
     { icon: TreePalm, key: "leave", tone: "blue", to: "/app/cuti" },
     { icon: Timer, key: "overtime", tone: "violet", to: "/app/lembur" },
     { icon: ReceiptText, key: "reimburse", tone: "green", to: "/app/reimburse" },
@@ -146,20 +149,32 @@ function QuickActions() {
     { icon: HandCoins, key: "cashAdvance", tone: "amber", to: "/app/kasbon" },
     { icon: CalendarDays, key: "schedule", tone: "teal", to: "/app/jadwal" },
     { icon: CalendarClock, key: "correction", tone: "orange", to: "/app/kehadiran/koreksi" },
-    { icon: LayoutGrid, key: "all", tone: "slate", to: "/app/menu" },
+    // "Semua" opens every shortcut in a sheet rather than a new page.
+    { icon: LayoutGrid, key: "all", tone: "slate" },
   ];
   return (
-    <QuickActionGrid className="rounded-none bg-transparent p-0 shadow-none">
-      {items.map((i) => (
-        <QuickActionTile
-          key={i.key}
-          icon={i.icon}
-          tone={i.tone}
-          label={t(`home.quick.${i.key}`)}
-          to={i.to}
-        />
-      ))}
-    </QuickActionGrid>
+    <>
+      <QuickActionGrid className="rounded-none bg-transparent p-0 shadow-none">
+        {items.map((i) => (
+          <QuickActionTile
+            key={i.key}
+            icon={i.icon}
+            tone={i.tone}
+            label={t(`home.quick.${i.key}`)}
+            to={i.to}
+            onClick={
+              i.to
+                ? undefined
+                : () => {
+                    haptic();
+                    setAll(true);
+                  }
+            }
+          />
+        ))}
+      </QuickActionGrid>
+      <AllMenuSheet open={all} onOpenChange={setAll} />
+    </>
   );
 }
 

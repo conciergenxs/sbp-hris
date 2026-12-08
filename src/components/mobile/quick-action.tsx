@@ -36,7 +36,7 @@ export function QuickActionTile({
           </span>
         )}
       </span>
-      <span className="line-clamp-2 w-full text-center text-[12.5px] leading-4 font-semibold text-app-ink">
+      <span className="w-full truncate text-center text-[12px] leading-4 font-semibold tracking-[-0.01em] text-app-ink">
         {label}
       </span>
     </>
