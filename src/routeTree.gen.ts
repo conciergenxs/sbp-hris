@@ -29,6 +29,7 @@ import { Route as BoardBeranda3RouteImport } from './routes/board.beranda-3'
 import { Route as BoardBeranda4RouteImport } from './routes/board.beranda-4'
 import { Route as BoardBeranda5RouteImport } from './routes/board.beranda-5'
 import { Route as BoardBeranda6RouteImport } from './routes/board.beranda-6'
+import { Route as BoardBeranda7RouteImport } from './routes/board.beranda-7'
 import { Route as AppEmployeesIndexRouteImport } from './routes/_app.employees.index'
 import { Route as AppEmployeesEmployeeIdRouteImport } from './routes/_app.employees.$employeeId'
 import { Route as AppEmployeesManpowerPlanningRouteImport } from './routes/_app.employees.manpower-planning'
@@ -233,6 +234,11 @@ const BoardBeranda5Route = BoardBeranda5RouteImport.update({
 const BoardBeranda6Route = BoardBeranda6RouteImport.update({
   id: '/board/beranda-6',
   path: '/board/beranda-6',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BoardBeranda7Route = BoardBeranda7RouteImport.update({
+  id: '/board/beranda-7',
+  path: '/board/beranda-7',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppEmployeesIndexRoute = AppEmployeesIndexRouteImport.update({
@@ -796,6 +802,7 @@ export interface FileRoutesByFullPath {
   '/board/beranda-4': typeof BoardBeranda4Route
   '/board/beranda-5': typeof BoardBeranda5Route
   '/board/beranda-6': typeof BoardBeranda6Route
+  '/board/beranda-7': typeof BoardBeranda7Route
   '/app/': typeof Char91appChar93IndexRoute
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/employees/manpower-planning': typeof AppEmployeesManpowerPlanningRoute
@@ -920,6 +927,7 @@ export interface FileRoutesByTo {
   '/board/beranda-4': typeof BoardBeranda4Route
   '/board/beranda-5': typeof BoardBeranda5Route
   '/board/beranda-6': typeof BoardBeranda6Route
+  '/board/beranda-7': typeof BoardBeranda7Route
   '/': typeof AppIndexRoute
   '/app': typeof Char91appChar93IndexRoute
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
@@ -1049,6 +1057,7 @@ export interface FileRoutesById {
   '/board/beranda-4': typeof BoardBeranda4Route
   '/board/beranda-5': typeof BoardBeranda5Route
   '/board/beranda-6': typeof BoardBeranda6Route
+  '/board/beranda-7': typeof BoardBeranda7Route
   '/_app/': typeof AppIndexRoute
   '/app/': typeof Char91appChar93IndexRoute
   '/_app/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
@@ -1179,6 +1188,7 @@ export interface FileRouteTypes {
     | '/board/beranda-4'
     | '/board/beranda-5'
     | '/board/beranda-6'
+    | '/board/beranda-7'
     | '/app/'
     | '/employees/$employeeId'
     | '/employees/manpower-planning'
@@ -1303,6 +1313,7 @@ export interface FileRouteTypes {
     | '/board/beranda-4'
     | '/board/beranda-5'
     | '/board/beranda-6'
+    | '/board/beranda-7'
     | '/'
     | '/app'
     | '/employees/$employeeId'
@@ -1431,6 +1442,7 @@ export interface FileRouteTypes {
     | '/board/beranda-4'
     | '/board/beranda-5'
     | '/board/beranda-6'
+    | '/board/beranda-7'
     | '/_app/'
     | '/app/'
     | '/_app/employees/$employeeId'
@@ -1551,6 +1563,7 @@ export interface RootRouteChildren {
   BoardBeranda4Route: typeof BoardBeranda4Route
   BoardBeranda5Route: typeof BoardBeranda5Route
   BoardBeranda6Route: typeof BoardBeranda6Route
+  BoardBeranda7Route: typeof BoardBeranda7Route
   CareersApplyTokenRoute: typeof CareersApplyTokenRoute
   CareersAssessmentTokenRoute: typeof CareersAssessmentTokenRoute
   CareersOfferTokenRoute: typeof CareersOfferTokenRoute
@@ -1697,6 +1710,13 @@ declare module '@tanstack/react-router' {
       path: '/board/beranda-6'
       fullPath: '/board/beranda-6'
       preLoaderRoute: typeof BoardBeranda6RouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/board/beranda-7': {
+      id: '/board/beranda-7'
+      path: '/board/beranda-7'
+      fullPath: '/board/beranda-7'
+      preLoaderRoute: typeof BoardBeranda7RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/employees/': {
@@ -2708,6 +2728,7 @@ const rootRouteChildren: RootRouteChildren = {
   BoardBeranda4Route: BoardBeranda4Route,
   BoardBeranda5Route: BoardBeranda5Route,
   BoardBeranda6Route: BoardBeranda6Route,
+  BoardBeranda7Route: BoardBeranda7Route,
   CareersApplyTokenRoute: CareersApplyTokenRoute,
   CareersAssessmentTokenRoute: CareersAssessmentTokenRoute,
   CareersOfferTokenRoute: CareersOfferTokenRoute,
