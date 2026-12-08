@@ -32,6 +32,7 @@ import { Route as BoardBeranda6RouteImport } from './routes/board.beranda-6'
 import { Route as BoardBeranda7RouteImport } from './routes/board.beranda-7'
 import { Route as BoardBeranda8RouteImport } from './routes/board.beranda-8'
 import { Route as BoardKehadiranRouteImport } from './routes/board.kehadiran'
+import { Route as BoardKehadiran2RouteImport } from './routes/board.kehadiran-2'
 import { Route as AppEmployeesIndexRouteImport } from './routes/_app.employees.index'
 import { Route as AppEmployeesEmployeeIdRouteImport } from './routes/_app.employees.$employeeId'
 import { Route as AppEmployeesManpowerPlanningRouteImport } from './routes/_app.employees.manpower-planning'
@@ -251,6 +252,11 @@ const BoardBeranda8Route = BoardBeranda8RouteImport.update({
 const BoardKehadiranRoute = BoardKehadiranRouteImport.update({
   id: '/board/kehadiran',
   path: '/board/kehadiran',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BoardKehadiran2Route = BoardKehadiran2RouteImport.update({
+  id: '/board/kehadiran-2',
+  path: '/board/kehadiran-2',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppEmployeesIndexRoute = AppEmployeesIndexRouteImport.update({
@@ -817,6 +823,7 @@ export interface FileRoutesByFullPath {
   '/board/beranda-7': typeof BoardBeranda7Route
   '/board/beranda-8': typeof BoardBeranda8Route
   '/board/kehadiran': typeof BoardKehadiranRoute
+  '/board/kehadiran-2': typeof BoardKehadiran2Route
   '/app/': typeof Char91appChar93IndexRoute
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/employees/manpower-planning': typeof AppEmployeesManpowerPlanningRoute
@@ -944,6 +951,7 @@ export interface FileRoutesByTo {
   '/board/beranda-7': typeof BoardBeranda7Route
   '/board/beranda-8': typeof BoardBeranda8Route
   '/board/kehadiran': typeof BoardKehadiranRoute
+  '/board/kehadiran-2': typeof BoardKehadiran2Route
   '/': typeof AppIndexRoute
   '/app': typeof Char91appChar93IndexRoute
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
@@ -1076,6 +1084,7 @@ export interface FileRoutesById {
   '/board/beranda-7': typeof BoardBeranda7Route
   '/board/beranda-8': typeof BoardBeranda8Route
   '/board/kehadiran': typeof BoardKehadiranRoute
+  '/board/kehadiran-2': typeof BoardKehadiran2Route
   '/_app/': typeof AppIndexRoute
   '/app/': typeof Char91appChar93IndexRoute
   '/_app/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
@@ -1209,6 +1218,7 @@ export interface FileRouteTypes {
     | '/board/beranda-7'
     | '/board/beranda-8'
     | '/board/kehadiran'
+    | '/board/kehadiran-2'
     | '/app/'
     | '/employees/$employeeId'
     | '/employees/manpower-planning'
@@ -1336,6 +1346,7 @@ export interface FileRouteTypes {
     | '/board/beranda-7'
     | '/board/beranda-8'
     | '/board/kehadiran'
+    | '/board/kehadiran-2'
     | '/'
     | '/app'
     | '/employees/$employeeId'
@@ -1467,6 +1478,7 @@ export interface FileRouteTypes {
     | '/board/beranda-7'
     | '/board/beranda-8'
     | '/board/kehadiran'
+    | '/board/kehadiran-2'
     | '/_app/'
     | '/app/'
     | '/_app/employees/$employeeId'
@@ -1590,6 +1602,7 @@ export interface RootRouteChildren {
   BoardBeranda7Route: typeof BoardBeranda7Route
   BoardBeranda8Route: typeof BoardBeranda8Route
   BoardKehadiranRoute: typeof BoardKehadiranRoute
+  BoardKehadiran2Route: typeof BoardKehadiran2Route
   CareersApplyTokenRoute: typeof CareersApplyTokenRoute
   CareersAssessmentTokenRoute: typeof CareersAssessmentTokenRoute
   CareersOfferTokenRoute: typeof CareersOfferTokenRoute
@@ -1757,6 +1770,13 @@ declare module '@tanstack/react-router' {
       path: '/board/kehadiran'
       fullPath: '/board/kehadiran'
       preLoaderRoute: typeof BoardKehadiranRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/board/kehadiran-2': {
+      id: '/board/kehadiran-2'
+      path: '/board/kehadiran-2'
+      fullPath: '/board/kehadiran-2'
+      preLoaderRoute: typeof BoardKehadiran2RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/employees/': {
@@ -2771,6 +2791,7 @@ const rootRouteChildren: RootRouteChildren = {
   BoardBeranda7Route: BoardBeranda7Route,
   BoardBeranda8Route: BoardBeranda8Route,
   BoardKehadiranRoute: BoardKehadiranRoute,
+  BoardKehadiran2Route: BoardKehadiran2Route,
   CareersApplyTokenRoute: CareersApplyTokenRoute,
   CareersAssessmentTokenRoute: CareersAssessmentTokenRoute,
   CareersOfferTokenRoute: CareersOfferTokenRoute,
