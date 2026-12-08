@@ -204,21 +204,15 @@ function ClockTiles({ time }: { time: string }) {
 }
 
 /**
- * A softly lit pill with a breathing dot: amber while waiting for clock-in,
- * green once in.
+ * A breathing dot and the state, no container: amber while waiting for
+ * clock-in, green once in.
  */
 function LiveBadge({ on, children }: { on: boolean; children: React.ReactNode }) {
   const c = on
     ? { dot: "#3ddc97", glow: "61 220 151", text: "text-[#7ef0bd]" }
     : { dot: "#f3b719", glow: "243 183 25", text: "text-[#ffd977]" };
   return (
-    <span
-      className="inline-flex h-7 items-center gap-2 rounded-full px-3 text-[12.5px] font-semibold whitespace-nowrap"
-      style={{
-        background: `radial-gradient(120% 140% at 0% 50%, rgb(${c.glow} / 0.22) 0%, rgb(255 255 255 / 0.06) 60%)`,
-        boxShadow: `inset 0 0 0 1px rgb(${c.glow} / 0.28), 0 0 18px -4px rgb(${c.glow} / 0.45)`,
-      }}
-    >
+    <span className="inline-flex items-center gap-2 text-[13px] font-semibold whitespace-nowrap">
       <span className="relative flex h-2 w-2">
         <span
           className="absolute inset-0 animate-ping rounded-full opacity-70"
@@ -226,7 +220,7 @@ function LiveBadge({ on, children }: { on: boolean; children: React.ReactNode })
         />
         <span
           className="relative h-2 w-2 rounded-full"
-          style={{ background: c.dot, boxShadow: `0 0 8px 1px rgb(${c.glow} / 0.45)` }}
+          style={{ background: c.dot, boxShadow: `0 0 8px 1px rgb(${c.glow} / 0.5)` }}
         />
       </span>
       <span className={c.text}>{children}</span>
