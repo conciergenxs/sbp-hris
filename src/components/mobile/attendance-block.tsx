@@ -34,16 +34,8 @@ export function AttendanceBlock({ card }: { card: TodayCard }) {
   const { t } = useT();
   const f = useFmt();
   const now = useAppNow(5_000);
-  const navigate = useNavigate();
-  const [confirm, setConfirm] = useState(false);
   const isWork = card.shift.kind === "work" && !["leave", "off", "holiday"].includes(card.state);
   const clockedIn = !!card.clockIn;
-
-  const go = (to: string) => {
-    haptic();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    navigate({ to: to as any });
-  };
 
   const dayStatus =
     card.state === "leave"
@@ -79,73 +71,97 @@ export function AttendanceBlock({ card }: { card: TodayCard }) {
       </div>
 
       <div className="mt-6">
-        {isWork && card.state !== "missed" ? (
-          <div className="grid grid-cols-2 gap-2.5">
-            {card.clockIn ? (
-              <span className={cn(btn, btnDone)}>
-                <Check size={16} strokeWidth={2.6} />
-                {t("home.inAt", { time: f.time(card.clockIn.at) })}
-              </span>
-            ) : card.state === "done" ? (
-              <span className={cn(btn, btnOff)}>{t("home.noIn")}</span>
-            ) : (
-              <button
-                type="button"
-                disabled={card.state === "scheduled"}
-                onClick={() => go("/app/kehadiran/scan")}
-                className={cn(btn, card.state === "scheduled" ? btnOff : btnFilled)}
-              >
-                <LogIn size={17} strokeWidth={2.3} />
-                {t("today.clockIn")}
-              </button>
-            )}
-            {card.clockOut ? (
-              <span className={cn(btn, btnDone)}>
-                <Check size={16} strokeWidth={2.6} />
-                {t("home.outAt", { time: f.time(card.clockOut.at) })}
-              </span>
-            ) : (
-              <button
-                type="button"
-                disabled={card.state === "scheduled"}
-                onClick={() => {
-                  if (card.state === "open") {
-                    haptic();
-                    setConfirm(true);
-                  } else go("/app/kehadiran/scan");
-                }}
-                className={cn(
-                  btn,
-                  card.state === "scheduled" ? btnOff : clockedIn ? btnFilled : btnQuiet,
-                )}
-              >
-                <LogOut size={17} strokeWidth={2.2} />
-                {t("today.clockOut")}
-              </button>
-            )}
-          </div>
-        ) : card.state === "missed" ? (
-          <PillButton
-            block
-            size="md"
-            variant="light"
-            icon={FilePenLine}
-            onClick={() => go("/app/kehadiran/koreksi/baru")}
-          >
-            {t("today.correction")}
-          </PillButton>
-        ) : (
-          <PillButton
-            block
-            size="md"
-            variant="glass"
-            icon={CalendarDays}
-            onClick={() => go("/app/jadwal")}
-          >
-            {t("today.schedule")}
-          </PillButton>
-        )}
+        <AttendanceActions card={card} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * Clock in / Clock out as two equal buttons (or the one action of a day off
+ * or a missed day), with the "clock out before clock in" confirmation.
+ * For dark surfaces. Used by the attendance block and the Kehadiran top.
+ */
+export function AttendanceActions({ card }: { card: TodayCard }) {
+  const { t } = useT();
+  const f = useFmt();
+  const navigate = useNavigate();
+  const [confirm, setConfirm] = useState(false);
+  const isWork = card.shift.kind === "work" && !["leave", "off", "holiday"].includes(card.state);
+  const clockedIn = !!card.clockIn;
+  const go = (to: string) => {
+    haptic();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    navigate({ to: to as any });
+  };
+  return (
+    <>
+      {isWork && card.state !== "missed" ? (
+        <div className="grid grid-cols-2 gap-2.5">
+          {card.clockIn ? (
+            <span className={cn(btn, btnDone)}>
+              <Check size={16} strokeWidth={2.6} />
+              {t("home.inAt", { time: f.time(card.clockIn.at) })}
+            </span>
+          ) : card.state === "done" ? (
+            <span className={cn(btn, btnOff)}>{t("home.noIn")}</span>
+          ) : (
+            <button
+              type="button"
+              disabled={card.state === "scheduled"}
+              onClick={() => go("/app/kehadiran/scan")}
+              className={cn(btn, card.state === "scheduled" ? btnOff : btnFilled)}
+            >
+              <LogIn size={17} strokeWidth={2.3} />
+              {t("today.clockIn")}
+            </button>
+          )}
+          {card.clockOut ? (
+            <span className={cn(btn, btnDone)}>
+              <Check size={16} strokeWidth={2.6} />
+              {t("home.outAt", { time: f.time(card.clockOut.at) })}
+            </span>
+          ) : (
+            <button
+              type="button"
+              disabled={card.state === "scheduled"}
+              onClick={() => {
+                if (card.state === "open") {
+                  haptic();
+                  setConfirm(true);
+                } else go("/app/kehadiran/scan");
+              }}
+              className={cn(
+                btn,
+                card.state === "scheduled" ? btnOff : clockedIn ? btnFilled : btnQuiet,
+              )}
+            >
+              <LogOut size={17} strokeWidth={2.2} />
+              {t("today.clockOut")}
+            </button>
+          )}
+        </div>
+      ) : card.state === "missed" ? (
+        <PillButton
+          block
+          size="md"
+          variant="light"
+          icon={FilePenLine}
+          onClick={() => go("/app/kehadiran/koreksi/baru")}
+        >
+          {t("today.correction")}
+        </PillButton>
+      ) : (
+        <PillButton
+          block
+          size="md"
+          variant="glass"
+          icon={CalendarDays}
+          onClick={() => go("/app/jadwal")}
+        >
+          {t("today.schedule")}
+        </PillButton>
+      )}
 
       <BottomSheet
         open={confirm}
@@ -171,7 +187,7 @@ export function AttendanceBlock({ card }: { card: TodayCard }) {
           </div>
         }
       />
-    </div>
+    </>
   );
 }
 
@@ -207,7 +223,7 @@ function ClockTiles({ time }: { time: string }) {
  * A breathing dot and the state, no container: amber while waiting for
  * clock-in, green once in.
  */
-function LiveBadge({ on, children }: { on: boolean; children: React.ReactNode }) {
+export function LiveBadge({ on, children }: { on: boolean; children: React.ReactNode }) {
   const c = on
     ? { dot: "#3ddc97", glow: "61 220 151", text: "text-[#7ef0bd]" }
     : { dot: "#f3b719", glow: "243 183 25", text: "text-[#ffd977]" };

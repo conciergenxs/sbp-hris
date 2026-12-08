@@ -1,14 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { LogIn, LogOut, ChevronRight, ShieldAlert } from "lucide-react";
+import { LogIn, LogOut, TreePalm, ChevronRight, ShieldAlert } from "lucide-react";
+import { cn } from "@/lib/app/cn";
+import { holidayName } from "@/lib/app/describe";
 import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
-import { day, monthKey } from "@/mocks/dates";
-import { getTodayCard } from "@/lib/api/app";
+import { day, monthKey, parseYmd, weekStart, ymd } from "@/mocks/dates";
+import { getTodayCard, type TodayCard } from "@/lib/api/app";
 import { employeeAttendance, getAttendance } from "@/lib/api/time";
-import { myCorrections } from "@/lib/api/app-attendance";
+import { myCorrections, mySchedule } from "@/lib/api/app-attendance";
 import {
+  AppLink,
   Card,
   IconTile,
   ListGroup,
@@ -20,8 +23,9 @@ import {
 } from "@/components/mobile";
 import {
   AttendanceBackdrop,
-  AttendanceBlock,
+  AttendanceActions,
   AttendanceBlockSkeleton,
+  LiveBadge,
 } from "@/components/mobile/attendance-block";
 import { StoredPhoto } from "@/components/mobile/attendance/shared";
 import { stationById } from "@/mocks/time/stations";
@@ -57,7 +61,7 @@ function Attendance() {
           </h1>
         </header>
         <div className="relative mt-5 px-5">
-          {today.data ? <AttendanceBlock card={today.data} /> : <AttendanceBlockSkeleton />}
+          {today.data ? <KehadiranTop card={today.data} /> : <AttendanceBlockSkeleton />}
         </div>
       </div>
       <div className="relative -mt-6 rounded-t-[28px] bg-app-canvas">
@@ -67,6 +71,118 @@ function Attendance() {
         </ScreenBody>
       </div>
     </Screen>
+  );
+}
+
+// ── Top: today's shift, the week, the two buttons ───────────────────────────
+
+/**
+ * The Kehadiran top. Beranda already shows the big clock and the log below
+ * shows the punches, so this shows the date with today's hours and status,
+ * the week's schedule (tap a day for the schedule), and the two buttons.
+ */
+function KehadiranTop({ card }: { card: TodayCard }) {
+  const me = useMe();
+  const { t } = useT();
+  const f = useFmt();
+  const from = ymd(weekStart());
+  const week = useApi(() => mySchedule(me.id, from, 7), [me.id, from]);
+  const isWork = card.shift.kind === "work" && !["leave", "off", "holiday"].includes(card.state);
+  const clockedIn = !!card.clockIn;
+  const dayStatus =
+    card.state === "leave"
+      ? (card.timeOffName ?? t("today.state.leave"))
+      : card.state === "holiday"
+        ? card.holidayName
+          ? holidayName(card.holidayName, t)
+          : t("today.state.holiday")
+        : t("today.state.off");
+  const today = day(0);
+  const mins = (hhmm: string) => {
+    const [h, m] = hhmm.split(":").map(Number);
+    return h! * 60 + m!;
+  };
+  return (
+    <>
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium text-white/60">{f.weekdayDate(card.date)}</p>
+          <p className="mt-0.5 truncate text-[24px] leading-8 font-bold tracking-[-0.02em] text-white tabular-nums">
+            {isWork ? `${card.shift.start} – ${card.shift.end}` : dayStatus}
+          </p>
+        </div>
+        {isWork && (
+          <span className="shrink-0 pb-1">
+            <LiveBadge on={clockedIn}>
+              {clockedIn ? t("home.badge.in") : t("today.state.open")}
+            </LiveBadge>
+          </span>
+        )}
+      </div>
+
+      <div className="mt-4 grid grid-cols-7 gap-1.5">
+        {(week.data ?? Array.from({ length: 7 }, () => null)).map((d, i) =>
+          !d ? (
+            <span key={i} className="h-[66px] rounded-[14px] bg-white/[0.07]" />
+          ) : (
+            <AppLink
+              key={d.date}
+              to="/app/jadwal"
+              aria-label={f.weekdayDate(d.date)}
+              className={cn(
+                "app-press flex h-[66px] flex-col items-center justify-center rounded-[14px] outline-none",
+                d.date === today ? "bg-white" : "bg-white/[0.07]",
+              )}
+            >
+              <span
+                className={cn(
+                  "text-[11px] font-semibold",
+                  d.date === today ? "text-app-plum/70" : "text-white/55",
+                )}
+              >
+                {f.weekdayShort(d.date)}
+              </span>
+              <span
+                className={cn(
+                  "text-[16px] leading-6 font-bold tabular-nums",
+                  d.date === today
+                    ? "text-app-plum"
+                    : d.kind === "work" && !d.timeOff
+                      ? "text-white"
+                      : "text-white/40",
+                )}
+              >
+                {parseYmd(d.date).getDate()}
+              </span>
+              {d.timeOff ? (
+                <TreePalm
+                  size={11}
+                  strokeWidth={2.4}
+                  className={d.date === today ? "text-app-plum" : "text-[#9dbdff]"}
+                />
+              ) : (
+                <span
+                  className={cn(
+                    "mt-0.5 h-1 w-1 rounded-full",
+                    d.kind !== "work"
+                      ? "bg-transparent"
+                      : d.date === today
+                        ? "bg-app-magenta"
+                        : mins(d.end) - mins(d.start) < 360
+                          ? "bg-app-amber"
+                          : "bg-white/60",
+                  )}
+                />
+              )}
+            </AppLink>
+          ),
+        )}
+      </div>
+
+      <div className="mt-5">
+        <AttendanceActions card={card} />
+      </div>
+    </>
   );
 }
 
