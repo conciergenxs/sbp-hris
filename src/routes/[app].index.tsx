@@ -124,12 +124,12 @@ function HomeHeader() {
       <AppLink
         to="/app/akun"
         aria-label={t("home.profile")}
-        className="app-press inline-flex max-w-full items-center gap-3 rounded-full pr-2"
+        className="app-press inline-flex max-w-full items-center gap-2.5 rounded-full pr-2"
       >
-        <Avatar employee={me} size={40} className="ring-2 ring-white/20" />
+        <Avatar employee={me} size={36} className="ring-2 ring-white/20" />
         <span className="min-w-0 leading-tight">
-          <span className="block text-[12.5px] font-medium text-white/55">{t(greetingKey())}</span>
-          <span className="block truncate text-[17px] font-bold text-white">{me.fullName}</span>
+          <span className="block text-[12px] font-medium text-white/55">{t(greetingKey())}</span>
+          <span className="block truncate text-[15px] font-bold text-white">{me.fullName}</span>
         </span>
       </AppLink>
     </header>
