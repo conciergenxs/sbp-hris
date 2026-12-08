@@ -148,16 +148,17 @@ function HomeHeader() {
 
 // ── Clock card ──────────────────────────────────────────────────────────────
 
-const glassCard =
-  "rounded-[28px] border border-white/12 bg-white/[0.08] p-5 shadow-[inset_0_1px_0_rgb(255_255_255/0.1)] backdrop-blur-xl";
+// Solid white on the plum backdrop: the brightest block, so it leads.
+const clockCard = "rounded-[28px] bg-app-surface p-5 shadow-[0_24px_44px_-22px_rgb(42_13_39/0.6)]";
 
 const btn =
-  "app-press flex h-[52px] min-w-0 items-center justify-center gap-2 rounded-full px-3 text-[16px] whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-white/30";
+  "app-press flex h-[52px] min-w-0 items-center justify-center gap-2 rounded-full px-3 text-[16px] whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/20";
 const btnFilled =
-  "bg-white font-bold text-app-magenta shadow-[0_14px_30px_-14px_rgb(196_0_122/0.95)]";
-const btnQuiet = "border border-white/18 bg-white/8 font-semibold text-white active:bg-white/15";
-const btnDone = "bg-white/8 font-semibold text-white/75";
-const btnOff = "border border-white/10 bg-white/5 font-semibold text-white/40";
+  "bg-app-magenta font-bold text-white shadow-[0_12px_24px_-12px_rgb(196_0_122/0.8)] active:bg-app-magenta-press";
+const btnQuiet =
+  "border border-app-line bg-app-surface font-semibold text-app-ink active:bg-app-sunken";
+const btnDone = "bg-app-success-tint font-semibold text-app-success";
+const btnOff = "border border-app-line bg-app-sunken/60 font-semibold text-app-ink-3";
 
 /**
  * Today at a glance: the date, a live clock, the schedule, and two equal
@@ -208,26 +209,26 @@ function ClockCard({ card }: { card: TodayCard }) {
         : t("today.state.off");
 
   return (
-    <div className={glassCard}>
+    <div className={clockCard}>
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-[13px] font-medium text-white/60">
+          <p className="truncate text-[13px] font-medium text-app-ink-2">
             {f.weekdayDate(card.date)}
           </p>
-          <p className="mt-0.5 text-[40px] leading-[44px] font-bold tracking-[-0.04em] text-white tabular-nums">
+          <p className="mt-0.5 text-[40px] leading-[44px] font-bold tracking-[-0.04em] text-app-ink tabular-nums">
             {f.time(now)}
           </p>
         </div>
         <div className="min-w-0 pb-1 text-right">
           {isWork ? (
             <>
-              <p className="text-[13px] font-medium text-white/60">{t("home.schedule")}</p>
-              <p className="mt-0.5 text-[16px] font-semibold whitespace-nowrap text-white tabular-nums">
+              <p className="text-[13px] font-medium text-app-ink-2">{t("home.schedule")}</p>
+              <p className="mt-0.5 text-[16px] font-semibold whitespace-nowrap text-app-ink tabular-nums">
                 {card.shift.start} – {card.shift.end}
               </p>
             </>
           ) : (
-            <p className="text-[15px] leading-5 font-semibold text-white">{dayStatus}</p>
+            <p className="text-[15px] leading-5 font-semibold text-app-ink">{dayStatus}</p>
           )}
         </div>
       </div>
@@ -236,13 +237,13 @@ function ClockCard({ card }: { card: TodayCard }) {
         <p
           className={cn(
             "mt-2 flex items-center gap-2 text-[14px] font-semibold",
-            note.tone === "warn" ? "text-app-amber" : "text-white/60",
+            note.tone === "warn" ? "text-app-warning" : "text-app-ink-2",
           )}
         >
           <span
             className={cn(
               "h-1.5 w-1.5 rounded-full",
-              note.tone === "warn" ? "bg-app-amber" : "bg-white/50",
+              note.tone === "warn" ? "bg-app-amber" : "bg-app-ink-3",
             )}
           />
           {note.text}
@@ -304,14 +305,19 @@ function ClockCard({ card }: { card: TodayCard }) {
         ) : card.state === "missed" ? (
           <PillButton
             block
-            variant="light"
+            variant="primary"
             icon={FilePenLine}
             onClick={() => go("/app/kehadiran/koreksi/baru")}
           >
             {t("today.correction")}
           </PillButton>
         ) : (
-          <PillButton block variant="glass" icon={CalendarDays} onClick={() => go("/app/jadwal")}>
+          <PillButton
+            block
+            variant="secondary"
+            icon={CalendarDays}
+            onClick={() => go("/app/jadwal")}
+          >
             {t("today.schedule")}
           </PillButton>
         )}
@@ -347,12 +353,12 @@ function ClockCard({ card }: { card: TodayCard }) {
 
 function ClockCardSkeleton() {
   return (
-    <div className={glassCard}>
-      <Skeleton className="h-3.5 w-32 bg-none bg-white/12 [animation:none]" />
-      <Skeleton className="mt-3 h-10 w-28 bg-none bg-white/12 [animation:none]" />
+    <div className={clockCard}>
+      <Skeleton className="h-3.5 w-32" />
+      <Skeleton className="mt-3 h-10 w-28" />
       <div className="mt-5 grid grid-cols-2 gap-3">
-        <Skeleton className="h-[52px] rounded-full bg-none bg-white/12 [animation:none]" />
-        <Skeleton className="h-[52px] rounded-full bg-none bg-white/12 [animation:none]" />
+        <Skeleton className="h-[52px] rounded-full" />
+        <Skeleton className="h-[52px] rounded-full" />
       </div>
     </div>
   );
