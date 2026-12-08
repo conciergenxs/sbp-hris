@@ -294,7 +294,7 @@ function Sidebar({
         )}
       >
         {/* Header: logo left, collapse control at the far right. */}
-        <div className="flex h-14 shrink-0 items-center px-4">
+        <div className="flex h-16 shrink-0 items-center px-4">
           {slim ? (
             <button
               type="button"
@@ -599,7 +599,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <header className="sticky top-0 z-20 bg-card/95 backdrop-blur">
           <div className="brand-hairline" />
-          <div className="flex h-14 items-center gap-2 border-b px-3 sm:gap-3 sm:px-4 lg:px-8">
+          <div className="flex h-16 items-center gap-2 border-b px-3 sm:gap-3 sm:px-4 lg:px-8">
             <button
               className="rounded-md p-1.5 hover:bg-accent lg:hidden"
               onClick={() => setNavOpen(true)}
