@@ -75,10 +75,12 @@ export function TodayCard({ card, className }: { card: TodayCardData; className?
         return {
           dot: "ok",
           text: t("today.state.done"),
-          sub: t("today.doneLine", {
-            in: f.time(card.clockIn!.at),
-            out: f.time(card.clockOut!.at),
-          }),
+          sub: card.clockIn
+            ? t("today.doneLine", {
+                in: f.time(card.clockIn.at),
+                out: f.time(card.clockOut!.at),
+              })
+            : t("today.outOnly", { out: f.time(card.clockOut!.at) }),
         };
       case "missed":
         return { dot: "danger", text: t("today.state.missed"), sub: t("today.missedLine") };

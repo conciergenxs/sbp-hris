@@ -47,23 +47,27 @@ function Result() {
 
   const chip = flagged
     ? null
-    : isIn
-      ? result.lateMinutes > 0
-        ? { tone: "warn", text: t("result.late", { dur: f.durationLong(result.lateMinutes) }) }
-        : { tone: "ok", text: t("result.onTime") }
-      : result.earlyMinutes > 0
-        ? { tone: "warn", text: t("result.early", { dur: f.duration(result.earlyMinutes) }) }
-        : { tone: "ok", text: t("result.onTime") };
+    : result.noClockIn
+      ? { tone: "warn", text: t("home.noIn") }
+      : isIn
+        ? result.lateMinutes > 0
+          ? { tone: "warn", text: t("result.late", { dur: f.durationLong(result.lateMinutes) }) }
+          : { tone: "ok", text: t("result.onTime") }
+        : result.earlyMinutes > 0
+          ? { tone: "warn", text: t("result.early", { dur: f.duration(result.earlyMinutes) }) }
+          : { tone: "ok", text: t("result.onTime") };
 
   const next = flagged
     ? t("result.flaggedCalm")
-    : isIn
-      ? t(result.lateMinutes > 0 ? "result.inNextLate" : "result.inNext", {
-          end: result.shift.end,
-        })
-      : result.workMinutes >= 30
-        ? t("result.outNext", { dur: f.duration(result.workMinutes) })
-        : t("result.outNextShort");
+    : result.noClockIn
+      ? t("result.outNoIn")
+      : isIn
+        ? t(result.lateMinutes > 0 ? "result.inNextLate" : "result.inNext", {
+            end: result.shift.end,
+          })
+        : result.workMinutes >= 30
+          ? t("result.outNext", { dur: f.duration(result.workMinutes) })
+          : t("result.outNextShort");
 
   return (
     <div className="app-night-surface absolute inset-0 flex flex-col overflow-hidden text-white">

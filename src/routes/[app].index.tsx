@@ -1,72 +1,60 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useRef, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useMemo, useState, type ReactNode } from "react";
 import {
-  Bell,
   CalendarClock,
   CalendarDays,
-  Cake,
+  Check,
   ChevronRight,
-  ClipboardCheck,
-  Eye,
-  EyeOff,
+  Clock3,
+  FilePenLine,
   HandCoins,
   LayoutGrid,
-  Megaphone,
+  LogIn,
+  LogOut,
   ReceiptText,
   Timer,
   TreePalm,
+  TriangleAlert,
+  Users,
   Wallet,
+  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/app/cn";
-import { useApi } from "@/lib/use-api";
+import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
-import { appNow } from "@/lib/app/clock";
-import { describeRequest, holidayName } from "@/lib/app/describe";
-import { CATEGORY_META, approvalPath, myRequestPath } from "@/lib/app/requests";
-import { useInboxBadge } from "@/lib/app/badges";
+import { appNow, useAppNow } from "@/lib/app/clock";
+import { holidayName } from "@/lib/app/describe";
 import {
-  birthdaysNearMe,
   getTodayCard,
   isManager,
   listAnnouncements,
   myApprovals,
   myRequests,
-  nextHoliday,
   teamToday,
-  waitingOn,
   type Announcement,
-  type TeamBucket,
+  type TodayCard,
 } from "@/lib/api/app";
 import { employeeTimeOffBalances } from "@/lib/api/time";
 import { employeePayslips, nextPayday } from "@/lib/api/payroll";
 import { employeeById } from "@/mocks/data/employees";
-import { day, parseYmd, today } from "@/mocks/dates";
-import { invalidate } from "@/lib/use-api";
+import { parseYmd, today } from "@/mocks/dates";
 import {
   AppLink,
   Avatar,
-  AvatarStack,
   BottomSheet,
-  Card,
-  IconTile,
-  ListGroup,
-  ListRow,
+  PillButton,
   QuickActionGrid,
   QuickActionTile,
-  LiveStatus,
   Screen,
   ScreenBody,
   SectionTitle,
-  SheetOption,
   Skeleton,
-  SkeletonList,
-  TodayCard,
-  TodayCardSkeleton,
-  appToast,
+  haptic,
   type TileTone,
 } from "@/components/mobile";
+import { TILE_TONES } from "@/components/mobile/icon-tile";
 
 export const Route = createFileRoute("/app/")({
   component: Home,
@@ -81,6 +69,11 @@ function greetingKey(d = appNow()) {
   return "home.night";
 }
 
+/**
+ * Beranda. A plum backdrop runs behind the greeting and the clock card and
+ * fades into the page under the quick actions, so there is no hard edge.
+ * Then: quick actions, "Untuk Anda" (four cards), announcements.
+ */
 function Home() {
   const me = useMe();
   const manager = useMemo(() => isManager(me.id), [me.id]);
@@ -88,53 +81,279 @@ function Home() {
 
   return (
     <Screen
+      statusBar="light"
       onRefresh={async () => {
         invalidate();
         await today.reload();
       }}
     >
-      <HomeHeader />
-      <ScreenBody className="gap-8 pt-1">
-        {today.data ? <TodayCard card={today.data} /> : <TodayCardSkeleton />}
-        <QuickActions />
-        {manager && <Approvals />}
-        {manager && <Team />}
-        <PendingRequests />
-        <Bento />
-        <Announcements />
-        <Birthdays />
-        <NextHoliday />
-      </ScreenBody>
+      <div className="relative">
+        <Backdrop />
+        <HomeHeader />
+        <ScreenBody className="relative gap-9 px-4 pt-6">
+          <div className="flex flex-col gap-4">
+            {today.data ? <ClockCard card={today.data} /> : <ClockCardSkeleton />}
+            <QuickActions />
+          </div>
+          <ForYou manager={manager} />
+          <Announcements />
+        </ScreenBody>
+      </div>
     </Screen>
   );
 }
 
-// ── Header ──────────────────────────────────────────────────────────────────
+// ── Backdrop and header ─────────────────────────────────────────────────────
+
+function Backdrop() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--app-sat)+470px)] overflow-hidden"
+    >
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,#2a0d27_0%,#3a1236_45%,#5b1d55_70%,var(--color-app-canvas)_100%)]" />
+      <div className="absolute -top-40 -right-24 h-[400px] w-[400px] rounded-full bg-[radial-gradient(circle,rgb(196_0_122/0.65)_0%,transparent_68%)]" />
+      <div className="absolute top-[38%] -left-32 h-[320px] w-[320px] rounded-full bg-[radial-gradient(circle,rgb(243_183_25/0.16)_0%,transparent_65%)]" />
+      <img
+        src="/brand/sbp-mark.png"
+        alt=""
+        className="absolute top-[calc(var(--app-sat)-14px)] -right-[70px] w-[250px] rotate-[-8deg] opacity-[0.1] mix-blend-screen"
+      />
+    </div>
+  );
+}
 
 function HomeHeader() {
   const me = useMe();
   const { t } = useT();
-  const badge = useInboxBadge(me.id);
   return (
-    <header className="flex items-center gap-3.5 px-5 pt-[calc(var(--app-sat)+10px)] pb-5">
-      <AppLink to="/app/akun" aria-label={t("home.profile")} className="app-press rounded-full">
-        <Avatar employee={me} size={52} className="ring-[3px] ring-app-surface shadow-app-card" />
-      </AppLink>
-      <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-medium text-app-ink-2">{t(greetingKey())},</p>
-        <p className="truncate text-app-title2 text-app-ink">{me.firstName}</p>
-      </div>
+    <header className="relative px-5 pt-[calc(var(--app-sat)+10px)]">
       <AppLink
-        to="/app/kotak-masuk"
-        aria-label={t("home.notifications")}
-        className="app-press relative flex h-11 w-11 items-center justify-center rounded-full bg-app-surface text-app-ink shadow-app-card"
+        to="/app/akun"
+        aria-label={t("home.profile")}
+        className="app-press inline-flex max-w-full items-center gap-3 rounded-full pr-2"
       >
-        <Bell size={21} strokeWidth={2} />
-        {badge > 0 && (
-          <span className="absolute top-2 right-2.5 h-2.5 w-2.5 rounded-full bg-app-magenta ring-2 ring-app-surface" />
-        )}
+        <Avatar employee={me} size={44} className="ring-2 ring-white/25" />
+        <span className="min-w-0 leading-tight">
+          <span className="block text-[13px] font-medium text-white/60">{t(greetingKey())}</span>
+          <span className="mt-0.5 block truncate text-[19px] font-bold tracking-[-0.01em] text-white">
+            {me.fullName}
+          </span>
+        </span>
       </AppLink>
     </header>
+  );
+}
+
+// ── Clock card ──────────────────────────────────────────────────────────────
+
+const glassCard =
+  "rounded-[28px] border border-white/12 bg-white/[0.08] p-5 shadow-[inset_0_1px_0_rgb(255_255_255/0.1)] backdrop-blur-xl";
+
+const btn =
+  "app-press flex h-[52px] min-w-0 items-center justify-center gap-2 rounded-full px-3 text-[16px] whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-white/30";
+const btnFilled =
+  "bg-white font-bold text-app-magenta shadow-[0_14px_30px_-14px_rgb(196_0_122/0.95)]";
+const btnQuiet = "border border-white/18 bg-white/8 font-semibold text-white active:bg-white/15";
+const btnDone = "bg-white/8 font-semibold text-white/75";
+const btnOff = "border border-white/10 bg-white/5 font-semibold text-white/40";
+
+/**
+ * Today at a glance: the date, a live clock, the schedule, and two equal
+ * buttons, Clock in and Clock out (as in Talenta). Clock out before any
+ * clock-in asks first; "Clock out anyway" records a clock-out only.
+ */
+function ClockCard({ card }: { card: TodayCard }) {
+  const { t } = useT();
+  const f = useFmt();
+  const now = useAppNow(5_000);
+  const navigate = useNavigate();
+  const [confirm, setConfirm] = useState(false);
+  const isWork = card.shift.kind === "work" && !["leave", "off", "holiday"].includes(card.state);
+
+  const go = (to: string) => {
+    haptic();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    navigate({ to: to as any });
+  };
+
+  // One quiet line under the clock, only when it tells something new.
+  const note: { text: string; tone: "warn" | "muted" } | null = (() => {
+    switch (card.state) {
+      case "scheduled":
+        return card.windowOpensAt
+          ? { text: t("today.opensAt", { time: f.time(card.windowOpensAt) }), tone: "muted" }
+          : null;
+      case "in":
+        return card.lateMinutes > 0
+          ? { text: t("today.late", { time: f.durationLong(card.lateMinutes) }), tone: "warn" }
+          : null;
+      case "flagged":
+        return { text: t("today.state.flagged"), tone: "warn" };
+      case "missed":
+        return { text: t("today.state.missed"), tone: "warn" };
+      default:
+        return null;
+    }
+  })();
+
+  const dayStatus =
+    card.state === "leave"
+      ? (card.timeOffName ?? t("today.state.leave"))
+      : card.state === "holiday"
+        ? card.holidayName
+          ? holidayName(card.holidayName, t)
+          : t("today.state.holiday")
+        : t("today.state.off");
+
+  return (
+    <div className={glassCard}>
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-[13px] font-medium text-white/60">
+            {f.weekdayDate(card.date)}
+          </p>
+          <p className="mt-0.5 text-[40px] leading-[44px] font-bold tracking-[-0.04em] text-white tabular-nums">
+            {f.time(now)}
+          </p>
+        </div>
+        <div className="min-w-0 pb-1 text-right">
+          {isWork ? (
+            <>
+              <p className="text-[13px] font-medium text-white/60">{t("home.schedule")}</p>
+              <p className="mt-0.5 text-[16px] font-semibold whitespace-nowrap text-white tabular-nums">
+                {card.shift.start} – {card.shift.end}
+              </p>
+            </>
+          ) : (
+            <p className="text-[15px] leading-5 font-semibold text-white">{dayStatus}</p>
+          )}
+        </div>
+      </div>
+
+      {note && (
+        <p
+          className={cn(
+            "mt-2 flex items-center gap-2 text-[14px] font-semibold",
+            note.tone === "warn" ? "text-app-amber" : "text-white/60",
+          )}
+        >
+          <span
+            className={cn(
+              "h-1.5 w-1.5 rounded-full",
+              note.tone === "warn" ? "bg-app-amber" : "bg-white/50",
+            )}
+          />
+          {note.text}
+        </p>
+      )}
+
+      <div className="mt-5">
+        {isWork && card.state !== "missed" ? (
+          <div className="grid grid-cols-2 gap-3">
+            {/* Clock in */}
+            {card.clockIn ? (
+              <span className={cn(btn, btnDone)}>
+                <Check size={18} strokeWidth={2.6} />
+                {t("home.inAt", { time: f.time(card.clockIn.at) })}
+              </span>
+            ) : card.state === "done" ? (
+              <span className={cn(btn, btnOff)}>{t("home.noIn")}</span>
+            ) : (
+              <button
+                type="button"
+                disabled={card.state === "scheduled"}
+                onClick={() => go("/app/kehadiran/scan")}
+                className={cn(btn, card.state === "scheduled" ? btnOff : btnFilled)}
+              >
+                <LogIn size={19} strokeWidth={2.3} />
+                {t("today.clockIn")}
+              </button>
+            )}
+            {/* Clock out */}
+            {card.clockOut ? (
+              <span className={cn(btn, btnDone)}>
+                <Check size={18} strokeWidth={2.6} />
+                {t("home.outAt", { time: f.time(card.clockOut.at) })}
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={card.state === "scheduled"}
+                onClick={() => {
+                  if (card.state === "open") {
+                    haptic();
+                    setConfirm(true);
+                  } else go("/app/kehadiran/scan");
+                }}
+                className={cn(
+                  btn,
+                  card.state === "scheduled"
+                    ? btnOff
+                    : card.state === "in" || card.state === "flagged"
+                      ? btnFilled
+                      : btnQuiet,
+                )}
+              >
+                <LogOut size={19} strokeWidth={2.2} />
+                {t("today.clockOut")}
+              </button>
+            )}
+          </div>
+        ) : card.state === "missed" ? (
+          <PillButton
+            block
+            variant="light"
+            icon={FilePenLine}
+            onClick={() => go("/app/kehadiran/koreksi/baru")}
+          >
+            {t("today.correction")}
+          </PillButton>
+        ) : (
+          <PillButton block variant="glass" icon={CalendarDays} onClick={() => go("/app/jadwal")}>
+            {t("today.schedule")}
+          </PillButton>
+        )}
+      </div>
+
+      <BottomSheet
+        open={confirm}
+        onOpenChange={setConfirm}
+        icon={TriangleAlert}
+        tone="amber"
+        title={t("home.confirmOut.title")}
+        description={t("home.confirmOut.body")}
+        footer={
+          <div className="grid grid-cols-2 gap-3">
+            <PillButton block variant="secondary" onClick={() => setConfirm(false)}>
+              {t("common.cancel")}
+            </PillButton>
+            <PillButton
+              block
+              onClick={() => {
+                setConfirm(false);
+                go("/app/kehadiran/scan?out=1");
+              }}
+            >
+              {t("home.confirmOut.go")}
+            </PillButton>
+          </div>
+        }
+      />
+    </div>
+  );
+}
+
+function ClockCardSkeleton() {
+  return (
+    <div className={glassCard}>
+      <Skeleton className="h-3.5 w-32 bg-none bg-white/12 [animation:none]" />
+      <Skeleton className="mt-3 h-10 w-28 bg-none bg-white/12 [animation:none]" />
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        <Skeleton className="h-[52px] rounded-full bg-none bg-white/12 [animation:none]" />
+        <Skeleton className="h-[52px] rounded-full bg-none bg-white/12 [animation:none]" />
+      </div>
+    </div>
   );
 }
 
@@ -142,7 +361,7 @@ function HomeHeader() {
 
 function QuickActions() {
   const { t } = useT();
-  const items: { icon: typeof TreePalm; key: string; tone: TileTone; to: string }[] = [
+  const items: { icon: LucideIcon; key: string; tone: TileTone; to: string }[] = [
     { icon: TreePalm, key: "leave", tone: "blue", to: "/app/cuti" },
     { icon: Timer, key: "overtime", tone: "violet", to: "/app/lembur" },
     { icon: ReceiptText, key: "reimburse", tone: "green", to: "/app/reimburse" },
@@ -153,7 +372,7 @@ function QuickActions() {
     { icon: LayoutGrid, key: "all", tone: "slate", to: "/app/menu" },
   ];
   return (
-    <QuickActionGrid>
+    <QuickActionGrid className="shadow-app-raised">
       {items.map((i) => (
         <QuickActionTile
           key={i.key}
@@ -167,323 +386,269 @@ function QuickActions() {
   );
 }
 
-// ── Manager: approvals and team ─────────────────────────────────────────────
+// ── Untuk Anda ──────────────────────────────────────────────────────────────
 
-function Approvals() {
-  const me = useMe();
-  const { t } = useT();
-  const { data } = useApi(() => myApprovals(me.id), [me.id]);
-  if (!data) return <Skeleton className="h-[164px] rounded-app-card" />;
-  if (!data.length) return null;
-  const byCat = new Map<string, number>();
-  for (const i of data) byCat.set(i.category, (byCat.get(i.category) ?? 0) + 1);
-  const people = [...new Set(data.map((i) => i.employeeId))]
-    .map((id) => employeeById(id))
-    .filter((e): e is NonNullable<typeof e> => !!e);
-  return (
-    <Card to="/app/persetujuan" className="relative overflow-hidden">
-      <div className="flex items-start gap-3.5">
-        <IconTile icon={ClipboardCheck} tone="magenta" size="lg" />
-        <div className="min-w-0 flex-1 pt-0.5">
-          <p className="text-app-headline text-app-ink">{t("home.approvals")}</p>
-          <p className="mt-0.5 text-app-subhead text-app-ink-2">{t("home.approvalsLine")}</p>
-        </div>
-        <span className="text-[34px] leading-none font-[750] tracking-[-0.04em] text-app-magenta tabular-nums">
-          {data.length}
-        </span>
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {[...byCat].map(([cat, n]) => {
-          const m = CATEGORY_META[cat as keyof typeof CATEGORY_META];
-          const Icon = m.icon;
-          return (
-            <span
-              key={cat}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-app-sunken pr-3 pl-2.5 text-[14px] font-semibold text-app-ink"
-            >
-              <Icon size={15} strokeWidth={2.3} className="text-app-ink-2" />
-              {t(m.labelKey)}
-              <span className="text-app-ink-3 tabular-nums">{n}</span>
-            </span>
-          );
-        })}
-      </div>
-      <div className="mt-5 flex items-center justify-between border-t border-app-line pt-4">
-        <AvatarStack people={people} size={30} />
-        <span className="inline-flex h-9 items-center gap-1 rounded-full bg-app-plum-tint px-4 text-[14px] font-semibold text-app-plum">
-          {t("home.review")}
-          <ChevronRight size={16} strokeWidth={2.4} />
-        </span>
-      </div>
-    </Card>
-  );
+interface Tile {
+  key: string;
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  tone: TileTone;
+  value: string;
+  unit?: string;
+  note: ReactNode;
+  noteTone?: "warn" | "brand";
+  hot?: boolean;
 }
 
-const TEAM_CELLS: { key: TeamBucket; tone: string }[] = [
-  { key: "present", tone: "text-app-success" },
-  { key: "late", tone: "text-app-warning" },
-  { key: "notIn", tone: "text-app-ink" },
-  { key: "leave", tone: "text-app-info" },
-];
-
-function Team() {
-  const me = useMe();
-  const { t } = useT();
-  const { data } = useApi(() => teamToday(me.id), [me.id]);
-  return (
-    <section>
-      <SectionTitle title={t("home.team")} action={t("common.seeAll")} to="/app/tim" />
-      {!data ? (
-        <Skeleton className="h-[112px] rounded-app-card" />
-      ) : (
-        <div className="rounded-app-card bg-app-surface p-2 shadow-app-card">
-          <div className="grid grid-cols-4">
-            {TEAM_CELLS.map((c, i) => (
-              <AppLink
-                key={c.key}
-                to={`/app/tim?status=${c.key}`}
-                className={cn(
-                  "app-press flex flex-col items-center rounded-[18px] py-3 active:bg-app-sunken",
-                  i > 0 &&
-                    "relative before:absolute before:top-4 before:bottom-4 before:left-0 before:w-px before:bg-app-line",
-                )}
-              >
-                <span
-                  className={cn(
-                    "text-[26px] leading-8 font-[750] tracking-[-0.03em] tabular-nums",
-                    data.counts[c.key] ? c.tone : "text-app-ink-3",
-                  )}
-                >
-                  {data.counts[c.key]}
-                </span>
-                <span className="mt-0.5 text-center text-[13px] leading-4 font-semibold whitespace-nowrap text-app-ink-2">
-                  {t(`home.team.${c.key}`)}
-                </span>
-              </AppLink>
-            ))}
-          </div>
-          <p className="px-3 pt-1 pb-2 text-center text-app-footnote text-app-ink-3">
-            {t("home.team.of", { n: data.total })}
-          </p>
-        </div>
-      )}
-    </section>
-  );
-}
-
-// ── My pending requests ─────────────────────────────────────────────────────
-
-function PendingRequests() {
+/**
+ * Four cards. Each says one thing: a label, one number, one line under it.
+ * Employees: their requests, payday, leave, payslip. Managers: team
+ * requests (highlighted while any wait), who's in, leave, payday.
+ */
+function ForYou({ manager }: { manager: boolean }) {
   const me = useMe();
   const { t } = useT();
   const f = useFmt();
-  const { data } = useApi(() => myRequests(me.id, { pendingOnly: true }), [me.id]);
-  if (data && !data.length) return null;
-  return (
-    <section>
-      <SectionTitle
-        title={t("home.pending")}
-        count={data?.length}
-        action={t("common.seeAll")}
-        to="/app/kotak-masuk?tab=pengajuan"
-      />
-      {!data ? (
-        <SkeletonList rows={2} />
-      ) : (
-        <ListGroup>
-          {data.slice(0, 3).map((item) => {
-            const m = CATEGORY_META[item.category];
-            const line = describeRequest(item, t, f);
-            const who = waitingOn(item);
-            return (
-              <ListRow
-                key={item.id}
-                icon={m.icon}
-                tone={m.tone}
-                title={line.title}
-                subtitle={line.subtitle}
-                to={myRequestPath(item)}
-                meta={
-                  <LiveStatus>
-                    {who ? t("status.waitingFor", { name: who.fullName }) : t("status.pending")}
-                  </LiveStatus>
-                }
-              />
-            );
-          })}
-        </ListGroup>
-      )}
-    </section>
-  );
-}
-
-// ── Bento: leave balance, payslip, payday ───────────────────────────────────
-
-function Bento() {
-  const me = useMe();
-  const { t } = useT();
-  const f = useFmt();
+  const mine = useApi(() => myRequests(me.id, { pendingOnly: true }), [me.id]);
   const balances = useApi(() => employeeTimeOffBalances(me.id), [me.id]);
   const slips = useApi(() => employeePayslips(me.id), [me.id]);
   const payday = useApi(() => nextPayday(), []);
-  const [shown, setShown] = useState(false);
+  const approvals = useApi(
+    () => (manager ? myApprovals(me.id) : Promise.resolve(null)),
+    [me.id, manager],
+  );
+  const team = useApi(() => (manager ? teamToday(me.id) : Promise.resolve(null)), [me.id, manager]);
 
   const annual = balances.data?.annual;
   const latest = slips.data?.find((p) => p.published);
-  const fresh =
-    latest && (today().getTime() - parseYmd(latest.paymentDate).getTime()) / 86_400_000 <= 20;
-  const expiresSoon =
-    annual &&
-    (parseYmd(annual.expiresOn).getTime() - today().getTime()) / 86_400_000 <= 60 &&
-    annual.remaining > 0;
-  const ratio = annual && annual.entitlement ? annual.remaining / annual.entitlement : 0;
+
+  const leave: Tile | null = annual
+    ? (() => {
+        const expiresSoon =
+          (parseYmd(annual.expiresOn).getTime() - today().getTime()) / 86_400_000 <= 60 &&
+          annual.remaining > 0;
+        return {
+          key: "leave",
+          to: "/app/cuti",
+          label: t("home.leave"),
+          icon: TreePalm,
+          tone: "blue",
+          value: f.num(annual.remaining, 1),
+          unit: t("home.leaveUnit"),
+          note:
+            annual.pending > 0
+              ? t("home.leavePending", { n: f.num(annual.pending, 1) })
+              : expiresSoon
+                ? t("home.leaveExpires", { date: f.dayMonth(annual.expiresOn) })
+                : t("home.leaveOf", { n: annual.entitlement }),
+          noteTone: annual.pending === 0 && expiresSoon ? "warn" : undefined,
+        };
+      })()
+    : null;
+
+  const pay: Tile | null = payday.data
+    ? {
+        key: "payday",
+        to: "/app/slip-gaji",
+        label: t("home.fy.payday"),
+        icon: Wallet,
+        tone: "magenta",
+        value: String(parseYmd(payday.data.date).getDate()),
+        unit: f.monthsShort[parseYmd(payday.data.date).getMonth()],
+        note: t("home.paydayIn", { n: payday.data.daysUntil }),
+      }
+    : null;
+
+  let tiles: (Tile | null)[];
+  if (manager) {
+    const n = approvals.data?.length ?? 0;
+    const people = [...new Set((approvals.data ?? []).map((i) => i.employeeId))]
+      .map((id) => employeeById(id))
+      .filter((e): e is NonNullable<typeof e> => !!e)
+      .slice(0, 3);
+    const inToday = team.data ? team.data.counts.present + team.data.counts.late : 0;
+    tiles = [
+      approvals.data
+        ? {
+            key: "approvals",
+            to: "/app/persetujuan",
+            label: t("home.fy.team"),
+            icon: Users,
+            tone: "magenta",
+            value: String(n),
+            hot: n > 0,
+            note:
+              n > 0 ? (
+                <span className="flex items-center justify-between gap-2">
+                  <span className="flex -space-x-1.5">
+                    {people.map((p) => (
+                      <Avatar key={p.id} employee={p} size={22} className="ring-2 ring-[#9a1a6f]" />
+                    ))}
+                  </span>
+                  <span className="flex items-center gap-0.5 font-semibold text-white">
+                    {t("home.review")}
+                    <ChevronRight size={15} strokeWidth={2.4} />
+                  </span>
+                </span>
+              ) : (
+                t("home.fy.noneWaiting")
+              ),
+          }
+        : null,
+      team.data
+        ? {
+            key: "team",
+            to: "/app/tim",
+            label: t("home.fy.present"),
+            icon: Clock3,
+            tone: "green",
+            value: String(inToday),
+            unit: `/${team.data.total}`,
+            note: team.data.counts.late
+              ? t("home.fy.late", { n: team.data.counts.late })
+              : t("home.fy.allOnTime"),
+            noteTone: team.data.counts.late ? "warn" : undefined,
+          }
+        : null,
+      leave,
+      pay,
+    ];
+  } else {
+    const n = mine.data?.length ?? 0;
+    const fresh =
+      latest && (today().getTime() - parseYmd(latest.paymentDate).getTime()) / 86_400_000 <= 20;
+    tiles = [
+      mine.data
+        ? {
+            key: "requests",
+            to: "/app/kotak-masuk?tab=pengajuan",
+            label: t("home.fy.requests"),
+            icon: Clock3,
+            tone: "amber",
+            value: String(n),
+            note: n ? t("home.fy.waiting") : t("home.fy.noneWaiting"),
+          }
+        : null,
+      pay,
+      leave,
+      slips.data
+        ? {
+            key: "payslip",
+            to: "/app/slip-gaji",
+            label: t("home.payslip"),
+            icon: ReceiptText,
+            tone: "green",
+            value: latest ? f.monthsShort[Number(latest.month.slice(5, 7)) - 1]! : "–",
+            unit: latest ? latest.month.slice(0, 4) : undefined,
+            note: fresh ? t("home.payslipNew") : t("home.fy.payslipOpen"),
+            noteTone: fresh ? "brand" : undefined,
+          }
+        : null,
+    ];
+  }
 
   return (
-    <section className="grid grid-cols-2 gap-3">
-      {/* Leave balance */}
-      <Card to="/app/cuti" className="flex min-h-[176px] flex-col p-4">
-        <div className="flex items-center justify-between">
-          <p className="text-[15px] font-semibold text-app-ink-2">{t("home.leave")}</p>
-          <TreePalm size={18} className="text-[#2a5db0]" />
-        </div>
-        {!annual ? (
-          <Skeleton className="mt-5 h-12 w-20" />
-        ) : (
-          <>
-            <div className="mt-auto flex items-end gap-3">
-              <p className="flex items-baseline gap-1.5">
-                <span className="text-[44px] leading-[44px] font-[750] tracking-[-0.045em] text-app-ink tabular-nums">
-                  {f.num(annual.remaining, 1)}
-                </span>
-                <span className="text-[15px] font-semibold text-app-ink-2">
-                  {t("home.leaveUnit")}
-                </span>
-              </p>
-              <Ring value={ratio} className="mb-1 ml-auto" />
-            </div>
-            <p
-              className={cn(
-                "mt-2 text-[13px] leading-[18px] font-semibold",
-                expiresSoon ? "text-app-warning" : "text-app-ink-3",
-              )}
-            >
-              {annual.pending > 0
-                ? t("home.leavePending", { n: f.num(annual.pending, 1) })
-                : expiresSoon
-                  ? t("home.leaveExpires", { date: f.dayMonth(annual.expiresOn) })
-                  : t("home.leaveOf", { n: annual.entitlement })}
-            </p>
-          </>
-        )}
-      </Card>
-
-      {/* Latest payslip */}
-      <Card to="/app/slip-gaji" className="flex min-h-[176px] flex-col p-4">
-        <div className="flex items-center justify-between">
-          <p className="text-[15px] font-semibold text-app-ink-2">{t("home.payslip")}</p>
-          {fresh ? (
-            <span className="rounded-full bg-app-magenta-tint px-2 py-0.5 text-[12px] font-bold text-app-magenta">
-              {t("home.payslipNew")}
-            </span>
+    <section>
+      <SectionTitle title={t("home.forYou")} />
+      <div className="grid grid-cols-2 gap-3">
+        {tiles.map((tile, i) =>
+          tile ? (
+            <ForYouCard key={tile.key} tile={tile} />
           ) : (
-            <Wallet size={18} className="text-app-magenta" />
-          )}
-        </div>
-        {!slips.data ? (
-          <Skeleton className="mt-5 h-12 w-24" />
-        ) : latest ? (
-          <>
-            <p className="mt-auto text-[15px] font-semibold text-app-ink">
-              {f.month(latest.month)}
-            </p>
-            <div className="mt-1 flex items-center gap-1.5">
-              <p className="min-w-0 truncate text-[18px] leading-7 font-[750] tracking-[-0.02em] text-app-ink tabular-nums">
-                {shown ? f.money(latest.net) : "Rp ••••••"}
-              </p>
-              <button
-                type="button"
-                aria-label={shown ? t("home.payslipHide") : t("home.payslipShow")}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setShown((s) => !s);
-                }}
-                className="app-press -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-app-ink-3 active:bg-app-sunken"
-              >
-                {shown ? <EyeOff size={17} /> : <Eye size={17} />}
-              </button>
-            </div>
-          </>
-        ) : null}
-      </Card>
-
-      {/* Next payday */}
-      {payday.data && (
-        <Card to="/app/slip-gaji" className="col-span-2 flex items-center gap-4 p-4">
-          <span className="flex h-[52px] w-[52px] shrink-0 flex-col items-center justify-center rounded-[16px] bg-app-plum-night text-white">
-            <span className="text-[11px] leading-3 font-bold text-white/60">
-              {f.monthsShort[parseYmd(payday.data.date).getMonth()]}
-            </span>
-            <span className="text-[20px] leading-6 font-[750] tabular-nums">
-              {parseYmd(payday.data.date).getDate()}
-            </span>
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-app-headline text-app-ink">{t("home.payday")}</p>
-            <p className="mt-0.5 text-app-subhead text-app-ink-2">
-              {f.weekdayDate(payday.data.date)}
-            </p>
-          </div>
-          <span className="rounded-full bg-app-amber-tint px-3 py-1.5 text-[14px] font-bold text-[#8a5a00]">
-            {t("home.paydayIn", { n: payday.data.daysUntil })}
-          </span>
-        </Card>
-      )}
+            <Skeleton key={i} className="h-[124px] rounded-[22px]" />
+          ),
+        )}
+      </div>
     </section>
   );
 }
 
-function Ring({ value, className }: { value: number; className?: string }) {
-  const r = 15;
-  const c = 2 * Math.PI * r;
+function ForYouCard({ tile }: { tile: Tile }) {
+  const hot = !!tile.hot;
   return (
-    <svg width="38" height="38" viewBox="0 0 38 38" className={className} aria-hidden>
-      <circle cx="19" cy="19" r={r} fill="none" stroke="var(--color-app-sunken)" strokeWidth="5" />
-      <circle
-        cx="19"
-        cy="19"
-        r={r}
-        fill="none"
-        stroke="#2a5db0"
-        strokeWidth="5"
-        strokeLinecap="round"
-        strokeDasharray={c}
-        strokeDashoffset={c * (1 - Math.max(0.02, Math.min(1, value)))}
-        transform="rotate(-90 19 19)"
-        className="transition-[stroke-dashoffset] duration-700 ease-app-out"
-      />
-    </svg>
+    <AppLink
+      to={tile.to}
+      className={cn(
+        "app-press flex h-[124px] min-w-0 flex-col rounded-[22px] p-4 outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/20",
+        hot
+          ? "bg-[linear-gradient(150deg,#c4007a,#652761)] text-white shadow-[0_16px_30px_-18px_rgb(196_0_122/0.9)]"
+          : "bg-app-surface text-app-ink shadow-app-card",
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className={cn(
+            "truncate text-[14px] font-semibold",
+            hot ? "text-white/85" : "text-app-ink-2",
+          )}
+        >
+          {tile.label}
+        </span>
+        <span
+          className={cn(
+            "flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px]",
+            hot ? "bg-white/18 text-white" : TILE_TONES[tile.tone],
+          )}
+        >
+          <tile.icon size={15} strokeWidth={2.2} />
+        </span>
+      </div>
+      <p className="mt-auto flex items-baseline gap-1 tabular-nums">
+        <span className="text-[28px] leading-[32px] font-bold tracking-[-0.03em]">
+          {tile.value}
+        </span>
+        {tile.unit && (
+          <span
+            className={cn("text-[14px] font-semibold", hot ? "text-white/70" : "text-app-ink-2")}
+          >
+            {tile.unit}
+          </span>
+        )}
+      </p>
+      <div
+        className={cn(
+          "mt-1 truncate text-[13px] font-medium",
+          hot
+            ? "text-white/75"
+            : tile.noteTone === "warn"
+              ? "font-semibold text-app-warning"
+              : tile.noteTone === "brand"
+                ? "font-semibold text-app-magenta"
+                : "text-app-ink-3",
+        )}
+      >
+        {tile.note}
+      </div>
+    </AppLink>
   );
 }
 
 // ── Announcements ───────────────────────────────────────────────────────────
 
-const ANN_TONE: Record<Announcement["category"], TileTone> = {
-  general: "plum",
-  hr: "blue",
-  safety: "orange",
-  holiday: "green",
-  payroll: "magenta",
+/** Cover photos per category; an announcement keeps the same one. */
+const COVERS: Record<Announcement["category"], string[]> = {
+  holiday: ["/attendance/places/lobby-2.jpg"],
+  payroll: ["/attendance/places/office-1.jpg", "/attendance/places/office-3.jpg"],
+  safety: ["/attendance/places/production-1.jpg", "/attendance/places/production-2.jpg"],
+  hr: ["/attendance/places/office-2.jpg", "/attendance/places/office-3.jpg"],
+  general: ["/attendance/places/canteen-1.jpg", "/attendance/places/canteen-2.jpg"],
 };
+
+function coverFor(a: Announcement) {
+  const list = COVERS[a.category];
+  let h = 0;
+  for (const c of a.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return list[h % list.length]!;
+}
 
 function Announcements() {
   const me = useMe();
   const { t, lang } = useT();
   const f = useFmt();
   const { data } = useApi(() => listAnnouncements(me.id), [me.id]);
-  const [active, setActive] = useState(0);
-  const scroller = useRef<HTMLDivElement>(null);
   const items = data?.slice(0, 5) ?? [];
+  if (data && !data.length) return null;
 
   return (
     <section>
@@ -493,165 +658,36 @@ function Announcements() {
         to="/app/pengumuman"
       />
       {!data ? (
-        <Skeleton className="h-[176px] rounded-app-card" />
+        <Skeleton className="h-[204px] rounded-app-card" />
       ) : (
-        <>
-          <div
-            ref={scroller}
-            onScroll={(e) => {
-              const el = e.currentTarget;
-              const w = el.firstElementChild?.clientWidth ?? 1;
-              setActive(Math.round(el.scrollLeft / (w + 12)));
-            }}
-            className="app-no-scrollbar -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-5 px-5 pb-1"
-          >
-            {items.map((a) => (
-              <AppLink
-                key={a.id}
-                to={`/app/pengumuman/${a.id}`}
-                className="app-press flex w-[84%] shrink-0 snap-start flex-col rounded-app-card bg-app-surface p-4 shadow-app-card outline-none"
-              >
-                <div className="flex items-center gap-2.5">
-                  <IconTile icon={Megaphone} tone={ANN_TONE[a.category]} size="sm" />
-                  <span className="text-[13px] font-semibold text-app-ink-2">
-                    {t(`ann.${a.category}`)}
-                  </span>
-                  {a.pinned && (
-                    <span className="ml-auto rounded-full bg-app-plum-tint px-2 py-0.5 text-[12px] font-bold text-app-plum">
-                      {t("home.pinned")}
-                    </span>
-                  )}
-                </div>
-                <p className="mt-3 line-clamp-2 text-app-headline text-app-ink">{a.title[lang]}</p>
-                <p className="mt-1 line-clamp-2 text-app-subhead text-app-ink-2">
-                  {a.summary[lang]}
-                </p>
-                <p className="mt-auto pt-3 text-[13px] font-medium text-app-ink-3">
+        <div className="app-no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2">
+          {items.map((a) => (
+            <AppLink
+              key={a.id}
+              to={`/app/pengumuman/${a.id}`}
+              className="app-press w-[78%] max-w-[300px] shrink-0 snap-start overflow-hidden rounded-app-card bg-app-surface shadow-app-card outline-none"
+            >
+              <div className="relative h-[128px] bg-app-sunken">
+                <img
+                  src={coverFor(a)}
+                  alt=""
+                  loading="lazy"
+                  className="h-full w-full object-cover"
+                />
+                <span className="absolute top-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-[12px] font-bold text-app-ink backdrop-blur">
+                  {t(`ann.${a.category}`)}
+                </span>
+              </div>
+              <div className="p-4">
+                <p className="truncate text-[15px] font-bold text-app-ink">{a.title[lang]}</p>
+                <p className="mt-1 truncate text-[13px] text-app-ink-2">
                   {a.author}, {f.relative(a.publishedAt)}
                 </p>
-              </AppLink>
-            ))}
-          </div>
-          {items.length > 1 && (
-            <div className="mt-3 flex justify-center gap-1.5" aria-hidden>
-              {items.map((a, i) => (
-                <span
-                  key={a.id}
-                  className={cn(
-                    "h-1.5 rounded-full transition-all duration-300 ease-app-spring",
-                    i === active ? "w-5 bg-app-plum" : "w-1.5 bg-app-ink/15",
-                  )}
-                />
-              ))}
-            </div>
-          )}
-        </>
-      )}
-    </section>
-  );
-}
-
-// ── Birthdays ───────────────────────────────────────────────────────────────
-
-function Birthdays() {
-  const me = useMe();
-  const { t } = useT();
-  const f = useFmt();
-  const { data } = useApi(() => birthdaysNearMe(me.id), [me.id]);
-  const [wish, setWish] = useState<string | null>(null);
-  if (!data?.length) return null;
-  const person = wish ? employeeById(wish) : null;
-  return (
-    <section>
-      <SectionTitle title={t("home.birthdays")} />
-      <div className="app-no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5">
-        {data.map((b) => {
-          const e = employeeById(b.employeeId)!;
-          const canWish = b.offset === 0 || b.offset === -1;
-          return (
-            <button
-              key={b.employeeId}
-              type="button"
-              onClick={() => (canWish ? setWish(e.id) : undefined)}
-              className="app-press flex w-[84px] shrink-0 flex-col items-center gap-2 rounded-[20px] py-1 outline-none"
-            >
-              <span
-                className={cn(
-                  "relative rounded-full p-[3px]",
-                  b.isToday
-                    ? "bg-[conic-gradient(from_180deg,#c4007a,#f3b719,#652761,#c4007a)]"
-                    : "bg-transparent",
-                )}
-              >
-                <Avatar employee={e} size={60} className="ring-[3px] ring-app-canvas" />
-                {b.isToday && (
-                  <span className="absolute -right-0.5 -bottom-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-app-magenta text-white ring-[3px] ring-app-canvas">
-                    <Cake size={13} strokeWidth={2.4} />
-                  </span>
-                )}
-              </span>
-              <span className="w-full truncate text-center text-[13px] leading-4 font-semibold text-app-ink">
-                {e.firstName}
-              </span>
-              <span
-                className={cn(
-                  "-mt-1.5 text-[12px] leading-4 font-semibold",
-                  b.isToday ? "text-app-magenta" : "text-app-ink-3",
-                )}
-              >
-                {b.isToday
-                  ? t("home.birthdayToday")
-                  : `${f.weekdayShort(b.date)}, ${parseYmd(b.date).getDate()}`}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <BottomSheet
-        open={!!wish}
-        onOpenChange={(o) => !o && setWish(null)}
-        icon={Cake}
-        tone="magenta"
-        title={person ? t("home.wishTitle", { name: person.firstName }) : ""}
-      >
-        <div className="-mx-2 mt-2 flex flex-col gap-1">
-          {[1, 2, 3].map((n) => (
-            <SheetOption
-              key={n}
-              title={t(`home.wish.${n}`)}
-              onClick={() => {
-                const name = person?.firstName ?? "";
-                setWish(null);
-                appToast.success(t("home.wishSent", { name }));
-              }}
-            />
+              </div>
+            </AppLink>
           ))}
         </div>
-      </BottomSheet>
+      )}
     </section>
-  );
-}
-
-// ── Next holiday ────────────────────────────────────────────────────────────
-
-function NextHoliday() {
-  const { t } = useT();
-  const f = useFmt();
-  const { data } = useApi(() => nextHoliday(), []);
-  if (!data) return null;
-  const days = Math.round(
-    (parseYmd(data.date).getTime() - parseYmd(day(0)).getTime()) / 86_400_000,
-  );
-  return (
-    <ListGroup title={t("home.holiday")}>
-      <ListRow
-        icon={CalendarDays}
-        tone="green"
-        title={holidayName(data.name, t)}
-        subtitle={f.weekdayDate(data.date)}
-        value={days === 0 ? t("common.today") : t("home.holidayIn", { n: days })}
-        to="/app/kalender"
-      />
-    </ListGroup>
   );
 }

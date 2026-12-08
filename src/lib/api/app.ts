@@ -184,6 +184,8 @@ export function todayCardSync(employeeId: string): TodayCard {
   base.windowOpensAt = opens.toISOString();
 
   if (rec?.clockIn && rec.clockOut) return { ...base, state: "done" };
+  // Clocked out without a clock-in ("Clock out anyway"): the day is over.
+  if (rec?.clockOut) return { ...base, state: "done" };
   if (rec?.clockIn) {
     const flagged = rec.clockIn.check === "flagged" && rec.clockIn.review?.status !== "accepted";
     return { ...base, state: flagged ? "flagged" : "in" };

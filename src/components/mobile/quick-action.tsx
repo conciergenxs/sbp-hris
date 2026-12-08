@@ -24,7 +24,8 @@ export function QuickActionTile({
     <>
       <span
         className={cn(
-          "relative flex h-[58px] w-[58px] items-center justify-center rounded-[20px]",
+          // Top highlight and a faint hairline give the tint some depth.
+          "relative flex h-[56px] w-[56px] items-center justify-center rounded-[19px] shadow-[inset_0_1px_0_rgb(255_255_255/0.9),inset_0_0_0_1px_rgb(42_13_39/0.04)]",
           TILE_TONES[tone],
         )}
       >
@@ -35,7 +36,7 @@ export function QuickActionTile({
           </span>
         )}
       </span>
-      <span className="line-clamp-2 w-full text-center text-[13px] leading-4 font-semibold text-app-ink">
+      <span className="line-clamp-2 w-full text-center text-[12.5px] leading-4 font-semibold text-app-ink">
         {label}
       </span>
     </>
@@ -55,9 +56,20 @@ export function QuickActionTile({
   );
 }
 
-export function QuickActionGrid({ children }: { children: React.ReactNode }) {
+export function QuickActionGrid({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="grid grid-cols-4 gap-x-2 gap-y-4 rounded-app-card bg-app-surface px-3 py-4 shadow-app-card">
+    <div
+      className={cn(
+        "grid grid-cols-4 gap-x-1 gap-y-4 rounded-[26px] bg-app-surface px-3 py-4 shadow-app-card",
+        className,
+      )}
+    >
       {children}
     </div>
   );

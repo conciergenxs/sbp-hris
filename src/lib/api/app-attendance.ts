@@ -83,7 +83,11 @@ function lite(s: Station): StationLite {
   };
 }
 
-function precheckSync(employeeId: string): Precheck {
+/**
+ * `forceOut`: the employee chose "Clock out anyway" without a clock-in, so an
+ * open day records a clock-out only (the record shows no clock-in).
+ */
+function precheckSync(employeeId: string, forceOut = false): Precheck {
   const e = must(employeeById(employeeId), "Employee");
   const card = todayCardSync(employeeId);
   const siteName = branchById(e.branchId)?.name ?? "";
@@ -105,7 +109,7 @@ function precheckSync(employeeId: string): Precheck {
     case "done":
       return no("alreadyDone", { time: card.clockOut ? hhmm(new Date(card.clockOut.at)) : "" });
   }
-  const kind = card.state === "open" ? "in" : "out";
+  const kind = card.state === "open" && !forceOut ? "in" : "out";
   const shift = shiftFor(e, card.date);
   let earlyMinutes = 0;
   if (kind === "out") {
@@ -126,8 +130,8 @@ function precheckSync(employeeId: string): Precheck {
 }
 
 /** What the scanner should do right now: clock in, clock out, or why not. */
-export function clockPrecheck(employeeId: string) {
-  return mockRequest(() => precheckSync(employeeId), 0);
+export function clockPrecheck(employeeId: string, forceOut = false) {
+  return mockRequest(() => precheckSync(employeeId, forceOut), 0);
 }
 
 // ── Clock-in: station validation ───────────────────────────────────────────
@@ -194,6 +198,8 @@ export interface PunchResult {
   lateMinutes: number;
   earlyMinutes: number;
   workMinutes: number;
+  /** A clock-out recorded without any clock-in that day. */
+  noClockIn: boolean;
   station: StationLite;
   shift: { code: string; name: string; start: string; end: string };
   selfie: string;
@@ -208,7 +214,7 @@ let punchSeq = 0;
  */
 export function submitPunch(input: PunchInput): Promise<PunchResult> {
   return mockRequest(() => {
-    const pre = precheckSync(input.employeeId);
+    const pre = precheckSync(input.employeeId, input.kind === "out");
     if (!pre.ok) fail(pre.error);
     if (pre.kind !== input.kind) fail("alreadyDone");
     const e = must(employeeById(input.employeeId), "Employee");
@@ -251,6 +257,7 @@ export function submitPunch(input: PunchInput): Promise<PunchResult> {
       lateMinutes: rec.lateMinutes,
       earlyMinutes: rec.earlyMinutes,
       workMinutes: rec.workMinutes,
+      noClockIn: input.kind === "out" && !rec.clockIn,
       station: lite(s),
       shift: { code: shift.code, name: shift.name, start: shift.start, end: shift.end },
       selfie: path,

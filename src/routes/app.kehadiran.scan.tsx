@@ -42,6 +42,9 @@ import "@/components/mobile/attendance/attendance.css";
  * printed under the QR, or pick the station from the site's list.
  */
 export const Route = createFileRoute("/app/kehadiran/scan")({
+  // `out=1`: "Clock out anyway" from the home screen, before any clock-in.
+  validateSearch: (s: Record<string, unknown>): { out?: boolean } =>
+    s.out === true || s.out === "1" || s.out === 1 ? { out: true } : {},
   component: Scan,
 });
 
@@ -52,6 +55,7 @@ function Scan() {
   const { t } = useT();
   const f = useFmt();
   const me = useMe();
+  const { out: forceOut = false } = Route.useSearch();
   const navigate = useNavigate();
   const goBack = useGoBack("/app/kehadiran");
 
@@ -66,16 +70,17 @@ function Scan() {
   // Pre-checks first: no point opening the camera on a day off.
   useEffect(() => {
     let live = true;
-    void clockPrecheck(me.id).then((p) => {
+    void clockPrecheck(me.id, forceOut).then((p) => {
       if (!live) return;
       setPre(p);
       if (!p.ok) setError({ code: p.error, vars: p.vars });
-      else if (p.kind === "out" && p.earlyMinutes > 0) setEarly(true);
+      // Already confirmed on the home screen: no second "leaving early" sheet.
+      else if (p.kind === "out" && p.earlyMinutes > 0 && !forceOut) setEarly(true);
     });
     return () => {
       live = false;
     };
-  }, [me.id]);
+  }, [me.id, forceOut]);
 
   const ready = !!pre?.ok && !early;
   const paused = !ready || !!error || !!found || !!sheet;
