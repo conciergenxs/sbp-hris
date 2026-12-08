@@ -174,9 +174,9 @@ function History_() {
             title={filter === "all" ? t("log.empty") : t("log.emptyFilter")}
           />
         ) : (
-          // Edge to edge, like a table: no card, no side gutters.
-          <section className="-mx-5 border-y border-app-line bg-app-surface">
-            <div className="grid grid-cols-[1fr_64px_64px_16px] items-center gap-2 border-b border-app-line bg-app-sunken/50 px-5 py-2 text-[12px] font-semibold text-app-ink-3">
+          // Edge to edge like a sheet: rounded top corners, header inside the white.
+          <section className="-mx-5 -mb-[calc(var(--app-sab)+28px)] rounded-t-[28px] bg-app-surface pb-[calc(var(--app-sab)+36px)] shadow-[0_-10px_30px_-24px_rgb(42_13_39/0.35)]">
+            <div className="grid grid-cols-[1fr_64px_64px_16px] items-center gap-2 border-b border-app-line px-5 pt-4 pb-2.5 text-[12px] font-semibold text-app-ink-3">
               <span>{t("log.date")}</span>
               <span className="text-center">{t("log.in")}</span>
               <span className="text-center">{t("log.out")}</span>
