@@ -45,7 +45,11 @@ import {
   haptic,
   type TileTone,
 } from "@/components/mobile";
-import { AttendanceBlock, AttendanceBlockSkeleton } from "@/components/mobile/attendance-block";
+import {
+  AttendanceBackdrop,
+  AttendanceBlock,
+  AttendanceBlockSkeleton,
+} from "@/components/mobile/attendance-block";
 import { AllMenuSheet } from "@/components/mobile/all-menu-sheet";
 import { TILE_TONES } from "@/components/mobile/icon-tile";
 
@@ -83,7 +87,7 @@ function Home() {
       }}
     >
       <div className="relative overflow-hidden bg-[#1f0b1d] pb-12">
-        <Backdrop />
+        <AttendanceBackdrop />
         <HomeHeader />
         <div className="relative mt-7 px-5">
           {today.data ? <AttendanceBlock card={today.data} /> : <AttendanceBlockSkeleton />}
@@ -101,20 +105,6 @@ function Home() {
 }
 
 // ── Backdrop and header ─────────────────────────────────────────────────────
-
-function Backdrop() {
-  return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      <div className="absolute -top-44 -right-24 h-[400px] w-[400px] rounded-full bg-[radial-gradient(circle,rgb(160_40_150/0.55)_0%,transparent_68%)]" />
-      <div className="absolute -bottom-24 -left-28 h-[260px] w-[260px] rounded-full bg-[radial-gradient(circle,rgb(196_0_122/0.2)_0%,transparent_65%)]" />
-      <img
-        src="/brand/sbp-mark.png"
-        alt=""
-        className="absolute top-[calc(var(--app-sat)-16px)] -right-[78px] w-[230px] rotate-[-8deg] opacity-[0.08] mix-blend-screen"
-      />
-    </div>
-  );
-}
 
 function HomeHeader() {
   const me = useMe();

@@ -2,25 +2,25 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   CalendarClock,
   CalendarDays,
+  LogIn,
+  LogOut,
   ChevronRight,
   History,
   Repeat2,
   ShieldAlert,
-  TreePalm,
 } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
-import { day, monthKey, parseYmd, weekStart, ymd } from "@/mocks/dates";
+import { day, monthKey } from "@/mocks/dates";
 import { getTodayCard } from "@/lib/api/app";
-import { employeeAttendance } from "@/lib/api/time";
-import { myCorrections, myShiftChanges, mySchedule } from "@/lib/api/app-attendance";
+import { employeeAttendance, getAttendance } from "@/lib/api/time";
+import { myCorrections, myShiftChanges } from "@/lib/api/app-attendance";
 import {
   AppLink,
   Card,
-  Header,
   IconTile,
   ListGroup,
   ListRow,
@@ -31,13 +31,21 @@ import {
   IconButton,
 } from "@/components/mobile";
 import { useNavigate } from "@tanstack/react-router";
-import { AttendanceBlock, AttendanceBlockSkeleton } from "@/components/mobile/attendance-block";
+import {
+  AttendanceBackdrop,
+  AttendanceBlock,
+  AttendanceBlockSkeleton,
+} from "@/components/mobile/attendance-block";
+import { StoredPhoto } from "@/components/mobile/attendance/shared";
+import { stationById } from "@/mocks/time/stations";
 import { MonthStrip } from "@/components/mobile/attendance/month-dots";
 
 /**
- * T1 Kehadiran tab: today's card (the day's one action), this month at a
- * glance, this week's shifts, and the way into history, corrections and
- * the schedule.
+ * T1 Kehadiran tab, laid out like Talenta's Live Attendance: the live clock,
+ * today's schedule and the two buttons on a dark top (the same block as
+ * Beranda), then today's attendance log (each punch with its selfie, the
+ * station and the time; "Lihat log" opens the history), this month at a
+ * glance, and the way into corrections and shift changes.
  */
 export const Route = createFileRoute("/app/kehadiran/")({
   component: Attendance,
@@ -50,35 +58,94 @@ function Attendance() {
   const today = useApi(() => getTodayCard(me.id), [me.id]);
   return (
     <Screen
-      header={
-        <Header
-          large
-          back={false}
-          title={t("screen.kehadiran")}
-          action={
-            <IconButton
-              icon={CalendarDays}
-              label={t("att.schedule")}
-              onClick={() => navigate({ to: "/app/jadwal" })}
-            />
-          }
-        />
-      }
+      statusBar="light"
+      bleed
       onRefresh={async () => {
         invalidate();
         await today.reload();
       }}
     >
-      <ScreenBody className="gap-8 pt-0">
-        <Banner />
-        <div className="app-hero-surface rounded-app-hero px-5 pt-6 pb-5 shadow-app-hero">
+      <div className="relative overflow-hidden bg-[#1f0b1d] pb-12">
+        <AttendanceBackdrop />
+        <header className="relative flex items-center justify-between gap-3 px-5 pt-[calc(max(var(--app-sat),12px)+10px)]">
+          <h1 className="text-[22px] leading-7 font-bold tracking-[-0.02em] text-white">
+            {t("screen.kehadiran")}
+          </h1>
+          <IconButton
+            icon={CalendarDays}
+            label={t("att.schedule")}
+            tone="glass"
+            onClick={() => navigate({ to: "/app/jadwal" })}
+          />
+        </header>
+        <div className="relative mt-5 px-5">
           {today.data ? <AttendanceBlock card={today.data} /> : <AttendanceBlockSkeleton />}
         </div>
-        <Month />
-        <Week />
-        <More />
-      </ScreenBody>
+      </div>
+      <div className="relative -mt-6 rounded-t-[28px] bg-app-canvas">
+        <ScreenBody className="gap-8 px-4 pt-6">
+          <Banner />
+          <TodayLog />
+          <Month />
+          <More />
+        </ScreenBody>
+      </div>
     </Screen>
+  );
+}
+
+// ── Today's attendance log ──────────────────────────────────────────────────
+
+function TodayLog() {
+  const me = useMe();
+  const { t } = useT();
+  const f = useFmt();
+  const date = day(0);
+  const rec = useApi(() => getAttendance(me.id, date).catch(() => null), [me.id, date]);
+  const punches = rec.data
+    ? (
+        [
+          ["in", rec.data.clockIn],
+          ["out", rec.data.clockOut],
+        ] as const
+      ).filter((x): x is readonly ["in" | "out", NonNullable<(typeof x)[1]>] => !!x[1])
+    : [];
+  return (
+    <section>
+      <SectionTitle title={t("att.log")} action={t("att.viewLog")} to="/app/kehadiran/riwayat" />
+      {rec.loading && !rec.data ? (
+        <Skeleton className="h-[72px] rounded-app-card" />
+      ) : punches.length ? (
+        <ListGroup>
+          {punches.map(([kind, p]) => {
+            const review = p.check === "flagged" && p.review?.status !== "accepted";
+            return (
+              <ListRow
+                key={kind}
+                leading={
+                  p.selfie ? (
+                    <StoredPhoto path={p.selfie} alt="" className="h-11 w-11 rounded-[12px]" />
+                  ) : (
+                    <IconTile icon={kind === "in" ? LogIn : LogOut} tone="plum" />
+                  )
+                }
+                title={t(kind === "in" ? "today.clockIn" : "today.clockOut")}
+                subtitle={stationById(p.stationId)?.name ?? undefined}
+                value={f.time(p.at)}
+                meta={
+                  review ? <span className="text-app-warning">{t("att.inReview")}</span> : undefined
+                }
+                to={`/app/kehadiran/riwayat/${date}`}
+              />
+            );
+          })}
+        </ListGroup>
+      ) : (
+        <p className="rounded-app-card bg-app-surface px-4 py-5 text-center text-app-subhead text-app-ink-2 shadow-app-card">
+          {t("att.logEmpty")}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -191,75 +258,6 @@ function Month() {
   );
 }
 
-// ── This week ───────────────────────────────────────────────────────────────
-
-function Week() {
-  const me = useMe();
-  const { t } = useT();
-  const f = useFmt();
-  const from = ymd(weekStart());
-  const { data } = useApi(() => mySchedule(me.id, from, 7), [me.id, from]);
-  const today = day(0);
-  return (
-    <section>
-      <SectionTitle title={t("att.week")} action={t("att.weekLink")} to="/app/jadwal" />
-      {!data ? (
-        <Skeleton className="h-[112px] rounded-app-card" />
-      ) : (
-        <AppLink
-          to="/app/jadwal"
-          className="app-press grid grid-cols-7 gap-1 rounded-app-card bg-app-surface p-2 shadow-app-card"
-        >
-          {data.map((d) => {
-            const isToday = d.date === today;
-            const work = d.kind === "work";
-            return (
-              <span
-                key={d.date}
-                className={cn(
-                  "flex flex-col items-center gap-1 rounded-[18px] py-3",
-                  isToday && "bg-app-plum text-white",
-                )}
-              >
-                <span
-                  className={cn(
-                    "text-[12px] font-semibold",
-                    isToday ? "text-white/75" : "text-app-ink-3",
-                  )}
-                >
-                  {f.weekdayShort(d.date)}
-                </span>
-                <span
-                  className={cn(
-                    "text-[18px] leading-6 font-bold tabular-nums",
-                    isToday ? "text-white" : d.date < today ? "text-app-ink-2" : "text-app-ink",
-                  )}
-                >
-                  {parseYmd(d.date).getDate()}
-                </span>
-                <span
-                  className={cn(
-                    "mt-0.5 rounded-full px-1.5 py-0.5 text-[11px] leading-[14px] font-bold",
-                    isToday ? "text-white" : work ? "text-app-plum/60" : "text-app-ink-3",
-                  )}
-                >
-                  {d.timeOff ? (
-                    <TreePalm size={12} strokeWidth={2.4} className="my-px" />
-                  ) : work ? (
-                    <span className="my-[5px] block h-1 w-1 rounded-full bg-current" />
-                  ) : (
-                    "–"
-                  )}
-                </span>
-              </span>
-            );
-          })}
-        </AppLink>
-      )}
-    </section>
-  );
-}
-
 // ── More ────────────────────────────────────────────────────────────────────
 
 function More() {
@@ -275,29 +273,19 @@ function More() {
         icon={History}
         tone="plum"
         title={t("att.history")}
-        subtitle={t("att.historyHint")}
         to="/app/kehadiran/riwayat"
       />
       <ListRow
         icon={CalendarClock}
         tone="orange"
         title={t("att.corrections")}
-        subtitle={pc ? undefined : t("att.correctionsHint")}
         meta={pc ? <span className="text-app-warning">{t("att.pendingN", { n: pc })}</span> : null}
         to="/app/kehadiran/koreksi"
-      />
-      <ListRow
-        icon={CalendarDays}
-        tone="teal"
-        title={t("att.schedule")}
-        subtitle={t("att.scheduleHint")}
-        to="/app/jadwal"
       />
       <ListRow
         icon={Repeat2}
         tone="teal"
         title={t("att.shiftRequests")}
-        subtitle={ps ? undefined : t("att.shiftRequestsHint")}
         meta={ps ? <span className="text-app-warning">{t("att.pendingN", { n: ps })}</span> : null}
         to="/app/jadwal/pengajuan"
       />

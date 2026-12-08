@@ -242,3 +242,22 @@ export function AttendanceBlockSkeleton() {
     </div>
   );
 }
+
+/**
+ * The dark top behind the attendance block (Beranda and Kehadiran): plum
+ * glows and the SBP butterfly as a faint watermark. Put it first inside a
+ * `relative overflow-hidden bg-[#1f0b1d]` container.
+ */
+export function AttendanceBackdrop() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div className="absolute -top-44 -right-24 h-[400px] w-[400px] rounded-full bg-[radial-gradient(circle,rgb(160_40_150/0.55)_0%,transparent_68%)]" />
+      <div className="absolute -bottom-24 -left-28 h-[260px] w-[260px] rounded-full bg-[radial-gradient(circle,rgb(196_0_122/0.2)_0%,transparent_65%)]" />
+      <img
+        src="/brand/sbp-mark.png"
+        alt=""
+        className="absolute top-[calc(var(--app-sat)-16px)] -right-[78px] w-[230px] rotate-[-8deg] opacity-[0.08] mix-blend-screen"
+      />
+    </div>
+  );
+}
