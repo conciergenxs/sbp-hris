@@ -269,12 +269,7 @@ function More() {
   const ps = shifts.data?.filter((c) => c.status === "pending").length ?? 0;
   return (
     <ListGroup title={t("att.more")}>
-      <ListRow
-        icon={History}
-        tone="plum"
-        title={t("att.history")}
-        to="/app/kehadiran/riwayat"
-      />
+      <ListRow icon={History} tone="plum" title={t("att.history")} to="/app/kehadiran/riwayat" />
       <ListRow
         icon={CalendarClock}
         tone="orange"
