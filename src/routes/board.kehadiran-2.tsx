@@ -5,14 +5,7 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import {
-  BatteryFull,
-  LogIn,
-  LogOut,
-  MapPin,
-  Signal,
-  Wifi,
-} from "lucide-react";
+import { BatteryFull, LogIn, LogOut, MapPin, Signal, Wifi } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 
 export const Route = createFileRoute("/board/kehadiran-2")({
