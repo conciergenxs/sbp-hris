@@ -184,7 +184,7 @@ function ClockTiles({ time }: { time: string }) {
   const tile = (d: string | undefined, k: string) => (
     <span
       key={k}
-      className="flex h-[54px] w-[38px] items-center justify-center rounded-[11px] border border-white/10 bg-white/[0.08] text-[38px] leading-none font-bold tracking-[-0.03em] text-white tabular-nums shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_10px_22px_-14px_rgb(0_0_0/0.6)] backdrop-blur-md"
+      className="flex h-[54px] w-[38px] items-center justify-center rounded-[11px] bg-white/[0.09] text-[38px] leading-none font-bold tracking-[-0.03em] text-white tabular-nums backdrop-blur-md"
     >
       {d}
     </span>
