@@ -58,10 +58,8 @@ export function AttendanceBlock({ card }: { card: TodayCard }) {
     <div>
       <div className="flex flex-col items-center text-center">
         <p className="text-[14px] font-medium text-white/60">{f.weekdayDate(card.date)}</p>
-        <p className="mt-1 text-[44px] leading-[48px] font-bold tracking-[-0.045em] text-white tabular-nums">
-          {f.time(now)}
-        </p>
-        <div className="@container mt-3 flex w-full justify-center">
+        <ClockTiles time={f.time(now)} />
+        <div className="@container mt-3.5 flex w-full justify-center">
           {isWork ? (
             <div className="flex items-center gap-3">
               <span className="text-[13px] font-medium whitespace-nowrap text-white/55 tabular-nums">
@@ -173,6 +171,36 @@ export function AttendanceBlock({ card }: { card: TodayCard }) {
           </div>
         }
       />
+    </div>
+  );
+}
+
+/**
+ * The time with each digit on its own frosted tile, like a flip clock, kept
+ * to the size of a plain 44px clock. The hairline across each tile is the
+ * flip seam.
+ */
+function ClockTiles({ time }: { time: string }) {
+  const [h0, h1, , m0, m1] = time.split("");
+  const tile = (d: string | undefined, k: string) => (
+    <span
+      key={k}
+      className="relative flex h-[54px] w-[38px] items-center justify-center overflow-hidden rounded-[11px] border border-white/12 bg-white/[0.08] text-[38px] leading-none font-bold tracking-[-0.03em] text-white tabular-nums shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_10px_22px_-14px_rgb(0_0_0/0.6)] backdrop-blur-md"
+    >
+      {d}
+      <span aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-black/25" />
+    </span>
+  );
+  return (
+    <div className="mt-2 flex items-center gap-1" role="timer" aria-label={time}>
+      {tile(h0, "h0")}
+      {tile(h1, "h1")}
+      <span aria-hidden className="mx-0.5 flex flex-col gap-[7px]">
+        <span className="h-[5px] w-[5px] rounded-full bg-white/70" />
+        <span className="h-[5px] w-[5px] rounded-full bg-white/70" />
+      </span>
+      {tile(m0, "m0")}
+      {tile(m1, "m1")}
     </div>
   );
 }
