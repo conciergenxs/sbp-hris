@@ -338,7 +338,7 @@ function ForYou({ manager }: { manager: boolean }) {
           tile ? (
             <ForYouCard key={tile.key} tile={tile} />
           ) : (
-            <Skeleton key={i} className="h-[132px] rounded-[22px]" />
+            <Skeleton key={i} className="h-[136px] rounded-[22px]" />
           ),
         )}
       </div>
@@ -347,8 +347,9 @@ function ForYou({ manager }: { manager: boolean }) {
 }
 
 /**
- * A soft card in its own tone: a small icon on white, the label in the tone,
- * one number and one line; the icon repeats large and faint in the corner.
+ * A soft card in its own tone: icon on white and the label on top; one
+ * number and one line at the bottom; the icon repeats large and faint in the
+ * corner.
  * A manager's waiting team requests use the magenta gradient instead.
  */
 function ForYouCard({ tile }: { tile: Tile }) {
@@ -357,7 +358,7 @@ function ForYouCard({ tile }: { tile: Tile }) {
     <AppLink
       to={tile.to}
       className={cn(
-        "app-press relative flex h-[132px] min-w-0 flex-col overflow-hidden rounded-[22px] p-4 outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/20",
+        "app-press relative flex h-[136px] min-w-0 flex-col overflow-hidden rounded-[22px] px-4 pt-4 pb-3.5 outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/20",
         hot
           ? "bg-[linear-gradient(150deg,#c4007a,#652761)] text-white shadow-[0_16px_30px_-18px_rgb(196_0_122/0.9)]"
           : TILE_TONES[tile.tone],
@@ -372,22 +373,25 @@ function ForYouCard({ tile }: { tile: Tile }) {
           hot ? "text-white opacity-[0.12]" : "opacity-[0.1]",
         )}
       />
-      <span
-        className={cn(
-          "relative flex h-8 w-8 items-center justify-center rounded-[10px]",
-          hot ? "bg-white/18 text-white" : "bg-app-surface",
-        )}
-      >
-        <tile.icon size={16} strokeWidth={2.2} />
-      </span>
-      <div className="relative mt-auto min-w-0">
-        <p className={cn("truncate text-[13px] font-semibold", hot && "text-white/85")}>
+      {/* Top: icon and label. Bottom: the number, then one line. */}
+      <div className="relative flex min-w-0 items-center gap-2.5">
+        <span
+          className={cn(
+            "flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]",
+            hot ? "bg-white/18 text-white" : "bg-app-surface",
+          )}
+        >
+          <tile.icon size={16} strokeWidth={2.2} />
+        </span>
+        <span className={cn("truncate text-[14px] font-semibold", hot && "text-white/90")}>
           {tile.label}
-        </p>
+        </span>
+      </div>
+      <div className="relative mt-auto min-w-0">
         <p className="flex items-baseline gap-1 tabular-nums">
           <span
             className={cn(
-              "text-[26px] leading-[30px] font-bold tracking-[-0.03em]",
+              "text-[28px] leading-8 font-bold tracking-[-0.03em]",
               hot ? "text-white" : "text-app-ink",
             )}
           >
@@ -403,7 +407,7 @@ function ForYouCard({ tile }: { tile: Tile }) {
         </p>
         <div
           className={cn(
-            "truncate text-[12.5px] font-medium",
+            "mt-1.5 truncate text-[13px] leading-[18px] font-medium",
             hot
               ? "text-white/75"
               : tile.noteTone === "warn"
