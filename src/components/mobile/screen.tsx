@@ -46,6 +46,7 @@ export function Screen({
   statusBar = "dark",
   background = "canvas",
   onRefresh,
+  bleed = false,
   className,
 }: {
   header?: ReactNode;
@@ -55,9 +56,16 @@ export function Screen({
   background?: "canvas" | "surface" | "night";
   /** Pull to refresh. Resolve when the data is back. */
   onRefresh?: () => Promise<unknown> | void;
+  /**
+   * Content runs up under the status bar (no top inset): for screens whose
+   * first block is a full-bleed backdrop, like Beranda. Once the backdrop has
+   * scrolled away the status bar turns dark over a frosted strip.
+   */
+  bleed?: boolean;
   className?: string;
 }) {
-  useStatusBar(statusBar);
+  const [past, setPast] = useState(false);
+  useStatusBar(bleed && past ? "dark" : statusBar);
   const tabBar = useContext(TabBarContext);
   const [scroll, setScroll] = useState<ScrollState>({ scrolled: false, pastTitle: false });
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -69,9 +77,10 @@ export function Screen({
       const y = e.currentTarget.scrollTop;
       remember(y);
       const next = { scrolled: y > 4, pastTitle: y > 46 };
+      if (bleed) setPast((p) => (p === y > 300 ? p : y > 300));
       setScroll((s) => (s.scrolled === next.scrolled && s.pastTitle === next.pastTitle ? s : next));
     },
-    [remember],
+    [remember, bleed],
   );
 
   const pull = usePullToRefresh(scrollRef, onRefresh);
@@ -92,7 +101,7 @@ export function Screen({
           {...pull.handlers}
           className="app-no-scrollbar relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
           style={{
-            paddingTop: header ? undefined : "var(--app-sat)",
+            paddingTop: header || bleed ? undefined : "var(--app-sat)",
             paddingBottom: footer
               ? "calc(var(--app-sab) + 104px)"
               : tabBar
@@ -121,7 +130,7 @@ export function Screen({
             aria-hidden
             className={cn(
               "pointer-events-none absolute inset-x-0 top-0 z-30 h-[var(--app-sat)] bg-app-canvas/80 backdrop-blur-xl transition-opacity duration-300",
-              scroll.scrolled ? "opacity-100" : "opacity-0",
+              (bleed ? past : scroll.scrolled) ? "opacity-100" : "opacity-0",
             )}
           />
         )}

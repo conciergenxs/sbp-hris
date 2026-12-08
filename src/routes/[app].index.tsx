@@ -82,6 +82,7 @@ function Home() {
   return (
     <Screen
       statusBar="light"
+      bleed
       onRefresh={async () => {
         invalidate();
         await today.reload();
@@ -127,7 +128,7 @@ function HomeHeader() {
   const me = useMe();
   const { t } = useT();
   return (
-    <header className="relative px-5 pt-[calc(var(--app-sat)+10px)]">
+    <header className="relative px-5 pt-[calc(max(var(--app-sat),12px)+10px)]">
       <AppLink
         to="/app/akun"
         aria-label={t("home.profile")}
