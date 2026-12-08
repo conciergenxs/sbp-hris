@@ -176,19 +176,17 @@ export function AttendanceBlock({ card }: { card: TodayCard }) {
 }
 
 /**
- * The time with each digit on its own frosted tile, like a flip clock, kept
- * to the size of a plain 44px clock. The hairline across each tile is the
- * flip seam.
+ * The time with each digit on its own plain frosted-glass tile, kept to the
+ * size of a plain 44px clock.
  */
 function ClockTiles({ time }: { time: string }) {
   const [h0, h1, , m0, m1] = time.split("");
   const tile = (d: string | undefined, k: string) => (
     <span
       key={k}
-      className="relative flex h-[54px] w-[38px] items-center justify-center overflow-hidden rounded-[11px] border border-white/12 bg-white/[0.08] text-[38px] leading-none font-bold tracking-[-0.03em] text-white tabular-nums shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_10px_22px_-14px_rgb(0_0_0/0.6)] backdrop-blur-md"
+      className="flex h-[54px] w-[38px] items-center justify-center rounded-[11px] border border-white/10 bg-white/[0.08] text-[38px] leading-none font-bold tracking-[-0.03em] text-white tabular-nums shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_10px_22px_-14px_rgb(0_0_0/0.6)] backdrop-blur-md"
     >
       {d}
-      <span aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-black/25" />
     </span>
   );
   return (
