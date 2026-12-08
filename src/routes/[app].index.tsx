@@ -92,7 +92,7 @@ function Home() {
         <Backdrop />
         <HomeHeader />
         <ScreenBody className="relative gap-9 px-4 pt-6">
-          <div className="flex flex-col gap-7">
+          <div className="flex flex-col gap-4">
             {today.data ? <ClockCard card={today.data} /> : <ClockCardSkeleton />}
             <QuickActions />
           </div>
@@ -110,9 +110,9 @@ function Backdrop() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--app-sat)+300px)] overflow-hidden"
+      className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--app-sat)+470px)] overflow-hidden"
     >
-      <div className="absolute inset-0 bg-[linear-gradient(180deg,#2a0d27_0%,#3a1236_55%,#4a1744_72%,var(--color-app-canvas)_100%)]" />
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,#2a0d27_0%,#3a1236_45%,#5b1d55_70%,var(--color-app-canvas)_100%)]" />
       <div className="absolute -top-40 -right-24 h-[400px] w-[400px] rounded-full bg-[radial-gradient(circle,rgb(196_0_122/0.65)_0%,transparent_68%)]" />
       <div className="absolute top-[38%] -left-32 h-[320px] w-[320px] rounded-full bg-[radial-gradient(circle,rgb(243_183_25/0.16)_0%,transparent_65%)]" />
       <img
@@ -148,10 +148,8 @@ function HomeHeader() {
 
 // ── Clock card ──────────────────────────────────────────────────────────────
 
-// Frosted plum: solid enough to read as one card where the backdrop fades
-// into the page behind its lower half, and the strongest block on screen.
 const glassCard =
-  "rounded-[28px] border border-white/12 bg-[rgb(52_16_49/0.78)] p-5 shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_24px_44px_-22px_rgb(42_13_39/0.75)] backdrop-blur-xl";
+  "rounded-[28px] border border-white/12 bg-white/[0.08] p-5 shadow-[inset_0_1px_0_rgb(255_255_255/0.1)] backdrop-blur-xl";
 
 const btn =
   "app-press flex h-[52px] min-w-0 items-center justify-center gap-2 rounded-full px-3 text-[16px] whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-white/30";
@@ -375,7 +373,7 @@ function QuickActions() {
     { icon: LayoutGrid, key: "all", tone: "slate", to: "/app/menu" },
   ];
   return (
-    <QuickActionGrid className="rounded-none bg-transparent px-0 py-0 shadow-none">
+    <QuickActionGrid className="shadow-app-raised">
       {items.map((i) => (
         <QuickActionTile
           key={i.key}
