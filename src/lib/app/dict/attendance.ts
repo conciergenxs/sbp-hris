@@ -57,8 +57,7 @@ export default defineDict({
     "scan.found": "Pos ditemukan",
     "scan.starting": "Membuka kamera…",
     "scan.noCamera": "Kamera belum bisa dipakai",
-    "scan.noCameraLine":
-      "Izinkan akses kamera di pengaturan browser, atau masukkan kode yang tercetak di bawah QR.",
+    "scan.noCameraLine": "Izinkan akses kamera di pengaturan browser.",
     "scan.retryCamera": "Coba buka kamera lagi",
     "scan.codeTitle": "Masukkan kode pos",
     "scan.codeLine": "Kode tercetak di bawah QR pada poster, contoh {code}.",
@@ -106,7 +105,9 @@ export default defineDict({
     "err.correction": "Ajukan koreksi",
 
     // ── Selfie (T3)
-    "selfie.hint": "Pastikan wajah dan latar pos terlihat jelas",
+    "selfie.hint": "Posisikan wajah di dalam oval",
+    "selfie.hintSub": "Biarkan latar pos ikut terlihat",
+    "selfie.switchCam": "Ganti kamera",
     "selfie.shutter": "Ambil selfie",
     "selfie.flip": "Wajah di dalam bingkai",
     "selfie.timeLeft": "{s} detik lagi",
@@ -362,8 +363,7 @@ export default defineDict({
     "scan.found": "Station found",
     "scan.starting": "Opening the camera…",
     "scan.noCamera": "The camera isn't available",
-    "scan.noCameraLine":
-      "Allow camera access in your browser settings, or enter the code printed under the QR.",
+    "scan.noCameraLine": "Allow camera access in your browser settings.",
     "scan.retryCamera": "Try the camera again",
     "scan.codeTitle": "Enter the station code",
     "scan.codeLine": "The code is printed under the QR on the poster, for example {code}.",
@@ -409,7 +409,9 @@ export default defineDict({
     "err.overtime": "Request overtime",
     "err.correction": "Request a correction",
 
-    "selfie.hint": "Make sure your face and the station behind you are clear",
+    "selfie.hint": "Fit your face inside the oval",
+    "selfie.hintSub": "Keep the station behind you in view",
+    "selfie.switchCam": "Switch camera",
     "selfie.shutter": "Take selfie",
     "selfie.flip": "Face inside the frame",
     "selfie.timeLeft": "{s} seconds left",

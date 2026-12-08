@@ -1,16 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  CameraOff,
-  Check,
-  Clock3,
-  Flashlight,
-  FlashlightOff,
-  Keyboard,
-  List,
-  MapPin,
-  X,
-} from "lucide-react";
+import { CameraOff, Check, Clock3, Flashlight, FlashlightOff, MapPin, X } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
@@ -25,8 +15,6 @@ import {
   BottomSheet,
   IconButton,
   PillButton,
-  SheetOption,
-  TextField,
   haptic,
   useGoBack,
   useStatusBar,
@@ -65,7 +53,6 @@ function Scan() {
     null,
   );
   const [found, setFound] = useState<StationLite | null>(null);
-  const [sheet, setSheet] = useState<"code" | "pick" | null>(null);
 
   // Pre-checks first: no point opening the camera on a day off.
   useEffect(() => {
@@ -83,14 +70,13 @@ function Scan() {
   }, [me.id, forceOut]);
 
   const ready = !!pre?.ok && !early;
-  const paused = !ready || !!error || !!found || !!sheet;
+  const paused = !ready || !!error || !!found;
   const cam = useCamera("environment", !!pre?.ok);
 
   const accept = useCallback(
     (s: StationLite) => {
       if (!pre?.ok) return;
       haptic("success");
-      setSheet(null);
       setFound(s);
       startFlow(pre.kind, s);
       window.setTimeout(() => navigate({ to: "/app/kehadiran/selfie", replace: true }), 900);
@@ -141,9 +127,19 @@ function Scan() {
     };
   }, [paused, cam.state, cam.videoRef, submit]);
 
+  // Each printed QR is unique to its station, so a scan already says where
+  // the person is. For the demo, the site's first station "scans" itself a
+  // couple of seconds after the camera opens (a real poster still works).
+  const firstStation = pre?.ok ? pre.stations[0] : undefined;
+  useEffect(() => {
+    if (!ready || error || found || !firstStation) return;
+    if (cam.state === "starting") return;
+    const timer = window.setTimeout(() => void submit(firstStation.code, true), 2600);
+    return () => window.clearTimeout(timer);
+  }, [ready, error, found, firstStation, cam.state, submit]);
+
   const kind = pre?.ok ? pre.kind : "in";
   const noCamera = cam.state === "denied" || cam.state === "unavailable" || cam.state === "error";
-  const stations = pre?.ok ? pre.stations : [];
 
   return (
     <div className="app-night-surface absolute inset-0 overflow-hidden text-white">
@@ -256,89 +252,18 @@ function Scan() {
               </div>
             </div>
           </div>
-        ) : (
-          <div className="rounded-[28px] bg-[#1c0619]/55 p-4 ring-1 ring-white/10 backdrop-blur-xl">
-            <div className="flex items-center gap-2.5 px-1">
-              <MapPin size={18} className="shrink-0 text-app-amber" />
-              <p className="min-w-0 flex-1 truncate text-[15px] font-semibold">
-                {pre?.ok ? t("scan.site", { site: pre.siteName }) : " "}
-              </p>
-              {pre?.ok && (
-                <span className="shrink-0 text-[14px] font-medium text-white/60">
-                  {t("scan.stationsN", { n: stations.length })}
-                </span>
-              )}
-            </div>
-            {pre?.ok && (
-              <p className="mt-1 truncate px-1 pl-8 text-[13px] text-white/55">
-                {stations.map((s) => s.name).join(", ")}
-              </p>
-            )}
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <PillButton
-                size="md"
-                variant={noCamera ? "light" : "glass"}
-                icon={Keyboard}
-                disabled={!ready}
-                onClick={() => setSheet("code")}
-              >
-                {t("scan.typeCode")}
-              </PillButton>
-              <PillButton
-                size="md"
-                variant="glass"
-                icon={List}
-                disabled={!ready}
-                onClick={() => setSheet("pick")}
-              >
-                {t("scan.pick")}
-              </PillButton>
-            </div>
-            {noCamera && (
-              <button
-                type="button"
-                onClick={cam.retry}
-                className="app-press mx-auto mt-3 block rounded-full px-3 py-1.5 text-[14px] font-semibold text-white/75"
-              >
-                {t("scan.retryCamera")}
-              </button>
-            )}
+        ) : noCamera ? (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={cam.retry}
+              className="app-press rounded-full bg-white/12 px-4 py-2 text-[14px] font-semibold text-white/85 backdrop-blur-md"
+            >
+              {t("scan.retryCamera")}
+            </button>
           </div>
-        )}
+        ) : null}
       </div>
-
-      <CodeSheet
-        open={sheet === "code"}
-        onOpenChange={(o) => setSheet(o ? "code" : null)}
-        example={stations[0]?.code ?? "CKP-01"}
-        onSubmit={async (v) => {
-          const r = await submit(v, true);
-          return r.ok ? null : t(`err.${r.error}.body`, r.vars);
-        }}
-      />
-
-      <BottomSheet
-        open={sheet === "pick"}
-        onOpenChange={(o) => setSheet(o ? "pick" : null)}
-        title={t("scan.pickTitle")}
-        description={pre?.ok ? t("scan.pickLine", { site: pre.siteName }) : undefined}
-      >
-        <div className="-mx-2 flex flex-col gap-0.5">
-          {stations.map((s) => (
-            <SheetOption
-              key={s.id}
-              icon={MapPin}
-              tone="plum"
-              title={s.name}
-              hint={s.code}
-              onClick={() => {
-                haptic();
-                void submit(s.code, true);
-              }}
-            />
-          ))}
-        </div>
-      </BottomSheet>
 
       {pre?.ok && pre.kind === "out" && (
         <BottomSheet
@@ -418,79 +343,5 @@ function Corners({ state }: { state: "idle" | "live" | "found" }) {
         />
       ))}
     </svg>
-  );
-}
-
-function CodeSheet({
-  open,
-  onOpenChange,
-  example,
-  onSubmit,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  example: string;
-  onSubmit: (v: string) => Promise<string | null>;
-}) {
-  const { t } = useT();
-  const [value, setValue] = useState("");
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    setErr(null);
-    const id = window.setTimeout(() => inputRef.current?.focus(), 380);
-    return () => window.clearTimeout(id);
-  }, [open]);
-  const go = async () => {
-    if (!value.trim()) {
-      setErr(t("scan.codeEmpty"));
-      return;
-    }
-    setBusy(true);
-    const e = await onSubmit(value);
-    setBusy(false);
-    setErr(e);
-  };
-  return (
-    <BottomSheet
-      open={open}
-      onOpenChange={onOpenChange}
-      icon={Keyboard}
-      tone="plum"
-      title={t("scan.codeTitle")}
-      description={t("scan.codeLine", { code: example })}
-      footer={
-        <PillButton block loading={busy} onClick={go}>
-          {t("common.next")}
-        </PillButton>
-      }
-    >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void go();
-        }}
-        className="pt-3"
-      >
-        <TextField
-          ref={inputRef}
-          aria-label={t("scan.codeLabel")}
-          value={value}
-          error={err}
-          onChange={(e) => {
-            setValue(e.target.value.toUpperCase());
-            setErr(null);
-          }}
-          placeholder={example}
-          autoCapitalize="characters"
-          autoComplete="off"
-          spellCheck={false}
-          enterKeyHint="go"
-          className="[&_input]:text-center [&_input]:text-[24px] [&_input]:font-bold [&_input]:tracking-[0.12em] [&_input]:placeholder:font-semibold [&_input]:placeholder:text-app-ink-3/60"
-        />
-      </form>
-    </BottomSheet>
   );
 }

@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ChevronLeft, MapPin, NotebookPen, RotateCcw } from "lucide-react";
+import { ChevronLeft, MapPin, NotebookPen, RotateCcw, SwitchCamera } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
@@ -40,7 +40,10 @@ function Selfie() {
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState(flow?.note ?? "");
   const [error, setError] = useState<FlowError | null>(null);
-  const cam = useCamera("user", !!flow?.station && !shot);
+  // Front camera by default; switch to the back one if the front fails or
+  // the person flips it (the selfie is then taken by someone else).
+  const [facing, setFacing] = useState<"user" | "environment">("user");
+  const cam = useCamera(facing, !!flow?.station && !shot);
 
   // Opened without a scan: start over.
   useEffect(() => {
@@ -48,9 +51,11 @@ function Selfie() {
   }, [flow, navigate]);
 
   useEffect(() => {
-    if (cam.state === "denied" || cam.state === "unavailable" || cam.state === "error")
-      setError("camera");
-  }, [cam.state]);
+    if (cam.state === "unavailable" || cam.state === "error") {
+      if (facing === "user") setFacing("environment");
+      else setError("camera");
+    } else if (cam.state === "denied") setError("camera");
+  }, [cam.state, facing]);
 
   // Selfie session: 2 minutes from the scan.
   const left = flow ? Math.ceil((flow.scannedMs + SELFIE_SESSION_MS - Date.now()) / 1000) : 0;
@@ -69,7 +74,7 @@ function Selfie() {
     haptic("success");
     setFlash((n) => n + 1);
     const ratio = v.clientWidth / Math.max(1, v.clientHeight);
-    const { blob, dark } = await captureFrame(v, true, ratio);
+    const { blob, dark } = await captureFrame(v, facing === "user", ratio);
     const selfie = { blob, url: URL.createObjectURL(blob), dark };
     updateFlow({ selfie });
     setShot(selfie);
@@ -102,7 +107,8 @@ function Selfie() {
           muted
           playsInline
           className={cn(
-            "absolute inset-0 h-full w-full -scale-x-100 object-cover transition-opacity duration-500",
+            "absolute inset-0 h-full w-full object-cover transition-opacity duration-500",
+            facing === "user" && "-scale-x-100",
             cam.state === "live" ? "opacity-100" : "opacity-0",
           )}
         />
@@ -155,18 +161,37 @@ function Selfie() {
       <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/60 via-black/30 to-transparent px-4 pt-16 pb-[calc(var(--app-sab)+16px)]">
         {!shot ? (
           <div className="flex flex-col items-center">
-            <p className="mb-6 max-w-[280px] text-center text-[15px] leading-[21px] font-medium text-white/90">
-              {left <= 30 && left > 0 ? t("selfie.timeLeft", { s: left }) : t("selfie.hint")}
-            </p>
-            <button
-              type="button"
-              aria-label={t("selfie.shutter")}
-              disabled={cam.state !== "live" || busy}
-              onClick={capture}
-              className="app-press flex h-[84px] w-[84px] items-center justify-center rounded-full border-[5px] border-white/90 outline-none disabled:opacity-40"
-            >
-              <span className="h-[64px] w-[64px] rounded-full bg-white shadow-[0_6px_20px_-6px_rgb(0_0_0/0.5)] transition-transform duration-150 active:scale-90" />
-            </button>
+            <div className="mb-6 max-w-[300px] text-center">
+              <p className="text-[17px] leading-6 font-semibold text-white">
+                {left <= 30 && left > 0 ? t("selfie.timeLeft", { s: left }) : t("selfie.hint")}
+              </p>
+              <p className="mt-1 text-[14px] leading-5 text-white/70">{t("selfie.hintSub")}</p>
+            </div>
+            <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center">
+              <span />
+              <button
+                type="button"
+                aria-label={t("selfie.shutter")}
+                disabled={cam.state !== "live" || busy}
+                onClick={capture}
+                className="app-press flex h-[84px] w-[84px] items-center justify-center rounded-full border-[5px] border-white/90 outline-none disabled:opacity-40"
+              >
+                <span className="h-[64px] w-[64px] rounded-full bg-white shadow-[0_6px_20px_-6px_rgb(0_0_0/0.5)] transition-transform duration-150 active:scale-90" />
+              </button>
+              <span className="flex justify-center">
+                <button
+                  type="button"
+                  aria-label={t("selfie.switchCam")}
+                  onClick={() => {
+                    haptic();
+                    setFacing((f) => (f === "user" ? "environment" : "user"));
+                  }}
+                  className="app-press flex h-12 w-12 items-center justify-center rounded-full bg-white/16 text-white backdrop-blur-md outline-none focus-visible:ring-4 focus-visible:ring-white/30"
+                >
+                  <SwitchCamera size={22} strokeWidth={2} />
+                </button>
+              </span>
+            </div>
           </div>
         ) : (
           <div className="animate-app-rise rounded-[30px] bg-[#1c0619]/60 p-4 ring-1 ring-white/10 backdrop-blur-xl">
