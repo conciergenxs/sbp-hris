@@ -131,11 +131,11 @@ function Tab({
       <span
         className={cn(
           "relative flex h-8 w-[52px] items-center justify-center rounded-full transition-colors duration-300",
-          active && !avatar ? "bg-app-plum-tint" : "bg-transparent",
+          active && !avatar ? "bg-app-magenta-tint" : "bg-transparent",
         )}
       >
         {avatar ?? (
-          <span className={cn("flex", active ? "text-app-plum" : "text-app-ink-3")}>
+          <span className={cn("flex", active ? "text-app-magenta" : "text-app-ink-3")}>
             {Icon && <Icon active={active} />}
           </span>
         )}
@@ -242,7 +242,7 @@ export function TabBar({ employeeId }: { employeeId: string }) {
                   className={cn(
                     "transition-shadow duration-300",
                     onAccount
-                      ? "ring-2 ring-app-plum ring-offset-2 ring-offset-app-surface"
+                      ? "ring-2 ring-app-magenta ring-offset-2 ring-offset-app-surface"
                       : "ring-1 ring-app-line",
                   )}
                 />
