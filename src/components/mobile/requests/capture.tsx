@@ -103,7 +103,6 @@ export function ReceiptCapture({
           <div className="flex flex-col items-center pt-3 pb-1 text-center">
             <span className="relative flex h-[72px] w-[72px] items-center justify-center rounded-[24px] bg-app-plum-tint text-app-plum">
               <ScanLine size={34} strokeWidth={1.8} />
-              <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-app-amber ring-[3px] ring-app-surface" />
             </span>
             <p className="mt-4 text-app-headline text-app-ink">{t("req.receipt.title")}</p>
             <p className="mt-1 max-w-[260px] text-app-subhead text-app-ink-2">

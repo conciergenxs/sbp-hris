@@ -141,7 +141,6 @@ function PinLock({ backTo, onUnlock }: { backTo: string; onUnlock: () => void })
       <div className="flex min-h-[calc(100cqh-var(--app-sat)-var(--app-sab)-120px)] flex-col items-center px-8 pb-2">
         <div className="relative mt-2 flex size-[min(76px,10cqh)] shrink-0 items-center justify-center rounded-[26px] bg-white/10 ring-1 ring-white/15 backdrop-blur">
           <LockKeyhole size={34} strokeWidth={1.8} className="text-white" />
-          <span className="absolute -right-1 -bottom-1 h-4 w-4 rounded-full bg-app-amber ring-4 ring-[#2a0d27]" />
         </div>
         <h1 className="mt-6 text-center text-app-title2 text-white">{t("payslip.lock.title")}</h1>
         <p className="mt-2 max-w-[280px] text-center text-[15px] leading-[21px] text-white/65">
