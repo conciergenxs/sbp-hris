@@ -23,6 +23,7 @@ import { Route as AppKalenderRouteImport } from './routes/app.kalender'
 import { Route as AppMasukRouteImport } from './routes/app.masuk'
 import { Route as AppMenuRouteImport } from './routes/app.menu'
 import { Route as AppPinRouteImport } from './routes/app.pin'
+import { Route as BoardBerandaRouteImport } from './routes/board.beranda'
 import { Route as AppEmployeesIndexRouteImport } from './routes/_app.employees.index'
 import { Route as AppEmployeesEmployeeIdRouteImport } from './routes/_app.employees.$employeeId'
 import { Route as AppEmployeesManpowerPlanningRouteImport } from './routes/_app.employees.manpower-planning'
@@ -198,6 +199,11 @@ const AppPinRoute = AppPinRouteImport.update({
   id: '/pin',
   path: '/pin',
   getParentRoute: () => Char91appChar93Route,
+} as any)
+const BoardBerandaRoute = BoardBerandaRouteImport.update({
+  id: '/board/beranda',
+  path: '/board/beranda',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AppEmployeesIndexRoute = AppEmployeesIndexRouteImport.update({
   id: '/employees/',
@@ -754,6 +760,7 @@ export interface FileRoutesByFullPath {
   '/app/masuk': typeof AppMasukRoute
   '/app/menu': typeof AppMenuRoute
   '/app/pin': typeof AppPinRoute
+  '/board/beranda': typeof BoardBerandaRoute
   '/app/': typeof Char91appChar93IndexRoute
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/employees/manpower-planning': typeof AppEmployeesManpowerPlanningRoute
@@ -872,6 +879,7 @@ export interface FileRoutesByTo {
   '/app/masuk': typeof AppMasukRoute
   '/app/menu': typeof AppMenuRoute
   '/app/pin': typeof AppPinRoute
+  '/board/beranda': typeof BoardBerandaRoute
   '/': typeof AppIndexRoute
   '/app': typeof Char91appChar93IndexRoute
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
@@ -995,6 +1003,7 @@ export interface FileRoutesById {
   '/app/masuk': typeof AppMasukRoute
   '/app/menu': typeof AppMenuRoute
   '/app/pin': typeof AppPinRoute
+  '/board/beranda': typeof BoardBerandaRoute
   '/_app/': typeof AppIndexRoute
   '/app/': typeof Char91appChar93IndexRoute
   '/_app/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
@@ -1119,6 +1128,7 @@ export interface FileRouteTypes {
     | '/app/masuk'
     | '/app/menu'
     | '/app/pin'
+    | '/board/beranda'
     | '/app/'
     | '/employees/$employeeId'
     | '/employees/manpower-planning'
@@ -1237,6 +1247,7 @@ export interface FileRouteTypes {
     | '/app/masuk'
     | '/app/menu'
     | '/app/pin'
+    | '/board/beranda'
     | '/'
     | '/app'
     | '/employees/$employeeId'
@@ -1359,6 +1370,7 @@ export interface FileRouteTypes {
     | '/app/masuk'
     | '/app/menu'
     | '/app/pin'
+    | '/board/beranda'
     | '/_app/'
     | '/app/'
     | '/_app/employees/$employeeId'
@@ -1473,6 +1485,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   Char91appChar93Route: typeof Char91appChar93RouteWithChildren
   SignInRoute: typeof SignInRoute
+  BoardBerandaRoute: typeof BoardBerandaRoute
   CareersApplyTokenRoute: typeof CareersApplyTokenRoute
   CareersAssessmentTokenRoute: typeof CareersAssessmentTokenRoute
   CareersOfferTokenRoute: typeof CareersOfferTokenRoute
@@ -1578,6 +1591,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/pin'
       preLoaderRoute: typeof AppPinRouteImport
       parentRoute: typeof Char91appChar93Route
+    }
+    '/board/beranda': {
+      id: '/board/beranda'
+      path: '/board/beranda'
+      fullPath: '/board/beranda'
+      preLoaderRoute: typeof BoardBerandaRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_app/employees/': {
       id: '/_app/employees/'
@@ -2582,6 +2602,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   Char91appChar93Route: Char91appChar93RouteWithChildren,
   SignInRoute: SignInRoute,
+  BoardBerandaRoute: BoardBerandaRoute,
   CareersApplyTokenRoute: CareersApplyTokenRoute,
   CareersAssessmentTokenRoute: CareersAssessmentTokenRoute,
   CareersOfferTokenRoute: CareersOfferTokenRoute,
