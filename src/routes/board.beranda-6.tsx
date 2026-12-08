@@ -718,16 +718,44 @@ function NewsFeatured() {
 
 // ── Home ────────────────────────────────────────────────────────────────────
 
+/**
+ * Live status badge: a glowing, breathing dot inside a softly lit pill with a
+ * gradient hairline. Amber while waiting for clock-in, green once in.
+ */
 function Status({ who }: { who: Who }) {
-  return who === "dewi" ? (
-    <span className="flex h-7 items-center gap-1.5 rounded-full bg-white/10 px-2.5 text-[12px] font-semibold text-white/90">
-      <span className="h-1.5 w-1.5 rounded-full bg-app-amber" />
-      Belum clock in
-    </span>
-  ) : (
-    <span className="flex h-7 items-center gap-1.5 rounded-full bg-white/10 px-2.5 text-[12px] font-semibold text-white/90">
-      <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc97]" />
-      Masuk 07:24
+  const waiting = who === "dewi";
+  const c = waiting
+    ? {
+        dot: "#f3b719",
+        glow: "rgba(243,183,25,0.45)",
+        text: "text-[#ffd977]",
+        edge: "rgba(243,183,25,0.55)",
+      }
+    : {
+        dot: "#3ddc97",
+        glow: "rgba(61,220,151,0.45)",
+        text: "text-[#7ef0bd]",
+        edge: "rgba(61,220,151,0.55)",
+      };
+  return (
+    <span
+      className="relative inline-flex h-7 items-center gap-2 rounded-full px-3 text-[12.5px] font-semibold"
+      style={{
+        background: `radial-gradient(120% 140% at 0% 50%, ${c.glow.replace("0.45", "0.22")} 0%, rgba(255,255,255,0.06) 60%)`,
+        boxShadow: `inset 0 0 0 1px ${c.edge.replace("0.55", "0.28")}, 0 0 18px -4px ${c.glow}`,
+      }}
+    >
+      <span className="relative flex h-2 w-2">
+        <span
+          className="absolute inset-0 animate-ping rounded-full opacity-70"
+          style={{ background: c.dot }}
+        />
+        <span
+          className="relative h-2 w-2 rounded-full"
+          style={{ background: c.dot, boxShadow: `0 0 8px 1px ${c.glow}` }}
+        />
+      </span>
+      <span className={c.text}>{waiting ? "Belum clock in" : "Sedang bekerja"}</span>
     </span>
   );
 }
@@ -782,16 +810,19 @@ function Home6({ who, end }: { who: Who; end: boolean }) {
             </div>
           </div>
 
-          {/* Centred: state, the time, then date and schedule as one quiet caption. */}
+          {/* Centred: date, the time, then schedule | live status. */}
           <div className="mt-7 flex flex-col items-center text-center">
-            <Status who={who} />
-            <p className="mt-3 text-[44px] leading-[48px] font-bold tracking-[-0.045em] text-white tabular-nums">
+            <p className="text-[14px] font-medium text-white/60">{DATE}</p>
+            <p className="mt-1 text-[44px] leading-[48px] font-bold tracking-[-0.045em] text-white tabular-nums">
               10:30
             </p>
-            <p className="mt-2 text-[14px] font-medium text-white/60">{DATE}</p>
-            <p className="mt-0.5 text-[13px] font-medium text-white/45 tabular-nums">
-              Jadwal 07:30 – 15:30
-            </p>
+            <div className="mt-3 flex items-center gap-3">
+              <span className="text-[13px] font-medium text-white/55 tabular-nums">
+                Jadwal 07:30 – 15:30
+              </span>
+              <span className="h-4 w-px bg-white/15" />
+              <Status who={who} />
+            </div>
           </div>
           <div className="mt-6">
             <SmallButtons who={who} />
