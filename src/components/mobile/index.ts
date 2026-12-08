@@ -21,6 +21,5 @@ export * from "@/components/mobile/segmented-pills";
 export * from "@/components/mobile/skeleton";
 export * from "@/components/mobile/status-pill";
 export * from "@/components/mobile/success-screen";
-export * from "@/components/mobile/today-card";
 export * from "@/components/mobile/toast";
 export * from "@/components/mobile/placeholder";

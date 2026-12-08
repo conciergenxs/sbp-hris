@@ -28,11 +28,10 @@ import {
   ScreenBody,
   SectionTitle,
   Skeleton,
-  TodayCard,
-  TodayCardSkeleton,
   IconButton,
 } from "@/components/mobile";
 import { useNavigate } from "@tanstack/react-router";
+import { AttendanceBlock, AttendanceBlockSkeleton } from "@/components/mobile/attendance-block";
 import { MonthStrip } from "@/components/mobile/attendance/month-dots";
 
 /**
@@ -72,7 +71,9 @@ function Attendance() {
     >
       <ScreenBody className="gap-8 pt-0">
         <Banner />
-        {today.data ? <TodayCard card={today.data} /> : <TodayCardSkeleton />}
+        <div className="app-hero-surface rounded-app-hero px-5 pt-6 pb-5 shadow-app-hero">
+          {today.data ? <AttendanceBlock card={today.data} /> : <AttendanceBlockSkeleton />}
+        </div>
         <Month />
         <Week />
         <More />

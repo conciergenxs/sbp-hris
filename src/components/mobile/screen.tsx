@@ -129,7 +129,8 @@ export function Screen({
           <div
             aria-hidden
             className={cn(
-              "pointer-events-none absolute inset-x-0 top-0 z-30 h-[var(--app-sat)] bg-app-canvas/80 backdrop-blur-xl transition-opacity duration-300",
+              "pointer-events-none absolute inset-x-0 top-0 z-30 h-[var(--app-sat)] backdrop-blur-xl transition-opacity duration-300",
+              background === "surface" ? "bg-app-surface/85" : "bg-app-canvas/80",
               (bleed ? past : scroll.scrolled) ? "opacity-100" : "opacity-0",
             )}
           />

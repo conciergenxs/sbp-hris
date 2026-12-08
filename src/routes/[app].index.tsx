@@ -1,20 +1,15 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState, type ReactNode } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, type ReactNode } from "react";
 import {
   CalendarClock,
   CalendarDays,
-  Check,
   ChevronRight,
   Clock3,
-  FilePenLine,
   HandCoins,
   LayoutGrid,
-  LogIn,
-  LogOut,
   ReceiptText,
   Timer,
   TreePalm,
-  TriangleAlert,
   Users,
   Wallet,
   type LucideIcon,
@@ -24,8 +19,7 @@ import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
-import { appNow, useAppNow } from "@/lib/app/clock";
-import { holidayName } from "@/lib/app/describe";
+import { appNow } from "@/lib/app/clock";
 import {
   getTodayCard,
   isManager,
@@ -34,7 +28,6 @@ import {
   myRequests,
   teamToday,
   type Announcement,
-  type TodayCard,
 } from "@/lib/api/app";
 import { employeeTimeOffBalances } from "@/lib/api/time";
 import { employeePayslips, nextPayday } from "@/lib/api/payroll";
@@ -43,17 +36,15 @@ import { parseYmd, today } from "@/mocks/dates";
 import {
   AppLink,
   Avatar,
-  BottomSheet,
-  PillButton,
   QuickActionGrid,
   QuickActionTile,
   Screen,
   ScreenBody,
   SectionTitle,
   Skeleton,
-  haptic,
   type TileTone,
 } from "@/components/mobile";
+import { AttendanceBlock, AttendanceBlockSkeleton } from "@/components/mobile/attendance-block";
 import { TILE_TONES } from "@/components/mobile/icon-tile";
 
 export const Route = createFileRoute("/app/")({
@@ -70,9 +61,9 @@ function greetingKey(d = appNow()) {
 }
 
 /**
- * Beranda. A plum backdrop runs behind the greeting and the clock card and
- * fades into the page under the quick actions, so there is no hard edge.
- * Then: quick actions, "Untuk Anda" (four cards), announcements.
+ * Beranda. A dark top holds only today's attendance (the shared
+ * AttendanceBlock); a white sheet rises over it with the quick actions,
+ * "Untuk Anda" (four cards) and announcements.
  */
 function Home() {
   const me = useMe();
@@ -82,20 +73,23 @@ function Home() {
   return (
     <Screen
       statusBar="light"
+      background="surface"
       bleed
       onRefresh={async () => {
         invalidate();
         await today.reload();
       }}
     >
-      <div className="relative">
+      <div className="relative overflow-hidden bg-[#1f0b1d] pb-12">
         <Backdrop />
         <HomeHeader />
-        <ScreenBody className="relative gap-9 px-4 pt-6">
-          <div className="flex flex-col gap-4">
-            {today.data ? <ClockCard card={today.data} /> : <ClockCardSkeleton />}
-            <QuickActions />
-          </div>
+        <div className="relative mt-7 px-5">
+          {today.data ? <AttendanceBlock card={today.data} /> : <AttendanceBlockSkeleton />}
+        </div>
+      </div>
+      <div className="relative -mt-6 rounded-t-[28px] bg-app-surface">
+        <ScreenBody className="gap-9 px-4 pt-6">
+          <QuickActions />
           <ForYou manager={manager} />
           <Announcements />
         </ScreenBody>
@@ -108,17 +102,13 @@ function Home() {
 
 function Backdrop() {
   return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--app-sat)+470px)] overflow-hidden"
-    >
-      <div className="absolute inset-0 bg-[linear-gradient(180deg,#2a0d27_0%,#3a1236_45%,#5b1d55_70%,var(--color-app-canvas)_100%)]" />
-      <div className="absolute -top-40 -right-24 h-[400px] w-[400px] rounded-full bg-[radial-gradient(circle,rgb(196_0_122/0.65)_0%,transparent_68%)]" />
-      <div className="absolute top-[38%] -left-32 h-[320px] w-[320px] rounded-full bg-[radial-gradient(circle,rgb(243_183_25/0.16)_0%,transparent_65%)]" />
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div className="absolute -top-44 -right-24 h-[400px] w-[400px] rounded-full bg-[radial-gradient(circle,rgb(160_40_150/0.55)_0%,transparent_68%)]" />
+      <div className="absolute -bottom-24 -left-28 h-[260px] w-[260px] rounded-full bg-[radial-gradient(circle,rgb(196_0_122/0.2)_0%,transparent_65%)]" />
       <img
         src="/brand/sbp-mark.png"
         alt=""
-        className="absolute top-[calc(var(--app-sat)-14px)] -right-[70px] w-[250px] rotate-[-8deg] opacity-[0.1] mix-blend-screen"
+        className="absolute top-[calc(var(--app-sat)-16px)] -right-[78px] w-[230px] rotate-[-8deg] opacity-[0.08] mix-blend-screen"
       />
     </div>
   );
@@ -134,233 +124,13 @@ function HomeHeader() {
         aria-label={t("home.profile")}
         className="app-press inline-flex max-w-full items-center gap-3 rounded-full pr-2"
       >
-        <Avatar employee={me} size={44} className="ring-2 ring-white/25" />
+        <Avatar employee={me} size={40} className="ring-2 ring-white/20" />
         <span className="min-w-0 leading-tight">
-          <span className="block text-[13px] font-medium text-white/60">{t(greetingKey())}</span>
-          <span className="mt-0.5 block truncate text-[19px] font-bold tracking-[-0.01em] text-white">
-            {me.fullName}
-          </span>
+          <span className="block text-[12.5px] font-medium text-white/55">{t(greetingKey())}</span>
+          <span className="block truncate text-[17px] font-bold text-white">{me.fullName}</span>
         </span>
       </AppLink>
     </header>
-  );
-}
-
-// ── Clock card ──────────────────────────────────────────────────────────────
-
-// Solid white on the plum backdrop: the brightest block, so it leads.
-const clockCard = "rounded-[28px] bg-app-surface p-5 shadow-[0_24px_44px_-22px_rgb(42_13_39/0.6)]";
-
-const btn =
-  "app-press flex h-[52px] min-w-0 items-center justify-center gap-2 rounded-full px-3 text-[16px] whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/20";
-const btnFilled =
-  "bg-app-magenta font-bold text-white shadow-[0_12px_24px_-12px_rgb(196_0_122/0.8)] active:bg-app-magenta-press";
-const btnQuiet =
-  "border border-app-line bg-app-surface font-semibold text-app-ink active:bg-app-sunken";
-const btnDone = "bg-app-success-tint font-semibold text-app-success";
-const btnOff = "border border-app-line bg-app-sunken/60 font-semibold text-app-ink-3";
-
-/**
- * Today at a glance: the date, a live clock, the schedule, and two equal
- * buttons, Clock in and Clock out (as in Talenta). Clock out before any
- * clock-in asks first; "Clock out anyway" records a clock-out only.
- */
-function ClockCard({ card }: { card: TodayCard }) {
-  const { t } = useT();
-  const f = useFmt();
-  const now = useAppNow(5_000);
-  const navigate = useNavigate();
-  const [confirm, setConfirm] = useState(false);
-  const isWork = card.shift.kind === "work" && !["leave", "off", "holiday"].includes(card.state);
-
-  const go = (to: string) => {
-    haptic();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    navigate({ to: to as any });
-  };
-
-  // One quiet line under the clock, only when it tells something new.
-  const note: { text: string; tone: "warn" | "muted" } | null = (() => {
-    switch (card.state) {
-      case "scheduled":
-        return card.windowOpensAt
-          ? { text: t("today.opensAt", { time: f.time(card.windowOpensAt) }), tone: "muted" }
-          : null;
-      case "in":
-        return card.lateMinutes > 0
-          ? { text: t("today.late", { time: f.durationLong(card.lateMinutes) }), tone: "warn" }
-          : null;
-      case "flagged":
-        return { text: t("today.state.flagged"), tone: "warn" };
-      case "missed":
-        return { text: t("today.state.missed"), tone: "warn" };
-      default:
-        return null;
-    }
-  })();
-
-  const dayStatus =
-    card.state === "leave"
-      ? (card.timeOffName ?? t("today.state.leave"))
-      : card.state === "holiday"
-        ? card.holidayName
-          ? holidayName(card.holidayName, t)
-          : t("today.state.holiday")
-        : t("today.state.off");
-
-  return (
-    <div className={clockCard}>
-      <div className="flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-[13px] font-medium text-app-ink-2">
-            {f.weekdayDate(card.date)}
-          </p>
-          <p className="mt-0.5 text-[40px] leading-[44px] font-bold tracking-[-0.04em] text-app-ink tabular-nums">
-            {f.time(now)}
-          </p>
-        </div>
-        <div className="min-w-0 pb-1 text-right">
-          {isWork ? (
-            <>
-              <p className="text-[13px] font-medium text-app-ink-2">{t("home.schedule")}</p>
-              <p className="mt-0.5 text-[16px] font-semibold whitespace-nowrap text-app-ink tabular-nums">
-                {card.shift.start} – {card.shift.end}
-              </p>
-            </>
-          ) : (
-            <p className="text-[15px] leading-5 font-semibold text-app-ink">{dayStatus}</p>
-          )}
-        </div>
-      </div>
-
-      {note && (
-        <p
-          className={cn(
-            "mt-2 flex items-center gap-2 text-[14px] font-semibold",
-            note.tone === "warn" ? "text-app-warning" : "text-app-ink-2",
-          )}
-        >
-          <span
-            className={cn(
-              "h-1.5 w-1.5 rounded-full",
-              note.tone === "warn" ? "bg-app-amber" : "bg-app-ink-3",
-            )}
-          />
-          {note.text}
-        </p>
-      )}
-
-      <div className="mt-5">
-        {isWork && card.state !== "missed" ? (
-          <div className="grid grid-cols-2 gap-3">
-            {/* Clock in */}
-            {card.clockIn ? (
-              <span className={cn(btn, btnDone)}>
-                <Check size={18} strokeWidth={2.6} />
-                {t("home.inAt", { time: f.time(card.clockIn.at) })}
-              </span>
-            ) : card.state === "done" ? (
-              <span className={cn(btn, btnOff)}>{t("home.noIn")}</span>
-            ) : (
-              <button
-                type="button"
-                disabled={card.state === "scheduled"}
-                onClick={() => go("/app/kehadiran/scan")}
-                className={cn(btn, card.state === "scheduled" ? btnOff : btnFilled)}
-              >
-                <LogIn size={19} strokeWidth={2.3} />
-                {t("today.clockIn")}
-              </button>
-            )}
-            {/* Clock out */}
-            {card.clockOut ? (
-              <span className={cn(btn, btnDone)}>
-                <Check size={18} strokeWidth={2.6} />
-                {t("home.outAt", { time: f.time(card.clockOut.at) })}
-              </span>
-            ) : (
-              <button
-                type="button"
-                disabled={card.state === "scheduled"}
-                onClick={() => {
-                  if (card.state === "open") {
-                    haptic();
-                    setConfirm(true);
-                  } else go("/app/kehadiran/scan");
-                }}
-                className={cn(
-                  btn,
-                  card.state === "scheduled"
-                    ? btnOff
-                    : card.state === "in" || card.state === "flagged"
-                      ? btnFilled
-                      : btnQuiet,
-                )}
-              >
-                <LogOut size={19} strokeWidth={2.2} />
-                {t("today.clockOut")}
-              </button>
-            )}
-          </div>
-        ) : card.state === "missed" ? (
-          <PillButton
-            block
-            variant="primary"
-            icon={FilePenLine}
-            onClick={() => go("/app/kehadiran/koreksi/baru")}
-          >
-            {t("today.correction")}
-          </PillButton>
-        ) : (
-          <PillButton
-            block
-            variant="secondary"
-            icon={CalendarDays}
-            onClick={() => go("/app/jadwal")}
-          >
-            {t("today.schedule")}
-          </PillButton>
-        )}
-      </div>
-
-      <BottomSheet
-        open={confirm}
-        onOpenChange={setConfirm}
-        icon={TriangleAlert}
-        tone="amber"
-        title={t("home.confirmOut.title")}
-        description={t("home.confirmOut.body")}
-        footer={
-          <div className="grid grid-cols-2 gap-3">
-            <PillButton block variant="secondary" onClick={() => setConfirm(false)}>
-              {t("common.cancel")}
-            </PillButton>
-            <PillButton
-              block
-              onClick={() => {
-                setConfirm(false);
-                go("/app/kehadiran/scan?out=1");
-              }}
-            >
-              {t("home.confirmOut.go")}
-            </PillButton>
-          </div>
-        }
-      />
-    </div>
-  );
-}
-
-function ClockCardSkeleton() {
-  return (
-    <div className={clockCard}>
-      <Skeleton className="h-3.5 w-32" />
-      <Skeleton className="mt-3 h-10 w-28" />
-      <div className="mt-5 grid grid-cols-2 gap-3">
-        <Skeleton className="h-[52px] rounded-full" />
-        <Skeleton className="h-[52px] rounded-full" />
-      </div>
-    </div>
   );
 }
 
@@ -379,7 +149,7 @@ function QuickActions() {
     { icon: LayoutGrid, key: "all", tone: "slate", to: "/app/menu" },
   ];
   return (
-    <QuickActionGrid className="shadow-app-raised">
+    <QuickActionGrid className="rounded-none bg-transparent p-0 shadow-none">
       {items.map((i) => (
         <QuickActionTile
           key={i.key}
@@ -580,7 +350,7 @@ function ForYouCard({ tile }: { tile: Tile }) {
         "app-press flex h-[124px] min-w-0 flex-col rounded-[22px] p-4 outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/20",
         hot
           ? "bg-[linear-gradient(150deg,#c4007a,#652761)] text-white shadow-[0_16px_30px_-18px_rgb(196_0_122/0.9)]"
-          : "bg-app-surface text-app-ink shadow-app-card",
+          : "bg-[#f6f2f5] text-app-ink",
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -672,7 +442,7 @@ function Announcements() {
             <AppLink
               key={a.id}
               to={`/app/pengumuman/${a.id}`}
-              className="app-press w-[78%] max-w-[300px] shrink-0 snap-start overflow-hidden rounded-app-card bg-app-surface shadow-app-card outline-none"
+              className="app-press w-[78%] max-w-[300px] shrink-0 snap-start overflow-hidden rounded-app-card border border-app-line bg-app-surface outline-none"
             >
               <div className="relative h-[128px] bg-app-sunken">
                 <img
