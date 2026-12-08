@@ -101,7 +101,7 @@ export const IconButton = forwardRef<
   ButtonHTMLAttributes<HTMLButtonElement> & {
     icon: LucideIcon;
     label: string;
-    tone?: "surface" | "plain" | "glass";
+    tone?: "surface" | "plain" | "glass" | "brand";
     badge?: boolean;
   }
 >(function IconButton({ icon: Icon, label, tone = "surface", badge, className, ...rest }, ref) {
@@ -115,6 +115,8 @@ export const IconButton = forwardRef<
         tone === "surface" && "bg-app-surface text-app-ink shadow-app-card",
         tone === "plain" && "text-app-ink active:bg-app-sunken",
         tone === "glass" && "bg-white/14 text-white backdrop-blur-md",
+        tone === "brand" &&
+          "bg-app-plum text-white shadow-[0_6px_14px_-6px_rgb(101_39_97/0.6)] active:bg-app-plum-deep",
         className,
       )}
       {...rest}

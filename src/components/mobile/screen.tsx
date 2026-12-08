@@ -285,7 +285,10 @@ export function Header({
   const { scrolled, pastTitle } = useContext(ScrollContext);
   const { t } = useT();
   const goBack = useGoBack(backTo);
-  const showInline = !large || pastTitle;
+  // Screens with a back button always use the compact bar (title centred
+  // beside the button); only tab roots keep the large title.
+  const isLarge = large && !back;
+  const showInline = !isLarge || pastTitle;
   return (
     <>
       <header
@@ -303,7 +306,7 @@ export function Header({
                 icon={ChevronLeft}
                 label={t("common.back")}
                 onClick={onBack ?? goBack}
-                tone={tone === "light" ? "glass" : "surface"}
+                tone={tone === "light" ? "glass" : "brand"}
               />
             )}
           </div>
@@ -323,7 +326,7 @@ export function Header({
                 {title}
               </h1>
             )}
-            {subtitle && !large && (
+            {subtitle && !isLarge && (
               <p
                 className={cn(
                   "truncate text-[13px] font-medium",
@@ -337,7 +340,7 @@ export function Header({
           <div className="flex min-w-12 shrink-0 justify-end gap-2">{action}</div>
         </div>
       </header>
-      {large && title && (
+      {isLarge && title && (
         <div className="px-5 pt-1 pb-4">
           <h1
             className={cn(
