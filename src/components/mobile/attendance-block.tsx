@@ -184,16 +184,16 @@ function ClockTiles({ time }: { time: string }) {
   const tile = (d: string | undefined, k: string) => (
     <span
       key={k}
-      className="flex h-[54px] w-[38px] items-center justify-center rounded-[11px] bg-white/[0.09] text-[38px] leading-none font-bold tracking-[-0.03em] text-white tabular-nums backdrop-blur-md"
+      className="flex h-[60px] w-[46px] items-center justify-center rounded-[14px] border border-white/15 bg-white/8 text-[38px] leading-none font-bold tracking-[-0.03em] text-white tabular-nums backdrop-blur-md"
     >
       {d}
     </span>
   );
   return (
-    <div className="mt-2 flex items-center gap-1" role="timer" aria-label={time}>
+    <div className="mt-2.5 flex items-center gap-1.5" role="timer" aria-label={time}>
       {tile(h0, "h0")}
       {tile(h1, "h1")}
-      <span aria-hidden className="mx-0.5 flex flex-col gap-[7px]">
+      <span aria-hidden className="mx-1 flex flex-col gap-[7px]">
         <span className="h-[5px] w-[5px] rounded-full bg-white/70" />
         <span className="h-[5px] w-[5px] rounded-full bg-white/70" />
       </span>
