@@ -154,6 +154,13 @@ export default defineDict({
     "result.shift": "Shift {name}",
 
     // ── History (T7)
+    "log.title": "Log absen",
+    "log.more": "Lihat lebih banyak",
+    "log.less": "Lebih sedikit",
+    "log.date": "Tanggal",
+    "log.in": "Masuk",
+    "log.out": "Pulang",
+    "log.chooseMonth": "Pilih bulan",
     "log.prev": "Bulan sebelumnya",
     "log.next": "Bulan berikutnya",
     "log.all": "Semua",
@@ -459,6 +466,13 @@ export default defineDict({
     "result.understood": "Got it",
     "result.shift": "{name} shift",
 
+    "log.title": "Attendance log",
+    "log.more": "Show more",
+    "log.less": "Show less",
+    "log.date": "Date",
+    "log.in": "In",
+    "log.out": "Out",
+    "log.chooseMonth": "Choose a month",
     "log.prev": "Previous month",
     "log.next": "Next month",
     "log.all": "All",
