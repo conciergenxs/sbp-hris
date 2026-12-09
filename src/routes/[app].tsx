@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { I18nProvider } from "@/lib/app/i18n";
 import { AppSessionProvider, useAppSession } from "@/lib/app/session";
 import { DeviceFrame } from "@/components/mobile/device";
+import { DemoTimeSheet } from "@/components/mobile/demo-time";
 import { TabBarContext } from "@/components/mobile/screen";
 import { TabBar, isTabRoot } from "@/components/mobile/tab-bar";
 import { AppToaster } from "@/components/mobile/toast";
@@ -39,6 +40,7 @@ function AppLayout() {
             <Gate />
           </DocViewerProvider>
           <AppToaster />
+          <DemoTimeSheet />
         </DeviceFrame>
       </AppSessionProvider>
     </I18nProvider>

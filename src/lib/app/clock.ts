@@ -1,17 +1,13 @@
 /**
- * The app's clock. The attendance data runs on `attendanceNow()`, which
- * holds at 10:30 before 10:30 so a demo in the early morning still shows a
- * working day in progress. The app shows the same time everywhere (status
- * bar, Today card, greetings): real time, shifted by that offset once at
- * load, so it ticks normally and always agrees with the data.
+ * The app's clock: the demo clock the attendance data runs on
+ * (`attendanceNow()`), so the status bar, the Today card and greetings always
+ * agree with the data. It ticks normally from a working-hours start time.
  */
 import { useEffect, useState } from "react";
 import { attendanceNow } from "@/mocks/dates";
 
-const OFFSET = attendanceNow().getTime() - Date.now();
-
 export function appNow(): Date {
-  return new Date(Date.now() + OFFSET);
+  return attendanceNow();
 }
 
 /** Re-renders every `intervalMs` with the app time. */

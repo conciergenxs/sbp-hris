@@ -63,17 +63,71 @@ export function addDays(d: Date, days: number): Date {
 }
 
 /**
- * The clock today's attendance runs on. Before 10:30 local time it reads
- * 10:30 today, so today always shows a working morning in progress (morning
- * clock-ins in, nobody gone home yet); from 10:30 on it is the real time.
+ * The demo clock: what "now" is for today's attendance, in the dashboard and
+ * the app alike. A pitch can happen at any hour, so the demo always runs in
+ * working hours: between 10:30 and 15:00 it is the real time; outside that
+ * window it starts at 10:30 when the page loads and ticks from there.
+ *
+ * The presenter can pin another start time (long-press the time in the app's
+ * status bar, or add `?jam=07:22` to any URL; `?jam=auto` goes back). The
+ * choice lasts for the browser tab.
  */
 export const ATTENDANCE_MORNING = { hour: 10, minute: 30 };
+const REAL_UNTIL = { hour: 15, minute: 0 };
+const DEMO_KEY = "sbp.demo.time";
+
+/** The presenter's preset start times. */
+export const DEMO_TIMES = ["07:22", "10:30", "15:32"] as const;
+
+const loadedAt = Date.now();
+
+function atToday(hhmm: string): number {
+  const [h, m] = hhmm.split(":").map(Number);
+  const d = today();
+  d.setHours(h ?? 0, m ?? 0, 0, 0);
+  return d.getTime();
+}
+
+function readDemoTime(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const q = new URLSearchParams(window.location.search).get("jam");
+    if (q === "auto") window.sessionStorage.removeItem(DEMO_KEY);
+    else if (q && /^\d{1,2}:\d{2}$/.test(q)) window.sessionStorage.setItem(DEMO_KEY, q);
+    return window.sessionStorage.getItem(DEMO_KEY);
+  } catch {
+    return null;
+  }
+}
+
+const pinned = readDemoTime();
+
+/** The pinned start time ("07:22"), or null for automatic. */
+export function demoTime(): string | null {
+  return pinned;
+}
+
+/** Pins the demo start time (null: automatic) and reloads the page. */
+export function setDemoTime(hhmm: string | null) {
+  if (typeof window === "undefined") return;
+  if (hhmm) window.sessionStorage.setItem(DEMO_KEY, hhmm);
+  else window.sessionStorage.removeItem(DEMO_KEY);
+  const url = new URL(window.location.href);
+  url.searchParams.delete("jam");
+  window.location.replace(url.toString());
+}
+
+/** Where the clock started at load: null when it follows the real time. */
+const startAt: number | null = (() => {
+  if (pinned) return atToday(pinned);
+  const morning = atToday(`${ATTENDANCE_MORNING.hour}:${ATTENDANCE_MORNING.minute}`);
+  const until = atToday(`${REAL_UNTIL.hour}:${REAL_UNTIL.minute}`);
+  return loadedAt >= morning && loadedAt < until ? null : morning;
+})();
 
 export function attendanceNow(): Date {
-  const now = new Date();
-  const morning = today();
-  morning.setHours(ATTENDANCE_MORNING.hour, ATTENDANCE_MORNING.minute, 0, 0);
-  return now < morning ? morning : now;
+  if (startAt === null) return new Date();
+  return new Date(startAt + (Date.now() - loadedAt));
 }
 
 /** `attendanceNow()` in epoch milliseconds. */

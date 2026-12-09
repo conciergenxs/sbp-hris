@@ -190,6 +190,8 @@ function Backdrop() {
   );
 }
 
+let press = 0;
+
 function StatusBar({ tone }: { tone: StatusBarTone }) {
   const now = useAppNow(5_000);
   const color = tone === "light" ? "#ffffff" : "#1e1220";
@@ -200,7 +202,17 @@ function StatusBar({ tone }: { tone: StatusBarTone }) {
       className="pointer-events-none absolute inset-x-0 top-0 z-[90] flex h-[50px] items-center justify-between px-[34px] pt-[6px] transition-colors duration-300"
       style={{ color }}
     >
-      <span className="w-[72px] text-center text-[16px] font-semibold tracking-[-0.01em] tabular-nums">
+      {/* Presenter tool: a long press opens the demo time. */}
+      <span
+        className="pointer-events-auto w-[72px] cursor-default text-center text-[16px] font-semibold tracking-[-0.01em] tabular-nums select-none"
+        onPointerDown={() => {
+          window.clearTimeout(press);
+          press = window.setTimeout(() => window.dispatchEvent(new Event("sbp:demo-time")), 650);
+        }}
+        onPointerUp={() => window.clearTimeout(press)}
+        onPointerLeave={() => window.clearTimeout(press)}
+        onContextMenu={(e) => e.preventDefault()}
+      >
         {time}
       </span>
       <span className="flex items-center gap-[6px]">

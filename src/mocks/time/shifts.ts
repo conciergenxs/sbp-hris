@@ -7,6 +7,7 @@
 import { SCHEDULES, type Employee, type ScheduleId } from "@/mocks/data/employees";
 import { holidayOn } from "@/mocks/time/holidays";
 import { bumpVersion, dow, toMin } from "@/mocks/time/util";
+import { day } from "@/mocks/dates";
 
 export type ShiftKind = "work" | "off" | "holiday";
 
@@ -260,9 +261,24 @@ export function setRosterShift(
 }
 
 /** The shift an employee works on a date: override, then holiday, then pattern. */
+/**
+ * The demo always runs on a working day: today takes the shift of the most
+ * recent Monday–Thursday, so a pitch on a weekend or a public holiday still
+ * has people clocking in.
+ */
+function demoTodayShift(e: Employee): string {
+  for (let k = 1; k <= 7; k++) {
+    const d = day(-k);
+    const wd = dow(d);
+    if (wd >= 1 && wd <= 4) return patternShift(e, d);
+  }
+  return patternShift(e, day(0));
+}
+
 export function shiftCodeFor(e: Employee, date: string): string {
   const o = rosterOverrides.get(`${e.id}|${date}`);
   if (o) return o.code;
+  if (date === day(0)) return demoTodayShift(e);
   const base = patternShift(e, date);
   if (base !== "OFF" && holidayOn(date, e.branchId)) return "HOL";
   return base;
