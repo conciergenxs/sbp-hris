@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "description": "SBP People — HRIS admin dashboard for SBP Group.",
   "private": true,
-  "sideEffects": false,
   "type": "module",
   "scripts": {
     "dev": "vite dev",
