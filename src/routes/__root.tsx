@@ -2,6 +2,7 @@ import {
   Outlet,
   Link,
   createRootRoute,
+  redirect,
   useRouter,
   HeadContent,
   Scripts,
@@ -65,7 +66,19 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   );
 }
 
+/**
+ * The employee app has its own domain: on a host with "mobile" in its name
+ * (e.g. sbp-hris-mobile.vercel.app, mobile.example.com) everything outside
+ * /app opens the app; the dashboard stays on the main domain.
+ */
+const MOBILE_HOST = /(^|[.-])mobile([.-]|$)/i;
+
 export const Route = createRootRoute({
+  beforeLoad: ({ location }) => {
+    if (typeof window === "undefined" || !MOBILE_HOST.test(window.location.hostname)) return;
+    if (location.pathname === "/app" || location.pathname.startsWith("/app/")) return;
+    throw redirect({ to: "/app", replace: true });
+  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
