@@ -14,6 +14,8 @@ import {
   branches,
   departmentById,
   entityById,
+  EMPLOYMENT_STATUSES,
+  jobLevels,
   jobPositions,
   levelById,
   positionById,
@@ -1871,3 +1873,103 @@ export function employeesPendingCounts(): Promise<{
 }
 
 export { jobPositions, branches, SCHEDULES, rankOf, at };
+
+// ── Home: workforce widgets and my tasks ─────────────────────────────────
+
+export interface WorkforceBreakdown {
+  total: number;
+  byStatus: { label: EmploymentStatus; count: number }[];
+  byTenure: { label: string; count: number }[];
+  byLevel: { id: string; label: string; count: number }[];
+  byGender: { label: string; count: number }[];
+}
+
+const TENURE: { label: string; under: number }[] = [
+  { label: "< 1 yr", under: 1 },
+  { label: "1–3 yr", under: 3 },
+  { label: "3–5 yr", under: 5 },
+  { label: "5–10 yr", under: 10 },
+  { label: "> 10 yr", under: Infinity },
+];
+
+/** Active employees by status, length of service, job level and gender (Talenta's Home charts). */
+export function workforceBreakdown(
+  entityIds?: string[],
+  branchId?: string,
+): Promise<WorkforceBreakdown> {
+  return mockRequest(() => {
+    const act = employees.filter(
+      (e) => e.active && inScope(e, entityIds) && (!branchId || e.branchId === branchId),
+    );
+    const st = count(act, (e) => e.status);
+    const lv = count(act, (e) => e.levelId);
+    const years = (e: Employee) => daysSince(e.joinDate) / 365.25;
+    return {
+      total: act.length,
+      byStatus: EMPLOYMENT_STATUSES.map((label) => ({ label, count: st.get(label) ?? 0 })),
+      byTenure: TENURE.map((t, i) => ({
+        label: t.label,
+        count: act.filter((e) => years(e) >= (TENURE[i - 1]?.under ?? 0) && years(e) < t.under)
+          .length,
+      })),
+      byLevel: [...jobLevels]
+        .sort((a, b) => a.rank - b.rank)
+        .map((l) => ({ id: l.id, label: l.name, count: lv.get(l.id) ?? 0 }))
+        .filter((l) => l.count > 0),
+      byGender: (["Female", "Male"] as const).map((label) => ({
+        label,
+        count: act.filter((e) => e.gender === label).length,
+      })),
+    };
+  });
+}
+
+export interface MyTask {
+  id: string;
+  title: string;
+  /** "Onboarding" or "Offboarding". */
+  kind: "Onboarding" | "Offboarding";
+  /** Onboarding plan id or resignation id. */
+  parentId: string;
+  /** The employee the checklist is for. */
+  employeeId: string;
+  dueDate: string;
+  status: TaskStatus;
+}
+
+/** Open onboarding and offboarding checklist tasks assigned to one person, earliest due first. */
+export function myTasks(assigneeId: string): Promise<MyTask[]> {
+  return mockRequest(() => {
+    const out: MyTask[] = [];
+    for (const o of onboardings) {
+      if (o.status === "Completed") continue;
+      for (const t of o.tasks)
+        if (t.assigneeId === assigneeId && t.status !== "Done")
+          out.push({
+            id: t.id,
+            title: t.title,
+            kind: "Onboarding",
+            parentId: o.id,
+            employeeId: o.employeeId,
+            dueDate: t.dueDate,
+            status: t.status,
+          });
+    }
+    for (const r of resignations) {
+      const ob = r.offboarding;
+      if (!ob || ob.status === "Completed" || ob.status === "Cancelled") continue;
+      for (const t of ob.tasks)
+        if (t.assigneeId === assigneeId && t.status !== "Done")
+          out.push({
+            id: t.id,
+            title: t.title,
+            kind: "Offboarding",
+            parentId: r.id,
+            employeeId: r.employeeId,
+            dueDate: t.dueDate,
+            status: t.status,
+          });
+    }
+    return out.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  });
+}

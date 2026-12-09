@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Check, FileText, Plus } from "lucide-react";
 import { PageHeader, Panel, Metric, LoadingBlock, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
@@ -69,6 +69,9 @@ import { day } from "@/mocks/dates";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/finance/reimbursement")({
+  // `new=1`: open the request form for yourself (the Home shortcuts).
+  validateSearch: (s: Record<string, unknown>): { new?: boolean } =>
+    s.new === true || s.new === "1" || s.new === 1 ? { new: true } : {},
   component: Page,
 });
 
@@ -82,6 +85,13 @@ function Page() {
   const scope = useScope();
   const [tab, setTab] = useState<Tab>("requests");
   const [creating, setCreating] = useState(false);
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  useEffect(() => {
+    if (!search.new) return;
+    setCreating(true);
+    navigate({ search: {}, replace: true });
+  }, [search.new, navigate]);
   const list = useApi(() => listReimbursements(), []);
   const rows = useMemo(
     () => (list.data ? scope.byEmployee(list.data) : undefined),

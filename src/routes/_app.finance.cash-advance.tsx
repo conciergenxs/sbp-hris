@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Banknote, Check, CheckCircle2, FileText, Plus, ReceiptText } from "lucide-react";
 import { PageHeader, Panel, Metric } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
@@ -54,6 +54,9 @@ import { employeeById } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
 
 export const Route = createFileRoute("/_app/finance/cash-advance")({
+  // `new=1`: open the request form for yourself (the Home shortcuts).
+  validateSearch: (s: Record<string, unknown>): { new?: boolean } =>
+    s.new === true || s.new === "1" || s.new === 1 ? { new: true } : {},
   component: Page,
 });
 
@@ -72,6 +75,13 @@ function Page() {
   );
   const [view, setView] = useState<View>("all");
   const [creating, setCreating] = useState(false);
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  useEffect(() => {
+    if (!search.new) return;
+    setCreating(true);
+    navigate({ search: {}, replace: true });
+  }, [search.new, navigate]);
   const [viewing, setViewing] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<CashAdvanceRow | null>(null);
   const [busy, setBusy] = useState(false);

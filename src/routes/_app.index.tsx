@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Fragment, useMemo, type ReactNode } from "react";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -12,8 +12,18 @@ import {
 } from "recharts";
 import { Panel } from "@/components/app/page";
 import { cn } from "@/lib/utils";
-import { EmployeeCell, PersonAvatar } from "@/components/app/person";
-import { StatusBadge } from "@/components/app/status-badge";
+import { PersonAvatar } from "@/components/app/person";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { RequestTimeOffDialog } from "@/components/time/time-off/dialogs";
+import { RequestOvertimeDialog } from "@/components/time/overtime/requests";
+import { WorkforceSection } from "@/components/home/workforce";
+import { UpdatesPanel } from "@/components/home/updates";
+import { MyTimeOffPanel, QuickLinksPanel, WhosOffPanel } from "@/components/home/side";
 import { useApi } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
 import { listInbox } from "@/lib/api/inbox";
@@ -47,6 +57,7 @@ function HomePage() {
   const s = useSession();
   const scope = useScope();
   const navigate = useNavigate();
+  const [requesting, setRequesting] = useState<"time-off" | "overtime" | null>(null);
   const ents = scope.entityIds;
   const entKey = ents.join(",");
 
@@ -199,6 +210,7 @@ function HomePage() {
         <PanelEmpty>You're all caught up.</PanelEmpty>
       )}
     </Panel>,
+    <UpdatesPanel key="updates" contracts={contracts.data} />,
     <AttendancePanel key="attendance" data={attendance.data} />,
     s.can("payroll") && trend.data && trend.data.length ? (
       <PayrollTrendPanel key="payroll" data={trend.data} />
@@ -214,69 +226,10 @@ function HomePage() {
   ].filter(Boolean);
 
   const side: ReactNode[] = [
+    <MyTimeOffPanel key="my-time-off" onRequest={() => setRequesting("time-off")} />,
+    <WhosOffPanel key="whos-off" />,
     s.can("recruitment") && recruit.data ? <HiringPanel key="hiring" data={recruit.data} /> : null,
-    <Panel
-      key="ending"
-      title="Ending soon"
-      actions={
-        <PanelLink to="/employees" search={{ view: "ending" }}>
-          View all
-        </PanelLink>
-      }
-      {...FILL}
-    >
-      {contractRows.length ? (
-        <ul className="divide-y">
-          {contractRows.slice(0, ROWS).map((c) => (
-            <li key={c.employeeId + c.kind} className={ROW}>
-              <EmployeeCell employeeId={c.employeeId} size={24} className="flex-1" />
-              <span className="shrink-0 text-[14px] text-muted-foreground">{c.kind}</span>
-              <span className="w-[4.75rem] shrink-0 text-right text-[14px] tabular">
-                {c.actionTaken ? (
-                  <span className="text-muted-foreground">{c.actionTaken}</span>
-                ) : c.daysLeft <= 1 ? (
-                  <StatusBadge tone="warning">{c.daysLeft <= 0 ? "Today" : "Tomorrow"}</StatusBadge>
-                ) : c.daysLeft <= 7 ? (
-                  <span>{c.daysLeft} days</span>
-                ) : (
-                  <span className="text-muted-foreground">{fmtDayMonth(c.endDate)}</span>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <PanelEmpty>No contracts ending in the next 30 days.</PanelEmpty>
-      )}
-    </Panel>,
-    <Panel
-      key="off"
-      title="Off this week"
-      actions={<PanelLink to="/time/time-off">Time off</PanelLink>}
-      {...FILL}
-    >
-      {offRows.length ? (
-        <>
-          <ul className="divide-y">
-            {offRows.slice(0, ROWS).map((o) => (
-              <li key={o.requestId} className={ROW}>
-                <EmployeeCell employeeId={o.employeeId} size={24} className="flex-1" />
-                <span className="shrink-0 text-right text-[14px] text-muted-foreground tabular">
-                  {o.startDate === o.endDate
-                    ? fmtDayMonth(o.startDate)
-                    : `${fmtDayMonth(o.startDate)} to ${fmtDayMonth(o.endDate)}`}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {offRows.length > ROWS ? (
-            <PanelFoot to="/time/time-off">{num(offRows.length - ROWS)} more this week</PanelFoot>
-          ) : null}
-        </>
-      ) : (
-        <PanelEmpty>Everyone is in this week.</PanelEmpty>
-      )}
-    </Panel>,
+    <QuickLinksPanel key="links" />,
     <Panel key="upcoming" title="Coming up" {...FILL}>
       {upcoming.length ? (
         <ul className="divide-y">
@@ -304,19 +257,30 @@ function HomePage() {
         className="relative overflow-hidden rounded-2xl px-4 pb-4 pt-5 text-white shadow-[0_24px_48px_-28px_rgba(42,13,39,0.7)] sm:px-7 sm:pb-6 sm:pt-7"
         style={{ background: HERO_SURFACE }}
       >
-        <p className="text-[14px] text-white/60">
-          {fmtDateDay(day(0))}
-          {s.teamIds ? `, your team of ${num(s.teamIds.size)} people` : ""}
-        </p>
-        <h1 className="mt-1 text-2xl font-bold sm:text-[1.875rem] leading-tight tracking-[-0.02em]">
-          {greeting()}, {s.employee.firstName}
-        </h1>
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+          <div>
+            <p className="text-[14px] text-white/60">
+              {fmtDateDay(day(0))}
+              {s.teamIds ? `, your team of ${num(s.teamIds.size)} people` : ""}
+            </p>
+            <h1 className="mt-1 text-2xl font-bold sm:text-[1.875rem] leading-tight tracking-[-0.02em]">
+              {greeting()}, {s.employee.firstName}
+            </h1>
+          </div>
+          <Shortcuts
+            liveAttendance={s.can("time")}
+            onTimeOff={() => setRequesting("time-off")}
+            onOvertime={() => setRequesting("overtime")}
+          />
+        </div>
         <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-3 xl:grid-cols-4">
           {tiles.map((t) => (
             <HeroTile key={t.label} {...t} />
           ))}
         </div>
       </section>
+
+      <WorkforceSection entityIds={ents} />
 
       <div className="grid gap-6 xl:grid-cols-3">
         {Array.from({ length: rowCount }, (_, r) => {
@@ -343,6 +307,72 @@ function HomePage() {
           );
         })}
       </div>
+
+      <RequestTimeOffDialog
+        open={requesting === "time-off"}
+        onOpenChange={(o) => !o && setRequesting(null)}
+        defaultEmployeeId={s.employee.id}
+      />
+      <RequestOvertimeDialog
+        open={requesting === "overtime"}
+        onOpenChange={(o) => !o && setRequesting(null)}
+        defaultEmployeeId={s.employee.id}
+      />
+    </div>
+  );
+}
+
+const SHORTCUT =
+  "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-white/[0.1] px-3.5 text-[14px] font-medium text-white ring-1 ring-inset ring-white/15 transition-colors hover:bg-white/[0.18] focus-visible:outline-white";
+
+/** Talenta's Home shortcuts: your own attendance and requests. */
+function Shortcuts({
+  liveAttendance,
+  onTimeOff,
+  onOvertime,
+}: {
+  liveAttendance: boolean;
+  onTimeOff: () => void;
+  onOvertime: () => void;
+}) {
+  const navigate = useNavigate();
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {liveAttendance ? (
+        <Link to="/time/live-attendance" className={SHORTCUT}>
+          Live attendance
+        </Link>
+      ) : null}
+      <button type="button" className={SHORTCUT} onClick={onTimeOff}>
+        Request time off
+      </button>
+      <button type="button" className={SHORTCUT} onClick={onOvertime}>
+        Request overtime
+      </button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className={SHORTCUT}>
+            More requests <ChevronDown className="h-4 w-4 opacity-70" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuItem
+            onClick={() => navigate({ to: "/finance/reimbursement", search: { new: true } })}
+          >
+            Reimbursement
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => navigate({ to: "/finance/cash-advance", search: { new: true } })}
+          >
+            Cash advance
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => navigate({ to: "/time/schedules", search: { new: true } })}
+          >
+            Shift change
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }

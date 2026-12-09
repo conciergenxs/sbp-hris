@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { CalendarCheck, Plus, Repeat } from "lucide-react";
 import { PageHeader, Segmented } from "@/components/app/page";
 import { HeaderActions } from "@/components/time/shared";
@@ -7,17 +7,19 @@ import { RosterView } from "@/components/time/schedules/roster";
 import { PatternsView, ShiftsView } from "@/components/time/schedules/catalogue";
 import { ShiftRequestsView } from "@/components/time/schedules/shift-requests";
 import { useApi } from "@/lib/use-api";
-import { useScope } from "@/lib/session";
+import { useScope, useSession } from "@/lib/session";
 import { listShiftChanges } from "@/lib/api/time";
 
 type Tab = "roster" | "shifts" | "patterns" | "requests";
 
 export const Route = createFileRoute("/_app/time/schedules")({
-  validateSearch: (s: Record<string, unknown>): { tab?: Tab; id?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: Tab; id?: string; new?: boolean } => ({
     tab: ["roster", "shifts", "patterns", "requests"].includes(String(s.tab))
       ? (s.tab as Tab)
       : undefined,
     id: typeof s.id === "string" ? s.id : undefined,
+    // `new=1`: request a shift change for yourself (the Home shortcut).
+    ...(s.new === true || s.new === "1" || s.new === 1 ? { new: true } : {}),
   }),
   component: Page,
 });
@@ -31,9 +33,19 @@ function Page() {
   const [assignOpen, setAssignOpen] = useState(false);
   const { data } = useApi(listShiftChanges, []);
   const pending = scope.byEmployee(data ?? []).filter((r) => r.status === "pending").length;
+  const session = useSession();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const [newFor, setNewFor] = useState<string | undefined>();
   useEffect(() => {
     if (search.tab) setTab(search.tab);
   }, [search.tab]);
+  useEffect(() => {
+    if (!search.new) return;
+    setTab("requests");
+    setNewFor(session.employee.id);
+    setNewRequest(true);
+    navigate({ search: { tab: "requests" }, replace: true });
+  }, [search.new, session.employee.id, navigate]);
   return (
     <div>
       <PageHeader
@@ -89,7 +101,11 @@ function Page() {
         <ShiftRequestsView
           focusId={search.id}
           newOpen={newRequest}
-          onNewOpenChange={setNewRequest}
+          onNewOpenChange={(o) => {
+            setNewRequest(o);
+            if (!o) setNewFor(undefined);
+          }}
+          newFor={newFor}
         />
       ) : null}
     </div>

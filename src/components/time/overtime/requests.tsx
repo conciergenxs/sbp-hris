@@ -390,12 +390,14 @@ function OvertimeSheet({
   );
 }
 
-function RequestOvertimeDialog({
+export function RequestOvertimeDialog({
   open,
   onOpenChange,
+  defaultEmployeeId,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  defaultEmployeeId?: string;
 }) {
   const session = useSession();
   const options = useVisibleEmployees();
@@ -410,7 +412,7 @@ function RequestOvertimeDialog({
   const m = useMutation(createOvertime);
   useEffect(() => {
     if (open) {
-      setEmployeeId("");
+      setEmployeeId(defaultEmployeeId ?? "");
       setDate(day(0));
       setStart("");
       setEnd("");
@@ -419,7 +421,7 @@ function RequestOvertimeDialog({
       setApproveNow(false);
       setError(null);
     }
-  }, [open]);
+  }, [open, defaultEmployeeId]);
   // Default the times from the shift: after shift end on workdays, 09:00 on rest days.
   useEffect(() => {
     const e = employeeById(employeeId);

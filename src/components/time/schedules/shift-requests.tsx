@@ -59,10 +59,13 @@ export function ShiftRequestsView({
   focusId,
   newOpen,
   onNewOpenChange,
+  newFor,
 }: {
   focusId?: string;
   newOpen: boolean;
   onNewOpenChange: (o: boolean) => void;
+  /** Employee the new request starts with. */
+  newFor?: string;
 }) {
   const session = useSession();
   const scope = useScope();
@@ -221,7 +224,11 @@ export function ShiftRequestsView({
           await decide.run(decision.id, session.employee.id, decision.d, note);
         }}
       />
-      <NewShiftChangeDialog open={newOpen} onOpenChange={onNewOpenChange} />
+      <NewShiftChangeDialog
+        open={newOpen}
+        onOpenChange={onNewOpenChange}
+        defaultEmployeeId={newFor}
+      />
     </div>
   );
 }
@@ -229,9 +236,11 @@ export function ShiftRequestsView({
 function NewShiftChangeDialog({
   open,
   onOpenChange,
+  defaultEmployeeId,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  defaultEmployeeId?: string;
 }) {
   const session = useSession();
   const options = useVisibleEmployees();
@@ -245,14 +254,14 @@ function NewShiftChangeDialog({
   const m = useMutation(createShiftChange);
   useEffect(() => {
     if (open) {
-      setEmployeeId("");
+      setEmployeeId(defaultEmployeeId ?? "");
       setDate(day(1));
       setToShift("");
       setSwap("none");
       setReason("");
       setError(null);
     }
-  }, [open]);
+  }, [open, defaultEmployeeId]);
   const e = employeeById(employeeId);
   const current = e ? shiftOn(e, date) : null;
   const swapOptions = useMemo(() => {
