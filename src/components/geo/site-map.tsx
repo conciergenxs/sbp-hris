@@ -8,7 +8,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Building2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { LatLng } from "@/mocks/time/geo";
+import { distanceM, type LatLng } from "@/mocks/time/geo";
 
 const TILE = 256;
 const MAX_ZOOM = 18;
@@ -56,6 +56,7 @@ export function SiteMap({
   fit,
   zoom,
   minZoom = 3,
+  fitWithin = Infinity,
   insetTop = 0,
   insetBottom = 0,
   padding = 36,
@@ -74,6 +75,8 @@ export function SiteMap({
   zoom?: number;
   /** With `fit`, never zoom out further than this: far pins fall off the edge. */
   minZoom?: number;
+  /** With `fit`, only pins this close to the site (metres) shape the view. */
+  fitWithin?: number;
   /** Space covered by overlays at the top and bottom: the map fits and centres in the rest. */
   insetTop?: number;
   insetBottom?: number;
@@ -101,7 +104,7 @@ export function SiteMap({
     const h = size.h - insetTop - insetBottom;
     if (!w || h <= 0) return null;
     // Bounds: the circle plus every pin.
-    const pts: LatLng[] = [site, ...pins];
+    const pts: LatLng[] = [site, ...pins.filter((p) => distanceM(site, p) <= fitWithin)];
     let z = zoom ?? 17;
     let center: LatLng = focus ?? site;
     if (fit) {
@@ -149,7 +152,7 @@ export function SiteMap({
       return { x: q.x - left, y: q.y - top };
     };
     return { z, tiles, at, mpp: metersPerPx(site.lat, z) };
-  }, [size, site, pins, focus, fit, zoom, minZoom, insetTop, insetBottom, padding]);
+  }, [size, site, pins, focus, fit, zoom, minZoom, fitWithin, insetTop, insetBottom, padding]);
 
   const s = view?.at(site);
   const r = view ? site.radius / view.mpp : 0;

@@ -4,10 +4,11 @@
  * always shows the same data. Everything that can change during the session
  * (shift overrides, leave approvals, overtime, manual adjustments, imports)
  * is applied when a record is read, so the view is always current. Today is
- * cut off at the attendance clock (`attendanceNow()`): only punches that
- * already happened show.
+ * shown as of the attendance clock (`attendanceNow()`, the end of the day), so
+ * it reads as a complete day; the app's featured accounts follow the demo
+ * clock instead.
  */
-import { attendanceNow, attendanceNowMs, day, monthKey, parseYmd } from "@/mocks/dates";
+import { attendanceNowMs, day, demoNow, demoNowMs, monthKey, parseYmd } from "@/mocks/dates";
 import { branchById, type Branch } from "@/mocks/data/company";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import { holidayOn } from "@/mocks/time/holidays";
@@ -266,7 +267,8 @@ function rawFor(e: Employee, date: string): Raw {
     r.int(0, 359),
     r.int(5, 24),
   ];
-  const inFlag = r.chance(FLAG_RATE)
+  // Today carries a few more, so the review queue and the map have examples.
+  const inFlag = r.chance(date === day(0) ? FLAG_RATE * 2.5 : FLAG_RATE)
     ? r.weighted([
         ["location", 55],
         ["face", 35],
@@ -287,7 +289,7 @@ function rawFor(e: Employee, date: string): Raw {
     inFace: faceFail ? 41 + r.next() * 38 : 87 + r.next() * 12.4,
     outFace: 87 + r.next() * 12.4,
     inFlag,
-    away: r.chance(0.6) ? "home" : "street",
+    away: r.chance(0.3) ? "home" : "street",
     inNote: r.chance(0.07) ? r.int(0, 99) : -1,
     outNote: r.chance(0.06) ? r.int(0, 99) : -1,
     verdict: r.chance(0.85) ? "accepted" : "rejected",
@@ -329,7 +331,7 @@ export function setAttendanceOverride(
   const id = `${employeeId}|${date}`;
   attendanceOverrides.set(id, o);
   const log = attendanceLogs.get(id) ?? [];
-  log.push({ at: attendanceNow().toISOString(), by, action });
+  log.push({ at: demoNow().toISOString(), by, action });
   attendanceLogs.set(id, log);
   bumpVersion();
 }
@@ -604,6 +606,8 @@ export function deriveRecord(
 
   const startMs = new Date(isoAt(date, span.start)).getTime();
   const endMs = new Date(isoAt(date, span.end)).getTime();
+  // The presenter's own day runs on the demo clock; everyone else's is closed.
+  if (live) nowMs = demoNowMs();
   if (!rec.clockIn) {
     if (rec.rejectedIn) {
       rec.status = nowMs < endMs ? "Not clocked in" : "Absent";
@@ -662,30 +666,47 @@ function maskFuture(rec: AttendanceRecord, nowMs: number) {
 /** Earliest date with complete attendance, time off and overtime on record. */
 export const ATTENDANCE_START = () => historyStart();
 
-export function attendanceForDate(date: string, list: Employee[] = employees): AttendanceRecord[] {
+/**
+ * `nowMs`: the moment today is shown at. The dashboard shows the whole day;
+ * the employee app passes the demo clock so a manager's team view matches
+ * the phone's time.
+ */
+export function attendanceForDate(
+  date: string,
+  list: Employee[] = employees,
+  nowMs = attendanceNowMs(),
+): AttendanceRecord[] {
   if (date > day(0)) {
     // Future days only show the roster (scheduled shifts).
     return list.filter((e) => employedOn(e, date)).map((e) => deriveRecord(e, date));
   }
-  const now = attendanceNowMs();
+  const now = nowMs;
   return list.filter((e) => employedOn(e, date)).map((e) => deriveRecord(e, date, now));
 }
 
-export function attendanceRecord(employeeId: string, date: string): AttendanceRecord | undefined {
+export function attendanceRecord(
+  employeeId: string,
+  date: string,
+  nowMs = attendanceNowMs(),
+): AttendanceRecord | undefined {
   const e = employeeById(employeeId);
   if (!e || !employedOn(e, date)) return undefined;
-  return deriveRecord(e, date);
+  return deriveRecord(e, date, nowMs);
 }
 
 /** Every day of a month up to today for one employee. */
-export function employeeMonth(employeeId: string, monthKey: string): AttendanceRecord[] {
+export function employeeMonth(
+  employeeId: string,
+  monthKey: string,
+  nowMs = attendanceNowMs(),
+): AttendanceRecord[] {
   const e = employeeById(employeeId);
   if (!e) return [];
   const [y, m] = monthKey.split("-").map(Number);
   const last = new Date(y!, m!, 0).getDate();
   const from = `${monthKey}-01`;
   const to = `${monthKey}-${String(last).padStart(2, "0")}`;
-  const now = attendanceNowMs();
+  const now = nowMs;
   return dateRange(from, to)
     .filter((d) => employedOn(e, d))
     .map((d) => deriveRecord(e, d, now));
@@ -808,7 +829,7 @@ export function decideReview(
   by: string,
 ) {
   const id = `${employeeId}|${date}`;
-  const at = attendanceNow().toISOString();
+  const at = demoNow().toISOString();
   reviewDecisions.set(id, { status, byId: by, at, note });
   const log = attendanceLogs.get(id) ?? [];
   log.push({

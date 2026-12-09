@@ -7,7 +7,7 @@
 import { fail, mockRequest, must } from "@/mocks/runtime";
 import "@/mocks/inbox-sources";
 import { inboxSources, type InboxItem } from "@/mocks/inbox";
-import { attendanceNow, day, parseYmd, today } from "@/mocks/dates";
+import { day, demoNow, demoNowMs, parseYmd, today } from "@/mocks/dates";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import { branchById, entityById, positionById } from "@/mocks/data/company";
 import { attendanceForDate, attendanceRecord } from "@/mocks/time/attendance";
@@ -147,7 +147,7 @@ export function todayCardSync(employeeId: string): TodayCard {
   const date = day(0);
   const shift = shiftFor(e, date);
   const rec = attendanceRecord(employeeId, date);
-  const now = attendanceNow();
+  const now = demoNow();
 
   let nextShift: TodayCard["nextShift"] = null;
   for (let i = 1; i <= 14; i++) {
@@ -259,7 +259,7 @@ export interface TeamToday {
 export function teamToday(managerId: string): Promise<TeamToday> {
   return mockRequest(() => {
     const team = directReports(managerId);
-    const recs = attendanceForDate(day(0), team);
+    const recs = attendanceForDate(day(0), team, demoNowMs());
     const counts: Record<TeamBucket, number> = {
       present: 0,
       late: 0,

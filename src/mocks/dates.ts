@@ -63,10 +63,18 @@ export function addDays(d: Date, days: number): Date {
 }
 
 /**
- * The demo clock: what "now" is for today's attendance, in the dashboard and
- * the app alike. A pitch can happen at any hour, so the demo always runs in
- * working hours: between 10:30 and 15:00 it is the real time; outside that
- * window it starts at 10:30 when the page loads and ticks from there.
+ * Two clocks keep the demo presentable at any hour.
+ *
+ * `demoNow()` is the app's clock (status bar, greetings, the Today card) and
+ * the clock of the presenter's own punches: between 10:30 and 15:00 it is
+ * the real time; outside that window it starts at 10:30 when the page loads
+ * and ticks from there.
+ *
+ * `attendanceNow()` is the point the rest of today's attendance is shown at:
+ * the end of the day, so every record is complete (clock-in and clock-out,
+ * late, early out, no clock-out, absent) instead of half-filled. The app's
+ * featured accounts are the exception: their today starts empty and follows
+ * `demoNow()`, so the presenter can clock in for real.
  *
  * The presenter can pin another start time (long-press the time in the app's
  * status bar, or add `?jam=07:22` to any URL; `?jam=auto` goes back). The
@@ -125,9 +133,22 @@ const startAt: number | null = (() => {
   return loadedAt >= morning && loadedAt < until ? null : morning;
 })();
 
-export function attendanceNow(): Date {
+export function demoNow(): Date {
   if (startAt === null) return new Date();
   return new Date(startAt + (Date.now() - loadedAt));
+}
+
+export function demoNowMs(): number {
+  return demoNow().getTime();
+}
+
+/** Today's attendance is shown as of 23:00: the whole day is on record. */
+const DAY_CLOSED = { hour: 23, minute: 0 };
+
+export function attendanceNow(): Date {
+  const d = today();
+  d.setHours(DAY_CLOSED.hour, DAY_CLOSED.minute, 0, 0);
+  return d;
 }
 
 /** `attendanceNow()` in epoch milliseconds. */

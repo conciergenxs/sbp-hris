@@ -21,7 +21,7 @@ import {
 } from "@/components/time/clock-in-review";
 import { AdjustDialog, AttendanceSheet } from "@/components/time/attendance/record-sheet";
 import { cn } from "@/lib/utils";
-import { num } from "@/lib/format";
+import { fmtDateDay, num } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
 import { liveAttendance, type AttendanceRecord, type LiveEvent, type Punch } from "@/lib/api/time";
@@ -38,12 +38,6 @@ function waitingLabel(iso: string): string {
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);
   return h < 24 ? `${h} h` : `${Math.floor(h / 24)} d`;
-}
-
-/** "just now" or "4 min ago", on the same clock as the feed. */
-function updatedLabel(iso: string): string {
-  const min = Math.round((attendanceNowMs() - new Date(iso).getTime()) / 60_000);
-  return min < 1 ? "just now" : `${min} min ago`;
 }
 
 export function LiveAttendancePage({
@@ -102,17 +96,17 @@ export function LiveAttendancePage({
     let scheduled = 0;
     let clockIns = 0;
     let missing = 0;
-    let onSite = 0;
+    let noOut = 0;
     for (const r of (data?.records ?? []).filter(visible)) {
       if (r.status === "Day off" || r.status === "Holiday" || r.status === "Time off") continue;
       scheduled++;
       if (r.clockIn) clockIns++;
-      if (r.clockIn && !r.clockOut) onSite++;
+      if (r.status === "No clock out") noOut++;
       if (r.status === "Not clocked in" || r.status === "Absent") missing++;
     }
     const late = events.filter((e) => e.kind === "Clock in" && e.lateMinutes > 0).length;
     const flagged = events.filter((e) => e.punch.check === "flagged").length;
-    return { scheduled, clockIns, missing, onSite, late, flagged };
+    return { scheduled, clockIns, missing, noOut, late, flagged };
   }, [data, scope, siteId, events]);
 
   const allRecords = data?.records ?? [];
@@ -133,13 +127,21 @@ export function LiveAttendancePage({
 
   const siteName = (employeeId: string) =>
     branches.find((b) => b.id === employeeById(employeeId)?.branchId)?.name ?? "";
-  // The map follows the site filter; with all sites, the busiest one.
+  // The map follows the site filter; with all sites, the one with the most to show.
   const mapSite = useMemo(() => {
     const areas = (data?.sites ?? []).filter((a) => sites.some((b) => b.id === a.branchId));
     if (siteId !== "all") return areas.find((a) => a.branchId === siteId) ?? null;
-    const count = (id: string) =>
-      events.filter((ev) => employeeById(ev.employeeId)?.branchId === id).length;
-    return [...areas].sort((a, b) => count(b.branchId) - count(a.branchId))[0] ?? null;
+    // The site with clock-ins outside its area first, so the map shows both kinds.
+    const at = (id: string) =>
+      events.filter((ev) => ev.punch.location && employeeById(ev.employeeId)?.branchId === id);
+    const score = (id: string) => {
+      const list = at(id);
+      const near = list.filter(
+        (ev) => !ev.punch.location!.inside && ev.punch.location!.distance < 1500,
+      ).length;
+      return near * 1000 + list.length;
+    };
+    return [...areas].sort((a, b) => score(b.branchId) - score(a.branchId))[0] ?? null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, siteId, events, scope]);
   const mapPins = useMemo<MapPin[]>(
@@ -319,11 +321,7 @@ export function LiveAttendancePage({
     <div>
       <PageHeader
         title="Live attendance"
-        description={
-          data
-            ? `Updated ${updatedLabel(data.generatedAt)}, at ${timeOf(data.generatedAt)}`
-            : undefined
-        }
+        description={data ? `Today, ${fmtDateDay(data.generatedAt)}` : undefined}
         actions={
           <>
             <div className="flex items-center gap-2 pr-2 text-sm">
@@ -369,29 +367,21 @@ export function LiveAttendancePage({
 
       {tab === "feed" ? (
         <>
-          <div
-            className={cn(
-              "mb-4 grid grid-cols-2 gap-5",
-              stats.missing ? "lg:grid-cols-4" : "lg:grid-cols-3",
-            )}
-          >
+          <div className="mb-4 grid grid-cols-2 gap-5 lg:grid-cols-4">
             <Metric
-              label="On site now"
-              value={data ? num(stats.onSite) : "–"}
-              foot={`${num(stats.clockIns)} of ${num(stats.scheduled)} clocked in`}
+              label="Clocked in"
+              value={data ? num(stats.clockIns) : "–"}
+              foot={`of ${num(stats.scheduled)} scheduled`}
             />
-            {stats.missing ? (
-              <Metric
-                label="Not clocked in"
-                value={num(stats.missing)}
-                foot="Shift started, no punch"
-                tone="warning"
-              />
-            ) : null}
             <Metric
               label="Late today"
               value={data ? num(stats.late) : "–"}
               tone={stats.late ? "warning" : "default"}
+            />
+            <Metric
+              label="No clock-out"
+              value={data ? num(stats.noOut) : "–"}
+              tone={stats.noOut ? "warning" : "default"}
             />
             <Metric
               label="Flagged today"
@@ -432,7 +422,8 @@ export function LiveAttendancePage({
                 pins={mapPins}
                 fit
                 zoom={17}
-                minZoom={16.4}
+                minZoom={15}
+                fitWithin={1500}
                 padding={30}
                 label={`Map of today's clock-ins at ${mapSite.name}`}
               />

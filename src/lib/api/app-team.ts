@@ -7,7 +7,7 @@
 import { fail, mockRequest, must } from "@/mocks/runtime";
 import { directReports, positionOf, siteOf } from "@/lib/api/app";
 import "@/lib/api/app-inbox";
-import { addDays, day, parseYmd, ymd } from "@/mocks/dates";
+import { addDays, day, demoNowMs, parseYmd, ymd } from "@/mocks/dates";
 import { employeeById, type Employee } from "@/mocks/data/employees";
 import {
   attendanceForDate,
@@ -90,7 +90,7 @@ export function teamDay(managerId: string, date = day(0)) {
   return mockRequest((): TeamDay => {
     const team = directReports(managerId);
     const future = date > day(0);
-    const members = attendanceForDate(date, team)
+    const members = attendanceForDate(date, team, demoNowMs())
       .map((r) => memberDay(r, future))
       .sort(
         (a, b) =>
@@ -134,7 +134,7 @@ export interface TeamMemberProfile {
 export function teamMember(managerId: string, employeeId: string) {
   return mockRequest((): TeamMemberProfile => {
     const e = assertTeam(managerId, employeeId);
-    const rec = attendanceRecord(e.id, day(0));
+    const rec = attendanceRecord(e.id, day(0), demoNowMs());
     const bal = annualBalance(e.id);
     const week = Array.from({ length: 7 }, (_, i) => {
       const d = day(i);
@@ -202,7 +202,7 @@ export function teamMemberMonth(managerId: string, employeeId: string, month: st
   return mockRequest((): MemberMonth => {
     const e = assertTeam(managerId, employeeId);
     const today = day(0);
-    const days = employeeMonth(e.id, month)
+    const days = employeeMonth(e.id, month, demoNowMs())
       .filter((r) => r.date <= today)
       .map((r) => ({ ...memberDay(r, false), date: r.date, rejected: !!r.rejectedIn }));
     const recap = { present: 0, late: 0, absent: 0, leave: 0, lateMinutes: 0 };
