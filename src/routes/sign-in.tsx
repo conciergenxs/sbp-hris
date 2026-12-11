@@ -84,7 +84,7 @@ function SignIn() {
             </h1>
             <p className="mt-4 text-base leading-relaxed text-sidebar-muted">
               People data, attendance, payroll and hiring for every company in SBP Group, from
-              Asemka to Cikarang.
+              Asemka to Laksana.
             </p>
           </div>
           <p className="text-xs text-sidebar-muted">

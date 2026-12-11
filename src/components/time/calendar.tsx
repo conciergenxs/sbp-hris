@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Loader2, MapPin, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Loader2, MapPin, Trash2 } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "sonner";
-import { Panel, LoadingBlock } from "@/components/app/page";
+import { Panel, LoadingBlock, Segmented } from "@/components/app/page";
 import { PersonAvatar } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -33,9 +34,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { DateField, FilterSelect, useErrorToast } from "@/components/time/shared";
+import { DateField, useErrorToast } from "@/components/time/shared";
 import { PolicyLabel } from "@/components/time/time-off/views";
-import { RequestTimeOffDialog } from "@/components/time/time-off/dialogs";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtDayMonth, plural } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/use-api";
@@ -47,8 +47,8 @@ import {
   type CalendarEvent,
   type CalendarOff,
 } from "@/lib/api/time";
-import { branches, branchById } from "@/mocks/data/company";
-import { employeeById } from "@/mocks/data/employees";
+import { branches, branchById, entityById } from "@/mocks/data/company";
+import { employeeById, employees } from "@/mocks/data/employees";
 import { addDays, day, monthEnd, monthKey, parseYmd, ymd } from "@/mocks/dates";
 
 type Kind = CalendarEvent["kind"];
@@ -101,21 +101,112 @@ function sitesLabel(ids: string[] | null) {
   return ids.map((id) => branchById(id)?.name ?? id).join(", ");
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** ‹ December 2026 › with a popover to jump to any month and year. */
+function MonthPicker({ value, onChange }: { value: string; onChange: (m: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [year, setYear] = useState(Number(value.slice(0, 4)));
+  const current = monthKey(0);
+  return (
+    <div className="inline-flex items-center rounded-md border bg-card shadow-sm">
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-9 w-9 rounded-r-none"
+        aria-label="Previous month"
+        onClick={() => onChange(shiftMonth(value, -1))}
+      >
+        <ChevronLeft />
+      </Button>
+      <Popover
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (o) setYear(Number(value.slice(0, 4)));
+        }}
+      >
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="inline-flex h-9 min-w-[11rem] cursor-pointer items-center justify-between gap-2 border-x px-3 text-[15px] font-semibold hover:bg-accent data-[state=open]:bg-accent"
+          >
+            {monthTitle(value)}
+            <ChevronDown className="h-4 w-4 text-muted-foreground" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent className="w-64 p-3" align="start">
+          <div className="mb-2 flex items-center justify-between">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label="Previous year"
+              onClick={() => setYear(year - 1)}
+            >
+              <ChevronLeft />
+            </Button>
+            <span className="text-sm font-semibold tabular">{year}</span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label="Next year"
+              onClick={() => setYear(year + 1)}
+            >
+              <ChevronRight />
+            </Button>
+          </div>
+          <div className="grid grid-cols-3 gap-1">
+            {MONTHS.map((m, i) => {
+              const key = `${year}-${String(i + 1).padStart(2, "0")}`;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => {
+                    onChange(key);
+                    setOpen(false);
+                  }}
+                  className={cn(
+                    "h-9 cursor-pointer rounded-md text-sm hover:bg-accent",
+                    key === value &&
+                      "bg-primary font-medium text-primary-foreground hover:bg-primary",
+                    key === current && key !== value && "font-semibold text-primary",
+                  )}
+                >
+                  {m}
+                </button>
+              );
+            })}
+          </div>
+        </PopoverContent>
+      </Popover>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-9 w-9 rounded-l-none"
+        aria-label="Next month"
+        onClick={() => onChange(shiftMonth(value, 1))}
+      >
+        <ChevronRight />
+      </Button>
+    </div>
+  );
+}
+
 export function CalendarPage({
-  requestOpen,
-  onRequestOpenChange,
   eventOpen,
   onEventOpenChange,
 }: {
-  requestOpen: boolean;
-  onRequestOpenChange: (o: boolean) => void;
   eventOpen: boolean;
   onEventOpenChange: (o: boolean) => void;
 }) {
   const scope = useScope();
   const [month, setMonth] = useState(monthKey(0));
   const [selected, setSelected] = useState(day(0));
-  const [site, setSite] = useState("all");
+  // Every site in the viewer's scope (no site filter on this page).
+  const site = "all";
   const [layers, setLayers] = useState<Set<Layer>>(() => new Set(LAYERS.map((l) => l.value)));
   const [toDelete, setToDelete] = useState<CalendarEvent | null>(null);
   const del = useMutation(deleteEvent);
@@ -125,9 +216,6 @@ export function CalendarPage({
     () => branches.filter((b) => scope.entityIds.includes(b.entityId)),
     [scope],
   );
-  useEffect(() => {
-    if (site !== "all" && !sites.some((s) => s.id === site)) setSite("all");
-  }, [sites, site]);
 
   const [gridStart, gridEnd] = useMemo(() => {
     const first = parseYmd(`${month}-01`);
@@ -179,11 +267,62 @@ export function CalendarPage({
     [events, month],
   );
 
-  const go = (n: number) => {
-    const next = shiftMonth(month, n);
-    setMonth(next);
-    setSelected(next === monthKey(0) ? today : `${next}-01`);
-  };
+  // Talenta's side tabs: Time off, Birthday, All events.
+  const [side, setSide] = useState<"off" | "birthdays" | "all">("off");
+  const offMonth = useMemo(() => {
+    const seen = new Set<string>();
+    return off
+      .filter((o) => o.dates.some((d) => d.startsWith(month)))
+      .filter((o) => (seen.has(o.requestId) ? false : (seen.add(o.requestId), true)))
+      .sort((a, b) => a.startDate.localeCompare(b.startDate));
+  }, [off, month]);
+  const birthdays = useMemo(() => {
+    const mm = month.slice(5, 7);
+    const year = Number(month.slice(0, 4));
+    return employees
+      .filter(
+        (e) =>
+          e.active &&
+          scope.visibleEmployee(e) &&
+          (site === "all" || e.branchId === site) &&
+          e.birthDate.slice(5, 7) === mm,
+      )
+      .map((e) => ({
+        e,
+        date: `${month}-${e.birthDate.slice(8, 10)}`,
+        age: year - Number(e.birthDate.slice(0, 4)),
+      }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [month, scope, site]);
+  const allMonth = useMemo(
+    () =>
+      [
+        ...monthList.map((e) => ({
+          key: e.id,
+          date: e.date,
+          label: e.name,
+          dot: KIND[e.kind].dot,
+          extra:
+            e.date !== e.endDate
+              ? plural(
+                  Math.round(
+                    (parseYmd(e.endDate).getTime() - parseYmd(e.date).getTime()) / 86400000,
+                  ) + 1,
+                  "day",
+                )
+              : e.time,
+        })),
+        ...birthdays.map((b) => ({
+          key: `bd-${b.e.id}`,
+          date: b.date,
+          label: `${b.e.fullName}'s birthday`,
+          dot: "bg-plum",
+          extra: undefined as string | undefined,
+        })),
+      ].sort((a, b) => a.date.localeCompare(b.date)),
+    [monthList, birthdays],
+  );
+
   const toggleLayer = (l: Layer) =>
     setLayers((prev) => {
       const next = new Set(prev);
@@ -205,19 +344,16 @@ export function CalendarPage({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1">
-          <Button variant="outline" size="icon" aria-label="Previous month" onClick={() => go(-1)}>
-            <ChevronLeft />
-          </Button>
-          <Button variant="outline" size="icon" aria-label="Next month" onClick={() => go(1)}>
-            <ChevronRight />
-          </Button>
-        </div>
-        <h2 className="min-w-[9.5rem] text-lg font-semibold">{monthTitle(month)}</h2>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <MonthPicker
+          value={month}
+          onChange={(m) => {
+            setMonth(m);
+            setSelected(m === monthKey(0) ? today : `${m}-01`);
+          }}
+        />
         <Button
           variant="outline"
-          size="sm"
           disabled={month === monthKey(0) && selected === today}
           onClick={() => {
             setMonth(monthKey(0));
@@ -226,38 +362,31 @@ export function CalendarPage({
         >
           Today
         </Button>
-        <div className="ml-auto w-full sm:w-56">
-          <FilterSelect
-            value={site}
-            onChange={setSite}
-            allLabel="All sites"
-            options={sites.map((s) => ({ value: s.id, label: s.name }))}
-            className="w-full"
-          />
+        <div className="ml-auto flex flex-wrap items-center gap-1">
+          {LAYERS.map((l) => {
+            const on = layers.has(l.value);
+            return (
+              <button
+                key={l.value}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleLayer(l.value)}
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-[14px] transition-colors hover:bg-accent",
+                  on ? "text-foreground" : "text-muted-foreground line-through decoration-1",
+                )}
+              >
+                <span
+                  className={cn("h-2 w-2 rounded-full", on ? l.dot : "bg-muted-foreground/40")}
+                />
+                {l.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div className="-mx-2 flex flex-wrap items-center gap-1">
-        {LAYERS.map((l) => {
-          const on = layers.has(l.value);
-          return (
-            <button
-              key={l.value}
-              type="button"
-              aria-pressed={on}
-              onClick={() => toggleLayer(l.value)}
-              className={cn(
-                "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-[14px] transition-colors hover:bg-accent",
-                on ? "text-foreground" : "text-muted-foreground line-through decoration-1",
-              )}
-            >
-              <span className={cn("h-2 w-2 rounded-full", on ? l.dot : "bg-muted-foreground/40")} />
-              {l.label}
-            </button>
-          );
-        })}
-      </div>
-
+      {/* The calendar sets the row height; the side column fills it and scrolls inside. */}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <Panel flush className="overflow-hidden">
           <div className="grid grid-cols-7 border-b bg-muted/40 text-xs font-medium text-muted-foreground">
@@ -357,133 +486,212 @@ export function CalendarPage({
           )}
         </Panel>
 
-        <div className="space-y-4">
-          <Panel
-            title={`${LONG_DAYS[parseYmd(selected).getDay()]}, ${fmtDate(selected)}`}
-            description={
-              sel.events.some((e) => e.kind !== "event")
-                ? "Holiday"
-                : selected === today
-                  ? "Today"
-                  : undefined
-            }
-            actions={
-              <Button size="sm" variant="ghost" onClick={() => onRequestOpenChange(true)}>
-                <Plus /> Time off
-              </Button>
-            }
-            bodyClassName="space-y-4"
-          >
-            {sel.events.length === 0 && sel.off.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nothing on the calendar for this day.</p>
-            ) : null}
-            {sel.events.length > 0 ? (
-              <ul className="divide-y border-y">
-                {sel.events.map((e) => (
-                  <li key={e.id} className="flex items-start gap-3 py-2.5">
-                    <span
-                      className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", KIND[e.kind].dot)}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium">{e.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {KIND[e.kind].label}
-                        {e.date !== e.endDate ? `, ${rangeLabel(e.date, e.endDate)}` : ""}
-                        {e.deductsLeave ? ", deducts annual leave" : ""}
-                      </p>
-                      <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <MapPin className="h-3 w-3" /> {sitesLabel(e.branchIds)}
-                      </p>
-                      {e.note ? <p className="mt-1 text-xs">{e.note}</p> : null}
-                    </div>
-                    {e.kind !== "national" ? (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 shrink-0 text-muted-foreground"
-                        aria-label={`Delete ${e.name}`}
-                        onClick={() => setToDelete(e)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {sel.off.length > 0 ? (
-              <div>
-                <p className="mb-2 text-sm font-semibold">
-                  Off this day{" "}
-                  <span className="font-normal text-muted-foreground">({sel.off.length})</span>
+        <div className="relative min-h-0">
+          <div className="flex flex-col gap-4 xl:absolute xl:inset-0">
+            <Panel
+              className="flex min-h-0 shrink-0 flex-col xl:max-h-[48%]"
+              title={`${LONG_DAYS[parseYmd(selected).getDay()]}, ${fmtDate(selected)}`}
+              description={
+                sel.events.some((e) => e.kind !== "event")
+                  ? "Holiday"
+                  : selected === today
+                    ? "Today"
+                    : undefined
+              }
+              bodyClassName="min-h-0 flex-1 space-y-4 overflow-y-auto"
+            >
+              {sel.events.length === 0 && sel.off.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Nothing on the calendar for this day.
                 </p>
-                <ul className="max-h-80 overflow-y-auto pr-1">
-                  {sel.off.map((o) => {
-                    const e = employeeById(o.employeeId);
-                    if (!e) return null;
-                    return (
-                      <li
-                        key={o.requestId}
-                        className="flex h-10 items-center gap-2.5"
-                        title={`${branchById(e.branchId)?.name ?? ""}, ${rangeLabel(o.startDate, o.endDate)}`}
-                      >
-                        <PersonAvatar name={e.fullName} hue={e.avatarHue} size={24} />
-                        <span className="min-w-0 flex-1 truncate text-sm">{e.fullName}</span>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          <PolicyLabel policyId={o.policyId} />
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ) : null}
-          </Panel>
-
-          <Panel title={`In ${monthTitle(month).split(" ")[0]}`} bodyClassName="p-0">
-            {monthList.length === 0 ? (
-              <p className="px-6 py-4 text-sm text-muted-foreground">
-                No holidays or events this month.
-              </p>
-            ) : (
-              <ul className="divide-y">
-                {monthList.map((e) => (
-                  <li key={e.id}>
-                    <button
-                      type="button"
-                      onClick={() => setSelected(e.date < `${month}-01` ? `${month}-01` : e.date)}
-                      className="flex w-full cursor-pointer items-center gap-3 px-6 py-2.5 text-left hover:bg-accent/50"
-                    >
-                      <span className="w-12 shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
-                        {fmtDayMonth(e.date)}
-                      </span>
-                      <span className={cn("h-2 w-2 shrink-0 rounded-full", KIND[e.kind].dot)} />
-                      <span className="min-w-0 flex-1 truncate text-sm">{e.name}</span>
-                      {e.date !== e.endDate ? (
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          {plural(
-                            Math.round(
-                              (parseYmd(e.endDate).getTime() - parseYmd(e.date).getTime()) /
-                                86400000,
-                            ) + 1,
-                            "day",
-                          )}
-                        </span>
+              ) : null}
+              {sel.events.length > 0 ? (
+                <ul className="divide-y border-y">
+                  {sel.events.map((e) => (
+                    <li key={e.id} className="flex items-start gap-3 py-2.5">
+                      <span
+                        className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", KIND[e.kind].dot)}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium">{e.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {KIND[e.kind].label}
+                          {e.date !== e.endDate ? `, ${rangeLabel(e.date, e.endDate)}` : ""}
+                          {e.time ? `, ${e.time}` : ""}
+                          {e.deductsLeave ? ", deducts annual leave" : ""}
+                        </p>
+                        <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <MapPin className="h-3 w-3" /> {sitesLabel(e.branchIds)}
+                        </p>
+                        {e.note ? <p className="mt-1 text-xs">{e.note}</p> : null}
+                      </div>
+                      {e.kind !== "national" ? (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 shrink-0 text-muted-foreground"
+                          aria-label={`Delete ${e.name}`}
+                          onClick={() => setToDelete(e)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       ) : null}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {sel.off.length > 0 ? (
+                <div>
+                  <p className="mb-2 text-sm font-semibold">
+                    Off this day{" "}
+                    <span className="font-normal text-muted-foreground">({sel.off.length})</span>
+                  </p>
+                  <ul>
+                    {sel.off.map((o) => {
+                      const e = employeeById(o.employeeId);
+                      if (!e) return null;
+                      return (
+                        <li
+                          key={o.requestId}
+                          className="flex h-10 items-center gap-2.5"
+                          title={`${entityById(e.entityId)?.legalName ?? ""}, ${rangeLabel(o.startDate, o.endDate)}`}
+                        >
+                          <PersonAvatar id={e.id} name={e.fullName} hue={e.avatarHue} size={24} />
+                          <span className="min-w-0 flex-1 truncate text-sm">{e.fullName}</span>
+                          <span className="shrink-0 text-xs text-muted-foreground">
+                            <PolicyLabel policyId={o.policyId} />
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : null}
+            </Panel>
+
+            <Panel
+              title={`This month, ${monthTitle(month)}`}
+              className="flex min-h-[20rem] flex-1 flex-col xl:min-h-0"
+              bodyClassName="flex min-h-0 flex-1 flex-col p-0"
+            >
+              <div className="shrink-0 px-4 py-3">
+                <Segmented
+                  className="flex w-full [&>*]:flex-1 [&>*]:justify-center [&>*]:px-2"
+                  variant="pill"
+                  value={side}
+                  onChange={setSide}
+                  options={[
+                    { value: "off", label: "Time off", count: offMonth.length },
+                    { value: "birthdays", label: "Birthdays", count: birthdays.length },
+                    { value: "all", label: "Events" },
+                  ]}
+                />
+              </div>
+              {side === "off" ? (
+                offMonth.length === 0 ? (
+                  <p className="px-6 py-4 text-sm text-muted-foreground">
+                    Nobody is off this month.
+                  </p>
+                ) : (
+                  <ul className="min-h-0 flex-1 divide-y overflow-y-auto border-t">
+                    {offMonth.map((o) => {
+                      const e = employeeById(o.employeeId)!;
+                      return (
+                        <li key={o.requestId}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelected(o.startDate < `${month}-01` ? `${month}-01` : o.startDate)
+                            }
+                            className="flex w-full cursor-pointer items-center gap-2.5 px-6 py-2.5 text-left hover:bg-accent/50"
+                          >
+                            <PersonAvatar id={e.id} name={e.fullName} hue={e.avatarHue} size={24} />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm">{e.fullName}</span>
+                              <span className="block text-xs text-muted-foreground">
+                                <PolicyLabel policyId={o.policyId} />
+                              </span>
+                            </span>
+                            <span className="shrink-0 text-xs text-muted-foreground tabular">
+                              {rangeLabel(o.startDate, o.endDate)}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )
+              ) : null}
+              {side === "birthdays" ? (
+                birthdays.length === 0 ? (
+                  <p className="px-6 py-4 text-sm text-muted-foreground">
+                    No birthdays this month.
+                  </p>
+                ) : (
+                  <ul className="min-h-0 flex-1 divide-y overflow-y-auto border-t">
+                    {birthdays.map((b) => (
+                      <li key={b.e.id}>
+                        <button
+                          type="button"
+                          onClick={() => setSelected(b.date)}
+                          className="flex w-full cursor-pointer items-center gap-2.5 px-6 py-2.5 text-left hover:bg-accent/50"
+                        >
+                          <span className="w-12 shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
+                            {fmtDayMonth(b.date)}
+                          </span>
+                          <PersonAvatar
+                            id={b.e.id}
+                            name={b.e.fullName}
+                            hue={b.e.avatarHue}
+                            size={24}
+                          />
+                          <span className="min-w-0 flex-1 truncate text-sm">{b.e.fullName}</span>
+                          <span className="shrink-0 text-xs text-muted-foreground">
+                            {b.date === today ? "Today" : `Turns ${b.age}`}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              ) : null}
+              {side === "all" ? (
+                allMonth.length === 0 ? (
+                  <p className="px-6 py-4 text-sm text-muted-foreground">
+                    No holidays, events or birthdays this month.
+                  </p>
+                ) : (
+                  <ul className="min-h-0 flex-1 divide-y overflow-y-auto border-t">
+                    {allMonth.map((x) => (
+                      <li key={x.key}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelected(x.date < `${month}-01` ? `${month}-01` : x.date)
+                          }
+                          className="flex w-full cursor-pointer items-center gap-3 px-6 py-2.5 text-left hover:bg-accent/50"
+                        >
+                          <span className="w-12 shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
+                            {fmtDayMonth(x.date)}
+                          </span>
+                          <span className={cn("h-2 w-2 shrink-0 rounded-full", x.dot)} />
+                          <span className="min-w-0 flex-1 truncate text-sm">{x.label}</span>
+                          {x.extra ? (
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                              {x.extra}
+                            </span>
+                          ) : null}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              ) : null}
+            </Panel>
+          </div>
         </div>
       </div>
 
-      <RequestTimeOffDialog
-        open={requestOpen}
-        onOpenChange={onRequestOpenChange}
-        defaultDate={selected >= today ? selected : undefined}
-      />
       <EventDialog
         open={eventOpen}
         onOpenChange={onEventOpenChange}
@@ -524,6 +732,8 @@ export function CalendarPage({
   );
 }
 
+type NewKind = "event" | "company-holiday" | "collective";
+
 function EventDialog({
   open,
   onOpenChange,
@@ -539,7 +749,12 @@ function EventDialog({
 }) {
   const session = useSession();
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<"event" | "company-holiday">("event");
+  const [kind, setKind] = useState<NewKind>("event");
+  const [allDay, setAllDay] = useState(true);
+  const [startTime, setStartTime] = useState("09:00");
+  const [endTime, setEndTime] = useState("11:00");
+  const [deducts, setDeducts] = useState(true);
+  const [notify, setNotify] = useState(false);
   const [start, setStart] = useState(defaultDate);
   const [end, setEnd] = useState(defaultDate);
   const [allSites, setAllSites] = useState(true);
@@ -551,6 +766,11 @@ function EventDialog({
     if (open) {
       setName("");
       setKind("event");
+      setAllDay(true);
+      setStartTime("09:00");
+      setEndTime("11:00");
+      setDeducts(true);
+      setNotify(false);
       setStart(defaultDate);
       setEnd(defaultDate);
       setAllSites(true);
@@ -563,6 +783,8 @@ function EventDialog({
   const submit = async () => {
     if (!allSites && picked.size === 0)
       return setError("Pick at least one site, or choose all sites.");
+    if (kind === "event" && !allDay && endTime <= startTime)
+      return setError("The end time must be after the start time.");
     try {
       const ev = await m.run(
         {
@@ -572,10 +794,16 @@ function EventDialog({
           endDate: end < start ? start : end,
           branchIds: allSites ? null : [...picked],
           note,
+          deductsLeave: kind === "collective" ? deducts : undefined,
+          time: kind === "event" && !allDay ? `${startTime}–${endTime}` : undefined,
         },
         session.employee.id,
       );
-      toast.success(`${ev.name} added to the calendar`);
+      toast.success(
+        notify
+          ? `${ev.name} added and employees notified by email`
+          : `${ev.name} added to the calendar`,
+      );
       onCreated(ev);
       onOpenChange(false);
     } catch (err) {
@@ -589,7 +817,8 @@ function EventDialog({
         <DialogHeader>
           <DialogTitle>Add to the calendar</DialogTitle>
           <DialogDescription>
-            A company holiday is a day off on the roster. An event only shows on the calendar.
+            A company holiday or collective leave is a day off on the roster. An event only shows on
+            the calendar.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -605,15 +834,32 @@ function EventDialog({
           </div>
           <div className="space-y-1.5">
             <Label>Type</Label>
-            <Select value={kind} onValueChange={(v) => setKind(v as "event" | "company-holiday")}>
+            <Select value={kind} onValueChange={(v) => setKind(v as NewKind)}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="event">Company event</SelectItem>
                 <SelectItem value="company-holiday">Company holiday (day off)</SelectItem>
+                <SelectItem value="collective">Collective leave (cuti bersama)</SelectItem>
               </SelectContent>
             </Select>
+            {kind === "collective" ? (
+              <label className="mt-2 flex items-start gap-2 text-sm">
+                <Checkbox
+                  checked={deducts}
+                  onCheckedChange={(v) => setDeducts(v === true)}
+                  className="mt-0.5"
+                />
+                <span>
+                  Deduct annual leave
+                  <span className="block text-xs text-muted-foreground">
+                    Each day off takes one day from the employee's annual leave. Without enough
+                    balance the day is still given.
+                  </span>
+                </span>
+              </label>
+            ) : null}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
@@ -631,6 +877,35 @@ function EventDialog({
               <DateField value={end} onChange={setEnd} min={start} />
             </div>
           </div>
+          {kind === "event" ? (
+            <div className="space-y-2">
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox checked={allDay} onCheckedChange={(v) => setAllDay(v === true)} /> All day
+              </label>
+              {!allDay ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ev-from">From</Label>
+                    <Input
+                      id="ev-from"
+                      type="time"
+                      value={startTime}
+                      onChange={(e) => setStartTime(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ev-to">Until</Label>
+                    <Input
+                      id="ev-to"
+                      type="time"
+                      value={endTime}
+                      onChange={(e) => setEndTime(e.target.value)}
+                    />
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <div className="space-y-2">
             <Label>Sites</Label>
             <label className="flex items-center gap-2 text-sm">
@@ -668,6 +943,10 @@ function EventDialog({
               placeholder="Optional, shown on the day"
             />
           </div>
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={notify} onCheckedChange={(v) => setNotify(v === true)} /> Email the
+            employees it applies to
+          </label>
           {error ? <p className="text-sm text-danger">{error}</p> : null}
         </div>
         <DialogFooter>
@@ -676,7 +955,11 @@ function EventDialog({
           </Button>
           <Button onClick={submit} disabled={m.pending}>
             {m.pending ? <Loader2 className="animate-spin" /> : null}
-            {kind === "event" ? "Add event" : "Add holiday"}
+            {kind === "event"
+              ? "Add event"
+              : kind === "collective"
+                ? "Add collective leave"
+                : "Add holiday"}
           </Button>
         </DialogFooter>
       </DialogContent>

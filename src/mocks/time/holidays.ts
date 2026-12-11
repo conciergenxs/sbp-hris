@@ -24,6 +24,8 @@ export interface CalendarEvent {
   note?: string;
   /** Collective leave that deducts annual leave. */
   deductsLeave?: boolean;
+  /** Start and end time of a company event ("09:00–11:00"); holidays are all day. */
+  time?: string;
   createdBy?: string;
 }
 

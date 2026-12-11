@@ -26,6 +26,8 @@ import { useDocViewer } from "@/components/mobile/doc-context";
 import { LoadError, Note, SpStatus } from "@/components/mobile/account/bits";
 import { tOr } from "@/components/mobile/account/text";
 
+const SEEDED_TYPES = ["Verbal warning", "SP1", "SP2", "SP3"];
+
 export const Route = createFileRoute("/app/akun/surat-peringatan/$id")({
   component: () => <ReprimandDetail />,
 });
@@ -102,7 +104,9 @@ function Body({ r }: { r: MyReprimand }) {
           size="xl"
           className="mx-auto"
         />
-        <h1 className="mt-4 text-app-title2 text-app-ink">{t(`sp.type.${r.type}`)}</h1>
+        <h1 className="mt-4 text-app-title2 text-app-ink">
+          {SEEDED_TYPES.includes(r.type) ? t(`sp.type.${r.type}`) : r.type}
+        </h1>
         <p className="mt-1 text-app-subhead text-app-ink-2 tabular-nums">{r.number}</p>
         <div className="mt-3 flex justify-center">
           <SpStatus status={r.status} />
@@ -165,7 +169,7 @@ function Body({ r }: { r: MyReprimand }) {
           onClick={() =>
             open({
               path: r.letterPath,
-              title: t(`sp.type.${r.type}`),
+              title: SEEDED_TYPES.includes(r.type) ? t(`sp.type.${r.type}`) : r.type,
               meta: r.number,
               fileName: `${r.type.replace(/\s/g, "-")}-${r.number.replace(/\//g, "-")}.pdf`,
             })

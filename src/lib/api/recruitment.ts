@@ -1,5 +1,5 @@
 /**
- * Recruitment API: recruitment runs, the JobStreet ad, the candidate
+ * Recruitment API: recruitment runs, the JobStreet ad and LinkedIn post, the candidate
  * pipeline, onboarding into SBP People, and the SBP Database.
  */
 import { fail, mockRequest, must } from "@/mocks/runtime";
@@ -16,13 +16,17 @@ import { createEmployee, mppLinkOf, recordMppHire, startMppHiring } from "@/lib/
 import { addDays, parseYmd, ymd } from "@/mocks/dates";
 import {
   ASSET_GROUPS,
+  PLATFORMS,
   SHORTLIST_THRESHOLD,
   STAGES,
   type Activity,
   type AssetList,
   type Candidate,
+  type JobStreetAd,
   type Platform,
+  type PostPlatform,
   type Recruitment,
+  type SocialPost,
   type Source,
   type Stage,
 } from "@/mocks/recruitment/types";
@@ -34,6 +38,8 @@ import {
   draftAd,
   employmentTerms,
   hash,
+  linkedInApplyUrl,
+  threadsApplyUrl,
   offerStartDate,
   roleProfile,
   salaryBand,
@@ -45,14 +51,19 @@ import {
   candidateOf,
   db,
   draftOffer,
+  deletePosts,
   firstName,
-  generateAd,
+  generatePost,
   isClosed,
   log,
   maybeSendWelcome,
   nowIso,
+  publishPost,
   pullApplicants,
   pullFromDatabase,
+  pullFromEcommurz,
+  pullLinkedInApplicants,
+  pullThreadsApplicants,
   recruitmentOf,
   runInterviewReview,
   sendAssessmentInvite,
@@ -73,6 +84,7 @@ export {
   salaryBand,
   workEmailFor,
   CAREERS_HOST,
+  JOBSTREET_CLASSIFICATIONS,
   roleProfile,
 } from "@/mocks/recruitment/catalog";
 
@@ -198,7 +210,28 @@ export interface OpenRecruitmentResult {
   databaseAdded: number;
   /** Of those, CVs being scored in the background. */
   databaseAnalyzing: number;
+  /** Profiles found on Ecommurz at launch. */
+  ecommurzAdded: number;
 }
+
+function blankPost(): SocialPost {
+  return {
+    status: "generating",
+    content: "",
+    posterUrls: [],
+    lastFeedback: null,
+    revision: 1,
+    applyUrl: "",
+    url: null,
+    postedAt: null,
+    deletedAt: null,
+    engagement: null,
+  };
+}
+
+/** How many Ecommurz profiles one launch or sync brings in. */
+export const ECOMMURZ_LAUNCH_LIMIT = 4;
+export const ECOMMURZ_SYNC_LIMIT = 2;
 
 /** How many SBP Database profiles one launch or sync pulls in at most. */
 export const DATABASE_LAUNCH_LIMIT = 5;
@@ -219,9 +252,7 @@ export function openRecruitment(input: {
     if (input.mppRequestId && !mpp) fail("This headcount request isn't approved.");
     if (mpp && (mpp.positionId !== pos.id || mpp.branchId !== br.id))
       fail(`${mpp.number} is for a different role or site.`);
-    const platforms = (["jobstreet", "database"] as const).filter((p) =>
-      input.platforms.includes(p),
-    );
+    const platforms = PLATFORMS.filter((p) => input.platforms.includes(p));
     if (!platforms.length) fail("Pick at least one platform to search.");
     if (
       db.recruitments.some((r) => r.positionId === pos.id && r.branchId === br.id && !isClosed(r))
@@ -244,11 +275,11 @@ export function openRecruitment(input: {
       platforms,
       lastSyncAt: null,
       lastDatabaseSyncAt: null,
+      lastLinkedInSyncAt: null,
       ad: {
-        ...draftAd(base, 0, null),
-        status: "generating",
-        lastFeedback: null,
-        revision: 1,
+        ...draftAd(base),
+        status: "draft",
+        editedAt: null,
         jobStreetId: null,
         url: null,
         submittedAt: null,
@@ -256,12 +287,29 @@ export function openRecruitment(input: {
         expiresAt: null,
         stats: null,
       },
+      lastThreadsSyncAt: null,
+      lastEcommurzSyncAt: null,
+      linkedin: platforms.includes("linkedin") ? blankPost() : null,
+      threads: platforms.includes("threads") ? blankPost() : null,
+      threadsComments: [],
       ...(mpp ? { mppRequestId: mpp.id, headcount: mpp.headcount } : {}),
     };
     if (mpp) startMppHiring(mpp.id);
     db.recruitments.unshift(r);
     log("Recruitment opened", `${pos.name}, ${br.name}`, r.id, null);
-    if (platforms.includes("jobstreet")) generateAd(r, TIMING.adDraft);
+    if (r.linkedin) {
+      r.linkedin.applyUrl = linkedInApplyUrl(r.id);
+      generatePost(r, "linkedin", TIMING.postDraft);
+    }
+    if (r.threads) {
+      r.threads.applyUrl = threadsApplyUrl(r.id);
+      generatePost(r, "threads", TIMING.postDraft + 1500);
+    }
+    let ecommurzAdded = 0;
+    if (platforms.includes("ecommurz")) {
+      ecommurzAdded = pullFromEcommurz(r, ECOMMURZ_LAUNCH_LIMIT).length;
+      log("Synced Ecommurz", `${pos.name}, ${ecommurzAdded} new profiles`, r.id, null);
+    }
     let databaseAdded = 0;
     let databaseAnalyzing = 0;
     if (platforms.includes("database")) {
@@ -275,28 +323,87 @@ export function openRecruitment(input: {
         null,
       );
     }
-    return { recruitment: row(r), databaseAdded, databaseAnalyzing };
+    return { recruitment: row(r), databaseAdded, databaseAnalyzing, ecommurzAdded };
   }, 500);
 }
 
-export function approveAd(id: string): Promise<RecruitmentRow> {
+/** The JobStreet fields HR can change before posting. */
+export type AdInput = Pick<
+  JobStreetAd,
+  | "title"
+  | "location"
+  | "classification"
+  | "subClassification"
+  | "workType"
+  | "workArrangement"
+  | "payMin"
+  | "payMax"
+  | "showPay"
+  | "payDescription"
+  | "adType"
+  | "summary"
+  | "description"
+  | "sellingPoints"
+  | "questions"
+>;
+
+export function updateAd(id: string, input: AdInput): Promise<RecruitmentRow> {
   return mockRequest(() => {
     const r = must(recruitmentOf(id), "Recruitment");
-    if (r.ad.status !== "awaiting-approval") fail("This ad isn't waiting for approval.");
+    if (r.ad.status !== "draft")
+      fail("Only a draft ad can be edited here. Edit a live ad on JobStreet.");
+    if (!input.title.trim()) fail("Enter the job title.");
+    if (!input.summary.trim()) fail("Enter the job summary.");
+    if (input.summary.length > 150) fail("Keep the summary to 150 characters.");
+    if (!input.description.trim()) fail("Enter the job description.");
+    if (!(input.payMin > 0) || input.payMax < input.payMin)
+      fail("Enter a pay range where the maximum is at least the minimum.");
+    Object.assign(r.ad, input, {
+      sellingPoints: input.sellingPoints.map((x) => x.trim()).filter(Boolean),
+      questions: input.questions.filter((q) => q.question.trim()),
+      editedAt: nowIso(),
+    });
+    log("Edited JobStreet ad", r.role, r.id, null);
+    return row(r);
+  });
+}
+
+/** Posts the draft to JobStreet. */
+export function postAd(id: string): Promise<RecruitmentRow> {
+  return mockRequest(() => {
+    const r = must(recruitmentOf(id), "Recruitment");
+    if (r.ad.status !== "draft") fail("This ad has already been posted.");
     submitAd(r);
-    log("Approved JobStreet ad", `${r.role}, submitted to SEEK`, r.id, null);
+    log("Posted JobStreet ad", `${r.role}, submitted to SEEK`, r.id, null);
     return row(r);
   }, 500);
 }
 
-export function sendAdFeedback(id: string, text: string): Promise<RecruitmentRow> {
+const POST_NAME: Record<PostPlatform, string> = { linkedin: "LinkedIn", threads: "Threads" };
+
+export function approvePost(id: string, platform: PostPlatform): Promise<RecruitmentRow> {
+  return mockRequest(() => {
+    const r = must(recruitmentOf(id), "Recruitment");
+    if (r[platform]?.status !== "awaiting-approval") fail("This post isn't waiting for approval.");
+    publishPost(r, platform);
+    return row(r);
+  }, 600);
+}
+
+export function sendPostFeedback(
+  id: string,
+  platform: PostPlatform,
+  text: string,
+): Promise<RecruitmentRow> {
   return mockRequest(() => {
     const r = must(recruitmentOf(id), "Recruitment");
     if (!text.trim()) fail("Write what AI should change.");
-    if (r.ad.status !== "awaiting-approval") fail("This ad isn't waiting for approval.");
-    r.ad.lastFeedback = text.trim();
-    r.ad.revision += 1;
-    generateAd(r, TIMING.adRevise);
+    const post = r[platform];
+    if (post?.status !== "awaiting-approval") fail("This post isn't waiting for approval.");
+    post.lastFeedback = text.trim();
+    post.revision += 1;
+    generatePost(r, platform, TIMING.postRevise);
+    log(`Sent feedback on the ${POST_NAME[platform]} post`, r.role, r.id, null);
     return row(r);
   });
 }
@@ -307,6 +414,7 @@ export function closeRecruitment(id: string): Promise<RecruitmentRow> {
     r.status = "closed";
     r.closedAt = nowIso();
     if (["live", "in-review", "submitting"].includes(r.ad.status)) r.ad.status = "deleted";
+    deletePosts(r);
     log("Recruitment closed", r.role, r.id, null);
     return row(r);
   });
@@ -319,9 +427,45 @@ export function syncApplicants(
     const r = must(recruitmentOf(id), "Recruitment");
     if (isClosed(r)) fail("This recruitment is closed.");
     if (!r.platforms.includes("jobstreet")) fail("This recruitment doesn't search JobStreet.");
-    if (r.ad.status !== "live") fail("The JobStreet ad isn't live yet. Approve and post it first.");
+    if (r.ad.status !== "live") fail("The JobStreet ad isn't live yet.");
     const added = pullApplicants(r);
     log("Synced JobStreet applicants", `${r.role}, ${added.length} new`, r.id, null);
+    return { added: added.length, recruitment: row(r) };
+  }, 900);
+}
+
+/** Pulls in new applications from the LinkedIn post's link. */
+export function syncLinkedIn(id: string): Promise<{ added: number; recruitment: RecruitmentRow }> {
+  return mockRequest(() => {
+    const r = must(recruitmentOf(id), "Recruitment");
+    if (isClosed(r)) fail("This recruitment is closed.");
+    if (r.linkedin?.status !== "live") fail("The LinkedIn post isn't live yet.");
+    const added = pullLinkedInApplicants(r);
+    log("Synced LinkedIn applicants", `${r.role}, ${added.length} new`, r.id, null);
+    return { added: added.length, recruitment: row(r) };
+  }, 900);
+}
+
+/** Pulls in new applications from the Threads post's link. */
+export function syncThreads(id: string): Promise<{ added: number; recruitment: RecruitmentRow }> {
+  return mockRequest(() => {
+    const r = must(recruitmentOf(id), "Recruitment");
+    if (isClosed(r)) fail("This recruitment is closed.");
+    if (r.threads?.status !== "live") fail("The Threads post isn't live yet.");
+    const added = pullThreadsApplicants(r);
+    log("Synced Threads applicants", `${r.role}, ${added.length} new`, r.id, null);
+    return { added: added.length, recruitment: row(r) };
+  }, 900);
+}
+
+/** Searches Ecommurz again for more matching profiles. */
+export function syncEcommurz(id: string): Promise<{ added: number; recruitment: RecruitmentRow }> {
+  return mockRequest(() => {
+    const r = must(recruitmentOf(id), "Recruitment");
+    if (isClosed(r) || !r.platforms.includes("ecommurz"))
+      fail("Only an open recruitment that searches Ecommurz can sync.");
+    const added = pullFromEcommurz(r, ECOMMURZ_SYNC_LIMIT);
+    log("Synced Ecommurz", `${r.role}, ${added.length} new profiles`, r.id, null);
     return { added: added.length, recruitment: row(r) };
   }, 900);
 }
@@ -892,6 +1036,7 @@ export async function importCandidateCsv(file: File, dryRun: boolean): Promise<I
             birthDate: null,
             gender: null,
             source: "import",
+            linkedinUrl: null,
             importFile: file.name,
             databaseOrigin: null,
             appliedAt,
@@ -962,6 +1107,7 @@ export interface RecruitmentSummary {
   roles: number;
   newApplicantsThisWeek: number;
   newFromJobStreetThisWeek: number;
+  newFromLinkedInThisWeek: number;
   newFromDatabaseThisWeek: number;
   inPipeline: number;
   offersAwaitingHr: number;
@@ -979,12 +1125,30 @@ export function recruitmentSummary(entityIds: string[]): Promise<RecruitmentSumm
     const weekAgo = Date.now() - 7 * 86_400_000;
     const todos: HiringTodo[] = [];
     for (const r of open) {
-      if (r.platforms.includes("jobstreet") && r.ad.status === "awaiting-approval")
+      if (r.platforms.includes("jobstreet") && r.ad.status === "draft")
         todos.push({
           id: `ad-${r.id}`,
           kind: "ad",
-          title: `Approve the JobStreet ad for ${r.role}`,
-          detail: `${branchById(r.branchId)?.name}, drafted by AI${r.ad.lastFeedback ? " after your feedback" : ""}`,
+          title: `Post the JobStreet ad for ${r.role}`,
+          detail: `${branchById(r.branchId)?.name}, filled in by AI`,
+          at: r.createdAt,
+          recruitmentId: r.id,
+        });
+      if (r.threads?.status === "awaiting-approval")
+        todos.push({
+          id: `th-${r.id}`,
+          kind: "ad",
+          title: `Approve the Threads post for ${r.role}`,
+          detail: `${branchById(r.branchId)?.name}, drafted by AI${r.threads.lastFeedback ? " after your feedback" : ""}`,
+          at: r.createdAt,
+          recruitmentId: r.id,
+        });
+      if (r.linkedin?.status === "awaiting-approval")
+        todos.push({
+          id: `li-${r.id}`,
+          kind: "ad",
+          title: `Approve the LinkedIn post for ${r.role}`,
+          detail: `${branchById(r.branchId)?.name}, drafted by AI${r.linkedin.lastFeedback ? " after your feedback" : ""}`,
           at: r.createdAt,
           recruitmentId: r.id,
         });
@@ -1035,6 +1199,7 @@ export function recruitmentSummary(entityIds: string[]): Promise<RecruitmentSumm
       roles: roleIds.size,
       newApplicantsThisWeek: fresh.length,
       newFromJobStreetThisWeek: fresh.filter((c) => c.source === "jobstreet").length,
+      newFromLinkedInThisWeek: fresh.filter((c) => c.source === "linkedin").length,
       newFromDatabaseThisWeek: fresh.filter((c) => c.source === "database").length,
       inPipeline: cs.filter((c) => !c.excluded).length,
       offersAwaitingHr: cs.filter((c) => !c.excluded && c.offer?.status === "awaiting-hr").length,
@@ -1056,3 +1221,16 @@ export function recruitmentSummary(entityIds: string[]): Promise<RecruitmentSumm
 
 export const ALL_STAGES = STAGES;
 export { firstName };
+
+/** Candidates with a signed offer who start on or after today, soonest first. */
+export function upcomingStarts(): Promise<
+  { candidateId: string; name: string; startDate: string }[]
+> {
+  return mockRequest(() => {
+    const t = ymd(new Date());
+    return db.candidates
+      .filter((c) => c.offer?.status === "signed" && c.offer.startDate >= t)
+      .map((c) => ({ candidateId: c.id, name: c.name, startDate: c.offer!.startDate }))
+      .sort((a, b) => a.startDate.localeCompare(b.startDate));
+  });
+}

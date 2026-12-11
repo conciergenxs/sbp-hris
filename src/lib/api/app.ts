@@ -114,7 +114,7 @@ export interface TodayCard {
   shift: Pick<Shift, "code" | "name" | "start" | "end" | "kind" | "breakStart" | "breakEnd">;
   clockIn: TodayPunch | null;
   clockOut: TodayPunch | null;
-  /** When the clock-in window opens (60 min before the shift). */
+  /** When the clock-in window opens (2 hours before the shift). */
   windowOpensAt: string | null;
   lateMinutes: number;
   timeOffName: string | null;
@@ -186,14 +186,15 @@ export function todayCardSync(employeeId: string): TodayCard {
   if (shift.kind !== "work") return { ...base, state: "off" };
 
   const start = at(date, shift.start);
-  const opens = new Date(start.getTime() - 60 * 60_000);
+  const opens = new Date(start.getTime() - 2 * 3_600_000);
   base.windowOpensAt = opens.toISOString();
 
   if (rec?.clockIn && rec.clockOut) return { ...base, state: "done" };
   // Clocked out without a clock-in ("Clock out anyway"): the day is over.
   if (rec?.clockOut) return { ...base, state: "done" };
   if (rec?.clockIn) {
-    const flagged = rec.clockIn.check === "flagged" && rec.clockIn.review?.status !== "accepted";
+    // Waiting while HR reviews a punch outside the area.
+    const flagged = rec.review?.status === "pending";
     return { ...base, state: flagged ? "flagged" : "in" };
   }
   if (now < opens) return { ...base, state: "scheduled" };
@@ -228,7 +229,11 @@ export function waitingOn(item: Pick<InboxItem, "status" | "steps">): Employee |
 export function myRequests(employeeId: string, opts: { pendingOnly?: boolean } = {}) {
   return mockRequest(() =>
     allItems().filter(
-      (i) => i.employeeId === employeeId && (!opts.pendingOnly || i.status === "pending"),
+      (i) =>
+        i.employeeId === employeeId &&
+        // Kasbon is off the employee app; its old requests stay out of sight too.
+        i.category !== "Cash advance" &&
+        (!opts.pendingOnly || i.status === "pending"),
     ),
   );
 }

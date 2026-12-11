@@ -3,6 +3,7 @@
  * Org changes mutate the shared arrays in src/mocks/data/company.ts so every
  * module sees new departments, levels, positions and sites immediately.
  */
+import { mobileSetup, type MobileSetup } from "@/mocks/time/geo";
 import { fail, mockRequest, must, newId } from "@/mocks/runtime";
 import {
   branches,
@@ -241,7 +242,7 @@ export function getOrganization() {
       headcount:
         s.id === "es-permanent" ||
         s.id === "es-probation" ||
-        s.id === "es-internship" ||
+        s.id === "es-apprentice" ||
         s.id === "es-contract-12"
           ? active().filter((e) => e.status === s.base).length
           : 0,
@@ -563,6 +564,8 @@ export function saveEmploymentStatus(input: StatusInput) {
       fail("A PKWT can't exceed 5 years in total (PP 35/2021).");
     if (input.agreement === "Probation" && (input.defaultMonths ?? 0) > 3)
       fail("Probation can't exceed 3 months (UU Cipta Kerja).");
+    if (input.agreement === "Apprentice" && (input.defaultMonths ?? 0) > 12)
+      fail("An apprenticeship can't exceed a year (Permenaker 6/2020).");
     if (input.reminderDays.some((d) => !(d > 0 && d <= 180)))
       fail("Reminder days must be between 1 and 180.");
     if (
@@ -651,7 +654,7 @@ export function listLocations() {
       meta: branchMeta[b.id] ?? {
         code: b.id.toUpperCase(),
         phone: "",
-        attendance: "GPS and selfie",
+        attendance: "SBP People app",
         active: true,
       },
       headcount: countBy("branchId", b.id),
@@ -682,7 +685,7 @@ export function saveLocation(input: LocationInput) {
   return mockRequest(() => {
     const name = input.name.trim();
     if (name.length < 3) fail("Enter the location name.");
-    if (!/^[A-Z]{2}-[A-Z]{3}$/.test(input.code.trim())) fail("Use a site code like FC-CKP.");
+    if (!/^[A-Z]{2}-[A-Z]{3}$/.test(input.code.trim())) fail("Use a site code like GD-DDP.");
     must(
       entities.find((e) => e.id === input.entityId),
       "Company",
@@ -799,5 +802,20 @@ export function setLocationActive(id: string, isActive: boolean) {
       severity: "Notice",
     });
     return true;
+  });
+}
+
+// ── Live attendance: Mobile set up ─────────────────────────────────────────
+
+export function getMobileSetup(): Promise<MobileSetup> {
+  return mockRequest(() => ({ ...mobileSetup }));
+}
+
+/** Talenta's Mobile set up. Face recognition needs the selfie, so it turns off with it. */
+export function updateMobileSetup(patch: Partial<MobileSetup>): Promise<MobileSetup> {
+  return mockRequest(() => {
+    Object.assign(mobileSetup, patch);
+    if (!mobileSetup.selfieRequired) mobileSetup.faceRecognition = false;
+    return { ...mobileSetup };
   });
 }

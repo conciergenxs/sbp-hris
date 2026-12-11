@@ -1,21 +1,59 @@
 import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import { initials } from "@/lib/format";
-import { employeeById, type Employee } from "@/mocks/data/employees";
-import { positionById, branchById } from "@/mocks/data/company";
+import { useState } from "react";
+import { employeeById, employees, type Employee } from "@/mocks/data/employees";
+import { profilePhoto } from "@/mocks/time/photos";
+import { entityById } from "@/mocks/data/company";
 
-/** Initials avatar with a stable, muted colour per person. */
+let byName: Map<string, Employee> | null = null;
+/** Unique full names → employee, for avatars that only get a name. */
+function employeeNamed(name: string): Employee | undefined {
+  if (!byName) {
+    byName = new Map();
+    const dup = new Set<string>();
+    for (const e of employees) {
+      if (byName.has(e.fullName)) dup.add(e.fullName);
+      else byName.set(e.fullName, e);
+    }
+    dup.forEach((n) => byName!.delete(n));
+  }
+  return byName.get(name);
+}
+
+/**
+ * The person's profile photo (the same one the employee app shows), or their
+ * initials on a stable, muted colour when there is no photo.
+ */
 export function PersonAvatar({
   name,
   hue = 320,
   size = 32,
   className,
+  id,
 }: {
   name: string;
   hue?: number;
   size?: number;
   className?: string;
+  /** Employee id; without it the photo is found by name. */
+  id?: string;
 }) {
+  const [failed, setFailed] = useState(false);
+  const e = (id ? employeeById(id) : undefined) ?? employeeNamed(name);
+  const style = { width: size, height: size };
+  if (e && !failed)
+    return (
+      <img
+        aria-hidden
+        alt=""
+        src={profilePhoto(e.id, e.gender)}
+        onError={() => setFailed(true)}
+        loading="lazy"
+        className={cn("shrink-0 rounded-full bg-muted object-cover", className)}
+        style={style}
+      />
+    );
   return (
     <span
       aria-hidden
@@ -24,8 +62,7 @@ export function PersonAvatar({
         className,
       )}
       style={{
-        width: size,
-        height: size,
+        ...style,
         fontSize: Math.max(10, Math.round(size * 0.38)),
         background: `hsl(${hue} 45% 92%)`,
         color: `hsl(${hue} 45% 30%)`,
@@ -62,7 +99,7 @@ export function EmployeeCell({
   );
   return (
     <div className={cn("flex min-w-0 items-center gap-2.5", className)}>
-      <PersonAvatar name={e.fullName} hue={e.avatarHue} size={size} />
+      <PersonAvatar id={e.id} name={e.fullName} hue={e.avatarHue} size={size} />
       <div className="min-w-0 leading-tight">
         {link ? (
           <Link
@@ -84,5 +121,5 @@ export function EmployeeCell({
 }
 
 export function employeeSubline(e: Employee) {
-  return `${e.employeeId}, ${branchById(e.branchId)?.name ?? ""}`;
+  return `${e.employeeId}, ${entityById(e.entityId)?.legalName ?? ""}`;
 }

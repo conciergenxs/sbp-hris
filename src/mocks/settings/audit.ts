@@ -65,10 +65,10 @@ const OFFICE = [
   { ip: "103.28.52.31", location: "Jakarta Barat, ID (Head Office Asemka)" },
 ];
 const SITE_IP: Record<string, { ip: string; location: string }> = {
-  "br-cikupa": { ip: "180.252.118.6", location: "Kabupaten Tangerang, ID (Factory Cikupa)" },
-  "br-cikarang": { ip: "36.89.214.40", location: "Kabupaten Bekasi, ID (Plant Cikarang)" },
-  "br-kapuk": { ip: "103.28.53.9", location: "Jakarta Utara, ID (Distribution Center Kapuk)" },
-  "br-kalideres": { ip: "103.28.54.22", location: "Jakarta Barat, ID (Workshop Kalideres)" },
+  "br-cikupa": { ip: "180.252.118.6", location: "Kabupaten Tangerang, ID (Gudang Dadap)" },
+  "br-cikarang": { ip: "36.89.214.40", location: "Kabupaten Tangerang, ID (Pabrik BTP)" },
+  "br-kapuk": { ip: "103.28.53.9", location: "Jakarta Utara, ID (Gudang Asemka)" },
+  "br-kalideres": { ip: "103.28.54.22", location: "Jakarta Barat, ID (Gudang PIK)" },
 };
 const DEVICES = [
   "Chrome 131 on Windows 11",
@@ -113,9 +113,9 @@ const admins = accounts.map((a) => employeeById(a.employeeId)!).filter(Boolean);
 const rina = people.hcManager();
 const dewi = people.payroll();
 const nabila = people.recruiter();
-const agus = people.hrCikupa();
-const yuli = people.hrCikarang();
-const hendra = people.prodManagerCikupa();
+const agus = people.hrDadap();
+const yuli = people.hrBtp();
+const hendra = people.prodManagerDadap();
 
 const pickEmp = (filter?: (e: Employee) => boolean) =>
   rng.pick(employees.filter((e) => e.active && (!filter || filter(e))));
@@ -367,8 +367,8 @@ const TEMPLATES: [Template, number][] = [
       module: "Recruitment",
       action: "Candidate moved",
       target: rng.pick([
-        "Production Operator, Factory Cikupa",
-        "Sewing Operator, Plant Cikarang",
+        "Production Operator, Gudang Dadap",
+        "Sewing Operator, Pabrik BTP",
         "Marketplace Specialist, Head Office",
       ]),
       summary: `Candidate moved to ${rng.pick(["Interview", "Offer", "Hired", "Psychotest"])}`,
@@ -485,7 +485,7 @@ function seed(): AuditEntry[] {
         summary: "Access role changed and company scope narrowed",
         changes: [
           { field: "Role", before: "Super Admin", after: "HR Admin" },
-          { field: "Company scope", before: "All companies", after: "PT Bintang Kreasi Aksesori" },
+          { field: "Company scope", before: "All companies", after: "PT Bintang Hartono Jaya" },
         ],
         severity: "Critical",
         result: "Success",
@@ -512,7 +512,7 @@ function seed(): AuditEntry[] {
         actorId: rina.id,
         module: "Security",
         action: "IP allowlist updated",
-        target: "Factory Cikupa network",
+        target: "Gudang Dadap network",
         summary: "Added 180.252.118.0/24 to the admin console allowlist",
         changes: [{ field: "Allowlist", before: "3 ranges", after: "4 ranges" }],
         severity: "Critical",
@@ -528,9 +528,7 @@ function seed(): AuditEntry[] {
         action: "Field masking updated",
         target: "Salary and bank account",
         summary: "Salary and bank account numbers masked for HR Admin and Manager roles",
-        changes: [
-          { field: "Visible to", before: "All admin roles", after: "Super Admin, Payroll Admin" },
-        ],
+        changes: [{ field: "Visible to", before: "All admin roles", after: "Super Admin only" }],
         severity: "Critical",
         result: "Success",
       },

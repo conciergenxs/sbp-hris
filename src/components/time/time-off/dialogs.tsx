@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Select,
@@ -53,7 +52,6 @@ export function RequestTimeOffDialog({
   const [reason, setReason] = useState("");
   const [delegate, setDelegate] = useState("none");
   const [attachment, setAttachment] = useState<string | null>(null);
-  const [approveNow, setApproveNow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const m = useMutation(createLeaveRequest);
@@ -67,7 +65,6 @@ export function RequestTimeOffDialog({
       setReason("");
       setDelegate("none");
       setAttachment(null);
-      setApproveNow(false);
       setError(null);
     }
   }, [open, defaultEmployeeId, defaultDate]);
@@ -100,7 +97,8 @@ export function RequestTimeOffDialog({
     [e],
   );
 
-  const submit = async () => {
+  // Talenta: a request HR files for someone still goes through their approval line.
+  const submit = async (another = false) => {
     if (!employeeId) return setError("Pick an employee.");
     try {
       await m.run(
@@ -113,12 +111,19 @@ export function RequestTimeOffDialog({
           reason,
           delegateId: delegate === "none" ? null : delegate,
           attachmentName: attachment,
-          approveNow,
+          approveNow: false,
         },
         session.employee.id,
       );
-      toast.success(approveNow ? "Time off recorded and approved" : "Time off request submitted");
-      onOpenChange(false);
+      toast.success(
+        `Time off requested for ${employeeById(employeeId)?.fullName}. It's awaiting approval.`,
+      );
+      if (another) {
+        setEmployeeId("");
+        setReason("");
+        setAttachment(null);
+        setError(null);
+      } else onOpenChange(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     }
@@ -297,28 +302,18 @@ export function RequestTimeOffDialog({
               </Button>
             </div>
           </div>
-          <label className="flex cursor-pointer items-start gap-2 text-sm">
-            <Checkbox
-              checked={approveNow}
-              onCheckedChange={(v) => setApproveNow(!!v)}
-              className="mt-0.5"
-            />
-            <span>
-              Approve now
-              <span className="block text-xs text-muted-foreground">
-                Skips the approval line. The balance is deducted immediately.
-              </span>
-            </span>
-          </label>
           {error ? <p className="text-sm text-danger">{error}</p> : null}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={submit} disabled={m.pending}>
+          <Button variant="outline" onClick={() => submit(true)} disabled={m.pending}>
+            Save and create another
+          </Button>
+          <Button onClick={() => submit(false)} disabled={m.pending}>
             {m.pending ? <Loader2 className="animate-spin" /> : null}
-            {approveNow ? "Save and approve" : "Submit request"}
+            Submit request
           </Button>
         </DialogFooter>
       </DialogContent>

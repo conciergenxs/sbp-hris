@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Loader2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -48,6 +48,21 @@ export function PageHeader({
   );
 }
 
+/**
+ * Inside `InsetDividers`, a panel's lines stop short of its edges: the line
+ * under the header and the lines between table or list rows are inset by the
+ * panel padding. Used on the employee profile.
+ */
+const PanelInset = createContext(false);
+
+export function InsetDividers({ children }: { children: ReactNode }) {
+  return <PanelInset.Provider value={true}>{children}</PanelInset.Provider>;
+}
+
+/** Flush content keeps its rows, but the panel supplies the side padding. */
+const INSET_FLUSH =
+  "px-6 [&_.px-6]:px-0 [&_td:first-child]:pl-0 [&_th:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:last-child]:pr-0 [&_thead_tr]:bg-transparent [&_thead_tr:hover]:bg-transparent";
+
 /** White panel with an optional header row. */
 export function Panel({
   title,
@@ -67,12 +82,18 @@ export function Panel({
   /** No body padding (for tables that run edge to edge). */
   flush?: boolean;
 }) {
+  const inset = useContext(PanelInset);
   return (
     <section
       className={cn("rounded-xl border bg-card shadow-[0_1px_2px_rgba(58,18,54,0.04)]", className)}
     >
       {title || actions ? (
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b px-6 py-4">
+        <header
+          className={cn(
+            "flex flex-wrap items-center justify-between gap-3 px-6 py-4",
+            !inset && "border-b",
+          )}
+        >
           <div className="min-w-0">
             {title ? (
               <h2 className="text-[1.0625rem] font-semibold text-foreground">{title}</h2>
@@ -84,7 +105,11 @@ export function Panel({
           {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
         </header>
       ) : null}
-      <div className={cn(flush ? "" : "p-6", bodyClassName)}>{children}</div>
+      {/* A flush body starts with its own row lines, so the header needs none. */}
+      {inset && (title || actions) && !flush ? <div className="mx-6 border-b" /> : null}
+      <div className={cn(flush ? (inset ? INSET_FLUSH : "") : "p-6", bodyClassName)}>
+        {children}
+      </div>
     </section>
   );
 }
@@ -229,51 +254,52 @@ export function DetailList({
 }
 
 /** Tab-like segmented links/buttons used for sub-views inside a page. */
-export function Segmented<T extends string>({
+/** One tab style for the whole dashboard: a muted track with a raised active tab. */
+export const TAB_LIST =
+  "inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl bg-muted p-1 scrollbar-thin";
+
+export function tabItem(on: boolean) {
+  return cn(
+    "inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3.5 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    on
+      ? "bg-card text-foreground shadow-[0_1px_2px_rgba(58,18,54,0.12)]"
+      : "text-muted-foreground hover:text-foreground",
+  );
+}
+
+/** Count inside a tab: magenta on a soft magenta circle when active, plain muted otherwise. */
+export function TabCount({ on, children }: { on: boolean; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[12.5px] font-semibold tabular transition-colors",
+        on ? "bg-primary/12 text-primary" : "text-muted-foreground",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/**
+ * Second-level switch under a Segmented (e.g. Personal / Employment under General):
+ * no track, the active item sits on a soft chip, so the two levels never look alike.
+ */
+export function SubTabs<T extends string>({
   value,
   onChange,
   options,
-  variant = "tabs",
   className,
 }: {
   value: T;
   onChange: (v: T) => void;
   options: { value: T; label: ReactNode; count?: number }[];
-  /** "tabs": underlined view switch (default). "pill": compact toggle inside a panel or toolbar. */
-  variant?: "tabs" | "pill";
   className?: string;
 }) {
-  if (variant === "pill") {
-    return (
-      <div className={cn("inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5", className)}>
-        {options.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            onClick={() => onChange(o.value)}
-            className={cn(
-              "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-[14px] font-medium transition-colors",
-              value === o.value
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {o.label}
-            {o.count !== undefined ? (
-              <span className="text-muted-foreground tabular">{o.count}</span>
-            ) : null}
-          </button>
-        ))}
-      </div>
-    );
-  }
   return (
     <div
       role="tablist"
-      className={cn(
-        "flex w-full items-center gap-6 overflow-x-auto border-b scrollbar-thin",
-        className,
-      )}
+      className={cn("flex max-w-full items-center gap-1 overflow-x-auto scrollbar-thin", className)}
     >
       {options.map((o) => {
         const on = value === o.value;
@@ -285,23 +311,58 @@ export function Segmented<T extends string>({
             aria-selected={on}
             onClick={() => onChange(o.value)}
             className={cn(
-              "relative -mb-px inline-flex shrink-0 cursor-pointer items-center gap-1.5 border-b-2 pb-2.5 pt-1 text-sm font-medium transition-colors",
+              "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               on
-                ? "border-primary text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
             )}
           >
             {o.label}
             {o.count !== undefined ? (
               <span
                 className={cn(
-                  "rounded-full px-1.5 text-[12px] font-semibold tabular",
-                  on ? "bg-magenta-soft text-primary" : "bg-muted text-muted-foreground",
+                  "text-[12.5px] tabular",
+                  on ? "text-primary" : "text-muted-foreground",
                 )}
               >
                 {o.count}
               </span>
             ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  className,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: ReactNode; count?: number }[];
+  /** Kept for existing call sites; every tab switch uses the same style. */
+  variant?: "tabs" | "pill";
+  className?: string;
+}) {
+  return (
+    <div role="tablist" className={cn(TAB_LIST, className)}>
+      {options.map((o) => {
+        const on = value === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            onClick={() => onChange(o.value)}
+            className={tabItem(on)}
+          >
+            {o.label}
+            {o.count !== undefined ? <TabCount on={on}>{o.count}</TabCount> : null}
           </button>
         );
       })}

@@ -15,13 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 import {
   Dialog,
   DialogContent,
@@ -30,16 +24,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { DetailList } from "@/components/app/page";
+import { StatusBadge } from "@/components/app/status-badge";
+import { ApprovalSteps } from "@/components/employees/approval-steps";
 import {
-  ApprovalTimeline,
+  Banner,
+  DetailBody,
+  DetailFooter,
+  DetailHeader,
+  Section,
+  type BannerTone,
+} from "@/components/time/detail-sheet";
+import { cn } from "@/lib/utils";
+import {
   DateField,
   DecisionDialog,
   EmployeePicker,
-  QueueToggle,
   RequestBadge,
   ReviewButton,
-  useQueue,
   useVisibleEmployees,
 } from "@/components/time/shared";
 import { fmtDate, fmtDateDay, fmtRelative } from "@/lib/format";
@@ -81,8 +82,22 @@ export function CorrectionsView({
     if (focusId) setOpenId(focusId);
   }, [focusId]);
   const all = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
-  const { queue, setQueue, rows, pending } = useQueue(all, !!data);
+  // Status is a table filter; it opens on the requests waiting for a decision.
+  const pending = all.filter((r) => r.status === "pending").length;
+  const [filterValues, setFilterValues] = useState<Record<string, string>>({});
+  const effectiveFilters = useMemo(
+    () =>
+      filterValues.status === undefined && data
+        ? { ...filterValues, status: pending ? "pending" : "__all" }
+        : filterValues,
+    [filterValues, pending, data],
+  );
   const open = all.find((r) => r.id === openId) ?? null;
+  const isSuper = session.role.key === "super-admin";
+  // The approver whose turn it is decides; a Super Admin can decide for them.
+  const canDecide = (r: CorrectionRequest) =>
+    r.status === "pending" &&
+    (isSuper || r.steps.find((x) => x.status === "waiting")?.approverId === session.employee.id);
 
   const columns: Column<CorrectionRequest>[] = [
     {
@@ -136,106 +151,51 @@ export function CorrectionsView({
       key: "actions",
       header: "",
       align: "right",
-      cell: (r) =>
-        r.status === "pending" ? <ReviewButton onClick={() => setOpenId(r.id)} /> : null,
+      cell: (r) => (
+        <ReviewButton label={canDecide(r) ? "Review" : "Details"} onClick={() => setOpenId(r.id)} />
+      ),
     },
   ];
 
   return (
-    <div className="space-y-4">
-      <QueueToggle value={queue} onChange={setQueue} pending={pending} />
+    <div>
       <Panel flush>
         <DataTable
-          rows={data ? rows : undefined}
+          rows={data ? all : undefined}
           loading={loading}
           columns={columns}
           rowKey={(r) => r.id}
           searchText={(r) => employeeById(r.employeeId)?.fullName ?? ""}
           searchPlaceholder="Search employees"
+          filters={[
+            {
+              key: "status",
+              label: "Status",
+              options: [
+                { value: "pending", label: "Waiting for approval" },
+                { value: "approved", label: "Approved" },
+                { value: "rejected", label: "Rejected" },
+              ],
+              match: (r, v) => r.status === v,
+            },
+          ]}
+          filterValues={effectiveFilters}
+          onFilterValuesChange={setFilterValues}
           onRowClick={(r) => setOpenId(r.id)}
-          exportName="attendance-corrections"
+          exportName="attendance-requests"
           initialSort={{ key: "submitted", dir: "desc" }}
-          emptyTitle={
-            queue === "review" ? "No corrections waiting for review" : "No correction requests"
-          }
+          emptyTitle="No attendance requests"
         />
       </Panel>
 
       <Sheet open={!!open} onOpenChange={(o) => !o && setOpenId(null)}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
           {open ? (
-            <>
-              <SheetHeader>
-                <SheetTitle>Attendance correction</SheetTitle>
-                <SheetDescription>{open.category}</SheetDescription>
-              </SheetHeader>
-              <div className="space-y-5">
-                <div className="flex items-center justify-between gap-3">
-                  <EmployeeCell
-                    employeeId={open.employeeId}
-                    sub={employeeById(open.employeeId)?.employeeId}
-                    size={40}
-                  />
-                  <RequestBadge status={open.status} steps={open.steps} />
-                </div>
-                <DetailList
-                  items={[
-                    { label: "Attendance date", value: fmtDateDay(open.date) },
-                    {
-                      label: "Shift",
-                      value: (() => {
-                        const e = employeeById(open.employeeId);
-                        const s = e ? shiftOn(e, open.date) : null;
-                        return s ? `${s.name}, ${s.start}–${s.end}` : "-";
-                      })(),
-                    },
-                    {
-                      label: "Recorded",
-                      value: `${open.originalIn ?? "-"} to ${open.originalOut ?? "-"}`,
-                    },
-                    {
-                      label: "Requested",
-                      value: `${open.clockIn ?? "-"} to ${open.clockOut ?? "-"}`,
-                    },
-                    { label: "Reason", value: open.reason },
-                    ...(open.attachmentName
-                      ? [
-                          {
-                            label: "Attachment",
-                            value: (
-                              <span className="inline-flex items-center gap-1 text-primary">
-                                <Paperclip className="h-3.5 w-3.5" />
-                                {open.attachmentName}
-                              </span>
-                            ),
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
-                <div>
-                  <p className="mb-2 text-sm font-semibold">Approval</p>
-                  <ApprovalTimeline
-                    steps={open.steps}
-                    submittedAt={open.submittedAt}
-                    submittedBy={open.filedBy ? employeeById(open.filedBy)?.fullName : undefined}
-                  />
-                </div>
-                {open.status === "pending" ? (
-                  <div className="flex gap-2 border-t bg-background py-4 sticky -bottom-6 -mx-6 -mb-6 px-6">
-                    <Button onClick={() => setDecision({ id: open.id, d: "approved" })}>
-                      <Check /> Approve correction
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => setDecision({ id: open.id, d: "rejected" })}
-                    >
-                      <X /> Reject
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-            </>
+            <RequestDetail
+              r={open}
+              canDecide={canDecide(open)}
+              onDecide={(d) => setDecision({ id: open.id, d })}
+            />
           ) : null}
         </SheetContent>
       </Sheet>
@@ -244,7 +204,9 @@ export function CorrectionsView({
         open={!!decision}
         onOpenChange={(o) => !o && setDecision(null)}
         decision={decision?.d ?? "approved"}
-        title={decision?.d === "rejected" ? "Reject correction" : "Approve correction"}
+        title={
+          decision?.d === "rejected" ? "Reject attendance request" : "Approve attendance request"
+        }
         description={
           decision?.d === "approved"
             ? "The attendance record takes the requested times. This settles every remaining approval step."
@@ -260,10 +222,125 @@ export function CorrectionsView({
   );
 }
 
+function RequestDetail({
+  r,
+  canDecide,
+  onDecide,
+}: {
+  r: CorrectionRequest;
+  canDecide: boolean;
+  onDecide: (d: "approved" | "rejected") => void;
+}) {
+  const session = useSession();
+  const e = employeeById(r.employeeId);
+  const shift = e ? shiftOn(e, r.date) : null;
+  const waitingFor = employeeById(r.steps.find((x) => x.status === "waiting")?.approverId);
+  const rejectNote = r.steps.find((x) => x.status === "rejected")?.note;
+  const banner: { tone: BannerTone; text: string } =
+    r.status === "pending"
+      ? canDecide
+        ? {
+            tone: "action",
+            text: "Your approval is needed. Approving updates the attendance record.",
+          }
+        : { tone: "wait", text: `Waiting for ${waitingFor?.fullName ?? "the approver"}.` }
+      : r.status === "approved"
+        ? {
+            tone: "done",
+            text: `Approved. The attendance record now shows ${punchSpan(r.clockIn, r.clockOut)}.`,
+          }
+        : r.status === "rejected"
+          ? {
+              tone: "bad",
+              text: `Rejected${rejectNote ? `: ${rejectNote}` : "."} The recorded punches stay.`,
+            }
+          : { tone: "off", text: "Cancelled. The recorded punches stay." };
+  const rows: [string, string | null, string | null][] = [
+    ["Clock in", r.originalIn, r.clockIn],
+    ["Clock out", r.originalOut, r.clockOut],
+  ];
+  return (
+    <>
+      <DetailHeader
+        employeeId={r.employeeId}
+        badges={
+          <>
+            <RequestBadge status={r.status} steps={r.steps} />
+            <StatusBadge tone="neutral">{r.category}</StatusBadge>
+          </>
+        }
+      />
+      <DetailBody>
+        <Banner tone={banner.tone}>{banner.text}</Banner>
+
+        <Section
+          title="What changes"
+          aside={`${fmtDateDay(r.date)}${shift ? `, ${shift.name} ${shift.start}–${shift.end}` : ""}`}
+        >
+          <div className="overflow-hidden rounded-lg border">
+            <div className="grid grid-cols-[6rem_minmax(0,1fr)_20px_minmax(0,1fr)] gap-x-3 border-b bg-muted/45 px-4 py-2 text-[12px] font-medium text-muted-foreground">
+              <span />
+              <span>Recorded</span>
+              <span />
+              <span>Requested</span>
+            </div>
+            <ul className="divide-y">
+              {rows.map(([label, from, to]) => (
+                <li
+                  key={label}
+                  className="grid grid-cols-[6rem_minmax(0,1fr)_20px_minmax(0,1fr)] items-center gap-x-3 px-4 py-3 text-sm"
+                >
+                  <span className="text-muted-foreground">{label}</span>
+                  <span className="text-muted-foreground tabular">{from ?? "Not recorded"}</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span className={cn("tabular", from !== to && "font-semibold")}>{to ?? "-"}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Section>
+
+        <Section title="Reason">
+          <p className="text-sm leading-relaxed">{r.reason}</p>
+          {r.attachmentName ? (
+            <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-primary">
+              <Paperclip className="h-3.5 w-3.5" />
+              {r.attachmentName}
+            </p>
+          ) : null}
+        </Section>
+
+        <Section title="Approval">
+          <ApprovalSteps
+            steps={r.steps}
+            submittedAt={r.submittedAt}
+            submittedById={r.filedBy ?? r.employeeId}
+            me={session.employee.id}
+          />
+        </Section>
+      </DetailBody>
+      {canDecide ? (
+        <DetailFooter>
+          <Button
+            variant="outline"
+            className="text-danger hover:text-danger"
+            onClick={() => onDecide("rejected")}
+          >
+            <X /> Reject
+          </Button>
+          <Button onClick={() => onDecide("approved")}>
+            <Check /> Approve
+          </Button>
+        </DetailFooter>
+      ) : null}
+    </>
+  );
+}
+
 const CATEGORIES: CorrectionRequest["category"][] = [
   "Forgot to clock out",
   "Forgot to clock in",
-  "Clock-in rejected",
+  "Attendance rejected",
   "Machine offline",
   "Wrong time recorded",
 ];
@@ -311,7 +388,9 @@ function NewCorrectionDialog({
         },
         session.employee.id,
       );
-      toast.success("Correction request submitted");
+      toast.success(`Attendance saved for ${e?.fullName}`, {
+        description: "Filed by HR, so it is approved and applied right away.",
+      });
       onOpenChange(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -321,8 +400,11 @@ function NewCorrectionDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Request attendance correction</DialogTitle>
-          <DialogDescription>Goes to the employee's manager, then HR.</DialogDescription>
+          <DialogTitle>Request attendance</DialogTitle>
+          <DialogDescription>
+            On the employee's behalf. Filed by HR, it is approved and applied right away; requests
+            employees make in the app go to their manager, then HR.
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
@@ -398,7 +480,7 @@ function NewCorrectionDialog({
           </Button>
           <Button onClick={submit} disabled={m.pending}>
             {m.pending ? <Loader2 className="animate-spin" /> : null}
-            Submit correction
+            Save attendance
           </Button>
         </DialogFooter>
       </DialogContent>

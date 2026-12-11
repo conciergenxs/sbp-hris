@@ -1,19 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, type ReactNode } from "react";
-import {
-  CalendarClock,
-  CalendarDays,
-  ChevronRight,
-  Clock3,
-  HandCoins,
-  LayoutGrid,
-  ReceiptText,
-  Timer,
-  TreePalm,
-  Users,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
@@ -27,7 +14,6 @@ import {
   myApprovals,
   myRequests,
   teamToday,
-  type Announcement,
 } from "@/lib/api/app";
 import { employeeTimeOffBalances } from "@/lib/api/time";
 import { employeePayslips, nextPayday } from "@/lib/api/payroll";
@@ -36,14 +22,11 @@ import { parseYmd, today } from "@/mocks/dates";
 import {
   AppLink,
   Avatar,
-  QuickActionGrid,
-  QuickActionTile,
   Screen,
   ScreenBody,
   SectionTitle,
   Skeleton,
   haptic,
-  type TileTone,
 } from "@/components/mobile";
 import {
   AttendanceBackdrop,
@@ -51,7 +34,11 @@ import {
   AttendanceBlockSkeleton,
 } from "@/components/mobile/attendance-block";
 import { AllMenuSheet } from "@/components/mobile/all-menu-sheet";
-import { TILE_TONES } from "@/components/mobile/icon-tile";
+import { RejectedAttendanceBanner } from "@/components/mobile/attendance/rejected-banner";
+import { IllustratedTile, type IllustratedKey } from "@/components/mobile/illustrated-icons";
+import { AnnouncementList, AnnouncementRow } from "@/components/mobile/account/announcement";
+import { useReadAnnouncements } from "@/components/mobile/account/prefs";
+import { annualFigures } from "@/components/mobile/requests/leave";
 
 export const Route = createFileRoute("/app/")({
   component: Home,
@@ -95,6 +82,7 @@ function Home() {
       </div>
       <div className="relative -mt-6 rounded-t-[28px] bg-app-surface">
         <ScreenBody className="gap-9 px-4 pt-6">
+          <RejectedAttendanceBanner />
           <QuickActions />
           <ForYou manager={manager} />
           <Announcements />
@@ -131,38 +119,50 @@ function HomeHeader() {
 function QuickActions() {
   const { t } = useT();
   const [all, setAll] = useState(false);
-  const items: { icon: LucideIcon; key: string; tone: TileTone; to?: string }[] = [
-    { icon: TreePalm, key: "leave", tone: "blue", to: "/app/cuti" },
-    { icon: Timer, key: "overtime", tone: "violet", to: "/app/lembur" },
-    { icon: ReceiptText, key: "reimburse", tone: "green", to: "/app/reimburse" },
-    { icon: Wallet, key: "payslip", tone: "magenta", to: "/app/slip-gaji" },
-    { icon: HandCoins, key: "cashAdvance", tone: "amber", to: "/app/kasbon" },
-    { icon: CalendarDays, key: "schedule", tone: "teal", to: "/app/jadwal" },
-    { icon: CalendarClock, key: "correction", tone: "orange", to: "/app/kehadiran/koreksi" },
+  const items: { key: IllustratedKey; to?: string }[] = [
+    { key: "leave", to: "/app/cuti" },
+    { key: "overtime", to: "/app/lembur" },
+    { key: "reimburse", to: "/app/reimburse" },
+    { key: "payslip", to: "/app/slip-gaji" },
+    { key: "loan", to: "/app/pinjaman" },
+    { key: "colleagues", to: "/app/org/rekan-kerja" },
+    { key: "correction", to: "/app/kehadiran/koreksi" },
     // "Semua" opens every shortcut in a sheet rather than a new page.
-    { icon: LayoutGrid, key: "all", tone: "slate" },
+    { key: "all" },
   ];
+  const cls =
+    "app-press flex min-w-0 flex-col items-center gap-2 rounded-[20px] py-1 outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/20";
   return (
     <>
-      <QuickActionGrid className="rounded-none bg-transparent p-0 shadow-none">
-        {items.map((i) => (
-          <QuickActionTile
-            key={i.key}
-            icon={i.icon}
-            tone={i.tone}
-            label={t(`home.quick.${i.key}`)}
-            to={i.to}
-            onClick={
-              i.to
-                ? undefined
-                : () => {
-                    haptic();
-                    setAll(true);
-                  }
-            }
-          />
-        ))}
-      </QuickActionGrid>
+      <div className="grid grid-cols-4 gap-x-1 gap-y-5">
+        {items.map((i) => {
+          const inner = (
+            <>
+              <IllustratedTile name={i.key} size={60} />
+              <span className="w-full truncate text-center text-[14px] leading-[18px] font-medium text-app-ink">
+                {t(`home.quick.${i.key}`)}
+              </span>
+            </>
+          );
+          return i.to ? (
+            <AppLink key={i.key} to={i.to} className={cls}>
+              {inner}
+            </AppLink>
+          ) : (
+            <button
+              key={i.key}
+              type="button"
+              className={cls}
+              onClick={() => {
+                haptic();
+                setAll(true);
+              }}
+            >
+              {inner}
+            </button>
+          );
+        })}
+      </div>
       <AllMenuSheet open={all} onOpenChange={setAll} />
     </>
   );
@@ -170,23 +170,23 @@ function QuickActions() {
 
 // ── Untuk Anda ──────────────────────────────────────────────────────────────
 
-interface Tile {
+interface Card {
   key: string;
   to: string;
   label: string;
-  icon: LucideIcon;
-  tone: TileTone;
+  icon: IllustratedKey;
   value: string;
   unit?: string;
   note: ReactNode;
   noteTone?: "warn" | "brand";
-  hot?: boolean;
 }
 
 /**
- * Four cards. Each says one thing: a label, one number, one line under it.
- * Employees: their requests, payday, leave, payslip. Managers: team
- * requests (highlighted while any wait), who's in, leave, payday.
+ * Ringkasan (/board/ringkasan-3: B's payday card, A's cards). On top, a plum
+ * card like OVO Cash: the next payday, with the latest payslip as a white
+ * chip. Below, white cards with an illustrated icon, one number and one line.
+ * Employees: their requests and leave. Managers: team requests, who's in,
+ * leave and their own requests.
  */
 function ForYou({ manager }: { manager: boolean }) {
   const me = useMe();
@@ -205,18 +205,19 @@ function ForYou({ manager }: { manager: boolean }) {
   const annual = balances.data?.annual;
   const latest = slips.data?.find((p) => p.published);
 
-  const leave: Tile | null = annual
+  const leave: Card | null = annual
     ? (() => {
+        // Only days over the carry-forward limit are lost on 31 December.
+        const fig = annualFigures(annual);
         const expiresSoon =
           (parseYmd(annual.expiresOn).getTime() - today().getTime()) / 86_400_000 <= 60 &&
-          annual.remaining > 0;
+          fig.expiring > 0;
         return {
           key: "leave",
           to: "/app/cuti",
           label: t("home.leave"),
-          icon: TreePalm,
-          tone: "blue",
-          value: f.num(annual.remaining, 1),
+          icon: "leave",
+          value: f.num(fig.available, 1),
           unit: t("home.leaveUnit"),
           note:
             annual.pending > 0
@@ -229,46 +230,43 @@ function ForYou({ manager }: { manager: boolean }) {
       })()
     : null;
 
-  const pay: Tile | null = payday.data
+  const n = mine.data?.length ?? 0;
+  const requests: Card | null = mine.data
     ? {
-        key: "payday",
-        to: "/app/slip-gaji",
-        label: t("home.fy.payday"),
-        icon: Wallet,
-        tone: "magenta",
-        value: String(parseYmd(payday.data.date).getDate()),
-        unit: f.monthsShort[parseYmd(payday.data.date).getMonth()],
-        note: t("home.paydayIn", { n: payday.data.daysUntil }),
+        key: "requests",
+        to: "/app/kotak-masuk?tab=pengajuan",
+        label: t("home.fy.requests"),
+        icon: "requests",
+        value: String(n),
+        note: n ? t("home.fy.waiting") : t("home.fy.noneWaiting"),
       }
     : null;
 
-  let tiles: (Tile | null)[];
+  let cards: (Card | null)[];
   if (manager) {
-    const n = approvals.data?.length ?? 0;
+    const waiting = approvals.data?.length ?? 0;
     const people = [...new Set((approvals.data ?? []).map((i) => i.employeeId))]
       .map((id) => employeeById(id))
       .filter((e): e is NonNullable<typeof e> => !!e)
       .slice(0, 3);
     const inToday = team.data ? team.data.counts.present + team.data.counts.late : 0;
-    tiles = [
+    cards = [
       approvals.data
         ? {
             key: "approvals",
             to: "/app/persetujuan",
             label: t("home.fy.team"),
-            icon: Users,
-            tone: "magenta",
-            value: String(n),
-            hot: n > 0,
+            icon: "team",
+            value: String(waiting),
             note:
-              n > 0 ? (
+              waiting > 0 ? (
                 <span className="flex items-center justify-between gap-2">
                   <span className="flex -space-x-1.5">
                     {people.map((p) => (
-                      <Avatar key={p.id} employee={p} size={22} className="ring-2 ring-[#9a1a6f]" />
+                      <Avatar key={p.id} employee={p} size={22} ring />
                     ))}
                   </span>
-                  <span className="flex items-center gap-0.5 font-semibold text-white">
+                  <span className="flex items-center gap-0.5 font-semibold text-app-magenta">
                     {t("home.review")}
                     <ChevronRight size={15} strokeWidth={2.4} />
                   </span>
@@ -283,8 +281,7 @@ function ForYou({ manager }: { manager: boolean }) {
             key: "team",
             to: "/app/tim",
             label: t("home.fy.present"),
-            icon: Clock3,
-            tone: "green",
+            icon: "schedule",
             value: String(inToday),
             unit: `/${team.data.total}`,
             note: team.data.counts.late
@@ -294,130 +291,120 @@ function ForYou({ manager }: { manager: boolean }) {
           }
         : null,
       leave,
-      pay,
+      requests,
     ];
   } else {
-    const n = mine.data?.length ?? 0;
-    const fresh =
-      latest && (today().getTime() - parseYmd(latest.paymentDate).getTime()) / 86_400_000 <= 20;
-    tiles = [
-      mine.data
-        ? {
-            key: "requests",
-            to: "/app/kotak-masuk?tab=pengajuan",
-            label: t("home.fy.requests"),
-            icon: Clock3,
-            tone: "amber",
-            value: String(n),
-            note: n ? t("home.fy.waiting") : t("home.fy.noneWaiting"),
-          }
-        : null,
-      pay,
-      leave,
-      slips.data
-        ? {
-            key: "payslip",
-            to: "/app/slip-gaji",
-            label: t("home.payslip"),
-            icon: ReceiptText,
-            tone: "green",
-            value: latest ? f.monthsShort[Number(latest.month.slice(5, 7)) - 1]! : "–",
-            unit: latest ? latest.month.slice(0, 4) : undefined,
-            note: fresh ? t("home.payslipNew") : t("home.fy.payslipOpen"),
-            noteTone: fresh ? "brand" : undefined,
-          }
-        : null,
-    ];
+    cards = [requests, leave];
   }
 
   return (
     <section>
       <SectionTitle title={t("home.forYou")} />
-      <div className="grid grid-cols-2 gap-3">
-        {tiles.map((tile, i) =>
-          tile ? (
-            <ForYouCard key={tile.key} tile={tile} />
-          ) : (
-            <Skeleton key={i} className="h-[136px] rounded-[22px]" />
-          ),
+      <div className="flex flex-col gap-3">
+        {payday.data && slips.data ? (
+          <PaydayCard
+            date={payday.data.date}
+            daysUntil={payday.data.daysUntil}
+            slipMonth={latest ? f.monthsShort[Number(latest.month.slice(5, 7)) - 1] : undefined}
+          />
+        ) : (
+          <Skeleton className="h-[150px] rounded-[24px]" />
         )}
+        <div className="grid grid-cols-2 gap-3">
+          {cards.map((card, i) =>
+            card ? (
+              <SummaryCard key={card.key} card={card} />
+            ) : (
+              <Skeleton key={i} className="h-[148px] rounded-[22px]" />
+            ),
+          )}
+        </div>
       </div>
     </section>
   );
 }
 
-/**
- * A soft card in its own tone: icon on white and the label on top; one
- * number and one line at the bottom; the icon repeats large and faint in the
- * corner.
- * A manager's waiting team requests use the magenta gradient instead.
- */
-function ForYouCard({ tile }: { tile: Tile }) {
-  const hot = !!tile.hot;
+/** The plum card: next payday, and the latest payslip as a chip. */
+function PaydayCard({
+  date,
+  daysUntil,
+  slipMonth,
+}: {
+  date: string;
+  daysUntil: number;
+  slipMonth?: string;
+}) {
+  const { t } = useT();
+  const f = useFmt();
   return (
     <AppLink
-      to={tile.to}
-      className={cn(
-        "app-press relative flex h-[136px] min-w-0 flex-col overflow-hidden rounded-[22px] px-4 pt-4 pb-3.5 outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/20",
-        hot
-          ? "bg-[linear-gradient(150deg,#c4007a,#652761)] text-white shadow-[0_16px_30px_-18px_rgb(196_0_122/0.9)]"
-          : TILE_TONES[tile.tone],
-      )}
+      to="/app/slip-gaji"
+      className="app-press relative block overflow-hidden rounded-[24px] p-5 text-white shadow-[0_18px_34px_-20px_rgb(101_39_97/0.9)] outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/20"
+      style={{
+        background: [
+          "radial-gradient(90% 120% at 100% 0%, rgb(236 74 166 / 0.55) 0%, transparent 60%)",
+          "radial-gradient(80% 100% at 0% 100%, rgb(255 181 71 / 0.25) 0%, transparent 60%)",
+          "linear-gradient(135deg, #7a2f75, #4a1745)",
+        ].join(","),
+      }}
     >
-      <tile.icon
+      <img
+        src="/brand/sbp-mark.png"
+        alt=""
         aria-hidden
-        size={88}
-        strokeWidth={1.6}
-        className={cn(
-          "pointer-events-none absolute -right-4 -bottom-5",
-          hot ? "text-white opacity-[0.12]" : "opacity-[0.1]",
-        )}
+        className="pointer-events-none absolute -right-6 -bottom-8 w-[130px] rotate-[-8deg] opacity-[0.12] mix-blend-screen"
       />
-      {/* Top: icon and label. Bottom: the number, then one line. */}
-      <div className="relative flex min-w-0 items-center gap-2.5">
-        <span
-          className={cn(
-            "flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]",
-            hot ? "bg-white/18 text-white" : "bg-app-surface",
-          )}
-        >
-          <tile.icon size={16} strokeWidth={2.2} />
+      <p className="relative text-[14px] font-semibold text-white/75">{t("home.payday")}</p>
+      <p className="relative mt-1 text-[28px] leading-8 font-bold tracking-[-0.03em]">
+        {f.weekday(date)}, {f.dayMonth(date)}
+      </p>
+      <div className="relative mt-4 flex items-center justify-between gap-3">
+        <span className="text-[14px] font-medium text-white/75">
+          {t("home.paydayIn", { n: daysUntil })}
         </span>
-        <span className={cn("truncate text-[14px] font-semibold", hot && "text-white/90")}>
-          {tile.label}
-        </span>
-      </div>
-      <div className="relative mt-auto min-w-0">
-        <p className="flex items-baseline gap-1 tabular-nums">
-          <span
-            className={cn(
-              "text-[28px] leading-8 font-bold tracking-[-0.03em]",
-              hot ? "text-white" : "text-app-ink",
-            )}
-          >
-            {tile.value}
+        {slipMonth && (
+          <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-white py-1.5 pr-2.5 pl-1.5 text-[14px] font-bold text-app-ink">
+            <IllustratedTile name="payslip" size={24} />
+            {t("home.payslipChip", { m: slipMonth })}
+            <ChevronRight size={16} className="text-app-ink-3" />
           </span>
-          {tile.unit && (
-            <span
-              className={cn("text-[14px] font-semibold", hot ? "text-white/70" : "text-app-ink-2")}
-            >
-              {tile.unit}
-            </span>
+        )}
+      </div>
+    </AppLink>
+  );
+}
+
+/** A white card: illustrated icon and label on top, one number and one line below. */
+function SummaryCard({ card }: { card: Card }) {
+  return (
+    <AppLink
+      to={card.to}
+      className="app-press flex h-[148px] min-w-0 flex-col rounded-[22px] bg-app-surface p-4 shadow-[0_8px_20px_-14px_rgb(42_13_39/0.25)] ring-1 ring-app-line outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/20"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <IllustratedTile name={card.icon} size={36} />
+        <span className="truncate text-[14px] font-semibold text-app-ink-2">{card.label}</span>
+      </div>
+      <div className="mt-auto min-w-0">
+        <p className="flex items-baseline gap-1 tabular-nums">
+          <span className="text-[28px] leading-8 font-bold tracking-[-0.035em] text-app-ink">
+            {card.value}
+          </span>
+          {card.unit && (
+            <span className="text-[14px] font-semibold text-app-ink-2">{card.unit}</span>
           )}
         </p>
         <div
           className={cn(
-            "mt-1.5 truncate text-[13px] leading-[18px] font-medium",
-            hot
-              ? "text-white/75"
-              : tile.noteTone === "warn"
-                ? "font-semibold text-app-warning"
-                : tile.noteTone === "brand"
-                  ? "font-semibold text-app-magenta"
-                  : "text-app-ink-2",
+            "mt-1 truncate text-[13px] leading-[18px] font-medium",
+            card.noteTone === "warn"
+              ? "font-semibold text-app-warning"
+              : card.noteTone === "brand"
+                ? "font-semibold text-app-magenta"
+                : "text-app-ink-2",
           )}
         >
-          {tile.note}
+          {card.note}
         </div>
       </div>
     </AppLink>
@@ -426,28 +413,11 @@ function ForYouCard({ tile }: { tile: Tile }) {
 
 // ── Announcements ───────────────────────────────────────────────────────────
 
-/** Cover photos per category; an announcement keeps the same one. */
-const COVERS: Record<Announcement["category"], string[]> = {
-  holiday: ["/attendance/places/lobby-2.jpg"],
-  payroll: ["/attendance/places/office-1.jpg", "/attendance/places/office-3.jpg"],
-  safety: ["/attendance/places/production-1.jpg", "/attendance/places/production-2.jpg"],
-  hr: ["/attendance/places/office-2.jpg", "/attendance/places/office-3.jpg"],
-  general: ["/attendance/places/canteen-1.jpg", "/attendance/places/canteen-2.jpg"],
-};
-
-function coverFor(a: Announcement) {
-  const list = COVERS[a.category];
-  let h = 0;
-  for (const c of a.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return list[h % list.length]!;
-}
-
 function Announcements() {
   const me = useMe();
-  const { t, lang } = useT();
-  const f = useFmt();
+  const { t } = useT();
   const { data } = useApi(() => listAnnouncements(me.id), [me.id]);
-  const items = data?.slice(0, 5) ?? [];
+  const { read } = useReadAnnouncements(me.id);
   if (data && !data.length) return null;
 
   return (
@@ -458,35 +428,13 @@ function Announcements() {
         to="/app/pengumuman"
       />
       {!data ? (
-        <Skeleton className="h-[204px] rounded-app-card" />
+        <Skeleton className="h-[480px] rounded-app-card" />
       ) : (
-        <div className="app-no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2">
-          {items.map((a) => (
-            <AppLink
-              key={a.id}
-              to={`/app/pengumuman/${a.id}`}
-              className="app-press w-[78%] max-w-[300px] shrink-0 snap-start overflow-hidden rounded-app-card border border-app-line bg-app-surface outline-none"
-            >
-              <div className="relative h-[128px] bg-app-sunken">
-                <img
-                  src={coverFor(a)}
-                  alt=""
-                  loading="lazy"
-                  className="h-full w-full object-cover"
-                />
-                <span className="absolute top-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-[12px] font-bold text-app-ink backdrop-blur">
-                  {t(`ann.${a.category}`)}
-                </span>
-              </div>
-              <div className="p-4">
-                <p className="truncate text-[15px] font-bold text-app-ink">{a.title[lang]}</p>
-                <p className="mt-1 truncate text-[13px] text-app-ink-2">
-                  {a.author}, {f.relative(a.publishedAt)}
-                </p>
-              </div>
-            </AppLink>
+        <AnnouncementList>
+          {data.slice(0, 3).map((a) => (
+            <AnnouncementRow key={a.id} a={a} unread={!read.has(a.id)} onWhite />
           ))}
-        </div>
+        </AnnouncementList>
       )}
     </section>
   );

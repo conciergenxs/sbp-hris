@@ -49,13 +49,13 @@ const hhmm = (iso: string | null | undefined) => {
 };
 
 function statusOf(r: AttendanceRecord, future: boolean): TeamStatus {
-  const flagged = r.clockIn?.check === "flagged" && r.clockIn.review?.status === "pending";
+  const flagged = r.review?.status === "pending";
   if (r.status === "Time off") return "leave";
   if (r.status === "Day off" || r.status === "Holiday") return "off";
   if (future || r.status === "Scheduled") return "scheduled";
   if (flagged) return "review";
   if (r.status === "Late") return "late";
-  if (r.status === "Absent") return "absent";
+  if (r.status === "Absent" || r.status === "Rejected") return "absent";
   if (r.clockIn) return "present";
   return "notIn";
 }
@@ -70,7 +70,7 @@ function memberDay(r: AttendanceRecord, future: boolean): TeamMemberDay {
     clockIn: hhmm(r.clockIn?.at),
     clockOut: hhmm(r.clockOut?.at),
     lateMinutes: r.lateMinutes,
-    flagged: r.clockIn?.check === "flagged" && r.clockIn.review?.status === "pending",
+    flagged: r.review?.status === "pending",
     leavePolicyId: r.timeOff?.policyId ?? null,
   };
 }
@@ -204,7 +204,11 @@ export function teamMemberMonth(managerId: string, employeeId: string, month: st
     const today = day(0);
     const days = employeeMonth(e.id, month, demoNowMs())
       .filter((r) => r.date <= today)
-      .map((r) => ({ ...memberDay(r, false), date: r.date, rejected: !!r.rejectedIn }));
+      .map((r) => ({
+        ...memberDay(r, false),
+        date: r.date,
+        rejected: r.review?.status === "rejected",
+      }));
     const recap = { present: 0, late: 0, absent: 0, leave: 0, lateMinutes: 0 };
     for (const d of days) {
       if (d.status === "present" || d.status === "review") recap.present += 1;

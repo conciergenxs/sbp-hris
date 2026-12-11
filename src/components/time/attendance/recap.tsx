@@ -10,22 +10,18 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { DetailList, Metric, LoadingBlock } from "@/components/app/page";
-import { StatusBadge } from "@/components/app/status-badge";
-import {
-  AttendanceBadge,
-  FilterSelect,
-  MonthSelect,
-  PunchTime,
-  ShiftChip,
-} from "@/components/time/shared";
+import { companyColumn, companyFilter } from "@/components/app/company";
+import { AbsenceDeductionView } from "@/components/time/attendance/absence-deduction";
+import { AttendanceBadge, PunchTime, ShiftChip } from "@/components/time/shared";
 import { cn } from "@/lib/utils";
-import { fmtDuration, fmtMonth, num, pct } from "@/lib/format";
+import { fmtDayMonth, fmtDuration, num, pct } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
-import { getEmployeeMonth, listAttendanceRecap, type MonthlyRecap } from "@/lib/api/time";
-import { branches, branchById, departments } from "@/mocks/data/company";
+import { getEmployeeRange, listAttendanceRecapBetween, type MonthlyRecap } from "@/lib/api/time";
+import { periodLabel, type Period } from "@/components/time/attendance/period-picker";
+import { departments } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
-import { monthKey, parseYmd } from "@/mocks/dates";
+import { parseYmd } from "@/mocks/dates";
 
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -36,20 +32,23 @@ const FLAGS: Record<Flag, (r: MonthlyRecap) => boolean> = {
   below90: (r) => r.attendanceRate < 90,
 };
 
-export function MonthlyRecapView() {
+/** Per-employee totals for a period longer than a day (a week, a range, a month). */
+export function RangeRecapView({ period }: { period: Period }) {
   const scope = useScope();
-  const [month, setMonth] = useState(monthKey(0));
-  const [site, setSite] = useState("all");
+  // The company filter sits in the table toolbar but also scopes the cards.
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const company = filters.company && filters.company !== "__all" ? filters.company : "all";
+  const { from, to } = period;
   const [openId, setOpenId] = useState<string | null>(null);
   const [flag, setFlag] = useState<Flag | null>(null);
-  const { data, loading } = useApi(() => listAttendanceRecap(month), [month]);
+  const { data, loading } = useApi(() => listAttendanceRecapBetween(from, to), [from, to]);
   const scoped = useMemo(
     () =>
       (data ?? []).filter((r) => {
         const e = employeeById(r.employeeId);
-        return e && scope.visibleEmployee(e) && (site === "all" || e.branchId === site);
+        return e && scope.visibleEmployee(e) && (company === "all" || e.entityId === company);
       }),
-    [data, scope, site],
+    [data, scope, company],
   );
   const rows = useMemo(() => (flag ? scoped.filter(FLAGS[flag]) : scoped), [scoped, flag]);
   const flagCounts = useMemo(
@@ -82,6 +81,7 @@ export function MonthlyRecapView() {
       csv: (r) => employeeById(r.employeeId)?.fullName,
       className: "min-w-[13rem] max-w-[16rem]",
     },
+    companyColumn((r) => employeeById(r.employeeId)?.entityId),
     {
       key: "empid",
       header: "Employee ID",
@@ -89,17 +89,6 @@ export function MonthlyRecapView() {
       csv: (r) => employeeById(r.employeeId)?.employeeId,
       className: "hidden",
       headClassName: "hidden",
-    },
-    {
-      key: "site",
-      header: "Site",
-      cell: (r) => (
-        <span className="text-muted-foreground">
-          {branchById(employeeById(r.employeeId)?.branchId ?? "")?.name}
-        </span>
-      ),
-      sort: (r) => branchById(employeeById(r.employeeId)?.branchId ?? "")?.name,
-      hideOnMobile: true,
     },
     {
       key: "present",
@@ -187,12 +176,12 @@ export function MonthlyRecapView() {
       key: "rate",
       header: "Attendance",
       align: "right",
-      cell: (r) =>
-        r.attendanceRate < 90 ? (
-          <StatusBadge tone="danger">{pct(r.attendanceRate, 0)}</StatusBadge>
-        ) : (
-          pct(r.attendanceRate, 0)
-        ),
+      cell: (r) => (
+        // A number column: low rates read in red, not as a badge.
+        <span className={cn("tabular", r.attendanceRate < 90 && "font-medium text-danger")}>
+          {pct(r.attendanceRate, 0)}
+        </span>
+      ),
       sort: (r) => r.attendanceRate,
       csv: (r) => Math.round(r.attendanceRate * 10) / 10,
     },
@@ -200,20 +189,6 @@ export function MonthlyRecapView() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <MonthSelect value={month} onChange={setMonth} back={3} />
-        <FilterSelect
-          value={site}
-          onChange={setSite}
-          allLabel="All sites"
-          options={branches
-            .filter((b) => scope.entityIds.includes(b.entityId))
-            .map((b) => ({ value: b.id, label: b.name }))}
-        />
-        {month === monthKey(0) ? (
-          <span className="px-1 text-sm text-muted-foreground">Month to date</span>
-        ) : null}
-      </div>
       <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
         <Metric
           label="Attendance rate"
@@ -231,7 +206,7 @@ export function MonthlyRecapView() {
             key={k}
             label={label}
             value={num(flagCounts[k])}
-            foot="employees"
+            foot={`of ${num(scoped.length)} employees`}
             tone={flagCounts[k] ? tone : "default"}
             active={flag === k}
             className="flex flex-col"
@@ -239,65 +214,69 @@ export function MonthlyRecapView() {
           />
         ))}
       </div>
-      <Panel flush>
-        <DataTable
-          rows={data ? rows : undefined}
-          loading={loading}
-          columns={site === "all" ? columns : columns.filter((c) => c.key !== "site")}
-          rowKey={(r) => r.employeeId}
-          searchText={(r) => {
-            const e = employeeById(r.employeeId);
-            return `${e?.fullName} ${e?.employeeId}`;
-          }}
-          searchPlaceholder="Search employees"
-          filters={[
-            {
-              key: "dept",
-              label: "Departments",
-              options: departments.map((d) => ({ value: d.id, label: d.name })),
-              match: (r, v) => employeeById(r.employeeId)?.departmentId === v,
-            },
-          ]}
-          onRowClick={(r) => setOpenId(r.employeeId)}
-          exportName={`attendance-recap-${month}`}
-          initialSort={{ key: "rate", dir: "asc" }}
-          emptyTitle="No employees in this selection"
-        />
-      </Panel>
-      <EmployeeMonthSheet employeeId={openId} month={month} onClose={() => setOpenId(null)} />
+      {flag === "absent" ? (
+        <AbsenceDeductionView from={from} to={to} companyId={company} />
+      ) : (
+        <Panel flush>
+          <DataTable
+            rows={data ? rows : undefined}
+            loading={loading}
+            columns={company === "all" ? columns : columns.filter((c) => c.key !== "company")}
+            rowKey={(r) => r.employeeId}
+            searchText={(r) => {
+              const e = employeeById(r.employeeId);
+              return `${e?.fullName} ${e?.employeeId}`;
+            }}
+            searchPlaceholder="Search employees"
+            filterValues={filters}
+            onFilterValuesChange={setFilters}
+            filters={[
+              // Applied above, so the cards follow the company too.
+              ...companyFilter(scope.entityIds, () => undefined).map((f) => ({
+                ...f,
+                match: () => true,
+              })),
+              {
+                key: "dept",
+                label: "Departments",
+                options: departments.map((d) => ({ value: d.id, label: d.name })),
+                match: (r, v) => employeeById(r.employeeId)?.departmentId === v,
+              },
+            ]}
+            onRowClick={(r) => setOpenId(r.employeeId)}
+            exportName={`attendance-${from}-to-${to}`}
+            initialSort={{ key: "rate", dir: "asc" }}
+            emptyTitle="No employees in this selection"
+          />
+        </Panel>
+      )}
+      <EmployeePeriodSheet employeeId={openId} period={period} onClose={() => setOpenId(null)} />
     </div>
   );
 }
 
-export function EmployeeMonthSheet({
+export function EmployeePeriodSheet({
   employeeId,
-  month,
+  period,
   onClose,
 }: {
   employeeId: string | null;
-  month: string;
+  period: Period;
   onClose: () => void;
 }) {
   const { data, loading } = useApi(
-    () => (employeeId ? getEmployeeMonth(employeeId, month) : Promise.resolve(null)),
-    [employeeId, month],
+    () =>
+      employeeId ? getEmployeeRange(employeeId, period.from, period.to) : Promise.resolve(null),
+    [employeeId, period.from, period.to],
   );
   const e = employeeById(employeeId);
   return (
     <Sheet open={!!employeeId} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
         <SheetHeader>
-          <SheetTitle>Monthly attendance</SheetTitle>
-          <SheetDescription>{fmtMonth(month)}</SheetDescription>
+          <SheetTitle>{e?.fullName ?? "Attendance"}</SheetTitle>
+          <SheetDescription>{periodLabel(period)}</SheetDescription>
         </SheetHeader>
-        {e ? (
-          <EmployeeCell
-            employee={e}
-            sub={`${e.employeeId}, ${branchById(e.branchId)?.name ?? ""}`}
-            size={40}
-            className="mb-5"
-          />
-        ) : null}
         {loading || !data ? (
           <LoadingBlock />
         ) : (
@@ -318,7 +297,9 @@ export function EmployeeMonthSheet({
                 },
                 {
                   label: "Absent",
-                  value: data.recap.absentDays ? `${data.recap.absentDays} days` : "None",
+                  value: data.recap.absentDays
+                    ? `${data.recap.absentDays} ${data.recap.absentDays === 1 ? "day" : "days"}`
+                    : "None",
                 },
                 { label: "Overtime", value: `${num(data.recap.overtimeMinutes / 60, 1)} h` },
               ]}
@@ -347,7 +328,7 @@ export function EmployeeMonthSheet({
                         )}
                       >
                         <td className="h-10 whitespace-nowrap px-3 tabular">
-                          {DOW[dt.getDay()]}, {dt.getDate()}
+                          {DOW[dt.getDay()]}, {fmtDayMonth(d.date)}
                         </td>
                         <td className="whitespace-nowrap px-3">
                           <ShiftChip code={d.shiftCode} small />

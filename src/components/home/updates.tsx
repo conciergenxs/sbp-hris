@@ -3,17 +3,24 @@
  * tabs): company announcements with a composer, contracts and probations
  * ending soon, and the onboarding and offboarding tasks assigned to me.
  */
-import { useMemo, useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
-import { ArrowRight, Megaphone, Paperclip, Pin, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ComposeDialog } from "@/components/home/announcements";
+import {
+  CardEmpty,
+  CardFoot,
+  CardTabs,
+  HomeCard,
+  LI,
+  LIST,
+  ROW,
+  ROW_LINK,
+} from "@/components/home/card";
+import { Megaphone, Paperclip, Pin, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -31,14 +38,12 @@ import {
 } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/payroll/decision-dialog";
 import { EmployeeCell, PersonAvatar } from "@/components/app/person";
-import { StatusBadge } from "@/components/app/status-badge";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
 import {
   CATEGORY_LABEL,
   deleteAnnouncement,
   listCompanyAnnouncements,
-  postAnnouncement,
   type Announcement,
   type AnnouncementCategory,
 } from "@/lib/api/announcements";
@@ -50,27 +55,48 @@ import {
   type MyTask,
 } from "@/lib/api/employees";
 import { employeeById } from "@/mocks/data/employees";
-import { branches, branchById } from "@/mocks/data/company";
+import { branchById } from "@/mocks/data/company";
 import { day } from "@/mocks/dates";
 import { fmtDate, fmtDayMonth, fmtRelative, num } from "@/lib/format";
 
-type Tab = "announcements" | "contracts" | "tasks";
+export type UpdatesTab = "announcements" | "contracts" | "tasks";
+type Tab = UpdatesTab;
 
 const ROWS = 5;
-const ROW = "flex h-12 items-center gap-3 px-6 text-sm";
 
-export function UpdatesPanel({ contracts }: { contracts: ContractEvent[] | undefined }) {
+const INFO: Record<Tab, string> = {
+  announcements: "What employees see in the SBP People app. Pinned ones stay on top.",
+  contracts: "Contracts and probations ending in the next 30 days that still need a decision.",
+  tasks: "Onboarding and offboarding checklist tasks assigned to you.",
+};
+
+export function UpdatesPanel({
+  contracts,
+  request,
+}: {
+  contracts: ContractEvent[] | undefined;
+  /** Switch to a tab from outside (a Home card); `at` changes on every request. */
+  request?: { tab: Tab; at: number };
+}) {
   const s = useSession();
   const [tab, setTab] = useState<Tab>("announcements");
+  useEffect(() => {
+    if (request) setTab(request.tab);
+  }, [request]);
   const [category, setCategory] = useState<"all" | AnnouncementCategory>("all");
-  const [composing, setComposing] = useState(false);
+  const [composing, setComposing] = useState<"blank" | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
 
-  const anns = useApi(
+  const [query, setQuery] = useState("");
+  const all = useApi(
     () => listCompanyAnnouncements(category === "all" ? undefined : category),
     [category],
   ).data;
+  const anns = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q && all ? all.filter((a) => a.title.en.toLowerCase().includes(q)) : all;
+  }, [all, query]);
   const tasks = useApi(() => myTasks(s.employee.id), [s.employee.id]).data;
   const open = anns?.find((a) => a.id === openId) ?? null;
 
@@ -84,59 +110,19 @@ export function UpdatesPanel({ contracts }: { contracts: ContractEvent[] | undef
   ];
 
   return (
-    <section className="flex h-full flex-col rounded-xl border bg-card shadow-[0_1px_2px_rgba(58,18,54,0.04)]">
-      <header className="flex items-center justify-between gap-3 border-b px-6">
-        <div role="tablist" className="-mb-px flex gap-5 whitespace-nowrap">
-          {tabs.map((t) => (
-            <button
-              key={t.value}
-              role="tab"
-              type="button"
-              aria-selected={tab === t.value}
-              onClick={() => setTab(t.value)}
-              className={cn(
-                "flex h-[3.5rem] cursor-pointer items-center gap-1.5 border-b-2 text-[1.0625rem] font-semibold transition-colors",
-                tab === t.value
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {t.label}
-              {t.count ? (
-                <span className="rounded-full bg-muted px-1.5 text-xs font-medium text-muted-foreground tabular">
-                  {num(t.count)}
-                </span>
-              ) : null}
-            </button>
-          ))}
-        </div>
-        {tab === "announcements" ? null : tab === "contracts" ? (
-          <HeaderLink to="/employees" search={{ view: "ending" }}>
-            View all
-          </HeaderLink>
-        ) : openTasks[0]?.kind === "Offboarding" ? (
-          <HeaderLink to="/employees/offboarding">Offboarding</HeaderLink>
-        ) : (
-          <HeaderLink to="/employees/onboarding">Onboarding</HeaderLink>
-        )}
-      </header>
-
+    <HomeCard
+      id="home-updates"
+      tabs={<CardTabs value={tab} onChange={setTab} options={tabs} />}
+      info={INFO[tab]}
+    >
       {tab === "announcements" ? (
         <div className="flex flex-1 flex-col">
-          <div className="flex h-16 shrink-0 items-center gap-3 border-b px-6">
-            <PersonAvatar name={s.employee.fullName} hue={s.employee.avatarHue} size={32} />
-            <button
-              type="button"
-              onClick={() => setComposing(true)}
-              className="flex h-10 min-w-0 flex-1 cursor-pointer items-center rounded-lg border bg-background px-3.5 text-left text-sm text-muted-foreground transition-colors hover:border-foreground/20"
-            >
-              What do you want to announce?
-            </button>
+          <div className="flex shrink-0 gap-2 px-6 pt-1">
             <Select value={category} onValueChange={(v) => setCategory(v as typeof category)}>
-              <SelectTrigger className="h-10 w-40 shrink-0" aria-label="Filter by category">
+              <SelectTrigger className="h-9 w-40 shrink-0" aria-label="Filter by category">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent align="end">
+              <SelectContent>
                 <SelectItem value="all">All categories</SelectItem>
                 {(Object.keys(CATEGORY_LABEL) as AnnouncementCategory[]).map((c) => (
                   <SelectItem key={c} value={c}>
@@ -145,16 +131,40 @@ export function UpdatesPanel({ contracts }: { contracts: ContractEvent[] | undef
                 ))}
               </SelectContent>
             </Select>
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search announcements"
+                className="h-9 pl-9"
+              />
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-3 px-6 pt-3 pb-2">
+            <PersonAvatar
+              id={s.employee.id}
+              name={s.employee.fullName}
+              hue={s.employee.avatarHue}
+              size={32}
+            />
+            <button
+              type="button"
+              onClick={() => setComposing("blank")}
+              className="flex h-10 min-w-0 flex-1 cursor-pointer items-center rounded-lg border bg-background px-3.5 text-left text-sm text-muted-foreground transition-colors hover:border-primary/40"
+            >
+              What do you want to announce?
+            </button>
           </div>
           {anns && anns.length ? (
             <>
-              <ul className="divide-y">
-                {(showAll ? anns : anns.slice(0, ROWS)).map((a) => (
-                  <li key={a.id}>
+              <ul className={LIST}>
+                {(showAll ? anns : anns.slice(0, ROWS + 1)).map((a) => (
+                  <li key={a.id} className={LI}>
                     <button
                       type="button"
                       onClick={() => setOpenId(a.id)}
-                      className={cn(ROW, "w-full cursor-pointer text-left hover:bg-muted/50")}
+                      className={cn(ROW_LINK, "w-[calc(100%+1.5rem)] cursor-pointer text-left")}
                     >
                       {a.pinned ? (
                         <Pin
@@ -180,14 +190,16 @@ export function UpdatesPanel({ contracts }: { contracts: ContractEvent[] | undef
                   </li>
                 ))}
               </ul>
-              {anns.length > ROWS ? (
-                <Foot onClick={() => setShowAll((v) => !v)}>
-                  {showAll ? "Show less" : `Show ${num(anns.length - ROWS)} more`}
-                </Foot>
-              ) : null}
+              {anns.length > ROWS + 1 ? (
+                <CardFoot onClick={() => setShowAll((v) => !v)}>
+                  {showAll ? "Show less" : `Show ${num(anns.length - ROWS - 1)} more`}
+                </CardFoot>
+              ) : (
+                <div className="pb-3" />
+              )}
             </>
           ) : anns ? (
-            <Empty>No announcements in this category.</Empty>
+            <CardEmpty>No announcements match.</CardEmpty>
           ) : null}
         </div>
       ) : tab === "contracts" ? (
@@ -196,9 +208,9 @@ export function UpdatesPanel({ contracts }: { contracts: ContractEvent[] | undef
         <TaskList rows={tasks} />
       )}
 
-      <ComposeDialog open={composing} onOpenChange={setComposing} />
+      <ComposeDialog template={composing} onClose={() => setComposing(null)} />
       <AnnouncementDialog announcement={open} onClose={() => setOpenId(null)} />
-    </section>
+    </HomeCard>
   );
 }
 
@@ -209,10 +221,11 @@ function ContractList({ rows }: { rows: ContractEvent[] | undefined }) {
     return e && scope.visibleEmployee(e);
   });
   if (!rows) return null;
-  if (!visible.length) return <Empty>No contracts or probations ending in the next 30 days.</Empty>;
+  if (!visible.length)
+    return <CardEmpty>No contracts or probations ending in the next 30 days.</CardEmpty>;
   return (
     <div className="flex flex-1 flex-col">
-      <ul className="divide-y">
+      <ul className={LIST}>
         {visible.slice(0, ROWS + 1).map((c) => (
           <li key={c.employeeId + c.kind} className={ROW}>
             <EmployeeCell employeeId={c.employeeId} size={28} className="min-w-0 flex-1" />
@@ -224,7 +237,9 @@ function ContractList({ rows }: { rows: ContractEvent[] | undefined }) {
               {c.actionTaken ? (
                 <span className="text-muted-foreground">{c.actionTaken}</span>
               ) : c.daysLeft <= 1 ? (
-                <StatusBadge tone="warning">{c.daysLeft <= 0 ? "Today" : "Tomorrow"}</StatusBadge>
+                <span className="font-medium text-warning">
+                  {c.daysLeft <= 0 ? "Today" : "Tomorrow"}
+                </span>
               ) : (
                 <span>{c.daysLeft} days</span>
               )}
@@ -233,10 +248,12 @@ function ContractList({ rows }: { rows: ContractEvent[] | undefined }) {
         ))}
       </ul>
       {visible.length > ROWS + 1 ? (
-        <FootLink to="/employees" search={{ view: "ending" }}>
-          {num(visible.length - ROWS - 1)} more in the next 30 days
-        </FootLink>
-      ) : null}
+        <CardFoot to="/employees" search={{ view: "ending" }}>
+          View all {num(visible.length)}
+        </CardFoot>
+      ) : (
+        <div className="pb-3" />
+      )}
     </div>
   );
 }
@@ -247,7 +264,7 @@ function TaskList({ rows }: { rows: MyTask[] | undefined }) {
   const [done, setDone] = useState<Set<string>>(new Set());
   const list = useMemo(() => (rows ?? []).filter((t) => !done.has(t.id)), [rows, done]);
   if (!rows) return null;
-  if (!list.length) return <Empty>No onboarding or offboarding tasks for you.</Empty>;
+  if (!list.length) return <CardEmpty>No onboarding or offboarding tasks for you.</CardEmpty>;
 
   const complete = async (t: MyTask) => {
     try {
@@ -262,7 +279,7 @@ function TaskList({ rows }: { rows: MyTask[] | undefined }) {
 
   return (
     <div className="flex flex-1 flex-col">
-      <ul className="divide-y">
+      <ul className={LIST}>
         {list.slice(0, ROWS + 1).map((t) => {
           const e = employeeById(t.employeeId);
           const overdue = t.dueDate < day(0);
@@ -281,9 +298,9 @@ function TaskList({ rows }: { rows: MyTask[] | undefined }) {
               </span>
               <span className="w-24 shrink-0 text-right text-[14px] tabular">
                 {overdue ? (
-                  <StatusBadge tone="danger">Overdue</StatusBadge>
+                  <span className="font-medium text-danger">Overdue</span>
                 ) : t.dueDate === day(0) ? (
-                  <StatusBadge tone="warning">Today</StatusBadge>
+                  <span className="font-medium text-warning">Today</span>
                 ) : (
                   <span className="text-muted-foreground">{fmtDayMonth(t.dueDate)}</span>
                 )}
@@ -293,144 +310,15 @@ function TaskList({ rows }: { rows: MyTask[] | undefined }) {
         })}
       </ul>
       {list.length > ROWS + 1 ? (
-        <FootLink
+        <CardFoot
           to={list[0]?.kind === "Offboarding" ? "/employees/offboarding" : "/employees/onboarding"}
         >
-          {num(list.length - ROWS - 1)} more tasks
-        </FootLink>
-      ) : null}
+          View all {num(list.length)} tasks
+        </CardFoot>
+      ) : (
+        <div className="pb-3" />
+      )}
     </div>
-  );
-}
-
-function ComposeDialog({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-}) {
-  const s = useSession();
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [category, setCategory] = useState<AnnouncementCategory>("general");
-  const [audience, setAudience] = useState("all");
-  const [pinned, setPinned] = useState(false);
-  const [tried, setTried] = useState(false);
-  const post = useMutation(postAnnouncement);
-
-  const reset = () => {
-    setTitle("");
-    setBody("");
-    setCategory("general");
-    setAudience("all");
-    setPinned(false);
-    setTried(false);
-  };
-
-  const submit = async () => {
-    setTried(true);
-    if (!title.trim() || !body.trim()) return;
-    await post.run({
-      title: title.trim(),
-      body: body.trim(),
-      category,
-      branchIds: audience === "all" ? [] : [audience],
-      pinned,
-      author: s.employee.fullName,
-    });
-    toast.success("Announcement posted");
-    onOpenChange(false);
-    reset();
-  };
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        onOpenChange(o);
-        if (!o) reset();
-      }}
-    >
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>New announcement</DialogTitle>
-          <DialogDescription>Employees see it in the SBP People app.</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-4">
-          <div className="grid gap-1.5">
-            <Label htmlFor="ann-title">Title</Label>
-            <Input
-              id="ann-title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              aria-invalid={tried && !title.trim()}
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="ann-body">Message</Label>
-            <Textarea
-              id="ann-body"
-              rows={5}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              aria-invalid={tried && !body.trim()}
-            />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <Label>Category</Label>
-              <Select
-                value={category}
-                onValueChange={(v) => setCategory(v as AnnouncementCategory)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(CATEGORY_LABEL) as AnnouncementCategory[]).map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {CATEGORY_LABEL[c]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label>Send to</Label>
-              <Select value={audience} onValueChange={setAudience}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Everyone</SelectItem>
-                  {branches.map((b) => (
-                    <SelectItem key={b.id} value={b.id}>
-                      {b.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <label className="flex cursor-pointer items-center gap-3 text-sm">
-            <Switch checked={pinned} onCheckedChange={setPinned} />
-            Pin to the top
-          </label>
-          {tried && (!title.trim() || !body.trim()) ? (
-            <p className="text-sm text-destructive">Add a title and a message.</p>
-          ) : null}
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={submit} disabled={post.pending}>
-            Post announcement
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -506,56 +394,5 @@ function AnnouncementDialog({
         }}
       />
     </>
-  );
-}
-
-function HeaderLink({
-  to,
-  search,
-  children,
-}: {
-  to: string;
-  search?: Record<string, string>;
-  children: ReactNode;
-}) {
-  return (
-    <Link to={to} search={search} className="text-[14px] font-medium text-primary hover:underline">
-      {children}
-    </Link>
-  );
-}
-
-function Empty({ children }: { children: ReactNode }) {
-  return (
-    <p className="flex flex-1 items-center justify-center px-6 py-10 text-center text-sm text-muted-foreground">
-      {children}
-    </p>
-  );
-}
-
-const FOOT =
-  "mt-auto flex h-10 w-full shrink-0 cursor-pointer items-center gap-1 border-t px-6 text-[14px] text-muted-foreground transition-colors hover:text-foreground";
-
-function Foot({ onClick, children }: { onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" onClick={onClick} className={FOOT}>
-      {children}
-    </button>
-  );
-}
-
-function FootLink({
-  to,
-  search,
-  children,
-}: {
-  to: string;
-  search?: Record<string, string>;
-  children: ReactNode;
-}) {
-  return (
-    <Link to={to} search={search} className={FOOT}>
-      {children} <ArrowRight className="h-3.5 w-3.5" />
-    </Link>
   );
 }

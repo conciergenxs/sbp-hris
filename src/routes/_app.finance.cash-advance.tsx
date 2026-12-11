@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Banknote, Check, CheckCircle2, FileText, Plus, ReceiptText } from "lucide-react";
 import { PageHeader, Panel, Metric } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
+import { StatusBadge } from "@/components/app/status-badge";
 import { EmployeeCell } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,7 +62,7 @@ export const Route = createFileRoute("/_app/finance/cash-advance")({
 });
 
 const STATUSES = ["Pending", "Approved", "Disbursed", "Settled", "Rejected", "Cancelled"] as const;
-const statusLabel = (s: string) => (s === "Pending" ? "Waiting approval" : s);
+const statusLabel = (s: string) => (s === "Pending" ? "Waiting for approval" : s);
 
 type View = "all" | "Pending" | "Approved" | "Disbursed" | "overdue";
 
@@ -169,7 +170,7 @@ function Page() {
       header: "Status",
       cell: (r) =>
         r.status === "Disbursed" && !r.overdue ? (
-          <span className="text-foreground">Settle by {fmtDate(r.dueDate)}</span>
+          <StatusBadge tone="info">{`Settle by ${fmtDate(r.dueDate)}`}</StatusBadge>
         ) : (
           <RequestStatus status={r.status} overdue={r.overdue} />
         ),
@@ -187,7 +188,9 @@ function Page() {
           <RowAction onClick={() => setConfirm({ row: r, kind: "disburse" })}>Disburse</RowAction>
         ) : r.status === "Disbursed" ? (
           <RowAction onClick={() => setSettling(r)}>Settle</RowAction>
-        ) : null,
+        ) : (
+          <RowAction onClick={() => setViewing(r.id)}>Details</RowAction>
+        ),
     },
   ];
 
@@ -204,7 +207,7 @@ function Page() {
       />
       <div className="mb-6 grid grid-cols-2 gap-5 lg:grid-cols-4">
         <Metric
-          label="Waiting approval"
+          label="Waiting for approval"
           tone={pending.length ? "warning" : undefined}
           value={num(pending.length)}
           foot={idr(sum(pending))}

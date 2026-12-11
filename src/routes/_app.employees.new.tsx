@@ -237,7 +237,7 @@ function Page() {
     <div className="mx-auto max-w-4xl">
       <PageHeader
         title="Add employee"
-        breadcrumb={[{ label: "Employees", to: "/employees" }, { label: "Add employee" }]}
+        breadcrumb={[{ label: "Employee directory", to: "/employees" }, { label: "Add employee" }]}
       />
 
       <ol className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-2">
@@ -535,7 +535,7 @@ function Page() {
                         ? null
                         : plusMonths(
                             f.joinDate,
-                            s === "Probation" ? 3 : s === "Internship" ? 6 : 12,
+                            s === "Probation" ? 3 : s === "Apprentice" ? 6 : 12,
                           ),
                   });
                 }}
@@ -554,7 +554,7 @@ function Page() {
                         ? null
                         : plusMonths(
                             e.target.value,
-                            f.status === "Probation" ? 3 : f.status === "Internship" ? 6 : 12,
+                            f.status === "Probation" ? 3 : f.status === "Apprentice" ? 6 : 12,
                           ),
                   })
                 }
@@ -565,8 +565,8 @@ function Page() {
                 label={
                   f.status === "Probation"
                     ? "Probation end"
-                    : f.status === "Internship"
-                      ? "Internship end"
+                    : f.status === "Apprentice"
+                      ? "Apprenticeship end"
                       : "Contract end (PKWT)"
                 }
                 required

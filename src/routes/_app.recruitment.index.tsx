@@ -10,7 +10,12 @@ import { fmtDate, fmtRelative, num } from "@/lib/format";
 import { listRecruitments, STAGE_GROUP_LABEL, type RecruitmentRow } from "@/lib/api/recruitment";
 import { OpenRecruitmentDialog } from "@/components/recruitment/open-recruitment-dialog";
 import { mppLine } from "@/lib/api/recruitment-status";
-import { AdStatusBadge, SourceIcon, useRecruitmentLive } from "@/components/recruitment/shared";
+import {
+  AdStatusBadge,
+  PostStatusBadge,
+  SourceIcon,
+  useRecruitmentLive,
+} from "@/components/recruitment/shared";
 
 export const Route = createFileRoute("/_app/recruitment/")({
   validateSearch: (s: Record<string, unknown>): { role?: string } => ({
@@ -79,12 +84,22 @@ function RunCard({ r, onOpen }: { r: RecruitmentRow; onOpen: () => void }) {
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-6 py-3 text-xs text-muted-foreground">
         {r.platforms.includes("jobstreet") ? <AdStatusBadge ad={r.ad} /> : null}
+        {r.linkedin ? <PostStatusBadge post={r.linkedin} platform="linkedin" /> : null}
+        {r.threads ? <PostStatusBadge post={r.threads} platform="threads" /> : null}
         {r.platforms.includes("database") ? (
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title="SBP Database">
             <SourceIcon source="database" className="h-3 w-3" />
             {r.lastDatabaseSyncAt
               ? `Database synced ${lowerFirst(fmtRelative(r.lastDatabaseSyncAt))}`
               : "SBP Database"}
+          </span>
+        ) : null}
+        {r.platforms.includes("ecommurz") ? (
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title="Ecommurz">
+            <SourceIcon source="ecommurz" className="h-3 w-3" />
+            {r.lastEcommurzSyncAt
+              ? `Ecommurz synced ${lowerFirst(fmtRelative(r.lastEcommurzSyncAt))}`
+              : "Ecommurz"}
           </span>
         ) : null}
       </div>

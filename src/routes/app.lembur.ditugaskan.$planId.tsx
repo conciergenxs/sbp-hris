@@ -1,11 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { CalendarClock, ClipboardList, Hourglass, SearchX, Timer, XCircle } from "lucide-react";
+import { CalendarClock, SearchX, Timer, XCircle } from "lucide-react";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
 import {
+  claimOfPlan,
   claimPlanOvertime,
   declinePlanOvertime,
   getAssignedOvertime,
@@ -32,14 +33,18 @@ import {
   appToast,
   type Attachment,
 } from "@/components/mobile";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
 import {
   ClaimPill,
   ConfirmSheet,
+  HistoryPanel,
   LoadError,
   Note,
+  PlumCard,
   ReviewCard,
   SummaryCard,
 } from "@/components/mobile/requests";
+import { FormSection } from "@/components/mobile/requests/cash-advance";
 
 export const Route = createFileRoute("/app/lembur/ditugaskan/$planId")({ component: ClaimForm });
 
@@ -98,6 +103,7 @@ function ClaimForm() {
   const end = fromMin((toMin(a.plan.startTime) + mins + brk) % 1440);
   const pv = previewOvertime(me.id, a.plan.date, a.plan.startTime, end, brk);
   const approvers = myApprovers(me.id);
+  const claimed = a.requestId ? claimOfPlan(a.plan.id, me.id) : null;
 
   const submit = async () => {
     try {
@@ -176,8 +182,8 @@ function ClaimForm() {
     >
       <ScreenBody>
         <SummaryCard
-          icon={ClipboardList}
-          tone="violet"
+          plum
+          art="assigned"
           status={<ClaimPill state={a.state} />}
           eyebrow={f.weekdayDate(a.plan.date)}
           title={a.plan.name}
@@ -185,92 +191,125 @@ function ClaimForm() {
           caption={t("ot.planned", { time: `${a.plan.startTime}–${a.endTime}` })}
         >
           {a.manager && (
-            <div className="mt-4 flex items-center gap-3 border-t border-app-line pt-4">
+            <div className="mt-4 flex gap-3 border-t border-white/15 pt-4">
               <Avatar employee={a.manager} size={36} />
-              <p className="min-w-0 flex-1 text-app-subhead text-app-ink-2">
-                {t("ot.assignedBy")}{" "}
-                <span className="font-semibold text-app-ink">{a.manager.fullName}</span>
-              </p>
+              <div className="min-w-0 flex-1 pt-px">
+                <p className="text-app-subhead text-white/75">
+                  {t("ot.assignedBy")}{" "}
+                  <span className="font-semibold text-white">{a.manager.fullName}</span>
+                </p>
+                {a.plan.reason && (
+                  <p className="mt-0.5 text-[14px] leading-5 text-white/65">“{a.plan.reason}”</p>
+                )}
+              </div>
             </div>
           )}
         </SummaryCard>
+        <HistoryPanel noFooter={!canDecline}>
+          {!a.manager && a.plan.reason && (
+            <ListGroup>
+              <DetailRow
+                label={t("req.reason")}
+                value={<span className="font-medium">{a.plan.reason}</span>}
+              />
+            </ListGroup>
+          )}
 
-        {a.plan.reason && (
-          <ListGroup>
-            <DetailRow
-              label={t("req.reason")}
-              value={<span className="font-medium">{a.plan.reason}</span>}
-            />
-          </ListGroup>
-        )}
+          {a.state === "upcoming" && (
+            <Note icon={CalendarClock} tone="info">
+              {t("ot.upcomingNote", { date: f.weekdayDate(a.plan.date) })}
+            </Note>
+          )}
+          {(a.state === "claimed" || a.state === "approved") && a.requestId && (
+            <ListGroup>
+              <ListRow
+                leading={<IllustratedTile name="overtime" size={40} />}
+                title={t("ot.viewClaim")}
+                subtitle={
+                  claimed
+                    ? t("ot.claim.worked", {
+                        dur: f.duration(claimed.minutes),
+                        time: `${claimed.startTime}–${claimed.endTime}`,
+                      })
+                    : undefined
+                }
+                to={`/app/lembur/${a.requestId}`}
+              />
+            </ListGroup>
+          )}
+          {a.state === "declined" && (
+            <Note icon={XCircle} tone="plum">
+              {t("ot.declinedNote")}
+            </Note>
+          )}
 
-        {a.state === "upcoming" && (
-          <Note icon={CalendarClock} tone="info">
-            {t("ot.upcomingNote", { date: f.weekdayDate(a.plan.date) })}
-          </Note>
-        )}
-        {(a.state === "claimed" || a.state === "approved") && a.requestId && (
-          <ListGroup>
-            <ListRow
-              icon={Hourglass}
-              tone="violet"
-              title={t("ot.viewClaim")}
-              subtitle={a.state === "claimed" ? t("ot.claim.claimed") : t("ot.claim.approved")}
-              to={`/app/lembur/${a.requestId}`}
-            />
-          </ListGroup>
-        )}
-        {a.state === "declined" && (
-          <Note icon={XCircle} tone="plum">
-            {t("ot.declinedNote")}
-          </Note>
-        )}
+          {canClaim && (
+            <>
+              {/* The hours actually worked, with the time range they make */}
+              <FormSection
+                label={t("ot.actual")}
+                aside={pv ? t("ot.form.total", { dur: f.duration(pv.minutes) }) : undefined}
+              >
+                <NumberStepper
+                  hint={t("ot.actualHint")}
+                  value={mins}
+                  onChange={setMinutes}
+                  min={30}
+                  max={240}
+                  step={15}
+                  unit={t("ot.minutes")}
+                />
+                <NumberStepper
+                  label={
+                    <>
+                      {t("ot.break")}{" "}
+                      <span className="font-medium text-app-ink-3">({t("common.optional")})</span>
+                    </>
+                  }
+                  value={brk}
+                  onChange={setBrk}
+                  min={0}
+                  max={120}
+                  step={15}
+                  unit={t("ot.minutes")}
+                />
+                <p className="px-1 text-app-footnote text-app-ink-2">
+                  {t("ot.claim.range", { time: `${a.plan.startTime}–${end}` })}
+                </p>
+              </FormSection>
+              <TextAreaField
+                label={t("ot.workNote")}
+                optional
+                placeholder={t("ot.workNotePh")}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <AttachField label={t("req.attachment")} optional value={files} onChange={setFiles} />
 
-        {canClaim && (
-          <>
-            <NumberStepper
-              label={t("ot.actual")}
-              hint={t("ot.actualHint")}
-              value={mins}
-              onChange={setMinutes}
-              min={30}
-              max={240}
-              step={15}
-              unit={t("ot.minutes")}
-            />
-            <NumberStepper
-              label={t("ot.break")}
-              value={brk}
-              onChange={setBrk}
-              min={0}
-              max={120}
-              step={15}
-              unit={t("ot.minutes")}
-            />
-            {pv && (
-              <div className="flex items-center justify-between rounded-[20px] bg-app-plum-night px-4 py-3.5 text-white">
-                <div>
-                  <p className="text-[15px] font-semibold">
-                    {a.plan.startTime}–{end}
-                  </p>
-                  <p className="text-app-footnote text-white/65">{f.duration(pv.minutes)}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-app-footnote text-white/65">{t("ot.estimatePay")}</p>
-                  <p className="text-[17px] font-bold tabular-nums">{f.money(pv.calc.total)}</p>
-                </div>
-              </div>
-            )}
-            <TextAreaField
-              label={t("ot.workNote")}
-              optional
-              placeholder={t("ot.workNotePh")}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-            <AttachField label={t("req.attachment")} optional value={files} onChange={setFiles} />
-          </>
-        )}
+              {/* What it would pay */}
+              {pv && pv.minutes > 0 && (
+                <FormSection label={t("req.summary")}>
+                  <PlumCard>
+                    <div className="flex items-center gap-3.5 px-5 pt-5 pb-3">
+                      <IllustratedTile name="overtime" size={50} />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[14px] leading-[18px] font-semibold text-white/75">
+                          {t("ot.estTitle")}
+                        </p>
+                        <p className="truncate text-[28px] leading-8 font-[750] tracking-[-0.04em] tabular-nums">
+                          {f.money(pv.calc.total)}
+                        </p>
+                      </div>
+                    </div>
+                    <p className="px-5 pb-4 text-[13px] leading-[18px] text-white/65">
+                      {t("ot.form.estFoot")}
+                    </p>
+                  </PlumCard>
+                </FormSection>
+              )}
+            </>
+          )}
+        </HistoryPanel>
       </ScreenBody>
 
       <ConfirmSheet

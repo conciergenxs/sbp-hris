@@ -223,7 +223,9 @@ function useScrollMemory(ref: React.RefObject<HTMLDivElement | null>) {
 
 /** Standard content column: 20px gutters and 28px between sections. */
 export function ScreenBody({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("flex flex-col gap-7 px-5 pt-2", className)}>{children}</div>;
+  return (
+    <div className={cn("app-screen-body flex flex-col gap-7 px-5 pt-2", className)}>{children}</div>
+  );
 }
 
 function ScreenFooter({
@@ -433,7 +435,7 @@ function PullIndicator({ distance, refreshing }: { distance: number; refreshing:
       style={{ top: "calc(var(--app-sat) + 14px)" }}
     >
       <span
-        className="flex h-9 w-9 items-center justify-center rounded-full bg-app-surface text-app-plum shadow-app-card"
+        className="flex h-9 w-9 items-center justify-center rounded-full bg-app-surface text-app-magenta shadow-app-card"
         style={{ opacity: refreshing ? 1 : Math.min(1, distance / 60) }}
       >
         <Loader2

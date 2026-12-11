@@ -24,7 +24,7 @@ import { Label } from "@/components/ui/label";
 import { PersonAvatar } from "@/components/app/person";
 import { cn } from "@/lib/utils";
 import { employees, type Employee } from "@/mocks/data/employees";
-import { branchById, positionById } from "@/mocks/data/company";
+import { entityById, positionById } from "@/mocks/data/company";
 
 /** Searchable employee combobox. */
 export function EmployeePicker({
@@ -63,7 +63,12 @@ export function EmployeePicker({
         >
           {selected ? (
             <span className="flex min-w-0 items-center gap-2">
-              <PersonAvatar name={selected.fullName} hue={selected.avatarHue} size={22} />
+              <PersonAvatar
+                id={selected.id}
+                name={selected.fullName}
+                hue={selected.avatarHue}
+                size={22}
+              />
               <span className="truncate">{selected.fullName}</span>
               <span className="truncate text-xs text-muted-foreground">{selected.employeeId}</span>
             </span>
@@ -92,12 +97,12 @@ export function EmployeePicker({
                   }}
                   className="gap-2"
                 >
-                  <PersonAvatar name={e.fullName} hue={e.avatarHue} size={24} />
+                  <PersonAvatar id={e.id} name={e.fullName} hue={e.avatarHue} size={24} />
                   <div className="min-w-0 flex-1 leading-tight">
                     <div className="truncate text-sm">{e.fullName}</div>
                     <div className="truncate text-xs text-muted-foreground">
                       {e.employeeId}, {positionById(e.positionId)?.name},{" "}
-                      {branchById(e.branchId)?.name}
+                      {entityById(e.entityId)?.legalName}
                     </div>
                   </div>
                   {value === e.id ? <Check className="h-4 w-4 text-primary" /> : null}

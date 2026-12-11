@@ -1,22 +1,22 @@
 /**
- * Home's side panels from Talenta's Home: my time off balance, who's off,
- * and quick links with the employee app.
+ * Home's side cards from Talenta's Home: who's off, and quick links with
+ * the employee app.
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  ArrowRight,
   ArrowRightLeft,
+  BriefcaseBusiness,
   Building2,
+  ChartColumn,
   ChevronRight,
-  Plug,
+  ClipboardList,
+  FileText,
   UserRound,
   UserRoundPlus,
   type LucideIcon,
 } from "lucide-react";
-import { Panel } from "@/components/app/page";
 import { EmployeeCell } from "@/components/app/person";
-import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -24,78 +24,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { CardEmpty, CardFoot, HomeCard, LI, LIST, ROW, ROW_LINK } from "@/components/home/card";
 import { useApi } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
-import { employeeTimeOffBalances, whosOff } from "@/lib/api/time";
+import { whosOff } from "@/lib/api/time";
 import { employeeById } from "@/mocks/data/employees";
 import { addDays, day, weekStart, ymd } from "@/mocks/dates";
-import { encodeQr, qrPath } from "@/mocks/time/qr";
 import { fmtDayMonth, num } from "@/lib/format";
 
-const ROWS = 5;
-const ROW = "flex h-12 items-center gap-3 px-6 text-sm";
-export const FILL = {
-  flush: true,
-  className: "flex h-full flex-col",
-  bodyClassName: "flex flex-1 flex-col",
-} as const;
-
-function days(n: number) {
-  return `${num(n, n % 1 ? 1 : 0)} ${n === 1 ? "day" : "days"}`;
-}
-
-/** The signed-in person's own balances (Talenta's "Balance time off"). */
-export function MyTimeOffPanel({ onRequest }: { onRequest: () => void }) {
-  const s = useSession();
-  const data = useApi(() => employeeTimeOffBalances(s.employee.id), [s.employee.id]).data;
-  const others = useMemo(() => {
-    if (!data) return [];
-    const sick = data.others.find((o) => o.policy.id === "lp-sick");
-    const used = data.others.filter((o) => o.policy.id !== "lp-sick" && o.used > 0);
-    return [...(sick ? [sick] : []), ...used].slice(0, 3);
-  }, [data]);
-  return (
-    <Panel
-      title="My time off"
-      actions={
-        <PanelLink to="/employees/$employeeId" params={{ employeeId: s.employee.id }}>
-          View all
-        </PanelLink>
-      }
-      {...FILL}
-    >
-      {data ? (
-        <>
-          <div className="px-6 pb-5 pt-5">
-            <p className="text-sm text-muted-foreground">Annual leave left</p>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-[1.625rem] font-semibold leading-none tracking-[-0.02em] tabular">
-                {days(data.annual.remaining)}
-              </span>
-              <span className="text-sm text-muted-foreground">
-                {num(data.annual.taken)} taken
-                {data.annual.pending ? `, ${num(data.annual.pending)} waiting approval` : ""}
-              </span>
-            </div>
-            <Button variant="outline" size="sm" className="mt-4" onClick={onRequest}>
-              Request time off
-            </Button>
-          </div>
-          <ul className="divide-y border-t">
-            {others.map((o) => (
-              <li key={o.policy.id} className={ROW}>
-                <span className="min-w-0 flex-1 truncate">{o.policy.name}</span>
-                <span className="shrink-0 text-[14px] text-muted-foreground tabular">
-                  {days(o.used)} used
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-    </Panel>
-  );
-}
+const OFF_ROWS = 8;
 
 type OffRange = "today" | "week" | "next";
 
@@ -115,11 +52,15 @@ export function WhosOffPanel() {
     return e && scope.visibleEmployee(e);
   });
   return (
-    <Panel
+    <HomeCard
       title="Who's off"
+      info="Employees on approved time off in the period."
       actions={
         <Select value={range} onValueChange={(v) => setRange(v as OffRange)}>
-          <SelectTrigger className="h-8 w-32" aria-label="Period">
+          <SelectTrigger
+            className="h-8 w-auto gap-1 border-0 px-2 text-[14px] text-muted-foreground shadow-none hover:text-foreground focus:ring-0"
+            aria-label="Period"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent align="end">
@@ -129,12 +70,11 @@ export function WhosOffPanel() {
           </SelectContent>
         </Select>
       }
-      {...FILL}
     >
       {!data ? null : rows.length ? (
         <>
-          <ul className="divide-y">
-            {rows.slice(0, ROWS + 1).map((o) => (
+          <ul className={LIST}>
+            {rows.slice(0, OFF_ROWS).map((o) => (
               <li key={o.requestId} className={ROW}>
                 <EmployeeCell employeeId={o.employeeId} size={28} className="min-w-0 flex-1" />
                 <span
@@ -142,7 +82,7 @@ export function WhosOffPanel() {
                   title={o.policyName}
                 >
                   {range === "today"
-                    ? o.policyName
+                    ? o.policyName.replace(/ leave$/i, "")
                     : o.startDate === o.endDate
                       ? fmtDayMonth(o.startDate)
                       : `${fmtDayMonth(o.startDate)} to ${fmtDayMonth(o.endDate)}`}
@@ -150,35 +90,28 @@ export function WhosOffPanel() {
               </li>
             ))}
           </ul>
-          {rows.length > ROWS + 1 ? (
-            <Link
-              to="/time/time-off"
-              search={{ tab: "whos-off" }}
-              className="mt-auto flex h-10 shrink-0 items-center gap-1 border-t px-6 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {num(rows.length - ROWS - 1)} more <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          ) : null}
+          {rows.length > OFF_ROWS ? (
+            <CardFoot to="/time/calendar">View all {num(rows.length)}</CardFoot>
+          ) : (
+            <div className="pb-3" />
+          )}
         </>
       ) : (
-        <p className="flex flex-1 items-center justify-center px-6 py-10 text-center text-sm text-muted-foreground">
+        <CardEmpty>
           {range === "today" ? "Everyone is in today." : "Nobody is off in this period."}
-        </p>
+        </CardEmpty>
       )}
-    </Panel>
+    </HomeCard>
   );
 }
 
-/** Talenta's Quick links, plus the employee app in place of "Download Talenta Mobile". */
+/**
+ * Talenta's Quick links and Applications. Reports stands in for Talenta's
+ * Insight; the rest open SBP People's Productivity and Recruitment pages.
+ */
 export function QuickLinksPanel() {
   const s = useSession();
-  const links: {
-    label: string;
-    icon: LucideIcon;
-    to: string;
-    params?: Record<string, string>;
-    show: boolean;
-  }[] = [
+  const links: LinkItem[] = [
     {
       label: "My profile",
       icon: UserRound,
@@ -199,79 +132,71 @@ export function QuickLinksPanel() {
       to: "/settings/organization",
       show: s.can("settings"),
     },
-    { label: "Integrations", icon: Plug, to: "/settings/integrations", show: s.can("settings") },
   ];
-  const appUrl = typeof window === "undefined" ? "/app" : `${window.location.origin}/app`;
+  // Talenta's Home lists its apps: Forms, Insight, Document template, Recruitment.
+  const shownApps: LinkItem[] = [
+    {
+      label: "Forms & surveys",
+      icon: ClipboardList,
+      to: "/forms",
+      show: s.can("productivity"),
+    },
+    { label: "Reports", icon: ChartColumn, to: "/reports", show: s.can("reports") },
+    {
+      label: "Document templates",
+      icon: FileText,
+      to: "/document-templates",
+      show: s.can("productivity"),
+    },
+    {
+      label: "Recruitment",
+      icon: BriefcaseBusiness,
+      to: "/recruitment",
+      show: s.can("recruitment"),
+    },
+  ].filter((l) => l.show);
   return (
-    <Panel title="Quick links" {...FILL}>
-      <ul className="divide-y">
-        {links
-          .filter((l) => l.show)
-          .map((l) => (
-            <li key={l.label}>
-              <Link
-                to={l.to}
-                params={l.params}
-                className="group flex h-11 items-center gap-3 px-6 text-sm transition-colors hover:bg-muted/50"
-              >
-                <l.icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span className="flex-1">{l.label}</span>
-                <ChevronRight className="h-4 w-4 text-muted-foreground/0 transition-colors group-hover:text-muted-foreground" />
-              </Link>
-            </li>
-          ))}
-      </ul>
-      <div className="mt-auto flex items-center gap-4 border-t px-6 py-4">
-        <QrCode value={appUrl} size={76} />
-        <div className="min-w-0">
-          <p className="text-sm font-medium">SBP People app</p>
-          <p className="mt-0.5 text-[14px] text-muted-foreground">Scan to open it on your phone.</p>
-          <a
-            href="/app"
-            target="_blank"
-            rel="noreferrer"
-            className="mt-1 inline-block text-[14px] font-medium text-primary hover:underline"
-          >
-            Open in browser
-          </a>
-        </div>
-      </div>
-    </Panel>
+    <HomeCard title="Quick links">
+      <LinkList items={links} />
+      {shownApps.length ? (
+        <>
+          <h3 className="px-6 pt-5 pb-1 text-base font-semibold">Applications</h3>
+          <LinkList items={shownApps} />
+        </>
+      ) : null}
+      <div className="pb-4" />
+    </HomeCard>
   );
 }
 
-function QrCode({ value, size }: { value: string; size: number }) {
-  const { d, n } = useMemo(() => {
-    const q = encodeQr(value);
-    return { d: qrPath(q, 0), n: q.size };
-  }, [value]);
-  return (
-    <svg
-      viewBox={`-2 -2 ${n + 4} ${n + 4}`}
-      width={size}
-      height={size}
-      shapeRendering="crispEdges"
-      role="img"
-      aria-label={`QR code for ${value}`}
-      className="shrink-0 rounded-md border bg-white"
-    >
-      <path d={d} fill="#2a0d27" />
-    </svg>
-  );
-}
-
-function PanelLink({
-  to,
-  params,
-  children,
-}: {
+interface LinkItem {
+  label: string;
+  icon: LucideIcon;
   to: string;
   params?: Record<string, string>;
-  children: ReactNode;
-}) {
+  search?: Record<string, string>;
+  show: boolean;
+}
+
+function LinkList({ items }: { items: LinkItem[] }) {
   return (
-    <Link to={to} params={params} className="text-[14px] font-medium text-primary hover:underline">
-      {children}
-    </Link>
+    <ul className={LIST}>
+      {items
+        .filter((l) => l.show)
+        .map((l) => (
+          <li key={l.label} className={LI}>
+            <Link
+              to={l.to}
+              params={l.params}
+              search={l.search}
+              className={`group ${ROW_LINK} h-11`}
+            >
+              <l.icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate">{l.label}</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/0 transition-colors group-hover:text-muted-foreground" />
+            </Link>
+          </li>
+        ))}
+    </ul>
   );
 }

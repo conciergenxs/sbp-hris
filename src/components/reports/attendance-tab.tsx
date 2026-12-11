@@ -67,7 +67,7 @@ export function AttendanceTab({
   );
   const [att, setAtt] = useState<AttMetric>("rate");
   const [ot, setOt] = useState<OtMetric>("cost");
-  const [otBy, setOtBy] = useState<"site" | "department">("department");
+  const [otBy, setOtBy] = useState<"company" | "department">("department");
 
   const busy = loading && !!r;
   const months = r?.attendanceMonths ?? [];
@@ -77,7 +77,7 @@ export function AttendanceTab({
     (s, m) => ({ hours: s.hours + m.hours, cost: s.cost + m.cost }),
     { hours: 0, cost: 0 },
   );
-  const otRows = r ? (otBy === "site" ? r.overtimeBySite : r.overtimeByDepartment) : [];
+  const otRows = r ? (otBy === "company" ? r.overtimeBySite : r.overtimeByDepartment) : [];
 
   return (
     <div className="space-y-6">
@@ -152,7 +152,7 @@ export function AttendanceTab({
                     value={otBy}
                     onChange={setOtBy}
                     options={[
-                      { value: "site", label: "Site" },
+                      { value: "company", label: "Company" },
                       { value: "department", label: "Department" },
                     ]}
                   />
@@ -163,7 +163,7 @@ export function AttendanceTab({
                     labelWidth="13rem"
                     rows={foldTail(otRows, 7, (rest) => ({
                       key: "other",
-                      label: `${rest.length} other ${otBy === "site" ? "sites" : "departments"}`,
+                      label: `${rest.length} other ${otBy === "company" ? "companies" : "departments"}`,
                       hours: rest.reduce((s, x) => s + x.hours, 0),
                       cost: rest.reduce((s, x) => s + x.cost, 0),
                     })).map((x) => ({
@@ -205,7 +205,7 @@ export function AttendanceTab({
             </Panel>
 
             <Panel
-              title="By site"
+              title="By company"
               description={`Attendance for ${span(months)}; overtime for the last ${period} months`}
               flush
             >
@@ -394,14 +394,10 @@ function SiteTable({ rows, period }: { rows: SiteRow[]; period: Period }) {
   const columns: Column<SiteRow>[] = [
     {
       key: "name",
-      header: "Site",
-      cell: (s) => (
-        <span className="whitespace-nowrap text-foreground">
-          {s.name} <span className="text-muted-foreground">{s.company}</span>
-        </span>
-      ),
+      header: "Company",
+      cell: (s) => <span className="whitespace-normal text-foreground">{s.name}</span>,
       sort: (s) => s.name,
-      csv: (s) => `${s.name} (${s.company})`,
+      csv: (s) => s.name,
     },
     {
       key: "rate",
@@ -427,7 +423,7 @@ function SiteTable({ rows, period }: { rows: SiteRow[]; period: Period }) {
     },
     {
       key: "flagged",
-      header: "Flagged clock-ins",
+      header: "Outside-area days",
       align: "right",
       cell: (s) => num(s.flaggedClockIns),
       sort: (s) => s.flaggedClockIns,
@@ -435,7 +431,7 @@ function SiteTable({ rows, period }: { rows: SiteRow[]; period: Period }) {
     },
     {
       key: "rejected",
-      header: "Rejected clock-ins",
+      header: "Rejected days",
       cell: () => null,
       csv: (s) => s.rejectedClockIns,
       className: "hidden",

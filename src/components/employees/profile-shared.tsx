@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
+import { SheetActions } from "@/components/app/sheet-actions";
 import { Loader2, Pencil } from "lucide-react";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -22,6 +22,14 @@ export interface ProfileTabContext {
   canSeePayroll: boolean;
   canEditPayroll: boolean;
 }
+
+/**
+ * Wrap a tab's sections in one card: the sections lose their own borders and
+ * sit in the same container, separated by a line, so a profile tab reads as
+ * one document instead of a stack of boxes.
+ */
+export const SECTION_GROUP =
+  "divide-y overflow-hidden rounded-xl border bg-card shadow-[0_1px_2px_rgba(58,18,54,0.04)] [&_section]:rounded-none [&_section]:border-0 [&_section]:shadow-none [&_section>header]:border-b-0 [&_section>header]:pb-0 [&_section>header+div:not(:empty)]:pt-4";
 
 /** Panel with an Edit button in the header. */
 export function SectionCard({
@@ -97,7 +105,7 @@ export function EditSheet({
           }}
         >
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
-          <SheetFooter className="border-t px-6 py-3">
+          <SheetActions>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
@@ -105,7 +113,7 @@ export function EditSheet({
               {saving ? <Loader2 className="animate-spin" /> : null}
               {saveLabel}
             </Button>
-          </SheetFooter>
+          </SheetActions>
         </form>
       </SheetContent>
     </Sheet>

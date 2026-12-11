@@ -1,7 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, CalendarClock, Info, Timer, TimerOff } from "lucide-react";
-import { cn } from "@/lib/app/cn";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { AlertTriangle, ArrowRight, Timer, TimerOff } from "lucide-react";
 import { useMutation } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
@@ -32,7 +31,8 @@ import {
   appToast,
   type Attachment,
 } from "@/components/mobile";
-import { ChoicePills, Meter, Note, ReviewCard } from "@/components/mobile/requests";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
+import { ChoicePills, Note, PlumCard, ReviewCard } from "@/components/mobile/requests";
 
 export const Route = createFileRoute("/app/lembur/baru")({
   validateSearch: (s: Record<string, unknown>): { date?: string } => ({
@@ -66,23 +66,43 @@ function OvertimeForm() {
   const workday = shift?.kind === "work";
 
   // Default times follow the shift: after-shift starts at the shift end,
-  // before-shift ends at the shift start (2 hours, the common case).
+  // before-shift ends at the shift start. Two hours, or less when the day
+  // already has overtime, so the form never opens over the daily limit.
   useEffect(() => {
     if (!shift) return;
     if (shift.kind !== "work") {
       setStart("08:00");
       setEnd("12:00");
-    } else if (when === "after") {
+      return;
+    }
+    const probe = previewOvertime(me.id, date, "00:00", "00:30", 0);
+    const already = probe?.limits.applies ? probe.limits.dayTotal - probe.minutes : 0;
+    const room = OT_LIMITS.dailyMinutes - already;
+    const dur = room >= 30 ? Math.min(120, room) : 120;
+    if (when === "after") {
       setStart(shift.end);
-      setEnd(fromMin((toMin(shift.end) + 120) % 1440));
+      setEnd(fromMin((toMin(shift.end) + dur) % 1440));
     } else {
-      setStart(fromMin((toMin(shift.start) - 120 + 1440) % 1440));
+      setStart(fromMin((toMin(shift.start) - dur + 1440) % 1440));
       setEnd(shift.start);
     }
-  }, [shift, when]);
+  }, [shift, when, me.id, date]);
 
   const p = start && end ? previewOvertime(me.id, date, start, end, brk) : null;
   const approvers = myApprovers(me.id);
+  // Over a limit shows as soon as the times say so, not only on submit.
+  const limitProblem =
+    p && p.limits.applies && !p.limits.dailyOk
+      ? t("ot.form.overDay", {
+          used: f.duration(p.limits.dayTotal),
+          max: f.duration(OT_LIMITS.dailyMinutes),
+        })
+      : p && p.limits.applies && !p.limits.weeklyOk
+        ? t("ot.form.overWeek", {
+            used: f.duration(p.limits.weekTotal),
+            max: f.duration(OT_LIMITS.weeklyMinutes),
+          })
+        : null;
 
   if (!canRequestOvertime(me.id))
     return (
@@ -115,7 +135,13 @@ function OvertimeForm() {
       reason: reason.trim() ? null : t("req.err.reason"),
     };
     setErrors(e);
-    if (Object.values(e).some(Boolean)) return;
+    const first = (["date", "times", "reason"] as const).find((k) => e[k]);
+    if (first) {
+      document
+        .getElementById(`ot-${first}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     try {
       const r = await send.run({
         employeeId: me.id,
@@ -159,6 +185,14 @@ function OvertimeForm() {
       </SuccessScreen>
     );
 
+  const dayLine = !shift
+    ? null
+    : workday
+      ? t("ot.form.shiftLine", { time: `${shift.start}–${shift.end}` })
+      : shift.kind === "holiday"
+        ? t("ot.form.holidayLine")
+        : t("ot.form.offLine");
+
   return (
     <Screen
       header={<Header title={t("screen.lembur.baru")} backTo="/app/lembur" />}
@@ -168,10 +202,10 @@ function OvertimeForm() {
         </PillButton>
       }
     >
-      <ScreenBody>
-        <div className="flex flex-col gap-3">
+      <ScreenBody className="gap-6">
+        {/* 1. The day, with its shift as a quiet line under it */}
+        <Section id="ot-date" label={t("ot.date")}>
           <DateField
-            label={t("ot.date")}
             value={date}
             onChange={(d) => {
               setDate(d);
@@ -180,152 +214,141 @@ function OvertimeForm() {
             min={addDaysYmd(today, -30)}
             max={addDaysYmd(today, OVERTIME_AHEAD_DAYS)}
             error={errors.date}
-            hint={date > today ? t("ot.aheadHint", { n: OVERTIME_AHEAD_DAYS }) : undefined}
           />
-          {shift && (
-            <div className="flex items-center gap-3 rounded-[20px] bg-app-surface px-4 py-3 shadow-app-card">
-              <span
-                className={cn(
-                  "flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px]",
-                  workday ? "bg-[#ece8fd] text-[#5a3ec2]" : "bg-app-amber-tint text-[#9a6200]",
-                )}
-              >
-                <CalendarClock size={20} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-semibold text-app-ink">
-                  {workday
-                    ? t("ot.shift", { time: `${shift.start}–${shift.end}` })
-                    : shift.kind === "holiday"
-                      ? t("ot.day.Public holiday")
-                      : t("ot.dayOff")}
-                </p>
-              </div>
-            </div>
+          {dayLine && (
+            <p className="px-1 text-app-footnote text-app-ink-2">
+              {dayLine}
+              {date > today ? ` · ${t("ot.form.aheadShort", { n: OVERTIME_AHEAD_DAYS })}` : ""}
+            </p>
           )}
-        </div>
+        </Section>
 
-        {workday && (
-          <ChoicePills
-            wrap
-            value={when}
-            onChange={setWhen}
-            options={[
-              { value: "after", label: t("ot.after") },
-              { value: "before", label: t("ot.before") },
-            ]}
-          />
-        )}
-
-        <div className="flex flex-col gap-2">
+        {/* 2. The hours: when, from–to, break, and the result in one bar */}
+        <Section
+          id="ot-times"
+          label={t("ot.form.timesLabel")}
+          aside={
+            p && p.minutes > 0 ? t("ot.form.total", { dur: f.duration(p.minutes) }) : undefined
+          }
+          error={errors.times}
+        >
+          {workday && (
+            <ChoicePills
+              value={when}
+              onChange={setWhen}
+              options={[
+                { value: "after", label: t("ot.after") },
+                { value: "before", label: t("ot.before") },
+              ]}
+            />
+          )}
           <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
             <TimeField label={t("ot.start")} value={start} onChange={setStart} />
             <ArrowRight size={18} className="mb-[19px] text-app-ink-3" />
             <TimeField label={t("ot.end")} value={end} onChange={setEnd} />
           </div>
-          {errors.times && (
-            <p role="alert" className="px-1 text-app-footnote font-medium text-app-danger">
-              {errors.times}
-            </p>
+          <NumberStepper
+            label={
+              <>
+                {t("ot.break")}{" "}
+                <span className="font-medium text-app-ink-3">({t("common.optional")})</span>
+              </>
+            }
+            value={brk}
+            onChange={setBrk}
+            min={0}
+            max={120}
+            step={15}
+            unit={t("ot.minutes")}
+          />
+          {limitProblem && !errors.times && (
+            <Note icon={AlertTriangle} tone="danger">
+              {limitProblem}
+            </Note>
           )}
+        </Section>
+
+        {/* 3. Reason */}
+        <div id="ot-reason" className="scroll-mt-24">
+          <TextAreaField
+            label={t("req.reason")}
+            placeholder={t("ot.reasonPh")}
+            value={reason}
+            onChange={(e) => {
+              setReason(e.target.value);
+              if (errors.reason) setErrors((x) => ({ ...x, reason: null }));
+            }}
+            error={errors.reason}
+          />
         </div>
 
-        <NumberStepper
-          label={t("ot.break")}
-          value={brk}
-          onChange={setBrk}
-          min={0}
-          max={120}
-          step={15}
-          unit={t("ot.minutes")}
-        />
-
-        {p && <LiveSummary p={p} />}
-
-        <TextAreaField
-          label={t("req.reason")}
-          placeholder={t("ot.reasonPh")}
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          error={errors.reason}
-        />
+        {/* 4. Attachment */}
         <AttachField label={t("req.attachment")} optional value={files} onChange={setFiles} />
-        <Note icon={Info} tone="info">
-          {t("ot.matchHint")}
-        </Note>
+
+        {/* 5. What it would pay */}
+        {p && p.minutes > 0 && (
+          <Section label={t("req.summary")}>
+            <PayEstimate total={p.calc.total} />
+          </Section>
+        )}
       </ScreenBody>
     </Screen>
   );
 }
 
-function LiveSummary({ p }: { p: NonNullable<ReturnType<typeof previewOvertime>> }) {
-  const { t } = useT();
-  const f = useFmt();
-  const day = p.limits.dayTotal;
-  const week = p.limits.weekTotal;
+/** A labelled block of the form; the id is where a failed submit scrolls to. */
+function Section({
+  id,
+  label,
+  aside,
+  error,
+  children,
+}: {
+  id?: string;
+  label: string;
+  /** A figure on the right of the label, e.g. the total hours. */
+  aside?: string;
+  error?: string | null;
+  children: ReactNode;
+}) {
   return (
-    <section className="rounded-app-card bg-app-surface p-5 shadow-app-card">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-app-footnote font-semibold text-app-ink-2">{t("ot.duration")}</p>
-          <p className="mt-0.5 text-[34px] leading-10 font-[750] tracking-[-0.04em] text-app-ink tabular-nums">
-            {f.duration(p.minutes)}
-          </p>
-        </div>
-        <span className="rounded-full bg-[#ece8fd] px-3 py-1.5 text-[13px] font-bold text-[#5a3ec2]">
-          {t(`ot.day.${p.dayType}`)}
-        </span>
+    <section id={id} className="flex scroll-mt-24 flex-col gap-2.5">
+      <div className="flex items-baseline justify-between gap-3 px-1">
+        <p className="text-[15px] font-semibold text-app-ink">{label}</p>
+        {aside && (
+          <span className="rounded-full bg-app-magenta-tint px-2.5 py-0.5 text-[14px] font-bold text-app-magenta tabular-nums">
+            {aside}
+          </span>
+        )}
       </div>
-      <div className="mt-4 flex items-center justify-between rounded-[16px] bg-app-sunken px-4 py-3">
-        <span className="text-app-subhead text-app-ink-2">{t("ot.estimatePay")}</span>
-        <span className="text-[17px] font-bold text-app-ink tabular-nums">
-          {f.money(p.calc.total)}
-        </span>
-      </div>
-      {p.limits.applies && (
-        <div className="mt-4 flex flex-col gap-3">
-          <LimitRow
-            label={t("ot.limitDay")}
-            used={day}
-            max={OT_LIMITS.dailyMinutes}
-            ok={p.limits.dailyOk}
-          />
-          <LimitRow
-            label={t("ot.limitWeek")}
-            used={week}
-            max={OT_LIMITS.weeklyMinutes}
-            ok={p.limits.weeklyOk}
-          />
-        </div>
+      {children}
+      {error && (
+        <p role="alert" className="px-1 text-app-footnote font-medium text-app-danger">
+          {error}
+        </p>
       )}
-      <p className="mt-3 text-app-footnote text-app-ink-3">
-        {p.dayType === "Workday" ? t("ot.ruleWorkday") : t("ot.ruleRest")}
-      </p>
     </section>
   );
 }
 
-function LimitRow({
-  label,
-  used,
-  max,
-  ok,
-}: {
-  label: string;
-  used: number;
-  max: number;
-  ok: boolean;
-}) {
+/** The estimate on the plum card: one figure and one line on how it is paid. */
+function PayEstimate({ total }: { total: number }) {
+  const { t } = useT();
   const f = useFmt();
   return (
-    <div>
-      <div className="mb-1.5 flex justify-between text-app-footnote">
-        <span className="text-app-ink-2">{label}</span>
-        <span className={cn("font-semibold tabular-nums", ok ? "text-app-ink" : "text-app-danger")}>
-          {f.duration(used)} / {f.duration(max)}
-        </span>
+    <PlumCard>
+      <div className="flex items-center gap-3.5 px-5 pt-5 pb-3">
+        <IllustratedTile name="overtime" size={50} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[14px] leading-[18px] font-semibold text-white/75">
+            {t("ot.estTitle")}
+          </p>
+          <p className="truncate text-[28px] leading-8 font-[750] tracking-[-0.04em] tabular-nums">
+            {f.money(total)}
+          </p>
+        </div>
       </div>
-      <Meter used={Math.min(used, max)} total={max} tone={ok ? "violet" : "amber"} />
-    </div>
+      <p className="px-5 pb-4 text-[13px] leading-[18px] text-white/65">{t("ot.form.estFoot")}</p>
+    </PlumCard>
   );
 }

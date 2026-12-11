@@ -3,6 +3,7 @@
  * warning letters (SP), work certificates (paklaring), the printable
  * profile, and copies of identity documents. Served at `/docs/<kind>/<id>`.
  */
+import { reprimandTypeByName } from "@/mocks/employees/reprimand-types";
 import { addMockFileDescriber, type MockFile } from "@/mocks/files";
 import { employeeById, type Employee } from "@/mocks/data/employees";
 import { entityById, levelById } from "@/mocks/data/company";
@@ -13,7 +14,6 @@ import {
   resignations,
   transfers,
   uploadedDocuments,
-  REPRIMAND_TYPES,
 } from "@/mocks/employees/store";
 import {
   branchName,
@@ -99,12 +99,15 @@ function describe(kind: string, id: string): MockFile | null {
   if (kind === "employee-contract") {
     const e = employeeById(id);
     if (!e) return null;
-    const pkwt = e.status === "Contract" || e.status === "Internship";
+    const pkwt = e.status === "Contract";
+    const apprentice = e.status === "Apprentice";
     return {
       kind: "pdf",
-      title: pkwt
-        ? "Fixed-term employment agreement (PKWT)"
-        : "Permanent employment agreement (PKWTT)",
+      title: apprentice
+        ? "Apprenticeship agreement (perjanjian pemagangan)"
+        : pkwt
+          ? "Fixed-term employment agreement (PKWT)"
+          : "Permanent employment agreement (PKWTT)",
       subtitle: `No. ${e.employeeId}/HR-${entityById(e.entityId)?.code}/${new Date(e.joinDate).getFullYear()}`,
       sections: [
         {
@@ -125,14 +128,19 @@ function describe(kind: string, id: string): MockFile | null {
         },
         {
           heading: "Term",
-          lines: pkwt
+          lines: apprentice
             ? [
-                `This agreement starts on ${fmtDate(e.joinDate)} and ends on ${fmtDate(e.contractEnd)}.`,
-                "On completion, the employee is entitled to PKWT compensation under Article 15 PP 35/2021.",
+                `The apprenticeship starts on ${fmtDate(e.joinDate)} and ends on ${fmtDate(e.contractEnd)}, under Permenaker 6/2020.`,
+                "The apprentice receives a monthly allowance (uang saku) and is enrolled in BPJS JKK and JKM. On completion they receive a certificate; there is no PKWT compensation.",
               ]
-            : [
-                `Employment starts on ${fmtDate(e.joinDate)} for an indefinite period, with a probation period of 3 months.`,
-              ],
+            : pkwt
+              ? [
+                  `This agreement starts on ${fmtDate(e.joinDate)} and ends on ${fmtDate(e.contractEnd)}.`,
+                  "On completion, the employee is entitled to PKWT compensation under Article 15 PP 35/2021.",
+                ]
+              : [
+                  `Employment starts on ${fmtDate(e.joinDate)} for an indefinite period, with a probation period of 3 months.`,
+                ],
         },
         {
           heading: "Remuneration",
@@ -220,7 +228,11 @@ function describe(kind: string, id: string): MockFile | null {
     return {
       kind: "pdf",
       title:
-        r.type === "Verbal warning" ? "Record of verbal warning" : `Warning letter (${r.type})`,
+        r.type === "Verbal warning"
+          ? "Record of verbal warning"
+          : /^SP\d$/.test(r.type)
+            ? `Warning letter (${r.type})`
+            : r.type,
       subtitle: r.number,
       sections: [
         { heading: "Employee", lines: header(e) },
@@ -229,7 +241,7 @@ function describe(kind: string, id: string): MockFile | null {
           heading: "Validity",
           lines: [
             `Valid from ${fmtDate(r.effectiveDate)} to ${fmtDate(r.endDate)}.`,
-            REPRIMAND_TYPES.find((x) => x.type === r.type)?.description ?? "",
+            reprimandTypeByName(r.type)?.description ?? "",
             "Repeating the violation within this period leads to the next level of sanction.",
           ],
         },

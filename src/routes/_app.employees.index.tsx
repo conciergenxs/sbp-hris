@@ -4,23 +4,46 @@ import {
   BadgeCheck,
   ArrowRightLeft,
   CalendarDays,
+  ChevronDown,
+  ClipboardList,
   Download,
   Eye,
+  FileSpreadsheet,
   FileWarning,
   Mail,
   Plus,
   RotateCcw,
   ShieldAlert,
+  Trash2,
+  Upload,
   UserMinus,
   UserCog,
 } from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader, Panel, Metric, Segmented } from "@/components/app/page";
+import { Metric, Panel, Segmented } from "@/components/app/page";
 import { DataTable, type Column, type Filter } from "@/components/app/data-table";
+import { companyColumn, companyName } from "@/components/app/company";
 import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { DirectoryHeader, DirectoryViewToggle } from "@/components/employees/directory-nav";
 import { ContractEventsTable } from "@/components/employees/contract-events";
 import { TransferDialog } from "@/components/employees/transfer-dialog";
 import { ResignDialog } from "@/components/employees/resign-dialog";
@@ -34,30 +57,28 @@ import {
 } from "@/components/employees/action-dialogs";
 import { downloadCsv } from "@/components/employees/csv";
 import { errorMessage } from "@/components/employees/fields";
-import { listDirectory, sendEssInvitations, type DirectoryRow } from "@/lib/api/employees";
+import {
+  deleteEmployees,
+  listDirectory,
+  sendEssInvitations,
+  type DirectoryRow,
+} from "@/lib/api/employees";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
-import {
-  branches,
-  departments,
-  entities,
-  EMPLOYMENT_STATUSES,
-  jobLevels,
-} from "@/mocks/data/company";
+import { departments, entities, EMPLOYMENT_STATUSES, jobLevels } from "@/mocks/data/company";
 import {
   branchName,
   departmentName,
-  entityShort,
   levelName,
   personName,
   positionName,
   scheduleName,
 } from "@/mocks/employees/labels";
 import { fmtDate, num } from "@/lib/format";
-import { day, today, ymd } from "@/mocks/dates";
+import { day, today } from "@/mocks/dates";
 
 type View = "active" | "ending" | "inactive";
-type Focus = "contract" | "probation" | "pkwt" | "leaving" | null;
+type Focus = "ending" | "contract" | "probation" | "pkwt" | "leaving" | "joiners" | null;
 
 export const Route = createFileRoute("/_app/employees/")({
   validateSearch: (s: Record<string, unknown>): { view?: View } => ({
@@ -89,6 +110,10 @@ function Page() {
     clear: () => void;
   } | null>(null);
   const invite = useMutation(sendEssInvitations);
+  const remove = useMutation(deleteEmployees);
+  const [deleting, setDeleting] = useState<{ rows: DirectoryRow[]; clear?: () => void } | null>(
+    null,
+  );
 
   const visible = useMemo(
     () => (data ? data.filter((e) => scope.visibleEmployee(e)) : undefined),
@@ -102,7 +127,6 @@ function Page() {
         .sort((a, b) => (b.resignDate ?? "").localeCompare(a.resignDate ?? "")) ?? [],
     [visible],
   );
-  const monthStart = ymd(new Date(today().getFullYear(), today().getMonth(), 1));
   const metrics = useMemo(() => {
     const endIn30 = (r: DirectoryRow, s: string) =>
       r.status === s &&
@@ -112,13 +136,13 @@ function Page() {
       !r.resignDate;
     return {
       headcount: active.length,
-      joiners: active.filter((e) => e.joinDate >= monthStart && e.joinDate <= day(0)).length,
-      contracts: active.filter((e) => endIn30(e, "Contract") || endIn30(e, "Internship")).length,
+      joiners: active.filter((e) => e.joinDate >= day(-30) && e.joinDate <= day(0)).length,
+      contracts: active.filter((e) => endIn30(e, "Contract") || endIn30(e, "Apprentice")).length,
       probation: active.filter((e) => endIn30(e, "Probation")).length,
       leaving: active.filter((e) => e.leaving).length,
       pkwt: active.filter((e) => e.pkwtOver5).length,
     };
-  }, [active, monthStart]);
+  }, [active]);
 
   const entityOpts = entities.filter((e) => scope.entityIds.includes(e.id));
   const filters: Filter<DirectoryRow>[] = [
@@ -127,14 +151,6 @@ function Page() {
       label: "Departments",
       options: departments.map((d) => ({ value: d.id, label: d.name })),
       match: (r, v) => r.departmentId === v,
-    },
-    {
-      key: "site",
-      label: "Sites",
-      options: branches
-        .filter((b) => scope.entityIds.includes(b.entityId))
-        .map((b) => ({ value: b.id, label: b.name })),
-      match: (r, v) => r.branchId === v,
     },
     {
       key: "status",
@@ -153,7 +169,7 @@ function Page() {
           {
             key: "entity",
             label: "Companies",
-            options: entityOpts.map((e) => ({ value: e.id, label: e.shortName })),
+            options: entityOpts.map((e) => ({ value: e.id, label: e.legalName })),
             match: (r: DirectoryRow, v: string) => r.entityId === v,
           },
         ]
@@ -164,7 +180,7 @@ function Page() {
     <RowMenu label={`Actions for ${r.fullName}`}>
       <DropdownMenuItem asChild>
         <Link to="/employees/$employeeId" params={{ employeeId: r.id }}>
-          <Eye /> View profile
+          <Eye /> View employee info
         </Link>
       </DropdownMenuItem>
       {canEdit && r.active ? (
@@ -184,93 +200,208 @@ function Page() {
             <ShieldAlert /> Issue reprimand
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className="text-danger"
-            onClick={() => setDialog({ kind: "resign", id: r.id })}
-            disabled={!!r.resignDate}
-          >
-            <UserMinus /> Resign
+          {r.resignDate ? (
+            <>
+              <DropdownMenuItem asChild>
+                <Link to="/employees/offboarding" search={{ employee: r.id }}>
+                  <FileWarning /> Resignation details
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/employees/offboarding" search={{ employee: r.id }}>
+                  <ClipboardList /> Set offboarding
+                </Link>
+              </DropdownMenuItem>
+            </>
+          ) : (
+            <DropdownMenuItem
+              className="text-danger"
+              onClick={() => setDialog({ kind: "resign", id: r.id })}
+            >
+              <UserMinus /> Resign
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem className="text-danger" onClick={() => setDeleting({ rows: [r] })}>
+            <Trash2 /> Delete
           </DropdownMenuItem>
         </>
       ) : null}
       {canEdit && !r.active ? (
         <>
           <DropdownMenuItem asChild>
-            <Link to="/employees/offboarding">
+            <Link to="/employees/offboarding" search={{ employee: r.id }}>
               <FileWarning /> Resignation details
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setDialog({ kind: "rehire", id: r.id })}>
             <RotateCcw /> Rehire
           </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem className="text-danger" onClick={() => setDeleting({ rows: [r] })}>
+            <Trash2 /> Delete
+          </DropdownMenuItem>
         </>
       ) : null}
     </RowMenu>
   );
 
+  const text = (v: string | null | undefined, w = 180) => (
+    <span className="block truncate" style={{ maxWidth: w }} title={v ?? undefined}>
+      {v || "-"}
+    </span>
+  );
+  const date = (v: string | null | undefined) => (
+    <span className="whitespace-nowrap tabular">{v ? fmtDate(v) : "-"}</span>
+  );
+
+  // Talenta's employee list: a wide table that scrolls sideways, with the
+  // name and Actions pinned. Rarely needed fields start hidden in Columns.
   const baseCols: Column<DirectoryRow>[] = [
     {
       key: "name",
-      header: "Employee",
-      cell: (r) => <EmployeeCell employee={r} />,
+      header: "Employee name",
+      cell: (r) => <EmployeeCell employee={r} sub={positionName(r.positionId)} />,
       sort: (r) => r.fullName,
       csv: (r) => r.fullName,
-      className: "min-w-[200px] max-w-[260px]",
+      className: "min-w-[170px] max-w-[176px]",
     },
+    companyColumn((r) => r.entityId),
     {
       key: "id",
-      header: "ID",
-      cell: (r) => <span className="text-muted-foreground tabular">{r.employeeId}</span>,
+      header: "Employee ID",
+      icon: null,
+      cell: (r) => <span className="whitespace-nowrap">{r.employeeId}</span>,
       sort: (r) => r.employeeId,
       csv: (r) => r.employeeId,
     },
     {
-      key: "position",
-      header: "Position",
-      cell: (r) => (
-        <span className="block max-w-[160px] truncate">{positionName(r.positionId)}</span>
-      ),
-      sort: (r) => positionName(r.positionId),
+      key: "nik",
+      header: "NIK",
+      cell: (r) => <span className="whitespace-nowrap text-muted-foreground tabular">{r.nik}</span>,
+      csv: (r) => r.nik,
+      optional: "hidden",
     },
     {
       key: "department",
       header: "Department",
-      cell: (r) => (
-        <span className="block max-w-[150px] truncate">{departmentName(r.departmentId)}</span>
-      ),
+      cell: (r) => text(departmentName(r.departmentId), 96),
       sort: (r) => departmentName(r.departmentId),
-      hideOnMobile: true,
     },
     {
-      key: "site",
-      header: "Site",
-      cell: (r) => <span className="block max-w-[150px] truncate">{branchName(r.branchId)}</span>,
-      sort: (r) => branchName(r.branchId),
-      hideOnMobile: true,
-    },
-    {
-      key: "email",
-      header: "Email",
-      cell: () => null,
-      csv: (r) => r.email,
-      className: "hidden",
-      headClassName: "hidden",
-    },
-    {
-      key: "company",
-      header: "Company",
-      cell: () => null,
-      csv: (r) => entityShort(r.entityId),
-      className: "hidden",
-      headClassName: "hidden",
+      key: "position",
+      header: "Job position",
+      cell: (r) => text(positionName(r.positionId), 180),
+      sort: (r) => positionName(r.positionId),
+      optional: "hidden",
     },
     {
       key: "level",
-      header: "Level",
-      cell: () => null,
-      csv: (r) => levelName(r.levelId),
-      className: "hidden",
-      headClassName: "hidden",
+      header: "Job level",
+      cell: (r) => <span className="whitespace-nowrap">{levelName(r.levelId)}</span>,
+      sort: (r) => levelName(r.levelId),
+      optional: "hidden",
+    },
+  ];
+
+  const personalCols: Column<DirectoryRow>[] = [
+    {
+      key: "grade",
+      header: "Grade",
+      cell: (r) => r.grade,
+      sort: (r) => r.grade,
+      optional: "hidden",
+    },
+    {
+      key: "join",
+      header: "Join date",
+      icon: null,
+      cell: (r) => date(r.joinDate),
+      sort: (r) => r.joinDate,
+    },
+    {
+      key: "end",
+      header: "End date",
+      cell: (r) => date(r.endDate),
+      sort: (r) => r.endDate ?? "",
+      csv: (r) => r.endDate,
+      optional: "hidden",
+    },
+    {
+      key: "manager",
+      header: "Manager",
+      cell: (r) => text(personName(r.managerId), 170),
+      sort: (r) => personName(r.managerId),
+      optional: "hidden",
+    },
+    {
+      key: "phone",
+      header: "Phone number",
+      cell: (r) => <span className="whitespace-nowrap tabular">{r.phone}</span>,
+      csv: (r) => r.phone,
+      optional: "hidden",
+    },
+    {
+      key: "birth",
+      header: "Birth date",
+      cell: (r) => date(r.birthDate),
+      sort: (r) => r.birthDate,
+      optional: "hidden",
+    },
+    {
+      key: "birthPlace",
+      header: "Birth place",
+      cell: (r) => text(r.birthPlace, 140),
+      sort: (r) => r.birthPlace,
+      optional: "hidden",
+    },
+    {
+      key: "address",
+      header: "Address",
+      cell: (r) => text(r.address, 220),
+      csv: (r) => r.address,
+      optional: "hidden",
+    },
+    {
+      key: "religion",
+      header: "Religion",
+      cell: (r) => r.religion,
+      sort: (r) => r.religion,
+      optional: "hidden",
+    },
+    {
+      key: "gender",
+      header: "Gender",
+      cell: (r) => r.gender,
+      sort: (r) => r.gender,
+      optional: "hidden",
+    },
+    {
+      key: "marital",
+      header: "Marital status",
+      cell: (r) => r.maritalStatus,
+      sort: (r) => r.maritalStatus,
+      optional: "hidden",
+    },
+    {
+      key: "ptkp",
+      header: "PTKP status",
+      cell: (r) => r.ptkp,
+      sort: (r) => r.ptkp,
+      optional: "hidden",
+    },
+    {
+      key: "schedule",
+      header: "Schedule",
+      cell: (r) => text(scheduleName(r.scheduleId), 170),
+      sort: (r) => scheduleName(r.scheduleId),
+      optional: "hidden",
+    },
+    {
+      key: "ess",
+      header: "ESS",
+      cell: (r) => r.ess,
+      sort: (r) => r.ess,
+      optional: "hidden",
     },
   ];
 
@@ -294,6 +425,28 @@ function Page() {
     );
   };
 
+  const actionsCol: Column<DirectoryRow> = {
+    key: "actions",
+    header: "",
+    cell: (r) =>
+      focus === "pkwt" && canEdit ? (
+        <RowActions>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8"
+            onClick={() => setDialog({ kind: "permanent", id: r.id })}
+          >
+            Make permanent
+          </Button>
+          {rowMenu(r)}
+        </RowActions>
+      ) : (
+        rowMenu(r)
+      ),
+    className: "w-10",
+  };
+
   const activeCols: Column<DirectoryRow>[] = [
     ...baseCols,
     {
@@ -303,89 +456,26 @@ function Page() {
       sort: (r) => r.status,
       csv: (r) => r.status,
     },
-    {
-      key: "join",
-      header: "Join date",
-      cell: () => null,
-      csv: (r) => r.joinDate,
-      className: "hidden",
-      headClassName: "hidden",
-    },
-    {
-      key: "end",
-      header: "End date",
-      cell: () => null,
-      csv: (r) => r.endDate,
-      className: "hidden",
-      headClassName: "hidden",
-    },
-    {
-      key: "manager",
-      header: "Manager",
-      cell: () => null,
-      csv: (r) => personName(r.managerId),
-      className: "hidden",
-      headClassName: "hidden",
-    },
-    {
-      key: "schedule",
-      header: "Schedule",
-      cell: () => null,
-      csv: (r) => scheduleName(r.scheduleId),
-      className: "hidden",
-      headClassName: "hidden",
-    },
-    {
-      key: "ess",
-      header: "ESS",
-      cell: () => null,
-      csv: (r) => r.ess,
-      className: "hidden",
-      headClassName: "hidden",
-    },
-    {
-      key: "actions",
-      header: "",
-      cell: (r) =>
-        focus === "pkwt" && canEdit ? (
-          <RowActions>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setDialog({ kind: "permanent", id: r.id })}
-            >
-              Make permanent
-            </Button>
-            {rowMenu(r)}
-          </RowActions>
-        ) : (
-          rowMenu(r)
-        ),
-      className: "w-10",
-    },
+    ...personalCols,
+    actionsCol,
   ];
 
   const inactiveCols: Column<DirectoryRow>[] = [
     ...baseCols,
     {
       key: "resign",
-      header: "Last day",
-      align: "right",
-      cell: (r) => <span className="whitespace-nowrap">{fmtDate(r.resignDate)}</span>,
+      header: "Resign date",
+      cell: (r) => date(r.resignDate),
       sort: (r) => r.resignDate,
     },
     {
       key: "reason",
-      header: "Reason",
-      cell: (r) => (
-        <span className="block max-w-[220px] truncate text-muted-foreground">
-          {r.resignReason ?? "-"}
-        </span>
-      ),
+      header: "Resign reason",
+      cell: (r) => <span className="text-muted-foreground">{text(r.resignReason, 240)}</span>,
       sort: (r) => r.resignReason,
-      hideOnMobile: true,
     },
-    { key: "actions", header: "", cell: rowMenu, className: "w-10" },
+    ...personalCols.filter((c) => c.key === "join" || c.key === "company"),
+    actionsCol,
   ];
 
   const activeRows =
@@ -393,10 +483,12 @@ function Page() {
       ? active.filter((e) => e.pkwtOver5)
       : focus === "leaving"
         ? active.filter((e) => e.leaving)
-        : active;
+        : focus === "joiners"
+          ? active.filter((e) => e.joinDate >= day(-30) && e.joinDate <= day(0))
+          : active;
   const selectionIds = (rows: DirectoryRow[]) => rows.map((r) => r.id);
   const pick = (f: Focus) => {
-    if (f === "contract" || f === "probation") {
+    if (f === "ending" || f === "contract" || f === "probation") {
       const next = focus === f && view === "ending" ? null : f;
       setFocus(next);
       setView(next ? "ending" : "active");
@@ -405,86 +497,122 @@ function Page() {
       if (view !== "active") setView("active");
     }
   };
-  const metricCards = [
+  const focusLabel: Partial<Record<NonNullable<Focus>, string>> = {
+    pkwt: "PKWT over 5 years",
+    leaving: "Leaving",
+    joiners: "New hires, last 30 days",
+  };
+  const cards: {
+    key: Focus;
+    label: string;
+    foot: string;
+    value: number;
+    tone: "default" | "warning";
+  }[] = [
     {
-      key: "contract" as const,
-      label: "Contracts ending",
-      foot: "In the next 30 days",
-      value: metrics.contracts,
-      tone: "warning" as const,
+      key: null,
+      label: "Total employees",
+      foot:
+        entityOpts.length > 1
+          ? `Active across ${entityOpts.length} companies`
+          : `Active at ${entityOpts[0]?.shortName ?? "the company"}`,
+      value: metrics.headcount,
+      tone: "default",
     },
     {
-      key: "probation" as const,
-      label: "Probation ending",
-      foot: "In the next 30 days",
-      value: metrics.probation,
-      tone: "warning" as const,
+      key: "joiners",
+      label: "New hires",
+      foot: "Joined in the last 30 days",
+      value: metrics.joiners,
+      tone: "default",
     },
     {
-      key: "pkwt" as const,
-      label: "PKWT over 5 years",
-      foot: "Convert to permanent",
-      value: metrics.pkwt,
-      tone: "danger" as const,
-    },
-    {
-      key: "leaving" as const,
-      label: "Leaving soon",
-      foot: "Resignation approved",
+      key: "leaving",
+      label: "Leaving",
+      foot: "Resignation in process",
       value: metrics.leaving,
-      tone: "default" as const,
+      tone: "default",
     },
-  ].filter((m) => m.value > 0);
+    {
+      key: "ending",
+      label: "Contracts ending",
+      foot: "Contract or probation, next 30 days",
+      value: metrics.contracts + metrics.probation,
+      tone: "warning",
+    },
+  ];
+  const cardActive = (k: Focus) =>
+    k !== null && focus === k && (k === "ending" ? view === "ending" : view === "active");
 
   return (
     <div>
-      <PageHeader
-        title="Employees"
+      <DirectoryHeader
         actions={
           canEdit ? (
-            <Button asChild>
-              <Link to="/employees/new">
-                <Plus /> Add employee
-              </Link>
-            </Button>
+            <>
+              <Button variant="outline" asChild>
+                <Link to="/employees/bulk-update">
+                  <FileSpreadsheet /> Bulk update data
+                </Link>
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button>
+                    <Plus /> Add employee <ChevronDown className="-mr-1 opacity-80" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-60">
+                  <DropdownMenuItem asChild>
+                    <Link to="/employees/new">
+                      <Plus /> Add employee
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to="/employees/import">
+                      <Upload /> Import employees
+                    </Link>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
           ) : null
         }
       />
 
-      {metricCards.length ? (
-        <div className="mb-6 grid grid-cols-2 gap-5 lg:grid-cols-4">
-          {metricCards.map((m) => (
-            <Metric
-              key={m.key}
-              label={m.label}
-              foot={m.foot}
-              value={num(m.value)}
-              tone={m.tone}
-              onClick={() => pick(m.key)}
-              active={
-                focus === m.key &&
-                (m.key === "contract" || m.key === "probation"
-                  ? view === "ending"
-                  : view === "active")
-              }
-            />
-          ))}
-        </div>
-      ) : null}
+      <div className="mb-6 grid grid-cols-2 gap-5 lg:grid-cols-4">
+        {cards.map((m) => (
+          <Metric
+            key={m.label}
+            label={m.label}
+            foot={m.foot}
+            value={num(m.value)}
+            tone={m.tone}
+            onClick={() => (m.key ? pick(m.key) : (setFocus(null), setView("active")))}
+            active={cardActive(m.key)}
+          />
+        ))}
+      </div>
 
-      <Segmented
-        className="mb-4"
-        value={view}
-        onChange={(v) => {
-          setFocus(null);
-          setView(v);
-        }}
-        options={[
-          { value: "active", label: "Active", count: active.length },
-          { value: "ending", label: "Ending soon", count: metrics.contracts + metrics.probation },
-          { value: "inactive", label: "Former", count: inactive.length },
-        ]}
-      />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <Segmented
+          variant="pill"
+          value={view}
+          onChange={(v) => {
+            setFocus(null);
+            setView(v);
+          }}
+          options={[
+            { value: "active", label: "Active", count: active.length },
+            {
+              value: "ending",
+              label: "Ending soon",
+              count: metrics.contracts + metrics.probation,
+            },
+            { value: "inactive", label: "Resigned", count: inactive.length },
+          ]}
+        />
+        <DirectoryViewToggle value="list" />
+      </div>
 
       <Panel flush>
         {view === "active" ? (
@@ -500,10 +628,8 @@ function Page() {
             searchPlaceholder="Search employees"
             filters={filters}
             toolbar={
-              focus === "pkwt" || focus === "leaving" ? (
-                <FilterChip onClear={() => setFocus(null)}>
-                  {focus === "pkwt" ? "PKWT over 5 years" : "Leaving soon"}
-                </FilterChip>
+              focus && focusLabel[focus] ? (
+                <FilterChip onClear={() => setFocus(null)}>{focusLabel[focus]}</FilterChip>
               ) : null
             }
             onRowClick={(r) =>
@@ -575,7 +701,7 @@ function Page() {
                         positionName(r.positionId),
                         departmentName(r.departmentId),
                         branchName(r.branchId),
-                        entityShort(r.entityId),
+                        companyName(r.entityId),
                         levelName(r.levelId),
                         r.status,
                         r.joinDate,
@@ -586,6 +712,14 @@ function Page() {
                   }
                 >
                   <Download /> Export selected
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="text-danger hover:text-danger"
+                  onClick={() => setDeleting({ rows: sel, clear })}
+                >
+                  <Trash2 /> Delete
                 </Button>
               </>
             )}
@@ -653,6 +787,47 @@ function Page() {
         employeeIds={bulk?.ids ?? []}
         onDone={() => bulk?.clear()}
       />
+      <AlertDialog open={!!deleting} onOpenChange={(v) => !v && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {deleting?.rows.length === 1
+                ? `Delete ${deleting.rows[0].fullName}?`
+                : `Delete ${deleting?.rows.length} employees?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              The record is removed from the directory and from every list. Use Delete only for data
+              added by mistake. For someone who is leaving, use Resign so their history and final
+              pay are kept.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-danger text-white hover:bg-danger/90"
+              disabled={remove.pending}
+              onClick={async (e) => {
+                e.preventDefault();
+                if (!deleting) return;
+                try {
+                  const n = await remove.run(deleting.rows.map((x) => x.id));
+                  toast.success(
+                    n === 1
+                      ? `${deleting.rows[0].fullName} was deleted`
+                      : `${n} employees were deleted`,
+                  );
+                  deleting.clear?.();
+                  setDeleting(null);
+                } catch (err) {
+                  toast.error(errorMessage(err));
+                }
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AssignManagerDialog
         open={bulk?.kind === "manager"}
         onOpenChange={(v) => !v && setBulk(null)}

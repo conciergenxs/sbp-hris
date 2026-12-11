@@ -22,12 +22,13 @@ import {
 } from "@/components/mobile";
 import {
   ApprovalTimeline,
-  BENEFIT_ICON,
   ConfirmSheet,
   FinanceStatusPill,
   LoadError,
   PhotoSheet,
   SummaryCard,
+  HistoryPanel,
+  benefitArt,
   inboxStatusOf,
   type TimelineExtra,
 } from "@/components/mobile/requests";
@@ -73,7 +74,7 @@ function ReimburseDetail() {
       </Screen>
     );
 
-  const { request: r, photos, beneficiary, description } = q.data;
+  const { request: r, photos, items, description } = q.data;
   const status = inboxStatusOf(r.status);
   const extra: TimelineExtra[] =
     r.status === "Rejected" || r.status === "Cancelled"
@@ -108,84 +109,116 @@ function ReimburseDetail() {
     <Screen header={header}>
       <ScreenBody>
         <SummaryCard
-          icon={BENEFIT_ICON[r.policyId] ?? ReceiptText}
-          tone="green"
+          plum
+          art={benefitArt(r.policyId)}
           status={<FinanceStatusPill status={r.status} />}
           eyebrow={t(`policy.${r.policyId}`)}
-          title={r.receipts[0]?.merchant ?? ""}
-          value={f.money(r.amount)}
+          title={f.money(r.amount)}
           caption={t("re.expenseOn", { date: f.weekdayDate(r.expenseDate) })}
         />
-
-        <ListGroup>
-          <DetailRow
-            label={t("re.description")}
-            value={<span className="font-medium">{description}</span>}
-          />
-          {beneficiary && (
-            <DetailRow
-              label={t("re.forWhom")}
-              value={`${beneficiary.name} (${t(`re.rel.${beneficiary.relation}`).toLowerCase()})`}
-            />
-          )}
-          <DetailRow label={t("req.code")} value={r.code} />
-          <DetailRow
-            label={t("req.sentAt")}
-            value={`${f.date(r.submittedAt)}, ${f.time(r.submittedAt)}`}
-          />
-        </ListGroup>
-
-        <ListGroup title={t("re.receipts")}>
-          {photos.length
-            ? photos.map((p, i) => (
-                <ListRow
-                  key={i}
-                  leading={
-                    p.type.startsWith("image/") ? (
-                      <img src={p.url} alt="" className="h-10 w-10 rounded-[12px] object-cover" />
-                    ) : undefined
-                  }
-                  icon={FileText}
-                  tone="green"
-                  title={t("re.receiptN", { n: i + 1 })}
-                  subtitle={p.name}
-                  onClick={() => setPhoto(p)}
-                />
-              ))
-            : r.receipts.map((rc, i) => (
-                <ListRow
-                  key={rc.path}
-                  icon={FileText}
-                  tone="green"
-                  title={t("re.receiptN", { n: i + 1 })}
-                  subtitle={`${rc.merchant}, ${f.money(rc.amount)}`}
-                  onClick={() => openDoc({ path: rc.path, title: t("re.receiptN", { n: i + 1 }) })}
-                />
+        <HistoryPanel noFooter>
+          <section>
+            <SectionTitle title={t("re.items")} />
+            <div className="overflow-hidden rounded-app-card bg-app-surface shadow-app-card">
+              {items.map((i, n) => (
+                <div
+                  key={n}
+                  className="flex min-h-[60px] items-center gap-3 border-b border-app-line px-4 py-2.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15.5px] font-semibold text-app-ink">
+                      {i.benefit ? t(`re.item.${i.benefit}`) : i.label}
+                    </p>
+                    {i.beneficiary && (
+                      <p className="truncate text-app-subhead text-app-ink-2">
+                        {t("re.itemFor", {
+                          name: `${i.beneficiary.name} (${t(`re.rel.${i.beneficiary.relation}`).toLowerCase()})`,
+                        })}
+                      </p>
+                    )}
+                  </div>
+                  <span className="shrink-0 text-[15.5px] font-semibold text-app-ink tabular-nums">
+                    {f.money(i.amount)}
+                  </span>
+                </div>
               ))}
-        </ListGroup>
+              <div className="flex items-center justify-between bg-app-sunken/50 px-4 py-3.5">
+                <span className="text-[15px] font-semibold text-app-ink">{t("re.total")}</span>
+                <span className="text-[20px] font-[750] tracking-[-0.02em] text-app-ink tabular-nums">
+                  {f.money(r.amount)}
+                </span>
+              </div>
+            </div>
+          </section>
 
-        <section>
-          <SectionTitle title={t("req.status")} />
-          <ApprovalTimeline
-            submittedAt={r.submittedAt}
-            submitterId={r.employeeId}
-            steps={r.steps}
-            status={status}
-            extra={extra}
-          />
-        </section>
-
-        {r.status === "Pending" && r.employeeId === me.id && (
           <ListGroup>
-            <ListRow
-              icon={ReceiptText}
-              destructive
-              title={t("req.cancelRequest")}
-              onClick={() => setConfirm(true)}
-              chevron={false}
+            {description && (
+              <DetailRow
+                label={t("re.description")}
+                value={<span className="font-medium">{description}</span>}
+              />
+            )}
+            <DetailRow label={t("req.code")} value={r.code} />
+            <DetailRow
+              label={t("req.sentAt")}
+              value={`${f.date(r.submittedAt)}, ${f.time(r.submittedAt)}`}
             />
           </ListGroup>
-        )}
+
+          <ListGroup title={t("re.receipts")}>
+            {photos.length
+              ? photos.map((p, i) => (
+                  <ListRow
+                    key={i}
+                    leading={
+                      p.type.startsWith("image/") ? (
+                        <img src={p.url} alt="" className="h-10 w-10 rounded-[12px] object-cover" />
+                      ) : undefined
+                    }
+                    icon={FileText}
+                    tone="green"
+                    title={t("re.receiptN", { n: i + 1 })}
+                    subtitle={p.name}
+                    onClick={() => setPhoto(p)}
+                  />
+                ))
+              : r.receipts.map((rc, i) => (
+                  <ListRow
+                    key={rc.path}
+                    icon={FileText}
+                    tone="green"
+                    title={t("re.receiptN", { n: i + 1 })}
+                    subtitle={`${rc.merchant}, ${f.money(rc.amount)}`}
+                    onClick={() =>
+                      openDoc({ path: rc.path, title: t("re.receiptN", { n: i + 1 }) })
+                    }
+                  />
+                ))}
+          </ListGroup>
+
+          <section>
+            <SectionTitle title={t("req.status")} />
+            <ApprovalTimeline
+              submittedAt={r.submittedAt}
+              submitterId={r.employeeId}
+              steps={r.steps}
+              status={status}
+              extra={extra}
+            />
+          </section>
+
+          {r.status === "Pending" && r.employeeId === me.id && (
+            <ListGroup>
+              <ListRow
+                icon={ReceiptText}
+                destructive
+                title={t("req.cancelRequest")}
+                onClick={() => setConfirm(true)}
+                chevron={false}
+              />
+            </ListGroup>
+          )}
+        </HistoryPanel>
       </ScreenBody>
       <PhotoSheet photo={photo} onOpenChange={(o) => !o && setPhoto(null)} />
       <ConfirmSheet

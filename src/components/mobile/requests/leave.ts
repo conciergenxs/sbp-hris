@@ -1,6 +1,48 @@
 /** Leave helpers shared by the Cuti screens. */
 import type { Fmt } from "@/lib/app/format";
 import type { PolicyUse } from "@/lib/api/app-requests";
+import type { AnnualBalance } from "@/lib/api/time";
+import type { IllustratedKey } from "@/components/mobile/illustrated-icons";
+
+/** Days of annual leave that carry into next year (valid until 31 March). */
+export const CARRY_MAX = 5;
+
+/**
+ * The annual-leave numbers every screen shows, from one place:
+ * - available: what can still be requested (pending days are already spoken for);
+ * - carry: what moves to next year if unused;
+ * - expiring: what is lost on 31 December.
+ */
+export function annualFigures(a: AnnualBalance) {
+  const available = a.remaining - a.pending;
+  const carry = Math.max(0, Math.min(CARRY_MAX, available));
+  return {
+    available,
+    carry,
+    expiring: Math.max(0, available - carry),
+    total: Math.max(a.entitlement + a.adjustments, a.taken + a.remaining),
+  };
+}
+
+/** Full-colour icon per leave policy; the calm calendar for any other. */
+const LEAVE_ART: Record<string, IllustratedKey> = {
+  "lp-annual": "leave",
+  "lp-sick": "sick",
+  "lp-maternity": "maternity",
+  "lp-miscarriage": "miscarriage",
+  "lp-menstrual": "menstrual",
+  "lp-marriage": "marriage",
+  "lp-child-marriage": "marriage",
+  "lp-circumcision": "ceremony",
+  "lp-paternity": "paternity",
+  "lp-bereavement": "bereavement",
+  "lp-hajj": "hajj",
+  "lp-unpaid": "unpaid",
+};
+
+export function leaveArt(policyId: string): IllustratedKey {
+  return LEAVE_ART[policyId] ?? "schedule";
+}
 
 /** The figure a policy tile shows: days left this month, per event, or used this year. */
 export function policyFigure(

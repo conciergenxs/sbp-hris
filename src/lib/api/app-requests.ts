@@ -14,8 +14,8 @@
 import "@/mocks/inbox-sources";
 import { fail, mockRequest, must, newId } from "@/mocks/runtime";
 import { ApiError } from "@/lib/api-error";
-import { addDays, day, monthKey, parseYmd, today, ymd } from "@/mocks/dates";
-import { employeeById, employees, type Employee } from "@/mocks/data/employees";
+import { addDays, day, monthDiff, monthKey, parseYmd, today, ymd } from "@/mocks/dates";
+import { employeeById, employees, people, type Employee } from "@/mocks/data/employees";
 import { eventsBetween, isHolidayKind } from "@/mocks/time/holidays";
 import {
   annualBalance,
@@ -51,8 +51,10 @@ import {
   cancelCashAdvance as finCancelCashAdvance,
   cancelReimbursement as finCancelReimbursement,
   createCashAdvance,
+  createLoan,
   createReimbursement,
   getLoan,
+  previewSchedule,
   listCashAdvances,
   listLoans,
   listReimbursements,
@@ -71,7 +73,9 @@ import {
   loans,
 } from "@/mocks/finance/store";
 import {
+  MAX_INSTALLMENT_SHARE,
   SETTLEMENT_DUE_DAYS,
+  loanPolicies,
   reimbursementPolicies,
   reimbursementPolicyById,
 } from "@/mocks/finance/policies";
@@ -182,12 +186,55 @@ export function leaveOverview(employeeId: string) {
     const others: PolicyUse[] = policiesFor(e)
       .filter((p) => p.id !== "lp-annual")
       .map((p) => ({ policy: p, ...policyUsage(e.id, p) }));
-    const requests = leaveRequests
-      .filter((r) => r.employeeId === e.id)
-      .sort((a, b) => b.startDate.localeCompare(a.startDate))
-      .map((r) => ({ ...r, block: blockLeave.has(r.id) }));
+    const requests = [
+      ...leaveRequests
+        .filter((r) => r.employeeId === e.id)
+        .map((r) => ({ ...r, block: blockLeave.has(r.id), archived: false })),
+      ...archivedAnnualLeave(e.id, annual.ledger),
+    ].sort((a, b) => b.startDate.localeCompare(a.startDate));
     return { annual, others, requests };
   });
+}
+
+/**
+ * Annual leave taken before the requests on record (the balance ledger
+ * entries with no request behind them), as approved history rows, so the
+ * Cuti history and the balance tell the same story. Their detail screen
+ * shows them as recorded by HR (`archived`), with no approval trail.
+ */
+function archivedAnnualLeave(
+  employeeId: string,
+  ledger: { date: string; source: string; days: number; ref?: string }[],
+) {
+  return ledger
+    .filter((l) => l.source === "Time off request" && !l.ref && l.days < 0)
+    .map((l) => {
+      const days = -l.days;
+      // Walk forward over working days (Monday to Friday) for the end date.
+      const end = parseYmd(l.date);
+      for (let left = days - 1; left > 0;) {
+        end.setDate(end.getDate() + 1);
+        if (end.getDay() !== 0 && end.getDay() !== 6) left--;
+      }
+      return {
+        id: `archived-${employeeId}-${l.date}`,
+        employeeId,
+        policyId: "lp-annual",
+        startDate: l.date,
+        endDate: ymd(end),
+        days,
+        halfDay: null,
+        reason: "",
+        delegateId: null,
+        attachmentName: null,
+        submittedAt: l.date,
+        status: "approved" as const,
+        steps: [],
+        filedBy: null,
+        block: false,
+        archived: true,
+      };
+    });
 }
 
 /** Policies I can request, with what's left of each. */
@@ -294,11 +341,23 @@ export function needsAttachment(p: LeavePolicy, days: number): boolean {
 
 export function getLeave(id: string) {
   return mockRequest(() => {
+    // Leave HR recorded before the app: rebuilt from the balance ledger.
+    const owner = /^archived-(.+?)-\d{4}-\d{2}-\d{2}$/.exec(id)?.[1];
+    if (owner && employeeById(owner)) {
+      const r = must(
+        archivedAnnualLeave(owner, annualBalance(owner).ledger).find((x) => x.id === id),
+        "Time off request",
+      );
+      return { request: r, policy: policyById(r.policyId)! };
+    }
     const r = must(
       leaveRequests.find((x) => x.id === id),
       "Time off request",
     );
-    return { request: { ...r, block: blockLeave.has(r.id) }, policy: policyById(r.policyId)! };
+    return {
+      request: { ...r, block: blockLeave.has(r.id), archived: false },
+      policy: policyById(r.policyId)!,
+    };
   });
 }
 
@@ -352,6 +411,31 @@ export function overtimeMonth(employeeId: string, month: string) {
   });
 }
 
+/**
+ * All my overtime, newest first, with this month's figures for the summary
+ * card (pay counts approved requests; waiting ones are shown apart).
+ */
+export function myOvertime(employeeId: string) {
+  return mockRequest(() => {
+    const items = overtimeRequests
+      .filter((r) => r.employeeId === employeeId)
+      .sort((a, b) => b.date.localeCompare(a.date) || b.submittedAt.localeCompare(a.submittedAt))
+      .map(otItem);
+    const month = todayYmd().slice(0, 7);
+    const cur = items.filter((r) => r.date.startsWith(month));
+    const approved = cur.filter((r) => r.status === "approved");
+    const pending = cur.filter((r) => r.status === "pending");
+    return {
+      month,
+      items,
+      approvedMinutes: approved.reduce((s, r) => s + r.minutes, 0),
+      pendingMinutes: pending.reduce((s, r) => s + r.minutes, 0),
+      approvedPay: approved.reduce((s, r) => s + r.amount, 0),
+      pendingPay: pending.reduce((s, r) => s + r.amount, 0),
+    };
+  });
+}
+
 export function getOvertimeItem(id: string) {
   return mockRequest(() => {
     const r = must(
@@ -389,8 +473,6 @@ function checkOvertime(input: OvertimeSubmit, excludeDate = false) {
   const p = previewOvertime(e.id, input.date, input.startTime, input.endTime, input.breakMinutes);
   if (!p) bad("req.err.ot.times");
   if (p.minutes < 30) bad("req.err.ot.min");
-  if (!p.limits.dailyOk) bad("req.err.ot.daily");
-  if (!p.limits.weeklyOk) bad("req.err.ot.weekly");
   if (p.dayType !== "Workday" && p.minutes > 11 * 60) bad("req.err.ot.rest");
   if (lockedMonths.has(input.date.slice(0, 7))) bad("req.err.ot.locked");
   if (
@@ -452,7 +534,7 @@ function assigned(p: OvertimePlan, employeeId: string): AssignedOvertime {
     state,
     requestId: req?.id ?? null,
     manager: employeeById(p.createdBy) ?? null,
-    endTime: fromMin(toMin(p.startTime) + p.minutes),
+    endTime: fromMin(toMin(p.startTime) + (p.minutesByEmployee?.[employeeId] ?? p.minutes)),
   };
 }
 
@@ -488,6 +570,12 @@ export function getAssignedOvertime(planId: string, employeeId: string) {
       dayType: dayTypeFor(e, p.date),
     };
   });
+}
+
+/** The overtime request my claim of a plan created, if any. */
+export function claimOfPlan(planId: string, employeeId: string) {
+  const r = overtimeRequests.find((x) => x.planId === planId && x.employeeId === employeeId);
+  return r ? { startTime: r.startTime, endTime: r.endTime, minutes: r.minutes } : null;
 }
 
 /** Claim an assigned overtime after working it [N4]: creates the linked request. */
@@ -573,8 +661,58 @@ interface ReceiptPhoto {
   url: string;
 }
 
-/** Photos taken in the app and who the claim is for (no store fields yet [N5]). */
-const reimbMeta = new Map<string, { beneficiaryId: string | null; photos: ReceiptPhoto[] }>();
+/**
+ * What a claim can be itemised as, per benefit (Talenta's "Add item":
+ * benefit, beneficiary, amount). English names go to the finance store.
+ */
+export const REIMBURSE_ITEMS: Record<string, { key: string; en: string }[]> = {
+  "rp-medical": [
+    { key: "doctor", en: "Doctor visit" },
+    { key: "medicine", en: "Medicine" },
+    { key: "lab", en: "Lab test" },
+    { key: "physio", en: "Physiotherapy" },
+  ],
+  "rp-optical": [
+    { key: "lens", en: "Lenses" },
+    { key: "frame", en: "Frames" },
+    { key: "contacts", en: "Contact lenses" },
+    { key: "eyeExam", en: "Eye exam" },
+  ],
+  "rp-dental": [
+    { key: "checkup", en: "Dental check-up" },
+    { key: "filling", en: "Filling" },
+    { key: "extraction", en: "Extraction" },
+    { key: "scaling", en: "Scaling" },
+  ],
+  "rp-transport": [
+    { key: "fuel", en: "Fuel" },
+    { key: "toll", en: "Toll" },
+    { key: "parking", en: "Parking" },
+    { key: "ride", en: "Taxi or ride-hailing" },
+  ],
+  "rp-phone": [
+    { key: "credit", en: "Phone credit" },
+    { key: "data", en: "Mobile data" },
+    { key: "homeNet", en: "Home internet" },
+  ],
+  "rp-trip": [
+    { key: "ticket", en: "Tickets" },
+    { key: "hotel", en: "Hotel" },
+    { key: "meals", en: "Meals" },
+    { key: "localTransport", en: "Local transport" },
+  ],
+};
+
+export interface ReimburseItem {
+  /** Key in REIMBURSE_ITEMS; null for older claims, which carry a label. */
+  benefit: string | null;
+  label: string | null;
+  beneficiaryId: string | null;
+  amount: number;
+}
+
+/** Items and photos added in the app (no store fields yet [N5]). */
+const reimbMeta = new Map<string, { items: ReimburseItem[]; photos: ReceiptPhoto[] }>();
 
 export interface BenefitBalance {
   policyId: string;
@@ -629,51 +767,49 @@ export interface ReimburseSubmit {
   employeeId: string;
   policyId: string;
   expenseDate: string;
-  amount: number;
-  merchant: string;
   description: string;
-  beneficiaryId: string | null;
+  items: { benefit: string; beneficiaryId: string | null; amount: number }[];
   photos: ReceiptPhoto[];
 }
 
 export async function submitReimbursement(input: ReimburseSubmit) {
-  const beneficiary = await mockRequest(() => {
+  const amount = input.items.reduce((s, i) => s + i.amount, 0);
+  await mockRequest(() => {
     const e = must(employeeById(input.employeeId), "Employee");
     const p = reimbursementPolicyById(input.policyId);
     if (!p) bad("req.err.re.policy");
     const bal = myBenefits(e.id).find((b) => b.policyId === p.id);
     if (!bal) bad("req.err.re.eligible");
-    if (!input.photos.length) bad("req.err.re.receipt");
-    if (!(input.amount > 0)) bad("req.err.re.amount");
-    if (p.maxPerRequest && input.amount > p.maxPerRequest)
-      bad("req.err.re.max", { max: p.maxPerRequest });
-    if (bal.remaining !== null && input.amount > bal.remaining)
-      bad("req.err.re.balance", { left: bal.remaining });
     if (!input.expenseDate) bad("req.err.re.date");
     if (input.expenseDate > day(0)) bad("req.err.re.future");
-    if (!input.merchant.trim()) bad("req.err.re.merchant");
-    if (!input.description.trim()) bad("req.err.re.description");
-    if (input.beneficiaryId) {
-      if (!FAMILY_POLICIES.includes(p.id)) bad("req.err.re.family");
-      const m = familyOf(e).find((x) => x.id === input.beneficiaryId);
-      if (!m) bad("req.err.re.family");
-      return m;
-    }
-    return null;
+    if (!input.photos.length) bad("req.err.re.receipt");
+    if (!input.items.length || input.items.some((i) => !(i.amount > 0))) bad("req.err.re.items");
+    if (p.maxPerRequest && amount > p.maxPerRequest)
+      bad("req.err.re.max", { max: p.maxPerRequest });
+    if (bal.remaining !== null && amount > bal.remaining)
+      bad("req.err.re.balance", { left: bal.remaining });
+    for (const i of input.items)
+      if (i.beneficiaryId) {
+        if (!FAMILY_POLICIES.includes(p.id)) bad("req.err.re.family");
+        if (!familyOf(e).some((m) => m.id === i.beneficiaryId)) bad("req.err.re.family");
+      }
   }, 0);
-  const desc = beneficiary
-    ? `${input.description.trim()} (atas nama ${beneficiary.name})`
-    : input.description.trim();
+  const names = input.items.map(
+    (i) => REIMBURSE_ITEMS[input.policyId]?.find((x) => x.key === i.benefit)?.en ?? i.benefit,
+  );
   const row = await createReimbursement({
     employeeId: input.employeeId,
     policyId: input.policyId,
     expenseDate: input.expenseDate,
-    amount: input.amount,
-    description: desc,
-    merchant: input.merchant,
+    amount,
+    description: input.description.trim() || [...new Set(names)].join(", "),
+    merchant: [...new Set(names)].join(", "),
     receiptCount: input.photos.length,
   });
-  reimbMeta.set(row.id, { beneficiaryId: input.beneficiaryId, photos: input.photos });
+  reimbMeta.set(row.id, {
+    items: input.items.map((i) => ({ ...i, label: null })),
+    photos: input.photos,
+  });
   return row;
 }
 
@@ -683,17 +819,29 @@ export async function getReimbursement(id: string) {
   if (!r) throw new ApiError("Reimbursement not found.", 404);
   const meta = reimbMeta.get(id);
   const e = employeeById(r.employeeId);
-  const beneficiary =
-    meta?.beneficiaryId && e
-      ? (familyOf(e).find((m) => m.id === meta.beneficiaryId) ?? null)
-      : null;
+  // Older claims have no items: each receipt stands in for one.
+  const items: ReimburseItem[] =
+    meta?.items ??
+    r.receipts.map((rc) => ({
+      benefit: null,
+      label: rc.merchant,
+      beneficiaryId: null,
+      amount: rc.amount,
+    }));
+  const people = e ? familyOf(e) : [];
   return {
     request: r,
     policy: reimbursementPolicyById(r.policyId)!,
     photos: meta?.photos ?? [],
-    beneficiary,
-    description: beneficiary
-      ? r.description.replace(` (atas nama ${beneficiary.name})`, "")
+    items: items.map((i) => ({
+      ...i,
+      beneficiary: i.beneficiaryId ? (people.find((m) => m.id === i.beneficiaryId) ?? null) : null,
+    })),
+    /** Only what the employee wrote (new claims fall back to item names in the store). */
+    description: meta
+      ? r.description === r.receipts[0]?.merchant
+        ? ""
+        : r.description
       : r.description,
   };
 }
@@ -721,6 +869,15 @@ export async function getCashAdvance(id: string) {
   const c = (await listCashAdvances()).find((x) => x.id === id);
   if (!c) throw new ApiError("Cash advance not found.", 404);
   return { advance: c, photos: settlementPhotos.get(id) ?? [] };
+}
+
+/** Who approves a cash advance: my manager, then the Finance manager (see createCashAdvance). */
+export function cashAdvanceApprovers(employeeId: string): Employee[] {
+  const e = employeeById(employeeId);
+  if (!e) return [];
+  return [e.managerId ? employeeById(e.managerId) : undefined, people.financeManager()]
+    .filter((x): x is Employee => !!x && x.id !== e.id)
+    .filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i);
 }
 
 export function hasOverdueAdvance(employeeId: string): boolean {
@@ -788,13 +945,115 @@ export async function settleCashAdvance(
 }
 
 // ════════════════════════════════════════════════════════════════════════
-// Loans (view only)
+// Loans
 // ════════════════════════════════════════════════════════════════════════
 
 export async function myLoans(employeeId: string): Promise<LoanRow[]> {
   return (await listLoans())
     .filter((l) => l.employeeId === employeeId)
     .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+}
+
+export interface LoanType {
+  id: string;
+  maxAmount: number;
+  minTenor: number;
+  maxTenor: number;
+  interestType: "None" | "Flat";
+  annualRate: number;
+  minTenureMonths: number;
+  /** Long enough in service to apply. */
+  eligible: boolean;
+}
+
+export interface LoanOverview {
+  loans: LoanRow[];
+  /** Installments may not pass this much a month (30% of basic salary). */
+  maxMonthly: number;
+  /** Already committed a month: active loans and requests in review. */
+  usedMonthly: number;
+  types: LoanType[];
+}
+
+/** Loans one can apply for, and how much a month is still free for them. */
+export function loanTypes(employeeId: string): LoanType[] {
+  const e = must(employeeById(employeeId), "Employee");
+  const tenure = monthDiff(e.joinDate.slice(0, 7), monthKey(0));
+  return loanPolicies.map((p) => ({
+    id: p.id,
+    maxAmount: p.maxAmount,
+    minTenor: p.minTenor,
+    maxTenor: p.maxTenor,
+    interestType: p.interestType,
+    annualRate: p.annualRate,
+    minTenureMonths: p.minTenureMonths,
+    eligible: tenure >= p.minTenureMonths,
+  }));
+}
+
+export async function loanOverview(employeeId: string): Promise<LoanOverview> {
+  const rows = await myLoans(employeeId);
+  const e = must(employeeById(employeeId), "Employee");
+  return {
+    loans: rows,
+    maxMonthly: Math.floor(e.basicSalary * MAX_INSTALLMENT_SHARE),
+    usedMonthly: rows
+      .filter((l) => l.status === "Active" || l.status === "Pending")
+      .reduce((s, l) => s + (l.nextInstallment?.total ?? l.monthlyInstallment), 0),
+    types: loanTypes(employeeId),
+  };
+}
+
+/** The repayment plan a request would get, starting in the open payroll month. */
+export function previewLoan(
+  employeeId: string,
+  policyId: string,
+  principal: number,
+  tenor: number,
+) {
+  const e = employeeById(employeeId);
+  if (!e) return [];
+  return previewSchedule(policyId, principal, tenor, openPayrollMonth(e.entityId));
+}
+
+/** Who decides a loan request, in order: my manager, HC, then Finance. */
+export function loanApprovers(employeeId: string): Employee[] {
+  const e = employeeById(employeeId);
+  if (!e) return [];
+  // The same line the store gives a new loan (see createLoan).
+  return [
+    e.managerId ? employeeById(e.managerId) : undefined,
+    people.hcManager(),
+    people.financeManager(),
+  ]
+    .filter((x): x is Employee => !!x && x.id !== e.id)
+    .filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i);
+}
+
+export async function submitLoan(input: {
+  employeeId: string;
+  policyId: string;
+  principal: number;
+  tenor: number;
+  purpose: string;
+}): Promise<LoanRow> {
+  await mockRequest(() => {
+    const t = loanTypes(input.employeeId).find((x) => x.id === input.policyId);
+    if (!t) bad("req.err.ln.type");
+    if (!t.eligible) bad("req.err.ln.tenure", { n: t.minTenureMonths });
+    if (!(input.principal > 0)) bad("req.err.ln.amount");
+    if (input.principal > t.maxAmount)
+      bad("req.err.ln.max", { max: `Rp ${t.maxAmount.toLocaleString("id-ID")}` });
+    if (!input.purpose.trim()) bad("req.err.ln.purpose");
+  }, 0);
+  const ov = await loanOverview(input.employeeId);
+  const monthly =
+    previewLoan(input.employeeId, input.policyId, input.principal, input.tenor)[0]?.total ?? 0;
+  if (ov.usedMonthly + monthly > ov.maxMonthly)
+    bad("req.err.ln.limit", {
+      max: `Rp ${Math.max(0, ov.maxMonthly - ov.usedMonthly).toLocaleString("id-ID")}`,
+    });
+  return createLoan(input);
 }
 
 // ════════════════════════════════════════════════════════════════════════

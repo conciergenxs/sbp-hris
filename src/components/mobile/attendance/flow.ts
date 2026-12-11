@@ -21,6 +21,8 @@ export interface ClockFlow {
   scannedMs: number;
   selfie: Selfie | null;
   note: string;
+  /** Clock out with overtime: the punch also files overtime from the shift end. */
+  overtime: { reason: string; attachmentName: string | null } | null;
   result: PunchResult | null;
 }
 
@@ -35,7 +37,16 @@ export function getFlow(): ClockFlow | null {
 
 export function startFlow(kind: "in" | "out", site: SiteArea, location: GeoFix) {
   if (flow?.selfie) URL.revokeObjectURL(flow.selfie.url);
-  flow = { kind, site, location, scannedMs: Date.now(), selfie: null, note: "", result: null };
+  flow = {
+    kind,
+    site,
+    location,
+    scannedMs: Date.now(),
+    selfie: null,
+    note: "",
+    overtime: null,
+    result: null,
+  };
 }
 
 export function updateFlow(patch: Partial<ClockFlow>) {

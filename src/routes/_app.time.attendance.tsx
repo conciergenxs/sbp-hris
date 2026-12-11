@@ -1,21 +1,42 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { FilePlus2, Lock, Upload } from "lucide-react";
+import { FilePlus2 } from "lucide-react";
 import { PageHeader, Segmented } from "@/components/app/page";
-import { HeaderActions } from "@/components/time/shared";
+import { Button } from "@/components/ui/button";
 import { DailyAttendance } from "@/components/time/attendance/daily";
-import { MonthlyRecapView } from "@/components/time/attendance/recap";
+import { RangeRecapView } from "@/components/time/attendance/recap";
+import {
+  PeriodPicker,
+  isSingleDay,
+  monthPeriod,
+  type Period,
+} from "@/components/time/attendance/period-picker";
 import { CorrectionsView } from "@/components/time/attendance/corrections";
-import { ImportDialog, LockDialog } from "@/components/time/attendance/import-lock";
 import { useApi } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
-import { listCorrections } from "@/lib/api/time";
+import { listCorrections, liveAttendance } from "@/lib/api/time";
+import { ClockInReviewView } from "@/components/time/live";
+import { day } from "@/mocks/dates";
+import { employeeById } from "@/mocks/data/employees";
 
-type Tab = "daily" | "recap" | "corrections";
+type Tab = "data" | "corrections" | "review";
+const TABS: Tab[] = ["data", "corrections", "review"];
+// Older links: daily, clock-ins and monthly recap are all Attendance data now.
+const OLD: Record<string, Tab> = {
+  daily: "data",
+  activity: "data",
+  clockins: "data",
+  recap: "data",
+  absence: "data",
+  outside: "review",
+};
 
 export const Route = createFileRoute("/_app/time/attendance")({
-  validateSearch: (s: Record<string, unknown>): { tab?: Tab; id?: string } => ({
-    tab: s.tab === "recap" || s.tab === "corrections" || s.tab === "daily" ? s.tab : undefined,
+  validateSearch: (s: Record<string, unknown>): { tab?: string; id?: string } => ({
+    tab:
+      typeof s.tab === "string" && (TABS.includes(s.tab as Tab) || s.tab in OLD)
+        ? s.tab
+        : undefined,
     id: typeof s.id === "string" ? s.id : undefined,
   }),
   component: Page,
@@ -24,14 +45,26 @@ export const Route = createFileRoute("/_app/time/attendance")({
 function Page() {
   const search = Route.useSearch();
   const scope = useScope();
-  const [tab, setTab] = useState<Tab>(search.tab ?? "daily");
-  const [importOpen, setImportOpen] = useState(false);
-  const [lockOpen, setLockOpen] = useState(false);
+  const toTab = (t: string | undefined): Tab => (t ? (OLD[t] ?? (t as Tab)) : "data");
+  const [tab, setTab] = useState<Tab>(toTab(search.tab));
   const [newCorrection, setNewCorrection] = useState(false);
   const { data: corrections } = useApi(listCorrections, []);
   const pending = scope.byEmployee(corrections ?? []).filter((c) => c.status === "pending").length;
+  // One period for the data tab: a single day lists each employee's day, longer
+  // periods show totals per employee. Old recap links open this month.
+  const [period, setPeriod] = useState<Period>(() =>
+    search.tab === "recap" || search.tab === "absence"
+      ? monthPeriod()
+      : { from: day(0), to: day(0) },
+  );
+  // Clock-ins and clock-outs outside a site's area waiting for review.
+  const { data: live } = useApi(liveAttendance, []);
+  const outside = (live?.queue ?? []).filter((q) => {
+    const e = employeeById(q.record.employeeId);
+    return !!e && scope.visibleEmployee(e);
+  }).length;
   useEffect(() => {
-    if (search.tab) setTab(search.tab);
+    if (search.tab) setTab(toTab(search.tab));
   }, [search.tab]);
 
   return (
@@ -39,40 +72,38 @@ function Page() {
       <PageHeader
         title="Attendance"
         actions={
-          <HeaderActions
-            primary={{
-              label: "Import attendance",
-              icon: Upload,
-              onClick: () => setImportOpen(true),
+          <Button
+            onClick={() => {
+              setTab("corrections");
+              setNewCorrection(true);
             }}
-            more={[
-              {
-                label: "Request correction",
-                icon: FilePlus2,
-                onClick: () => {
-                  setTab("corrections");
-                  setNewCorrection(true);
-                },
-              },
-              { label: "Lock period", icon: Lock, onClick: () => setLockOpen(true) },
-            ]}
-          />
+          >
+            <FilePlus2 /> Request attendance
+          </Button>
         }
       />
-      <Segmented
-        className="mb-4"
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "daily", label: "Daily attendance" },
-          { value: "recap", label: "Monthly recap" },
-          { value: "corrections", label: "Corrections", count: pending || undefined },
-        ]}
-      />
-      {tab === "daily" ? (
-        <DailyAttendance pendingCorrections={pending} onReview={() => setTab("corrections")} />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <Segmented
+          variant="pill"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "data", label: "Attendance data" },
+            { value: "corrections", label: "Attendance requests", count: pending || undefined },
+            { value: "review", label: "Needs review", count: outside || undefined },
+          ]}
+        />
+        {tab === "data" ? (
+          <PeriodPicker value={period} onChange={setPeriod} min={day(-90)} max={day(14)} />
+        ) : null}
+      </div>
+      {tab === "data" ? (
+        isSingleDay(period) ? (
+          <DailyAttendance date={period.from} />
+        ) : (
+          <RangeRecapView period={period} />
+        )
       ) : null}
-      {tab === "recap" ? <MonthlyRecapView /> : null}
       {tab === "corrections" ? (
         <CorrectionsView
           focusId={search.id}
@@ -80,8 +111,7 @@ function Page() {
           onNewOpenChange={setNewCorrection}
         />
       ) : null}
-      <ImportDialog open={importOpen} onOpenChange={setImportOpen} />
-      <LockDialog open={lockOpen} onOpenChange={setLockOpen} />
+      {tab === "review" ? <ClockInReviewView /> : null}
     </div>
   );
 }

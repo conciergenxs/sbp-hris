@@ -98,11 +98,71 @@
   }
 }
 
+/* The live dot beside the location. */
+.att-ping {
+  animation: att-ping 1.8s var(--ease-app-out) infinite;
+}
+@keyframes att-ping {
+  from {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+/* Result: the colour opening out from where the check lands. */
+.att-reveal {
+  animation: att-reveal 720ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+@keyframes att-reveal {
+  from {
+    clip-path: circle(0% at 50% 40%);
+  }
+  to {
+    clip-path: circle(150% at 50% 40%);
+  }
+}
+
+/* Result: the check disc landing with a little overshoot. */
+.att-pop {
+  animation: att-pop 560ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes att-pop {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+/* Result: rings going out from the check. */
+.att-ring {
+  animation: att-ring 1.3s var(--ease-app-out) both;
+}
+@keyframes att-ring {
+  from {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.3);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .att-sweep,
   .att-breathe,
   .att-march,
-  .att-ripple {
+  .att-ripple,
+  .att-ping,
+  .att-reveal,
+  .att-pop,
+  .att-ring {
     animation: none;
   }
 }

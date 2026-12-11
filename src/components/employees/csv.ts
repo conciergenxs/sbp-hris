@@ -5,6 +5,8 @@ export function downloadCsv(
   name: string,
   header: string[],
   rows: (string | number | null | undefined)[][],
+  /** Toast text; defaults to the row count. */
+  message?: string,
 ) {
   const esc = (v: unknown) => {
     const s = v === null || v === undefined ? "" : String(v);
@@ -16,5 +18,5 @@ export function downloadCsv(
   a.href = URL.createObjectURL(blob);
   a.download = `${name}.csv`;
   a.click();
-  toast.success(`Exported ${rows.length} row${rows.length === 1 ? "" : "s"}`);
+  toast.success(message ?? `Exported ${rows.length} row${rows.length === 1 ? "" : "s"}`);
 }

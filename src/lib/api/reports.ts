@@ -17,7 +17,6 @@ import { day, monthEnd, monthKey, monthLabel, parseYmd, today } from "@/mocks/da
 import {
   EMPLOYMENT_STATUSES,
   branchById,
-  branches,
   departmentById,
   entities,
   entityById,
@@ -347,10 +346,10 @@ export interface OvertimeMonth {
   employees: number;
 }
 
+/** One company (PT) in the attendance report. */
 export interface SiteRow {
   id: string;
   name: string;
-  company: string;
   employees: number;
   rate: number;
   lateCount: number;
@@ -428,10 +427,11 @@ function attendance(months: Period, entityIds: string[]): AttendanceReport {
     for (const [id, r] of recapsFor(m)) {
       if (!inScope(id) || r.scheduledDays === 0) continue;
       addRecap(a, r);
-      const br = employeeById(id)!.branchId;
-      const s = siteAgg.get(br) ?? emptyAgg();
+      // Rolled up per company (PT), not per site.
+      const co = employeeById(id)!.entityId;
+      const s = siteAgg.get(co) ?? emptyAgg();
       addRecap(s, r);
-      siteAgg.set(br, s);
+      siteAgg.set(co, s);
     }
     return {
       month: m,
@@ -459,7 +459,7 @@ function attendance(months: Period, entityIds: string[]): AttendanceReport {
       cost += o.cost;
       people++;
       for (const [map, key, label] of [
-        [bySite, e.branchId, branchById(e.branchId)?.name ?? e.branchId],
+        [bySite, e.entityId, entityById(e.entityId)?.legalName ?? e.entityId],
         [byDept, e.departmentId, departmentById(e.departmentId)?.name ?? e.departmentId],
       ] as const) {
         const row = map.get(key) ?? { key, label, hours: 0, cost: 0 };
@@ -478,21 +478,20 @@ function attendance(months: Period, entityIds: string[]): AttendanceReport {
     };
   });
 
-  const sites: SiteRow[] = branches
-    .filter((b) => entityIds.includes(b.entityId))
-    .map((b) => {
-      const a = siteAgg.get(b.id) ?? emptyAgg();
-      const ot = bySite.get(b.id);
+  const sites: SiteRow[] = entities
+    .filter((c) => entityIds.includes(c.id))
+    .map((c) => {
+      const a = siteAgg.get(c.id) ?? emptyAgg();
+      const ot = bySite.get(c.id);
       const lastMonth = attKeys.length ? recapsFor(attKeys[attKeys.length - 1]!) : new Map();
       let people = 0;
       for (const id of lastMonth.keys()) {
         const e = employeeById(id);
-        if (e && e.branchId === b.id && scoped(e)) people++;
+        if (e && e.entityId === c.id && scoped(e)) people++;
       }
       return {
-        id: b.id,
-        name: b.name,
-        company: entityById(b.entityId)?.code ?? "",
+        id: c.id,
+        name: c.legalName,
         employees: people,
         rate: rateOf(a),
         lateCount: a.late,
@@ -683,7 +682,14 @@ function recruitment(months: Period, entityIds: string[]): RecruitmentReport {
     count: cs.filter((c) => stageIdx(c) >= firstStageOf(g)).length,
   }));
 
-  const sourceKeys: Source[] = ["jobstreet", "database", "import"];
+  const sourceKeys: Source[] = [
+    "jobstreet",
+    "linkedin",
+    "threads",
+    "ecommurz",
+    "database",
+    "import",
+  ];
   const sources = sourceKeys
     .map((k) => {
       const xs = cs.filter((c) => c.source === k);
@@ -720,7 +726,7 @@ function recruitment(months: Period, entityIds: string[]): RecruitmentReport {
         id: r.id,
         role: r.role,
         site: b?.name ?? "",
-        company: entityById(r.entityId)?.code ?? "",
+        company: entityById(r.entityId)?.legalName ?? "",
         openedAt: r.createdAt,
         status: isClosed(r) ? ("Closed" as const) : ("Open" as const),
         candidates: xs.length,

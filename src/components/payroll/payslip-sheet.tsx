@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { EmployeeCell } from "@/components/app/person";
 import { idr, fmtDate, fmtMonth, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { branchById, departmentById, levelById } from "@/mocks/data/company";
+import { departmentById, entityById, levelById } from "@/mocks/data/company";
 import type { PayLine, PayslipRow } from "@/lib/api/payroll";
 
 function Lines({
@@ -81,7 +81,7 @@ export function PayslipSheet({
             <SheetHeader>
               <SheetTitle>Payslip {fmtMonth(p.month)}</SheetTitle>
               <SheetDescription>
-                {departmentById(p.departmentId)?.name}, {branchById(p.branchId)?.name}
+                {departmentById(p.departmentId)?.name}, {entityById(p.entityId)?.legalName}
               </SheetDescription>
             </SheetHeader>
             <div className="flex flex-wrap items-center justify-between gap-3">

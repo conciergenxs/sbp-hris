@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, Building2, Info, Loader2 } from "lucide-react";
+import { fmtDate, idr } from "@/lib/format";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import {
+  carryOverOptions,
+  createCompanyTransfer,
+  previewNewEmployeeId,
+} from "@/lib/api/employees-company-transfer";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -12,7 +20,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
 import {
   Field,
   SelectField,
@@ -30,9 +37,9 @@ import {
   positionById,
   type EmploymentStatus,
 } from "@/mocks/data/company";
-import { employeeById } from "@/mocks/data/employees";
+import { employeeById, people } from "@/mocks/data/employees";
 import {
-  approvalChain,
+  transferApproversFor,
   createTransfer,
   TRANSFER_TYPES,
   type Placement,
@@ -41,8 +48,11 @@ import {
 import { placementDiff, personName } from "@/mocks/employees/labels";
 import { placementOf } from "@/mocks/employees/store";
 import { useMutation } from "@/lib/use-api";
+import { Segmented } from "@/components/app/page";
 import { useSession } from "@/lib/session";
 import { day, parseYmd, ymd } from "@/mocks/dates";
+
+type Reach = "within" | "between";
 
 function plusMonths(d: string, m: number) {
   const x = parseYmd(d);
@@ -55,38 +65,55 @@ export function TransferDialog({
   onOpenChange,
   employeeId: presetId,
   defaultType = "Promotion",
+  defaultReach = "within",
   onDone,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   employeeId?: string;
   defaultType?: TransferType;
+  /** Which tab opens first: a move inside the current company, or to another company of the group. */
+  defaultReach?: Reach;
   onDone?: () => void;
 }) {
   const session = useSession();
   const [employeeId, setEmployeeId] = useState<string | null>(presetId ?? null);
+  const [reach, setReach] = useState<Reach>(defaultReach);
   const [type, setType] = useState<TransferType>(defaultType);
   const [effectiveDate, setEffectiveDate] = useState(day(7));
   const [to, setTo] = useState<Placement | null>(null);
   const [reason, setReason] = useState("");
-  const [requireApproval, setRequireApproval] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const { run, pending } = useMutation(createTransfer);
+  const company = useMutation(createCompanyTransfer);
+  // Moves to another company of the group carry extra choices (Talenta's
+  // multi company transfer), shown only when the new site is in another PT.
+  const [keepJoinDate, setKeepJoinDate] = useState(true);
+  const [carryLeave, setCarryLeave] = useState(true);
+  const [carryReimb, setCarryReimb] = useState<Set<string>>(new Set());
+  const [notifyManager, setNotifyManager] = useState(true);
+  const [notifySuperAdmin, setNotifySuperAdmin] = useState(true);
 
   useEffect(() => {
     if (!open) return;
     setEmployeeId(presetId ?? null);
-    setType(defaultType);
+    setReach(defaultReach);
+    setType(defaultReach === "between" ? "Mutation" : defaultType);
     setEffectiveDate(day(7));
     setReason("");
-    setRequireApproval(true);
     setErrors({});
-  }, [open, presetId, defaultType]);
+    setKeepJoinDate(true);
+    setCarryLeave(true);
+    setNotifyManager(true);
+    setNotifySuperAdmin(true);
+  }, [open, presetId, defaultType, defaultReach]);
 
   const employee = employeeById(employeeId);
+  // Switching tabs or employee starts from the current placement again.
   useEffect(() => {
     setTo(employee ? placementOf(employee) : null);
-  }, [employeeId]); // eslint-disable-line react-hooks/exhaustive-deps
+    setErrors({});
+  }, [employeeId, reach]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!to || !employee) return;
@@ -100,10 +127,32 @@ export function TransferDialog({
   }, [type]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const allowedEntities = session.allowedEntities.map((e) => e.id);
-  const siteOptions = branches
-    .filter((b) => type === "Entity transfer" || allowedEntities.includes(b.entityId))
-    .map((b) => ({ value: b.id, label: `${b.name} (${entityById(b.entityId)?.code})` }));
   const siteEntity = to ? branches.find((b) => b.id === to.branchId)?.entityId : undefined;
+  const crossCompany =
+    reach === "between" && !!employee && !!siteEntity && siteEntity !== employee.entityId;
+  // Within: sites of the employee's own company. Between: sites of the chosen company.
+  const siteCompany = reach === "within" ? employee?.entityId : crossCompany ? siteEntity : null;
+  const siteOptions = branches
+    .filter((b) => allowedEntities.includes(b.entityId) && b.entityId === siteCompany)
+    .map((b) => ({ value: b.id, label: b.name }));
+  const companyOptions = session.allowedEntities
+    .filter((e) => e.id !== employee?.entityId)
+    .map((e) => ({ value: e.id, label: e.legalName }));
+  const pickCompany = (entityId: string) => {
+    const b = branches.find((x) => x.entityId === entityId);
+    if (!b || !to) return;
+    const deptOk = departments.some(
+      (d) => d.id === to.departmentId && d.entityIds.includes(entityId),
+    );
+    set({ branchId: b.id, entityId, ...(deptOk ? {} : { departmentId: "", positionId: "" }) });
+  };
+  const carry = useMemo(
+    () => (employee && crossCompany ? carryOverOptions(employee.id) : null),
+    [employee, crossCompany],
+  );
+  useEffect(() => {
+    setCarryReimb(new Set(carry?.reimbursement.map((x) => x.policy) ?? []));
+  }, [carry]);
   const deptOptions = departments
     .filter((d) => !siteEntity || d.entityIds.includes(siteEntity))
     .map((d) => ({ value: d.id, label: d.name }));
@@ -114,7 +163,8 @@ export function TransferDialog({
     () => (employee && to ? placementDiff(placementOf(employee), to) : []),
     [employee, to],
   );
-  const chain = employeeId ? approvalChain(employeeId) : [];
+  const chain = employeeId ? transferApproversFor(employeeId) : [];
+  const isSuper = session.role.key === "super-admin";
 
   const set = (patch: Partial<Placement>) => setTo((t) => (t ? { ...t, ...patch } : t));
 
@@ -122,28 +172,61 @@ export function TransferDialog({
     const errs: Record<string, string> = {};
     if (!employeeId) errs.employee = "Choose an employee.";
     if (!effectiveDate) errs.date = "Choose an effective date.";
+    if (reach === "between" && employeeId && !crossCompany)
+      errs.company = "Choose the company they move to.";
     if (to && to.status !== "Permanent" && !to.contractEnd) errs.end = "Set the end date.";
-    if (employeeId && diff.length === 0) errs.diff = "Change at least one field.";
-    if (type === "Entity transfer" && employee && to && siteEntity === employee.entityId)
-      errs.site = "Choose a site in another company.";
+    if (employeeId && !errs.company && diff.length === 0) errs.diff = "Change at least one field.";
+    if (to && crossCompany && !to.departmentId)
+      errs.dept = "Choose a department in the new company.";
+    else if (to && !to.departmentId) errs.dept = "Choose a department.";
+    if (to && !to.positionId) errs.pos = "Choose a job position.";
     setErrors(errs);
     if (Object.keys(errs).length || !to || !employeeId) return;
     try {
-      const t = await run({
+      const base = {
         employeeId,
         type,
         effectiveDate,
         to,
         reason,
-        requireApproval,
         createdById: session.employee.id,
-      });
+      };
+      const t =
+        crossCompany && employee && carry
+          ? await company.run({
+              ...base,
+              personal: {
+                email: employee.email,
+                maritalStatus: employee.maritalStatus,
+                religion: employee.religion,
+              },
+              extras: {
+                timeOff:
+                  carryLeave && carry.annualLeave > 0
+                    ? [
+                        {
+                          policy: "Annual leave",
+                          days: carry.annualLeave,
+                          toPolicy: "Annual leave",
+                        },
+                      ]
+                    : [],
+                reimbursement: carry.reimbursement
+                  .filter((x) => carryReimb.has(x.policy))
+                  .map((x) => ({ ...x, toPolicy: x.policy })),
+                loanRemaining: carry.loanRemaining,
+                notifyManager,
+                notifySuperAdmin,
+                keepJoinDate,
+              },
+            })
+          : await run({ ...base, requireApproval: true });
       toast.success(
         t.status === "pending"
-          ? "Transfer submitted for approval"
+          ? `Sent to ${personName(t.steps[0]?.approverId)} for approval`
           : t.applied
-            ? "Transfer applied"
-            : "Transfer scheduled",
+            ? "Transfer approved and in effect"
+            : `Transfer approved. It takes effect on ${fmtDate(t.effectiveDate)}.`,
       );
       onOpenChange(false);
       onDone?.();
@@ -156,9 +239,25 @@ export function TransferDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>New transfer</DialogTitle>
-          <DialogDescription>Changes apply on the effective date.</DialogDescription>
+          <DialogTitle>Create transfer</DialogTitle>
+          <DialogDescription>
+            {reach === "within"
+              ? "A promotion, mutation or status change inside the employee's current company."
+              : "A move to another company of the group. They get a new employee ID there."}{" "}
+            Changes apply on the effective date.
+          </DialogDescription>
         </DialogHeader>
+        <Segmented
+          value={reach}
+          onChange={(v) => {
+            setReach(v);
+            setType(v === "between" ? "Mutation" : defaultType);
+          }}
+          options={[
+            { value: "within", label: "Within a company" },
+            { value: "between", label: "Between companies" },
+          ]}
+        />
         <div className="grid gap-5">
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Employee" required error={errors.employee} className="sm:col-span-2">
@@ -170,6 +269,28 @@ export function TransferDialog({
                 filter={(e) => !e.resignDate}
               />
             </Field>
+            {reach === "between" ? (
+              <Field
+                label="Move to company"
+                required
+                error={errors.company}
+                className="sm:col-span-2"
+              >
+                <SelectField
+                  value={crossCompany && siteEntity ? siteEntity : ""}
+                  onChange={pickCompany}
+                  options={companyOptions}
+                  placeholder={employee ? "Select company" : "Choose an employee first"}
+                  disabled={!employee}
+                  invalid={!!errors.company}
+                />
+                {employee ? (
+                  <p className="mt-1.5 text-[13px] text-muted-foreground">
+                    Now at {entityById(employee.entityId)?.legalName}
+                  </p>
+                ) : null}
+              </Field>
+            ) : null}
             <Field label="Transfer type" required>
               <SelectField
                 value={type}
@@ -187,7 +308,7 @@ export function TransferDialog({
             </Field>
           </div>
 
-          {to && employee ? (
+          {to && employee && (reach === "within" || crossCompany) ? (
             <>
               <div className="border-t pt-4">
                 <p className="mb-3 text-[16px] font-semibold">New placement</p>
@@ -197,21 +318,30 @@ export function TransferDialog({
                       value={to.branchId}
                       onChange={(v) => {
                         const b = branches.find((x) => x.id === v)!;
-                        set({ branchId: v, entityId: b.entityId });
+                        const deptOk = departments.some(
+                          (d) => d.id === to.departmentId && d.entityIds.includes(b.entityId),
+                        );
+                        set({
+                          branchId: v,
+                          entityId: b.entityId,
+                          ...(deptOk ? {} : { departmentId: "", positionId: "" }),
+                        });
                       }}
                       options={siteOptions}
                       invalid={!!errors.site}
                     />
                   </Field>
-                  <Field label="Department">
+                  <Field label="Department" error={errors.dept}>
                     <SelectField
                       value={to.departmentId}
-                      onChange={(v) => set({ departmentId: v })}
+                      onChange={(v) => set({ departmentId: v, positionId: "" })}
                       options={deptOptions}
+                      invalid={!!errors.dept}
                     />
                   </Field>
-                  <Field label="Job position">
+                  <Field label="Job position" error={errors.pos}>
                     <SelectField
+                      invalid={!!errors.pos}
                       value={to.positionId}
                       onChange={(v) => {
                         const p = positionById(v)!;
@@ -308,6 +438,96 @@ export function TransferDialog({
             </>
           ) : null}
 
+          {crossCompany && employee && carry && siteEntity ? (
+            <section className="rounded-xl border border-plum/20 bg-plum/[0.04] p-4">
+              <p className="flex items-center gap-2 text-sm font-semibold">
+                <Building2 className="h-4 w-4 text-plum" />
+                Moving to {entityById(siteEntity)?.legalName}
+              </p>
+              <p className="mt-1 text-[13px] text-muted-foreground">
+                A move between companies of the group. Run this month's payroll at{" "}
+                {entityById(employee.entityId)?.shortName} first so no salary is missed.
+              </p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <p className="text-xs font-medium">New employee ID</p>
+                  <p className="mt-1 text-sm">
+                    <span className="text-muted-foreground tabular">{employee.employeeId}</span>
+                    <ArrowRight className="mx-1.5 inline h-3.5 w-3.5 text-muted-foreground" />
+                    <span className="font-semibold tabular">
+                      {previewNewEmployeeId(siteEntity)}
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-[12px] text-muted-foreground">
+                    Given when the transfer takes effect.
+                  </p>
+                </div>
+                <label className="flex items-start gap-2.5 text-sm">
+                  <Switch
+                    checked={keepJoinDate}
+                    onCheckedChange={setKeepJoinDate}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    Keep the join date
+                    <span className="block text-[12px] text-muted-foreground">
+                      {keepJoinDate
+                        ? `Service counts from ${fmtDate(employee.joinDate)}`
+                        : `Service restarts on ${fmtDate(effectiveDate)}`}
+                    </span>
+                  </span>
+                </label>
+              </div>
+              <p className="mb-2 mt-5 text-xs font-medium">Balances that move with them</p>
+              <div className="space-y-2 text-sm">
+                {carry.annualLeave > 0 ? (
+                  <label className="flex items-center gap-2.5">
+                    <Checkbox checked={carryLeave} onCheckedChange={(v) => setCarryLeave(!!v)} />
+                    Annual leave, {carry.annualLeave} days left
+                  </label>
+                ) : null}
+                {carry.reimbursement.map((x) => (
+                  <label key={x.policy} className="flex items-center gap-2.5">
+                    <Checkbox
+                      checked={carryReimb.has(x.policy)}
+                      onCheckedChange={(v) =>
+                        setCarryReimb((st) => {
+                          const n = new Set(st);
+                          if (v) n.add(x.policy);
+                          else n.delete(x.policy);
+                          return n;
+                        })
+                      }
+                    />
+                    {x.policy}, {idr(x.remaining)} left
+                  </label>
+                ))}
+                <p className="text-[13px] text-muted-foreground">
+                  {carry.loanRemaining
+                    ? `Company loan of ${idr(carry.loanRemaining)} continues at the new company.`
+                    : "No company loan to move."}
+                </p>
+              </div>
+              <p className="mb-2 mt-5 text-xs font-medium">Notify</p>
+              <div className="space-y-2 text-sm">
+                <label className="flex items-center gap-2.5">
+                  <Checkbox
+                    checked={notifyManager}
+                    onCheckedChange={(v) => setNotifyManager(!!v)}
+                  />
+                  Their manager
+                </label>
+                <label className="flex items-center gap-2.5">
+                  <Checkbox
+                    checked={notifySuperAdmin}
+                    onCheckedChange={(v) => setNotifySuperAdmin(!!v)}
+                  />
+                  Super Admin of {entityById(siteEntity)?.shortName}
+                </label>
+              </div>
+            </section>
+          ) : null}
+
           <Field label="Reason">
             <Textarea
               rows={2}
@@ -316,31 +536,35 @@ export function TransferDialog({
               placeholder="Why is this transfer happening?"
             />
           </Field>
-          <div className="flex items-start justify-between gap-4 border-t pt-4">
-            <div>
-              <p className="text-sm font-medium">Send for approval</p>
-              <p className="text-xs text-muted-foreground">
-                {requireApproval
-                  ? chain.length
-                    ? `Approval line: ${chain.map((id) => personName(id)).join(", then ")}`
-                    : "Approval line: Human Capital"
-                  : "Recorded as approved. Applies on the effective date."}
-              </p>
-            </div>
-            <Switch
-              checked={requireApproval}
-              onCheckedChange={setRequireApproval}
-              aria-label="Send for approval"
-            />
+          <div className="flex items-start gap-3 rounded-lg bg-muted/50 px-4 py-3 text-sm">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+            <p>
+              {isSuper ? (
+                <>You're a Super Admin, so this transfer is approved when you save. </>
+              ) : (
+                <>
+                  Goes to{" "}
+                  <span className="font-medium">
+                    {personName(chain[0] ?? people.hcManager().id)}
+                  </span>{" "}
+                  (Super Admin) for approval.{" "}
+                </>
+              )}
+              <span className="text-muted-foreground">
+                {effectiveDate && effectiveDate <= day(0)
+                  ? "It takes effect as soon as it's approved."
+                  : `It takes effect on ${fmtDate(effectiveDate)}; until then the profile keeps the current placement.`}
+              </span>
+            </p>
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={submit} disabled={pending}>
-            {pending ? <Loader2 className="animate-spin" /> : null}
-            {requireApproval ? "Submit for approval" : "Save transfer"}
+          <Button onClick={submit} disabled={pending || company.pending}>
+            {pending || company.pending ? <Loader2 className="animate-spin" /> : null}
+            {isSuper ? "Save transfer" : "Submit for approval"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -326,9 +326,9 @@ export function resolveChain(
       else if (s.kind === "hr")
         id =
           e.branchId === "br-cikupa"
-            ? people.hrCikupa().id
+            ? people.hrDadap().id
             : e.branchId === "br-cikarang"
-              ? people.hrCikarang().id
+              ? people.hrBtp().id
               : people.hcManager().id;
       else if (s.kind === "finance") id = people.financeManager().id;
       else id = s.personId;

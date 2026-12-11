@@ -16,6 +16,7 @@ export function dayTone(status: AttStatus): DayTone {
     case "No clock out":
       return "warn";
     case "Absent":
+    case "Rejected":
       return "bad";
     case "Time off":
     case "Day off":
@@ -27,7 +28,7 @@ export function dayTone(status: AttStatus): DayTone {
 }
 
 /** Statuses that get a chip on history rows (the spec badges only problems). */
-export const PROBLEM: AttStatus[] = ["Late", "Early out", "No clock out", "Absent"];
+export const PROBLEM: AttStatus[] = ["Late", "Early out", "No clock out", "Absent", "Rejected"];
 
 /** Days an employee can correct (with a reason) from the app. */
 export const CORRECTABLE: AttStatus[] = [
@@ -36,6 +37,7 @@ export const CORRECTABLE: AttStatus[] = [
   "No clock out",
   "Absent",
   "Not clocked in",
+  "Rejected",
 ];
 
 export function statusLabel(t: TFn, s: AttStatus) {
@@ -63,10 +65,10 @@ export function guessCorrection(r: AttendanceRecord): {
 } {
   const start = r.scheduleIn ?? "";
   const end = r.scheduleOut ?? "";
-  if (r.rejectedIn)
+  if (r.review?.status === "rejected")
     return {
-      category: "Clock-in rejected",
-      clockIn: hhmm(r.rejectedIn.at),
+      category: "Attendance rejected",
+      clockIn: hhmm(r.clockIn?.at) || start,
       clockOut: hhmm(r.clockOut?.at) || end,
     };
   if (r.status === "No clock out" && r.clockIn)

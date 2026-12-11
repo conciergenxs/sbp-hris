@@ -112,7 +112,7 @@ const DESCRIPTIONS: Record<string, string[]> = {
   "rp-transport": [
     "Fuel for customer visits",
     "Toll and parking, supplier visits",
-    "Fuel and toll, factory visit Cikupa",
+    "Fuel and toll, visit to Gudang Dadap",
     "Fuel for weekly store audits",
   ],
   "rp-phone": [

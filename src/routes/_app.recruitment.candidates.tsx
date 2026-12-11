@@ -268,7 +268,7 @@ function Page() {
                     ) : c.excluded ? (
                       <StatusBadge tone="danger">{`Rejected, ${STAGE_LABEL[c.stage].toLowerCase()}`}</StatusBadge>
                     ) : (
-                      STAGE_LABEL[c.stage]
+                      <StatusBadge tone="neutral">{STAGE_LABEL[c.stage]}</StatusBadge>
                     )}
                   </TableCell>
                   <TableCell title={sourceDetail(c)}>

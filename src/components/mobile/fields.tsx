@@ -328,7 +328,7 @@ function TimeColumn({
             }}
             className={cn(
               "app-press flex h-11 w-full items-center justify-center rounded-[14px] text-[18px] font-semibold tabular-nums outline-none",
-              x === value ? "bg-app-surface text-app-plum shadow-app-card" : "text-app-ink-2",
+              x === value ? "bg-app-surface text-app-magenta shadow-app-card" : "text-app-ink-2",
             )}
           >
             {x}
@@ -388,6 +388,8 @@ export interface SelectOption<V extends string> {
   hint?: string;
   icon?: LucideIcon;
   tone?: TileTone;
+  /** Custom leading element in the sheet (an illustrated tile…) instead of the icon. */
+  leading?: ReactNode;
   disabled?: boolean;
 }
 
@@ -459,7 +461,8 @@ export function SelectField<V extends string>({
           {shown.map((o) => (
             <SheetOption
               key={o.value}
-              icon={o.icon}
+              icon={o.leading ? undefined : o.icon}
+              leading={o.leading}
               tone={o.tone}
               title={o.label}
               hint={o.hint}
@@ -472,7 +475,7 @@ export function SelectField<V extends string>({
               }}
               trailing={
                 o.value === value ? (
-                  <Check size={22} strokeWidth={2.6} className="shrink-0 text-app-plum" />
+                  <Check size={22} strokeWidth={2.6} className="shrink-0 text-app-magenta" />
                 ) : null
               }
             />
@@ -648,12 +651,12 @@ function CalendarPicker(
                   isStart &&
                   sel.end &&
                   sel.end !== sel.start &&
-                  "bg-gradient-to-r from-transparent from-50% to-app-plum-tint to-50%",
+                  "bg-gradient-to-r from-transparent from-50% to-app-magenta-tint to-50%",
                 props.range &&
                   isEnd &&
                   sel.start !== sel.end &&
                   sel.end &&
-                  "bg-gradient-to-l from-transparent from-50% to-app-plum-tint to-50%",
+                  "bg-gradient-to-l from-transparent from-50% to-app-magenta-tint to-50%",
               )}
             >
               <button
@@ -664,7 +667,7 @@ function CalendarPicker(
                 className={cn(
                   "app-press relative flex h-11 w-11 items-center justify-center rounded-full text-[16px] font-semibold tabular-nums outline-none",
                   selected
-                    ? "bg-app-plum text-white shadow-[0_6px_14px_-6px_rgb(101_39_97/0.7)]"
+                    ? "bg-app-magenta text-white shadow-[0_6px_14px_-6px_rgb(196_0_122/0.55)]"
                     : weekend
                       ? "text-app-ink-2"
                       : "text-app-ink",
@@ -781,29 +784,37 @@ export function AttachField({
       error={error ?? localError}
       optional={optional}
     >
-      <div className="app-no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 py-1">
+      {/* Full width: each file is a row, and the add button fills the line. */}
+      <div className="flex flex-col gap-2">
         {value.map((a) => (
           <div
             key={a.id}
-            className="relative h-[88px] w-[88px] shrink-0 overflow-hidden rounded-[18px] bg-app-sunken shadow-app-card"
+            className="flex min-h-[64px] items-center gap-3 rounded-[18px] border border-app-line bg-app-surface py-2.5 pr-2 pl-2.5"
           >
-            {a.type.startsWith("image/") ? (
-              <img src={a.url} alt={a.name} className="h-full w-full object-cover" />
-            ) : (
-              <div className="flex h-full flex-col items-center justify-center gap-1 px-2 text-app-plum">
-                <FileText size={26} />
-                <span className="w-full truncate text-center text-[11px] font-semibold text-app-ink-2">
-                  {a.name}
-                </span>
-              </div>
-            )}
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-app-magenta-tint text-app-magenta">
+              {a.type.startsWith("image/") ? (
+                <img src={a.url} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <FileText size={22} />
+              )}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-semibold text-app-ink">
+                {a.name}
+              </span>
+              <span className="block text-app-footnote text-app-ink-3 tabular-nums">
+                {a.size >= 1024 * 1024
+                  ? `${(a.size / 1024 / 1024).toFixed(1)} MB`
+                  : `${Math.max(1, Math.round(a.size / 1024))} KB`}
+              </span>
+            </span>
             <button
               type="button"
               aria-label={t("common.remove")}
               onClick={() => remove(a.id)}
-              className="app-press absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-app-plum-night/70 text-white backdrop-blur"
+              className="app-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-app-ink-2 active:bg-app-sunken"
             >
-              <X size={14} strokeWidth={2.6} />
+              <X size={18} strokeWidth={2.4} />
             </button>
           </div>
         ))}
@@ -811,10 +822,19 @@ export function AttachField({
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="app-press flex h-[88px] w-[88px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-[18px] border-[1.5px] border-dashed border-app-plum/30 bg-app-plum-tint/60 text-app-plum outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/15"
+            className="app-press flex min-h-[64px] w-full items-center gap-3 rounded-[18px] border-[1.5px] border-dashed border-app-magenta/30 bg-app-magenta-tint/50 py-2.5 pr-4 pl-2.5 text-left outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/15"
           >
-            <Plus size={22} strokeWidth={2.4} />
-            <span className="text-[13px] font-semibold">{t("fields.attach")}</span>
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-app-surface text-app-magenta shadow-app-card">
+              <Plus size={22} strokeWidth={2.4} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold text-app-magenta">
+                {t("fields.attachTitle")}
+              </span>
+              <span className="block text-app-footnote text-app-ink-2">
+                {t("fields.attachTypes")}
+              </span>
+            </span>
           </button>
         )}
       </div>
@@ -956,7 +976,7 @@ export function Toggle({
       }}
       className={cn(
         "relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-300 ease-app-spring outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/20 disabled:opacity-40",
-        checked ? "bg-app-plum" : "bg-[#e3dae1]",
+        checked ? "bg-app-magenta" : "bg-[#e3dae1]",
       )}
     >
       <span

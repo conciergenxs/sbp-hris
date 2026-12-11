@@ -206,13 +206,14 @@ export function myTaxSlips(employeeId: string): Promise<TaxSlip[]> {
 
 // ── Data change requests (U8) ─────────────────────────────────────────────
 
-export type ChangeKind = "bank" | "address" | "marital" | "phone";
+export type ChangeKind = "bank" | "address" | "marital" | "phone" | "personal";
 
 export const CHANGE_KIND: Record<ChangeKind, DataChangeKind> = {
   bank: "Bank account",
   address: "Address",
   marital: "Marital status",
   phone: "Phone number",
+  personal: "Personal data",
 };
 
 /** Stored as an Employee data change; HR sees "Profile photo change". */
@@ -261,9 +262,16 @@ export function submitDataChange(input: {
     const e = me(input.employeeId);
     const kind = CHANGE_KIND[input.kind];
     if (!input.changes.length) fail("Nothing changed.");
-    if (!input.note.trim()) fail("Add a short note for HR.");
-    if (dataChanges.some((d) => d.employeeId === e.id && d.kind === kind && d.status === "pending"))
-      fail("A change of this kind is already waiting for HR.");
+    const fields = new Set(input.changes.map((c) => c.field));
+    if (
+      dataChanges.some(
+        (d) =>
+          d.employeeId === e.id &&
+          d.status === "pending" &&
+          d.changes.some((c) => fields.has(c.field) && c.field !== "ptkp"),
+      )
+    )
+      fail("A change to this data is already waiting for HR.");
     const hr = hrFor(e);
     const r: DataChangeRequest = {
       id: newId("edc"),
@@ -431,7 +439,8 @@ export function uploadMyDocument(
 export interface MyReprimand {
   id: string;
   number: string;
-  type: "Verbal warning" | "SP1" | "SP2" | "SP3";
+  /** Seeded types have translations; HR-made types show their name. */
+  type: string;
   reason: string;
   notes: string;
   effectiveDate: string;
@@ -606,6 +615,21 @@ export function directoryPeople(): Promise<Employee[]> {
   return mockRequest(() =>
     employees.filter((e) => e.active).sort((a, b) => a.fullName.localeCompare(b.fullName)),
   );
+}
+
+/** Who is on approved leave today, for "Libur hari ini" on Rekan kerja. */
+export function offToday(): Promise<Employee[]> {
+  return mockRequest(() => {
+    const d = day(0);
+    const ids = new Set(
+      leaveRequests
+        .filter((r) => r.status === "approved" && r.startDate <= d && r.endDate >= d)
+        .map((r) => r.employeeId),
+    );
+    return employees
+      .filter((e) => e.active && ids.has(e.id))
+      .sort((a, b) => a.fullName.localeCompare(b.fullName));
+  });
 }
 
 export function colleague(employeeId: string) {

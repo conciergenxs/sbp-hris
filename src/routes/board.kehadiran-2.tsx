@@ -186,7 +186,7 @@ function TopB1() {
       <Dark className="pb-12">
         <Head />
         <div className="mt-5 flex items-center justify-between px-5">
-          <p className="text-[14px] font-semibold text-white">Pabrik reguler</p>
+          <p className="text-[14px] font-semibold text-white">Shift pagi</p>
           <Status />
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2 px-5">
@@ -222,7 +222,7 @@ function TopB2() {
         <Head />
         <div className="mt-5 flex items-end justify-between px-5">
           <div>
-            <p className="text-[13px] font-medium text-white/60">Pabrik reguler</p>
+            <p className="text-[13px] font-medium text-white/60">Shift pagi</p>
             <p className="text-[24px] leading-8 font-bold tracking-[-0.02em] text-white tabular-nums">
               07:30 – 15:30
             </p>
@@ -287,7 +287,7 @@ function TopB3() {
       <Dark className="pb-12">
         <Head />
         <div className="mt-5 flex items-center justify-between px-5">
-          <p className="text-[14px] font-semibold text-white">Pabrik reguler</p>
+          <p className="text-[14px] font-semibold text-white">Shift pagi</p>
           <Status />
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 px-5">
@@ -296,7 +296,7 @@ function TopB3() {
         </div>
         <div className="mt-4 px-5">
           <p className="flex items-center gap-1.5 text-[13px] font-medium text-white/60">
-            <MapPin size={14} className="text-app-amber" /> Pos absen di Factory Cikupa
+            <MapPin size={14} className="text-app-amber" /> Pos absen di Gudang Dadap
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {posts.map((p) => (

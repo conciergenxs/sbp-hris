@@ -3,11 +3,12 @@
  * pinjaman, resign) on the featured accounts, so every flow has something
  * real to show on first open:
  *
- * - Dewi Nugroho: an approved overtime plan to claim, one coming up, and a
- *   running emergency loan.
+ * - Dewi Nugroho: an approved overtime plan to claim, one coming up, one
+ *   already claimed and paid, and a running emergency loan.
  * - Doni Pratama: a running employee loan and one paid off.
- * - Wulan Santoso: a disbursed cash advance waiting for its settlement, and a
- *   settled one in the history.
+ * - Wulan Santoso: a disbursed cash advance waiting for its settlement, one
+ *   approved and waiting for its transfer, a settled and a rejected one; an
+ *   overtime plan from Nadia to claim and one already paid.
  * - Hendra Saputra: a vehicle loan.
  *
  * Nothing here is pending, so the Inbox's opening queue is unchanged. The
@@ -17,7 +18,12 @@
 import "@/mocks/inbox-sources";
 import { addDays, at, day, monthKey, parseYmd, today, ymd } from "@/mocks/dates";
 import { employeeById, people } from "@/mocks/data/employees";
-import { overtimePlans, overtimeRequests, type OvertimePlan } from "@/mocks/time/overtime";
+import {
+  dayTypeFor,
+  overtimePlans,
+  overtimeRequests,
+  type OvertimePlan,
+} from "@/mocks/time/overtime";
 import { approvalLine, bumpVersion } from "@/mocks/time/util";
 import { shiftFor } from "@/mocks/time/shifts";
 import { cashAdvances, loans, type CashAdvance, type Loan } from "@/mocks/finance/store";
@@ -68,6 +74,43 @@ function plan(p: Omit<OvertimePlan, "steps" | "submittedAt" | "status">, approve
     submittedAt: `${approvedOn}T01:30:00.000Z`,
     status: "approved",
     steps: approvedSteps(approvalLine(p.createdBy), approvedOn),
+  });
+}
+
+/**
+ * A plan already worked, claimed and approved: the plan plus the overtime
+ * request the claim created, so Lembur ditugaskan has a history too.
+ */
+function workedPlan(
+  p: Omit<OvertimePlan, "steps" | "submittedAt" | "status" | "claims">,
+  employeeId: string,
+  breakMinutes = 0,
+) {
+  const e = employeeById(employeeId);
+  if (!e || overtimePlans.some((x) => x.id === p.id)) return;
+  const approvedOn = ymd(addDays(parseYmd(p.date), -2));
+  plan({ ...p, claims: { [e.id]: "Approved" } }, approvedOn);
+  const [h, m] = p.startTime.split(":").map(Number);
+  const endMin = h! * 60 + m! + p.minutes + breakMinutes;
+  const endTime = `${String(Math.floor(endMin / 60) % 24).padStart(2, "0")}:${String(endMin % 60).padStart(2, "0")}`;
+  const claimedOn = ymd(addDays(parseYmd(p.date), 1));
+  overtimeRequests.unshift({
+    id: `ot-${p.id}`,
+    employeeId: e.id,
+    date: p.date,
+    dayType: dayTypeFor(e, p.date),
+    startTime: p.startTime,
+    endTime,
+    breakMinutes,
+    minutes: p.minutes,
+    reason: p.name,
+    compensation: "Paid overtime",
+    attachmentName: null,
+    planId: p.id,
+    submittedAt: `${claimedOn}T02:05:00.000Z`,
+    status: "approved",
+    steps: approvedSteps(approvalLine(e.id), ymd(addDays(parseYmd(claimedOn), 1))),
+    filedBy: e.id,
   });
 }
 
@@ -128,6 +171,23 @@ export function seedRequestsState() {
           claims: { [dewi.id]: "Not yet claimed" },
         },
         day(-1),
+      );
+    // Worked and paid earlier: the history under "Sudah diklaim".
+    const earlier = freeWorkdays(dewi.id, 30).find((d) => d < day(-12));
+    if (earlier)
+      workedPlan(
+        {
+          id: "otp-app-dewi-3",
+          name: "Produksi pesanan Natal",
+          date: earlier,
+          branchId: dewi.branchId,
+          startTime: "15:30",
+          minutes: 150,
+          employeeIds: [dewi.id],
+          reason: "Pesanan toko Natal harus dikirim akhir minggu",
+          createdBy: dewi.managerId,
+        },
+        dewi.id,
       );
     loan({
       id: "ln-app-dewi",
@@ -221,11 +281,11 @@ export function seedRequestsState() {
     };
     const oldUse = day(-46);
     const oldLines = [
-      { type: "Transport", description: "Taksi dan tol ke Cikarang", amount: 300_000 },
+      { type: "Transport", description: "Taksi dan tol ke Pabrik BTP", amount: 300_000 },
       { type: "Meals", description: "Makan siang tim audit", amount: 250_000 },
     ];
     const actualLines = [
-      { type: "Transport", description: "Taksi dan tol ke Cikarang", amount: 265_000 },
+      { type: "Transport", description: "Taksi dan tol ke Pabrik BTP", amount: 265_000 },
       { type: "Meals", description: "Makan siang tim audit", amount: 210_000 },
     ];
     const old: CashAdvance = {
@@ -233,8 +293,8 @@ export function seedRequestsState() {
       code: `CA/${oldUse.slice(2, 4)}${oldUse.slice(5, 7)}/102`,
       employeeId: wulan.id,
       category: "Operational",
-      purpose: "Audit stok gudang Cikarang",
-      destination: "Cikarang",
+      purpose: "Audit stok bahan baku Pabrik BTP",
+      destination: "Laksana Business Park, Tangerang",
       useDate: oldUse,
       dueDate: ymd(addDays(parseYmd(oldUse), SETTLEMENT_DUE_DAYS.Operational)),
       lines: oldLines,
@@ -255,6 +315,108 @@ export function seedRequestsState() {
       },
     };
     cashAdvances.unshift(open, old);
+    cashAdvances.sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+  }
+
+  // ── Wulan: overtime planned by Nadia for the month-end close ──
+  if (wulan?.managerId) {
+    const days = freeWorkdays(wulan.id, 40);
+    const end = shiftFor(wulan, days[0] ?? day(-1)).end || "17:00";
+    if (days[0])
+      plan(
+        {
+          id: "otp-app-wulan-1",
+          name: "Closing laporan keuangan November",
+          date: days[0],
+          branchId: wulan.branchId,
+          startTime: end,
+          minutes: 150,
+          employeeIds: [wulan.id],
+          reason: "Laporan konsolidasi diserahkan ke direksi tanggal 10",
+          createdBy: wulan.managerId,
+          claims: { [wulan.id]: "Not yet claimed" },
+        },
+        ymd(addDays(parseYmd(days[0]), -1)),
+      );
+    const past = days.find((d) => d < day(-20));
+    if (past)
+      workedPlan(
+        {
+          id: "otp-app-wulan-2",
+          name: "Rekonsiliasi bank akhir kuartal",
+          date: past,
+          branchId: wulan.branchId,
+          startTime: end,
+          minutes: 120,
+          employeeIds: [wulan.id],
+          reason: "Mutasi rekening tiga bank belum cocok dengan buku besar",
+          createdBy: wulan.managerId,
+        },
+        wulan.id,
+      );
+  }
+
+  // ── Wulan: a cash advance approved and waiting for its transfer, and a
+  //    rejected one, so Kasbon shows every state ──
+  if (wulan && !cashAdvances.some((c) => c.id === "ca-app-wulan-show")) {
+    const fin = people.financeManager().id;
+    const showDate = day(6);
+    const showLines = [
+      {
+        type: "Booth and exhibition",
+        description: "Sewa meja dan backdrop booth",
+        amount: 1_200_000,
+      },
+      { type: "Transport", description: "Kirim contoh produk ke JIExpo", amount: 400_000 },
+      { type: "Meals", description: "Makan tim jaga booth 2 hari", amount: 500_000 },
+    ];
+    const show: CashAdvance = {
+      id: "ca-app-wulan-show",
+      code: `CA/${day(-2).slice(2, 4)}${day(-2).slice(5, 7)}/104`,
+      employeeId: wulan.id,
+      category: "Trade show",
+      purpose: "Pameran Jakarta Jewellery Fair",
+      destination: "JIExpo Kemayoran",
+      useDate: showDate,
+      dueDate: ymd(addDays(parseYmd(showDate), SETTLEMENT_DUE_DAYS["Trade show"])),
+      lines: showLines,
+      amount: showLines.reduce((s, l) => s + l.amount, 0),
+      status: "Approved",
+      steps: approvedSteps([wulan.managerId, fin], day(-1)),
+      submittedAt: at(-2, 10, 20),
+      disbursedAt: null,
+      disbursedBy: null,
+      settlement: null,
+    };
+    const rejUse = day(-24);
+    const rejLines = [{ type: "Meals", description: "Makan malam tim closing", amount: 650_000 }];
+    const rejected: CashAdvance = {
+      id: "ca-app-wulan-rej",
+      code: `CA/${rejUse.slice(2, 4)}${rejUse.slice(5, 7)}/103`,
+      employeeId: wulan.id,
+      category: "Operational",
+      purpose: "Makan malam tim closing Oktober",
+      destination: "",
+      useDate: rejUse,
+      dueDate: ymd(addDays(parseYmd(rejUse), SETTLEMENT_DUE_DAYS.Operational)),
+      lines: rejLines,
+      amount: 650_000,
+      status: "Rejected",
+      steps: [
+        {
+          approverId: wulan.managerId ?? fin,
+          status: "rejected",
+          actedAt: `${day(-26)}T03:40:00.000Z`,
+          note: "Ajukan lewat reimburse makan lembur saja, ya.",
+        },
+        ...(wulan.managerId ? [{ approverId: fin, status: "waiting" as const }] : []),
+      ],
+      submittedAt: at(-27, 15, 10),
+      disbursedAt: null,
+      disbursedBy: null,
+      settlement: null,
+    };
+    cashAdvances.unshift(show, rejected);
     cashAdvances.sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
   }
 

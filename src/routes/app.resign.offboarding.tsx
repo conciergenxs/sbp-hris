@@ -1,19 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  Check,
-  ClipboardCheck,
-  FileBadge,
-  HandCoins,
-  Landmark,
-  PartyPopper,
-  Wallet,
-} from "lucide-react";
+import { Check, ClipboardCheck, FileBadge, Landmark, PartyPopper, Wallet } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
-import { myCashAdvances, myLoans, resignationInfo, todayYmd } from "@/lib/api/app-requests";
+import { myLoans, resignationInfo, todayYmd } from "@/lib/api/app-requests";
 import { employeeById } from "@/mocks/data/employees";
 import { parseYmd } from "@/mocks/dates";
 import {
@@ -46,7 +38,6 @@ function Offboarding() {
   const f = useFmt();
   const q = useApi(() => resignationInfo(me.id), [me.id]);
   const loans = useApi(() => myLoans(me.id), [me.id]);
-  const advances = useApi(() => myCashAdvances(me.id), [me.id]);
   const header = <Header large title={t("rs.off.title")} backTo="/app/resign/status" />;
 
   if (q.error && !q.data)
@@ -88,9 +79,6 @@ function Offboarding() {
     (parseYmd(r.lastDay).getTime() - parseYmd(todayYmd()).getTime()) / 86_400_000,
   );
   const activeLoans = (loans.data ?? []).filter((l) => l.status === "Active");
-  const openCa = (advances.data ?? []).filter(
-    (c) => c.status === "Disbursed" || c.status === "Approved",
-  );
   const paklaring = ob.tasks.find(
     (x) => x.category === "Documents" && x.status === "Done" && x.documentPath,
   );
@@ -164,7 +152,7 @@ function Offboarding() {
           </ol>
         </section>
 
-        {(activeLoans.length > 0 || openCa.length > 0) && (
+        {activeLoans.length > 0 && (
           <ListGroup title={t("rs.off.settle")}>
             {activeLoans.map((l) => (
               <ListRow
@@ -174,19 +162,6 @@ function Offboarding() {
                 title={t("rs.off.loan", { amount: f.money(l.remaining) })}
                 subtitle={t("rs.off.loanSub")}
                 to={`/app/pinjaman/${l.id}`}
-              />
-            ))}
-            {openCa.map((c) => (
-              <ListRow
-                key={c.id}
-                icon={HandCoins}
-                tone="amber"
-                title={t("rs.off.ca")}
-                subtitle={t("rs.off.caSub", {
-                  amount: f.money(c.amount),
-                  date: f.dayMonth(c.dueDate),
-                })}
-                to={`/app/kasbon/${c.id}`}
               />
             ))}
           </ListGroup>

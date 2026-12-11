@@ -35,6 +35,9 @@ import { BAR_CURSOR, BAR_MAX, GRID, TICK } from "@/components/reports/chart-them
 
 const SOURCE_COLOR: Record<SourceRow["key"], { color: string; darkText?: boolean }> = {
   jobstreet: { color: CHART.plum },
+  linkedin: { color: CHART.blue },
+  threads: { color: CHART.slate },
+  ecommurz: { color: CHART.teal },
   database: { color: CHART.magenta },
   import: { color: CHART.amber, darkText: true },
 };
@@ -156,7 +159,10 @@ export function RecruitmentTab({
               </Panel>
             </div>
 
-            <Panel title="Source mix" description="JobStreet applicants and SBP Database profiles">
+            <Panel
+              title="Source mix"
+              description="Applicants from each job post and profiles from each search"
+            >
               <ChartLegend
                 items={r.sources.map((s) => ({ label: s.label, color: SOURCE_COLOR[s.key].color }))}
               />
@@ -227,15 +233,15 @@ const runColumns: Column<RunReportRow>[] = [
     sort: (x) => x.role,
   },
   {
-    key: "site",
-    header: "Site",
+    key: "company",
+    header: "Company",
     cell: (x) => (
-      <span className="whitespace-nowrap">
-        {x.site} <span className="text-muted-foreground">{x.company}</span>
+      <span className="block min-w-[9rem] max-w-[12rem] whitespace-normal leading-snug">
+        {x.company}
       </span>
     ),
-    sort: (x) => x.site,
-    csv: (x) => `${x.site} (${x.company})`,
+    sort: (x) => x.company,
+    csv: (x) => x.company,
     hideOnMobile: true,
   },
   {

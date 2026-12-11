@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { toast } from "sonner";
-import { Panel, LoadingBlock, EmptyState } from "@/components/app/page";
+import { Panel, LoadingBlock, EmptyState, Segmented } from "@/components/app/page";
 import { PersonAvatar } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,6 +59,9 @@ export function RosterView({
     sites.find((b) => b.id === "br-cikupa")?.id ?? sites[0]?.id ?? "br-asemka",
   );
   const [from, setFrom] = useState(ymd(weekStart()));
+  // Talenta's period filter: one week or two weeks at a time.
+  const [span, setSpan] = useState<"7" | "14">("7");
+  const days = Number(span);
   const [dept, setDept] = useState("all");
   const [pattern, setPattern] = useState("all");
   const [q, setQ] = useState("");
@@ -66,7 +69,7 @@ export function RosterView({
   useEffect(() => {
     if (!sites.some((b) => b.id === site) && sites[0]) setSite(sites[0].id);
   }, [sites, site]);
-  const { data, loading } = useApi(() => getRoster(site, from, 7), [site, from]);
+  const { data, loading } = useApi(() => getRoster(site, from, days), [site, from, days]);
   const { data: shiftList } = useApi(listShifts, []);
   const assign = useMutation(assignShift);
   const activeShifts = (shiftList ?? []).filter((s) => s.active && s.kind !== "holiday");
@@ -113,7 +116,7 @@ export function RosterView({
     }
   };
 
-  const weekLabel = `${fmtDayMonth(from)} to ${fmtDate(ymd(addDays(parseYmd(from), 6)))}`;
+  const weekLabel = `${fmtDayMonth(from)} to ${fmtDate(ymd(addDays(parseYmd(from), days - 1)))}`;
   const holidayFor = (d: string) =>
     calendarEvents.find(
       (e) =>
@@ -137,7 +140,7 @@ export function RosterView({
             variant="ghost"
             size="icon"
             className="h-9 w-9 rounded-r-none"
-            onClick={() => setFrom(ymd(addDays(parseYmd(from), -7)))}
+            onClick={() => setFrom(ymd(addDays(parseYmd(from), -days)))}
             aria-label="Previous week"
           >
             <ChevronLeft />
@@ -147,12 +150,21 @@ export function RosterView({
             variant="ghost"
             size="icon"
             className="h-9 w-9 rounded-l-none"
-            onClick={() => setFrom(ymd(addDays(parseYmd(from), 7)))}
+            onClick={() => setFrom(ymd(addDays(parseYmd(from), days)))}
             aria-label="Next week"
           >
             <ChevronRight />
           </Button>
         </div>
+        <Segmented
+          variant="pill"
+          value={span}
+          onChange={setSpan}
+          options={[
+            { value: "7", label: "1 week" },
+            { value: "14", label: "2 weeks" },
+          ]}
+        />
         {from !== ymd(weekStart()) ? (
           <Button variant="ghost" size="sm" onClick={() => setFrom(ymd(weekStart()))}>
             This week
@@ -268,7 +280,7 @@ export function RosterView({
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-2.5 text-xs text-muted-foreground">
-          <span>{num(rows.length)} employees. Click a shift from today onward to change it.</span>
+          <span>{num(rows.length)} employees</span>
           {pages > 1 ? (
             <div className="flex items-center gap-1">
               <Button
@@ -329,7 +341,7 @@ function RosterLine({
         title={SCHEDULES.find((s) => s.id === e.scheduleId)?.name}
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <PersonAvatar name={e.fullName} hue={e.avatarHue} size={28} />
+          <PersonAvatar id={e.id} name={e.fullName} hue={e.avatarHue} size={28} />
           <span className="truncate font-medium">{e.fullName}</span>
         </div>
       </td>

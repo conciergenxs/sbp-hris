@@ -47,6 +47,8 @@ export interface MapPin extends LatLng {
   /** GPS accuracy in metres: a soft halo around the pin. */
   accuracy?: number;
   label?: string;
+  /** A small always-visible tag next to the dot, e.g. "In 08:21". */
+  tag?: string;
 }
 
 export function SiteMap({
@@ -231,6 +233,14 @@ export function SiteMap({
                     title={p.label}
                   />
                 )}
+                {p.tag && p.kind !== "me" ? (
+                  <span
+                    className="absolute left-2.5 -translate-y-1/2 whitespace-nowrap rounded-md bg-white px-1.5 py-0.5 text-[11px] font-semibold shadow-[0_1px_4px_rgb(0_0_0/0.25)]"
+                    style={{ color: tone }}
+                  >
+                    {p.tag}
+                  </span>
+                ) : null}
                 {p.kind === "me" && (
                   <span className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#c4007a] ring-[3px] ring-white">
                     <span className="absolute inset-0 animate-ping rounded-full bg-[#c4007a]/60" />

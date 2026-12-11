@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Field,
   SelectField,
@@ -30,13 +29,9 @@ import {
 import {
   assignManager,
   assignSchedule,
-  createReprimand,
   makePermanent,
   rehireEmployee,
   renewContract,
-  REPRIMAND_TYPES,
-  suggestedReprimandType,
-  type ReprimandType,
 } from "@/lib/api/employees";
 import { useMutation } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
@@ -51,148 +46,8 @@ function plusMonths(d: string, m: number) {
 }
 
 // ── Issue reprimand (SP) ──────────────────────────────────────────────────
-
-export function ReprimandDialog({
-  open,
-  onOpenChange,
-  employeeId: presetId,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  employeeId?: string;
-}) {
-  const session = useSession();
-  const [employeeId, setEmployeeId] = useState<string | null>(presetId ?? null);
-  const [type, setType] = useState<ReprimandType>("SP1");
-  const [effectiveDate, setEffectiveDate] = useState(day(0));
-  const [endDate, setEndDate] = useState(plusMonths(day(0), 6));
-  const [reason, setReason] = useState("");
-  const [notes, setNotes] = useState("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const { run, pending } = useMutation(createReprimand);
-
-  useEffect(() => {
-    if (!open) return;
-    setEmployeeId(presetId ?? null);
-    setEffectiveDate(day(0));
-    setReason("");
-    setNotes("");
-    setErrors({});
-  }, [open, presetId]);
-
-  useEffect(() => {
-    if (!open) return;
-    const t = employeeId ? suggestedReprimandType(employeeId) : "SP1";
-    setType(t);
-  }, [employeeId, open]);
-
-  useEffect(() => {
-    const months = REPRIMAND_TYPES.find((t) => t.type === type)?.months ?? 6;
-    setEndDate(plusMonths(effectiveDate || day(0), months));
-  }, [type, effectiveDate]);
-
-  const submit = async () => {
-    const errs: Record<string, string> = {};
-    if (!employeeId) errs.employee = "Choose an employee.";
-    if (!reason.trim()) errs.reason = "Describe the violation.";
-    if (endDate <= effectiveDate) errs.end = "End date must be after the effective date.";
-    setErrors(errs);
-    if (Object.keys(errs).length || !employeeId) return;
-    try {
-      await run({
-        employeeId,
-        type,
-        reason,
-        notes,
-        effectiveDate,
-        endDate,
-        issuedById: session.employee.id,
-      });
-      toast.success(type === "Verbal warning" ? "Verbal warning recorded" : `${type} issued`);
-      onOpenChange(false);
-    } catch (e) {
-      toast.error(errorMessage(e));
-    }
-  };
-
-  const suggested = employeeId ? suggestedReprimandType(employeeId) : null;
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Issue reprimand</DialogTitle>
-          <DialogDescription>The letter is generated as a PDF.</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field
-            label="Employee"
-            required
-            error={errors.employee}
-            className="sm:col-span-2"
-            hint={
-              suggested && suggested !== "Verbal warning"
-                ? `Has an active reprimand. Next level: ${suggested}.`
-                : undefined
-            }
-          >
-            <EmployeePicker
-              value={employeeId}
-              onChange={setEmployeeId}
-              disabled={!!presetId}
-              invalid={!!errors.employee}
-            />
-          </Field>
-          <Field label="Type" required className="sm:col-span-2">
-            <SelectField
-              value={type}
-              onChange={(v) => setType(v as ReprimandType)}
-              options={REPRIMAND_TYPES.map((t) => ({
-                value: t.type,
-                label: `${t.type}: ${t.description.toLowerCase()} (${t.months} months)`,
-              }))}
-            />
-          </Field>
-          <Field label="Effective date" required>
-            <Input
-              type="date"
-              value={effectiveDate}
-              onChange={(e) => setEffectiveDate(e.target.value)}
-            />
-          </Field>
-          <Field label="Valid until" required error={errors.end}>
-            <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-          </Field>
-          <Field label="Violation" required error={errors.reason} className="sm:col-span-2">
-            <Textarea
-              rows={2}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="For example: absent without notice for 2 consecutive days"
-            />
-          </Field>
-          <Field label="Notes" className="sm:col-span-2">
-            <Textarea
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Coaching agreed, follow-up date"
-            />
-          </Field>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={submit} disabled={pending}>
-            {pending ? <Loader2 className="animate-spin" /> : null}
-            Issue {type === "Verbal warning" ? "warning" : type}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
+// Lives in reprimand-dialog.tsx (create and edit, Talenta's form).
+export { ReprimandDialog } from "@/components/employees/reprimand-dialog";
 
 // ── Renew contract / make permanent ───────────────────────────────────────
 

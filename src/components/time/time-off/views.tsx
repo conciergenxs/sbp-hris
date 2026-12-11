@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
-import { Ban, CalendarOff, Check, Paperclip, SlidersHorizontal, X } from "lucide-react";
-import { toast } from "sonner";
+import { companyColumn, employeeCompanyFilter } from "@/components/app/company";
+import { SheetActions } from "@/components/app/sheet-actions";
+import { StatusBadge } from "@/components/app/status-badge";
+import { ApprovalSteps } from "@/components/employees/approval-steps";
 import {
-  Panel,
-  Metric,
-  DetailList,
-  LoadingBlock,
-  EmptyState,
-  Segmented,
-} from "@/components/app/page";
+  Banner,
+  DetailBody,
+  DetailHeader,
+  Facts,
+  Section,
+  StatGrid,
+  type BannerTone,
+} from "@/components/time/detail-sheet";
+import { Ban, Check, Paperclip, SlidersHorizontal, X } from "lucide-react";
+import { toast } from "sonner";
+import { Panel, Metric, DetailList, LoadingBlock } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
-import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -30,14 +35,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  ApprovalTimeline,
-  DecisionDialog,
-  QueueToggle,
-  RequestBadge,
-  ReviewButton,
-  useQueue,
-} from "@/components/time/shared";
+import { DecisionDialog, RequestBadge, ReviewButton } from "@/components/time/shared";
 import { AdjustBalanceDialog } from "@/components/time/time-off/dialogs";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtDateDay, fmtDayMonth, fmtRelative, num } from "@/lib/format";
@@ -50,18 +48,19 @@ import {
   listBalances,
   listLeavePolicies,
   listLeaveRequests,
-  listWhosOff,
   type BalanceRow,
   type LeavePolicy,
   type LeaveRequest,
-  type OffEntry,
 } from "@/lib/api/time";
 import { leavePolicies } from "@/mocks/time/leave";
-import { branches, branchById, departments } from "@/mocks/data/company";
+import { departments } from "@/mocks/data/company";
+import { positionName } from "@/mocks/employees/labels";
 import { employeeById } from "@/mocks/data/employees";
-import { addDays, day, monthEnd, monthKey, parseYmd, weekStart, ymd } from "@/mocks/dates";
+import { day, parseYmd } from "@/mocks/dates";
 
 const policyOf = (id: string) => leavePolicies.find((p) => p.id === id);
+
+const dayCount = (n: number) => `${num(n, 1)} ${n === 1 ? "day" : "days"}`;
 
 export function PolicyLabel({ policyId }: { policyId: string }) {
   const p = policyOf(policyId);
@@ -92,7 +91,23 @@ export function LeaveRequestsView({ focusId }: { focusId?: string }) {
     if (focusId) setOpenId(focusId);
   }, [focusId]);
   const all = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
-  const { queue, setQueue, rows, pending } = useQueue(all, !!data);
+  const pending = all.filter((r) => r.status === "pending").length;
+  // Talenta: Period and Status filters; the list opens on what awaits approval.
+  const [filterValues, setFilterValues] = useState<Record<string, string>>({});
+  const effectiveFilters = useMemo(
+    () =>
+      filterValues.status === undefined && data
+        ? { ...filterValues, status: pending ? "pending" : "__all" }
+        : filterValues,
+    [filterValues, pending, data],
+  );
+  const isSuper = session.role.key === "super-admin";
+  const canDecide = (r: LeaveRequest) =>
+    r.status === "pending" &&
+    (isSuper ||
+      r.steps.find((x) => x.status === "waiting" || x.status === "pending")?.approverId ===
+        session.employee.id);
+  const years = [...new Set(all.map((r) => r.startDate.slice(0, 4)))].sort().reverse();
 
   const columns: Column<LeaveRequest>[] = [
     {
@@ -105,7 +120,11 @@ export function LeaveRequestsView({ focusId }: { focusId?: string }) {
     {
       key: "policy",
       header: "Policy",
-      cell: (r) => <PolicyLabel policyId={r.policyId} />,
+      cell: (r) => (
+        <span className="block max-w-[176px] truncate" title={policyOf(r.policyId)?.name}>
+          <PolicyLabel policyId={r.policyId} />
+        </span>
+      ),
       sort: (r) => policyOf(r.policyId)?.name,
       csv: (r) => policyOf(r.policyId)?.name,
     },
@@ -116,6 +135,21 @@ export function LeaveRequestsView({ focusId }: { focusId?: string }) {
       sort: (r) => r.startDate,
       csv: (r) => `${r.startDate} to ${r.endDate}`,
       className: "whitespace-nowrap",
+    },
+    {
+      key: "type",
+      header: "Type",
+      cell: (r) => (
+        <span className="whitespace-nowrap text-muted-foreground">
+          {r.halfDay === "morning"
+            ? "Half day, before break"
+            : r.halfDay === "afternoon"
+              ? "Half day, after break"
+              : "Full day"}
+        </span>
+      ),
+      sort: (r) => (r.halfDay ? 1 : 0),
+      optional: "hidden",
     },
     {
       key: "days",
@@ -143,17 +177,19 @@ export function LeaveRequestsView({ focusId }: { focusId?: string }) {
       key: "actions",
       header: "",
       align: "right",
-      cell: (r) =>
-        r.status === "pending" ? <ReviewButton onClick={() => setOpenId(r.id)} /> : null,
+      cell: (r) => (
+        <ReviewButton label={canDecide(r) ? "Review" : "Details"} onClick={() => setOpenId(r.id)} />
+      ),
     },
   ];
 
   return (
     <div className="space-y-4">
-      <QueueToggle value={queue} onChange={setQueue} pending={pending} />
       <Panel flush>
         <DataTable
-          rows={data ? rows : undefined}
+          rows={data ? all : undefined}
+          filterValues={effectiveFilters}
+          onFilterValuesChange={setFilterValues}
           loading={loading}
           columns={columns}
           rowKey={(r) => r.id}
@@ -164,24 +200,40 @@ export function LeaveRequestsView({ focusId }: { focusId?: string }) {
           searchPlaceholder="Search employees"
           filters={[
             {
+              key: "status",
+              label: "Statuses",
+              options: [
+                { value: "pending", label: "Waiting for approval" },
+                { value: "approved", label: "Approved" },
+                { value: "rejected", label: "Rejected" },
+                { value: "cancelled", label: "Cancelled" },
+              ],
+              match: (r, v) => r.status === v,
+            },
+            {
+              key: "period",
+              label: "Periods",
+              options: years.map((y) => ({ value: y, label: y })),
+              match: (r, v) => r.startDate.startsWith(v),
+            },
+            {
               key: "policy",
               label: "Policies",
               options: leavePolicies.map((p) => ({ value: p.id, label: p.name })),
               match: (r, v) => r.policyId === v,
             },
-            {
-              key: "site",
-              label: "Sites",
-              options: branches
-                .filter((b) => scope.entityIds.includes(b.entityId))
-                .map((b) => ({ value: b.id, label: b.name })),
-              match: (r, v) => employeeById(r.employeeId)?.branchId === v,
-            },
+            ...employeeCompanyFilter(scope.entityIds),
           ]}
           onRowClick={(r) => setOpenId(r.id)}
           selectable
           bulkActions={(sel, clear) => {
-            const pend = sel.filter((r) => r.status === "pending");
+            const pend = sel.filter(canDecide);
+            if (!pend.length)
+              return (
+                <span className="text-muted-foreground">
+                  Only Super Admin or the approver whose turn it is can approve these.
+                </span>
+              );
             return (
               <Button
                 size="sm"
@@ -199,12 +251,15 @@ export function LeaveRequestsView({ focusId }: { focusId?: string }) {
           exportName="time-off-requests"
           initialSort={{ key: "submitted", dir: "desc" }}
           emptyTitle={
-            queue === "review" ? "No time off waiting for review" : "No time off requests"
+            effectiveFilters.status === "pending"
+              ? "No time off waiting for approval"
+              : "No time off requests"
           }
         />
       </Panel>
       <LeaveSheet
         id={openId}
+        canDecide={canDecide}
         rows={all}
         onClose={() => setOpenId(null)}
         onDecide={(d) => openId && setDecision({ ids: [openId], d })}
@@ -222,7 +277,7 @@ export function LeaveRequestsView({ focusId }: { focusId?: string }) {
         }
         description={
           decision?.d === "approved"
-            ? "Approving as HR settles every remaining approval step and deducts the balance."
+            ? "Approving here settles every remaining approval step and deducts the balance."
             : undefined
         }
         onConfirm={async (note) => {
@@ -240,12 +295,15 @@ function LeaveSheet({
   rows,
   onClose,
   onDecide,
+  canDecide,
 }: {
   id: string | null;
+  canDecide: (r: LeaveRequest) => boolean;
   rows: LeaveRequest[];
   onClose: () => void;
   onDecide: (d: "approved" | "rejected") => void;
 }) {
+  const session = useSession();
   const r = rows.find((x) => x.id === id) ?? null;
   const e = r ? employeeById(r.employeeId) : undefined;
   const p = r ? policyOf(r.policyId) : undefined;
@@ -255,144 +313,222 @@ function LeaveSheet({
   );
   const [confirm, setConfirm] = useState(false);
   const cancel = useMutation(cancelLeave);
-  const canCancel =
-    r && (r.status === "pending" || (r.status === "approved" && r.startDate > day(0)));
+  // An approved leave that hasn't started can still be called off.
+  const canCancel = !!r && r.status === "approved" && r.startDate > day(0);
+
+  // The employee's other time off this year, for the approver.
+  const year = day(0).slice(0, 4);
+  const others = useMemo(
+    () =>
+      r
+        ? rows
+            .filter(
+              (x) => x.employeeId === r.employeeId && x.id !== r.id && x.startDate.startsWith(year),
+            )
+            .sort((a, b) => b.startDate.localeCompare(a.startDate))
+        : [],
+    [rows, r, year],
+  );
+  const approved = others.filter((x) => x.status === "approved");
+  const takenDays = approved.reduce((t, x) => t + x.days, 0);
+  const sickDays = approved.filter((x) => x.policyId === "lp-sick").reduce((t, x) => t + x.days, 0);
+
+  if (!r || !e || !p)
+    return (
+      <Sheet open={false} onOpenChange={(o) => !o && onClose()}>
+        <SheetContent />
+      </Sheet>
+    );
+
+  const daysText = r.halfDay
+    ? `Half day (${r.halfDay})`
+    : `${num(r.days, 1)} ${p.countBy === "calendar" ? "calendar" : "working"} ${r.days === 1 ? "day" : "days"}`;
+  const waitingFor = employeeById(
+    r.steps.find((x) => x.status === "waiting" || x.status === "pending")?.approverId,
+  );
+  const rejectNote = r.steps.find((x) => x.status === "rejected")?.note;
+  const after = bal ? bal.annual.remaining - (r.status === "pending" ? r.days : 0) : 0;
+  const banner: { tone: BannerTone; text: string } =
+    r.status === "pending"
+      ? canDecide(r)
+        ? {
+            tone: "action",
+            text: p.tracksBalance
+              ? `Your approval is needed. Approving takes ${daysText.toLowerCase()} from annual leave.`
+              : "Your approval is needed.",
+          }
+        : { tone: "wait", text: `Waiting for ${waitingFor?.fullName ?? "the approver"}.` }
+      : r.status === "approved"
+        ? {
+            tone: "done",
+            text:
+              r.startDate > day(0) ? `Approved. Starts ${fmtDateDay(r.startDate)}.` : "Approved.",
+          }
+        : r.status === "rejected"
+          ? { tone: "bad", text: `Rejected${rejectNote ? `: ${rejectNote}` : "."}` }
+          : { tone: "off", text: "Cancelled. The days went back to the balance." };
+
   return (
     <Sheet open={!!r} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
-        {r && e && p ? (
-          <>
-            <SheetHeader>
-              <SheetTitle>{p.name}</SheetTitle>
-              <SheetDescription>{dateRangeLabel(r.startDate, r.endDate)}</SheetDescription>
-            </SheetHeader>
-            <div className="space-y-5">
-              <div className="flex items-center justify-between gap-3">
-                <EmployeeCell
-                  employee={e}
-                  sub={`${e.employeeId}, ${branchById(e.branchId)?.name ?? ""}`}
-                  size={40}
-                />
-                <RequestBadge status={r.status} steps={r.steps} />
-              </div>
-              <DetailList
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
+        <DetailHeader
+          employeeId={r.employeeId}
+          badges={
+            <>
+              <RequestBadge status={r.status} steps={r.steps} />
+              <StatusBadge tone="neutral">{p.name}</StatusBadge>
+              <span className="text-[13px] text-muted-foreground">
+                {dateRangeLabel(r.startDate, r.endDate)}
+              </span>
+            </>
+          }
+        />
+        <DetailBody>
+          <Banner tone={banner.tone}>{banner.text}</Banner>
+
+          <Facts
+            items={[
+              { label: "From", value: fmtDateDay(r.startDate) },
+              { label: "Until", value: fmtDateDay(r.endDate) },
+              { label: "Duration", value: daysText },
+              { label: "Pay", value: p.paid ? "Paid leave" : "Unpaid, deducted in payroll" },
+              ...(r.delegateId
+                ? [{ label: "Delegate", value: employeeById(r.delegateId)?.fullName ?? "-" }]
+                : []),
+              { label: "Submitted", value: fmtRelative(r.submittedAt) },
+              { label: "Reason", value: r.reason, wide: true },
+              ...(r.attachmentName
+                ? [
+                    {
+                      label: "Attachment",
+                      value: (
+                        <span className="inline-flex items-center gap-1 text-primary">
+                          <Paperclip className="h-3.5 w-3.5" />
+                          {r.attachmentName}
+                        </span>
+                      ),
+                      wide: true,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+
+          {bal ? (
+            <Section title="Annual leave balance">
+              <StatGrid
+                columns={3}
                 items={[
-                  { label: "From", value: fmtDateDay(r.startDate) },
-                  { label: "Until", value: fmtDateDay(r.endDate) },
+                  { label: "Remaining", value: dayCount(bal.annual.remaining) },
+                  { label: "Pending", value: dayCount(bal.annual.pending) },
                   {
-                    label: "Days",
-                    value: r.halfDay
-                      ? `Half day (${r.halfDay})`
-                      : `${r.days} ${p.countBy === "calendar" ? "calendar days" : "working days"}`,
+                    label: r.status === "pending" ? "After approval" : "Available",
+                    value: `${num(after, 1)} ${Math.abs(after) === 1 ? "day" : "days"}`,
+                    tone: after < 0 ? "danger" : undefined,
                   },
-                  { label: "Paid", value: p.paid ? "Paid leave" : "Unpaid, deducted in payroll" },
-                  { label: "Reason", value: r.reason },
-                  ...(r.delegateId
-                    ? [{ label: "Delegate", value: employeeById(r.delegateId)?.fullName }]
-                    : []),
-                  ...(r.attachmentName
-                    ? [
-                        {
-                          label: "Attachment",
-                          value: (
-                            <span className="inline-flex items-center gap-1 text-primary">
-                              <Paperclip className="h-3.5 w-3.5" />
-                              {r.attachmentName}
-                            </span>
-                          ),
-                        },
-                      ]
-                    : []),
                 ]}
               />
-              {bal ? (
-                <div>
-                  <p className="mb-2 text-sm font-semibold">Annual leave balance</p>
-                  <DetailList
-                    columns={3}
-                    className="grid-cols-3 sm:grid-cols-3"
-                    items={[
-                      { label: "Remaining", value: `${num(bal.annual.remaining, 1)} days` },
-                      { label: "Pending", value: `${num(bal.annual.pending, 1)} days` },
-                      {
-                        label: r.status === "pending" ? "After approval" : "Available",
-                        value: (
-                          <span
-                            className={cn(
-                              bal.annual.remaining - (r.status === "pending" ? r.days : 0) < 0 &&
-                                "text-danger",
-                            )}
-                          >
-                            {num(bal.annual.remaining - (r.status === "pending" ? r.days : 0), 1)}{" "}
-                            days
-                          </span>
-                        ),
-                      },
-                    ]}
-                  />
-                </div>
-              ) : null}
-              <div>
-                <p className="mb-2 text-sm font-semibold">Approval</p>
-                <ApprovalTimeline
-                  steps={r.steps}
-                  submittedAt={r.submittedAt}
-                  submittedBy={r.filedBy ? employeeById(r.filedBy)?.fullName : undefined}
+            </Section>
+          ) : null}
+
+          <Section title="Time off history" aside={`This year, ${year}`}>
+            {others.length ? (
+              <>
+                <StatGrid
+                  items={[
+                    {
+                      label: "Requests",
+                      value: num(others.length),
+                      foot: `${num(approved.length)} approved, ${num(others.filter((x) => x.status === "rejected").length)} rejected`,
+                    },
+                    {
+                      label: "Days taken",
+                      value: takenDays ? dayCount(takenDays) : "None",
+                      foot: sickDays
+                        ? `Incl. ${dayCount(sickDays)} sick`
+                        : "Approved, not counting this one",
+                    },
+                  ]}
                 />
-              </div>
-              {r.status === "pending" || canCancel ? (
-                <div className="flex flex-wrap items-center gap-2 border-t bg-background py-4 sticky -bottom-6 -mx-6 -mb-6 px-6">
-                  {r.status === "pending" ? (
-                    <>
-                      <Button onClick={() => onDecide("approved")}>
-                        <Check /> Approve time off
-                      </Button>
-                      <Button variant="outline" onClick={() => onDecide("rejected")}>
-                        <X /> Reject
-                      </Button>
-                    </>
-                  ) : null}
-                  {canCancel ? (
-                    <Button
-                      variant="ghost"
-                      className="ml-auto text-muted-foreground"
-                      onClick={() => setConfirm(true)}
-                    >
-                      <Ban /> Cancel time off
-                    </Button>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-            <AlertDialog open={confirm} onOpenChange={setConfirm}>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Cancel this time off?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {r.status === "approved"
-                      ? "The days are returned to the balance and the employee is expected at work on these dates."
-                      : "The request is withdrawn."}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Keep it</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={async () => {
-                      try {
-                        await cancel.run(r.id);
-                        toast.success("Time off cancelled");
-                      } catch (err) {
-                        toast.error(err instanceof Error ? err.message : "Something went wrong");
-                      }
-                    }}
-                  >
-                    Cancel time off
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </>
+                <ul className="mt-3 divide-y rounded-lg border">
+                  {others.slice(0, 5).map((x) => (
+                    <li key={x.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                      <span className="w-36 shrink-0 whitespace-nowrap tabular">
+                        {dateRangeLabel(x.startDate, x.endDate)}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                        {policyOf(x.policyId)?.name}, {num(x.days, 1)}{" "}
+                        {x.days === 1 ? "day" : "days"}
+                      </span>
+                      <RequestBadge status={x.status} steps={x.steps} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No other time off from {e.firstName} this year.
+              </p>
+            )}
+          </Section>
+
+          <Section title="Approval">
+            <ApprovalSteps
+              steps={r.steps}
+              submittedAt={r.submittedAt}
+              submittedById={r.filedBy ?? r.employeeId}
+              me={session.employee.id}
+            />
+          </Section>
+        </DetailBody>
+
+        {r.status === "pending" && canDecide(r) ? (
+          <SheetActions>
+            <Button
+              variant="outline"
+              className="text-danger hover:text-danger"
+              onClick={() => onDecide("rejected")}
+            >
+              <X /> Reject
+            </Button>
+            <Button onClick={() => onDecide("approved")}>
+              <Check /> Approve
+            </Button>
+          </SheetActions>
+        ) : canCancel ? (
+          <SheetActions>
+            <Button variant="outline" onClick={() => setConfirm(true)}>
+              <Ban /> Cancel time off
+            </Button>
+          </SheetActions>
         ) : null}
+
+        <AlertDialog open={confirm} onOpenChange={setConfirm}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Cancel this time off?</AlertDialogTitle>
+              <AlertDialogDescription>
+                The days go back to the balance and {e.firstName} is expected at work on these
+                dates.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep it</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={async () => {
+                  try {
+                    await cancel.run(r.id);
+                    toast.success("Time off cancelled");
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "Something went wrong");
+                  }
+                }}
+              >
+                Cancel time off
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </SheetContent>
     </Sheet>
   );
@@ -436,78 +572,111 @@ export function BalancesView() {
     headClassName: "hidden",
   });
   const muted = (v: string) => <span className="text-muted-foreground">{v}</span>;
+  const dash = muted("-");
+  const signed = (n: number) => (n ? `${n > 0 ? "+" : ""}${num(n, 1)}` : dash);
+  // Talenta's Overview balance: who, where, then how the balance moved this year.
   const columns: Column<BalanceRow>[] = [
     {
       key: "employee",
       header: "Employee",
-      cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
+      cell: (r) => (
+        <EmployeeCell
+          employeeId={r.employeeId}
+          sub={employeeById(r.employeeId)?.employeeId}
+          link={false}
+        />
+      ),
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[13rem] max-w-[16rem]",
+      className: "min-w-[10rem] max-w-[11rem]",
     },
-    hiddenCsv("eligible", "Eligible from", (r) => r.eligibleFrom),
+    companyColumn((r) => employeeById(r.employeeId)?.entityId),
+    hiddenCsv("empid", "Employee ID", (r) => employeeById(r.employeeId)?.employeeId ?? ""),
     {
-      key: "ent",
-      header: `Entitlement ${year}`,
-      align: "right",
-      cell: (r) => (r.eligible ? num(r.entitlement) : muted(`From ${fmtDate(r.eligibleFrom)}`)),
-      sort: (r) => r.entitlement,
-    },
-    {
-      key: "carry",
-      header: "Carried over",
-      align: "right",
-      cell: (r) => (r.carriedOver ? num(r.carriedOver, 1) : muted("-")),
-      sort: (r) => r.carriedOver,
-      hideOnMobile: true,
+      key: "position",
+      header: "Job position",
+      cell: (r) => positionName(employeeById(r.employeeId)?.positionId ?? ""),
+      sort: (r) => positionName(employeeById(r.employeeId)?.positionId ?? ""),
+      csv: (r) => positionName(employeeById(r.employeeId)?.positionId ?? ""),
+      maxWidth: 88,
     },
     {
-      key: "adj",
-      header: "Adjusted",
+      key: "beginning",
+      header: "Beginning balance",
+      icon: null,
+      hint: `Entitlement for ${year} plus the days carried over from ${year - 1}.`,
+      headClassName: "whitespace-normal leading-tight min-w-[4.5rem] px-3",
+      className: "px-3",
       align: "right",
       cell: (r) =>
-        r.adjustments ? `${r.adjustments > 0 ? "+" : ""}${num(r.adjustments, 1)}` : muted("-"),
-      sort: (r) => r.adjustments,
-      hideOnMobile: true,
+        r.eligible || r.carriedOver
+          ? num(r.entitlement + r.carriedOver, 1)
+          : muted(`From ${fmtDate(r.eligibleFrom)}`),
+      sort: (r) => r.entitlement + r.carriedOver,
+      csv: (r) => r.entitlement + r.carriedOver,
     },
     {
       key: "taken",
-      header: "Taken",
+      header: "Time off taken",
+      icon: null,
+      headClassName: "whitespace-normal leading-tight min-w-[4.5rem] px-3",
+      className: "px-3",
       align: "right",
-      cell: (r) => (r.taken ? num(r.taken, 1) : muted("-")),
+      cell: (r) => (r.taken ? num(r.taken, 1) : dash),
       sort: (r) => r.taken,
+      csv: (r) => r.taken,
     },
     {
-      key: "pending",
-      header: "Pending",
+      key: "adj",
+      header: "Adjustment",
+      icon: null,
+      headClassName: "whitespace-normal leading-tight min-w-[4.5rem] px-3",
+      className: "px-3",
       align: "right",
-      cell: (r) => (r.pending ? num(r.pending, 1) : muted("-")),
-      sort: (r) => r.pending,
-      hideOnMobile: true,
+      cell: (r) => signed(r.adjustments),
+      sort: (r) => r.adjustments,
+      csv: (r) => r.adjustments,
+    },
+    {
+      key: "expired",
+      header: "Expired",
+      icon: null,
+      headClassName: "whitespace-normal leading-tight min-w-[4.5rem] px-3",
+      className: "px-3",
+      align: "right",
+      cell: (r) => (r.carryExpired ? num(r.carryExpired, 1) : dash),
+      sort: (r) => r.carryExpired,
+      csv: (r) => r.carryExpired,
+    },
+    {
+      key: "cf",
+      header: "Carry forward",
+      icon: null,
+      headClassName: "whitespace-normal leading-tight min-w-[4.5rem] px-3",
+      className: "px-3",
+      align: "right",
+      cell: (r) => (r.carryForwardNext ? num(r.carryForwardNext, 1) : dash),
+      sort: (r) => r.carryForwardNext,
+      csv: (r) => r.carryForwardNext,
     },
     {
       key: "remaining",
       header: "Remaining",
+      icon: null,
+      headClassName: "whitespace-normal leading-tight min-w-[4.5rem] px-3",
+      className: "px-3",
       align: "right",
-      cell: (r) =>
-        r.remaining < 0 ? (
-          <StatusBadge tone="danger">{num(r.remaining, 1)}</StatusBadge>
-        ) : (
-          <span className="font-medium">{num(r.remaining, 1)}</span>
-        ),
+      cell: (r) => (
+        <span className={cn("font-medium", r.remaining < 0 && "text-danger")}>
+          {num(r.remaining, 1)}
+        </span>
+      ),
       sort: (r) => r.remaining,
+      csv: (r) => r.remaining,
     },
-    {
-      key: "expiring",
-      header: "Expires 31 Dec",
-      align: "right",
-      cell: (r) => {
-        const n = r.eligible ? Math.max(0, r.remaining - r.carryForwardNext) : 0;
-        return n ? num(n, 1) : muted("-");
-      },
-      sort: (r) => Math.max(0, r.remaining - r.carryForwardNext),
-    },
-    hiddenCsv("cf", "Carries to next year", (r) => r.carryForwardNext),
+    hiddenCsv("collective", "Cuti bersama", (r) => r.collective),
+    hiddenCsv("pending", "Pending", (r) => r.pending),
+    hiddenCsv("eligible", "Eligible from", (r) => r.eligibleFrom),
     hiddenCsv("sick", "Sick days", (r) => r.sickDays),
   ];
   return (
@@ -521,7 +690,7 @@ export function BalancesView() {
         <Metric
           label="Expiring on 31 Dec"
           value={`${num(totals.expiring, 0)} days`}
-          foot={`${num(totals.expiringPeople)} employees above the carry-over cap`}
+          foot={`${num(totals.expiringPeople)} employees over the 5-day cap`}
           tone={totals.expiringPeople ? "warning" : "default"}
           className="flex flex-col"
           active={flag === "expiring"}
@@ -557,14 +726,7 @@ export function BalancesView() {
           }}
           searchPlaceholder="Search employees"
           filters={[
-            {
-              key: "site",
-              label: "Sites",
-              options: branches
-                .filter((b) => scope.entityIds.includes(b.entityId))
-                .map((b) => ({ value: b.id, label: b.name })),
-              match: (r, v) => employeeById(r.employeeId)?.branchId === v,
-            },
+            ...employeeCompanyFilter(scope.entityIds),
             {
               key: "dept",
               label: "Departments",
@@ -850,122 +1012,5 @@ export function PoliciesView() {
         </SheetContent>
       </Sheet>
     </>
-  );
-}
-
-type Range = "today" | "week" | "next" | "month";
-
-export function WhosOffView() {
-  const scope = useScope();
-  const [range, setRange] = useState<Range>("today");
-  const [from, to] = useMemo(() => {
-    if (range === "today") return [day(0), day(0)];
-    if (range === "week") return [ymd(weekStart()), ymd(addDays(weekStart(), 6))];
-    if (range === "next") return [day(1), day(14)];
-    return [day(0).slice(0, 8) + "01", monthEnd(monthKey(0))];
-  }, [range]);
-  const { data, loading } = useApi(() => listWhosOff(from, to), [from, to]);
-  const rows = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
-  const byPolicy = useMemo(() => {
-    const m = new Map<string, number>();
-    rows.forEach((r) => m.set(r.policyId, (m.get(r.policyId) ?? 0) + 1));
-    return [...m.entries()].sort((a, b) => b[1] - a[1]);
-  }, [rows]);
-  const columns: Column<OffEntry>[] = [
-    {
-      key: "employee",
-      header: "Employee",
-      cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
-      sort: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[13rem]",
-    },
-    {
-      key: "site",
-      header: "Site",
-      cell: (r) => (
-        <span className="text-muted-foreground">
-          {branchById(employeeById(r.employeeId)?.branchId ?? "")?.name}
-        </span>
-      ),
-      sort: (r) => branchById(employeeById(r.employeeId)?.branchId ?? "")?.name,
-      hideOnMobile: true,
-      csv: (r) => branchById(employeeById(r.employeeId)?.branchId ?? "")?.name,
-    },
-    {
-      key: "policy",
-      header: "Policy",
-      cell: (r) => <PolicyLabel policyId={r.policyId} />,
-      sort: (r) => r.policyName,
-      csv: (r) => r.policyName,
-    },
-    {
-      key: "dates",
-      header: "Dates",
-      cell: (r) => dateRangeLabel(r.startDate, r.endDate),
-      sort: (r) => r.startDate,
-      csv: (r) => `${r.startDate} to ${r.endDate}`,
-      className: "whitespace-nowrap",
-    },
-    {
-      key: "back",
-      header: "Back on",
-      cell: (r) => fmtDateDay(ymd(addDays(parseYmd(r.endDate), 1))),
-      sort: (r) => r.endDate,
-      hideOnMobile: true,
-      className: "whitespace-nowrap",
-    },
-  ];
-  return (
-    <div className="space-y-4">
-      <Segmented
-        variant="pill"
-        value={range}
-        onChange={setRange}
-        options={[
-          { value: "today", label: "Today" },
-          { value: "week", label: "This week" },
-          { value: "next", label: "Next 2 weeks" },
-          { value: "month", label: "This month" },
-        ]}
-      />
-      <Panel flush>
-        {data && rows.length === 0 ? (
-          <EmptyState
-            icon={CalendarOff}
-            title="Everyone is in"
-            description="No approved time off in this period."
-          />
-        ) : (
-          <DataTable
-            rows={data ? rows : undefined}
-            loading={loading}
-            columns={columns}
-            rowKey={(r) => r.requestId}
-            searchText={(r) => employeeById(r.employeeId)?.fullName ?? ""}
-            searchPlaceholder="Search employees"
-            filters={[
-              {
-                key: "policy",
-                label: "Policies",
-                options: byPolicy.map(([pid, n]) => ({
-                  value: pid,
-                  label: `${policyOf(pid)?.name ?? pid} (${n})`,
-                })),
-                match: (r, v) => r.policyId === v,
-              },
-              {
-                key: "site",
-                label: "Sites",
-                options: branches
-                  .filter((b) => scope.entityIds.includes(b.entityId))
-                  .map((b) => ({ value: b.id, label: b.name })),
-                match: (r, v) => employeeById(r.employeeId)?.branchId === v,
-              },
-            ]}
-            exportName={`whos-off-${from}`}
-          />
-        )}
-      </Panel>
-    </div>
   );
 }

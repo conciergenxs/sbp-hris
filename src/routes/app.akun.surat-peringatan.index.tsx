@@ -23,6 +23,8 @@ import {
 } from "@/components/mobile";
 import { LoadError, SpStatus } from "@/components/mobile/account/bits";
 
+const SEEDED_TYPES = ["Verbal warning", "SP1", "SP2", "SP3"];
+
 export const Route = createFileRoute("/app/akun/surat-peringatan/")({
   component: Reprimands,
 });
@@ -72,7 +74,7 @@ function Reprimands() {
                   key={r.id}
                   icon={FileWarning}
                   tone={r.status === "Active" ? "rose" : "slate"}
-                  title={t(`sp.type.${r.type}`)}
+                  title={SEEDED_TYPES.includes(r.type) ? t(`sp.type.${r.type}`) : r.type}
                   subtitle={`${f.date(r.effectiveDate)}–${f.date(r.endDate)}`}
                   to={`/app/akun/surat-peringatan/${r.id}`}
                   meta={
@@ -103,7 +105,7 @@ function Reprimands() {
                   key={r.id}
                   leading={<Avatar employee={e} size={40} />}
                   title={e.fullName}
-                  subtitle={`${t(`sp.type.${r.type}`)}, ${f.date(r.effectiveDate)}`}
+                  subtitle={`${SEEDED_TYPES.includes(r.type) ? t(`sp.type.${r.type}`) : r.type}, ${f.date(r.effectiveDate)}`}
                   trailing={<SpStatus status={r.status} />}
                 />
               );

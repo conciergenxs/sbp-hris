@@ -8,6 +8,7 @@ import { addDays, day, parseYmd, today, ymd } from "@/mocks/dates";
 import {
   branchById,
   branches,
+  entityById,
   jobLevels,
   jobPositions,
   levelById,
@@ -280,10 +281,10 @@ const AREAS: Record<string, string[]> = {
     "Pademangan",
     "Taman Sari",
   ],
-  "br-kapuk": ["Kamal", "Cengkareng", "Penjaringan", "Kalideres", "Kapuk Muara"],
-  "br-cikupa": ["Cikupa", "Balaraja", "Pasar Kemis", "Tigaraksa", "Curug", "Panongan"],
-  "br-kalideres": ["Kalideres", "Cengkareng", "Poris", "Semanan", "Tegal Alur"],
-  "br-cikarang": ["Cikarang Utara", "Cibitung", "Tambun", "Setu", "Cikarang Barat"],
+  "br-kapuk": ["Tambora", "Pinangsia", "Glodok", "Taman Sari", "Jembatan Lima"],
+  "br-cikupa": ["Kosambi", "Dadap", "Teluknaga", "Salembaran", "Sepatan", "Pakuhaji"],
+  "br-kalideres": ["Penjaringan", "Kamal Muara", "Kapuk Muara", "Pejagalan", "Pluit"],
+  "br-cikarang": ["Pakuhaji", "Teluknaga", "Kosambi", "Sepatan", "Mauk"],
 };
 const BIRTHPLACES = [
   "Jakarta",
@@ -579,7 +580,7 @@ function build(): Employee[] {
         const fixed = FIXED[`${branch.id}|${positionId}`]?.[i];
         const nm = fixed ?? makeName(positionId, level.rank);
         if (fixed) usedNames.add(`${fixed.first} ${fixed.last}`);
-        const prefix = branch.entityId.replace("ent-", "").toUpperCase();
+        const prefix = entityById(branch.entityId)?.employeeIdPrefix ?? "SBP";
         seqByEntity[prefix] = (seqByEntity[prefix] ?? 0) + 1;
 
         // Tenure: seniors have been around longer.
@@ -600,9 +601,10 @@ function build(): Employee[] {
           status = rng.weighted([
             ["Permanent", 72],
             ["Contract", 24],
-            ["Internship", 4],
+            ["Apprentice", 4],
           ] as const);
-        if (status === "Internship" && tenureDays > 300) status = "Contract";
+        // Apprentices are picked after the build (see markApprentices); keep this draw so the seed stays put.
+        if (status === "Apprentice") status = "Contract";
 
         let contractEnd: string | null = null;
         if (status === "Contract") {
@@ -612,7 +614,6 @@ function build(): Employee[] {
           while (end <= t) end.setFullYear(end.getFullYear() + 1);
           contractEnd = ymd(end);
         }
-        if (status === "Internship") contractEnd = ymd(addDays(parseYmd(joinDate), 180));
         const probationEnd = status === "Probation" ? ymd(addDays(parseYmd(joinDate), 90)) : null;
 
         const age =
@@ -747,6 +748,37 @@ function build(): Employee[] {
 
 export const employees: Employee[] = build();
 
+// ── Apprentices (pemagangan) ───────────────────────────────────────────────
+// Operators and junior staff who joined in the last year on a 6- or 12-month
+// apprenticeship (Permenaker 6/2020 allows at most a year). They're picked
+// after the build from their own random stream so the rest of the seed, the
+// app's demo accounts included, stays exactly as it was. Apprentices get an
+// allowance (uang saku) rather than a wage, set here below the site's UMK.
+const DEMO_ACCOUNTS = new Set(["emp-161", "emp-076", "emp-007"]);
+
+(function markApprentices() {
+  const ar = createRng(20261210);
+  const t = ymd(today());
+  for (const e of employees) {
+    if (!e.active || DEMO_ACCOUNTS.has(e.id)) continue;
+    if (e.levelId !== "lv-8" && e.levelId !== "lv-9") continue;
+    const days = Math.round((today().getTime() - parseYmd(e.joinDate).getTime()) / 86_400_000);
+    if (days < 20 || days > 330) continue;
+    if (!ar.chance(0.45)) continue;
+    // Five to six months in: a six-month apprenticeship about to end, so the
+    // Contract & probation list always has one to decide on.
+    const months = days > 185 ? 12 : days >= 150 ? 6 : ar.chance(0.6) ? 6 : 12;
+    const end = parseYmd(e.joinDate);
+    end.setMonth(end.getMonth() + months);
+    if (ymd(end) <= t) continue;
+    e.status = "Apprentice";
+    e.contractEnd = ymd(end);
+    e.probationEnd = null;
+    const umk = branches.find((b) => b.id === e.branchId)?.umk ?? 5_000_000;
+    e.basicSalary = Math.round((umk * 0.8) / 100_000) * 100_000;
+  }
+})();
+
 // ── Reporting lines ────────────────────────────────────────────────────────
 function assignManagers() {
   const byId = (pos: string) => employees.find((e) => e.positionId === pos)!;
@@ -868,14 +900,21 @@ export const people = {
   payroll: () => employees.find((e) => e.positionId === "pos-payroll-spv")!,
   recruiter: () => employees.find((e) => e.positionId === "pos-recruiter")!,
   financeManager: () => employees.find((e) => e.positionId === "pos-fin-mgr")!,
-  hrCikupa: () =>
+  hrDadap: () =>
     employees.find((e) => e.positionId === "pos-hr-spv" && e.branchId === "br-cikupa")!,
-  hrCikarang: () =>
+  hrBtp: () =>
     employees.find((e) => e.positionId === "pos-hr-spv" && e.branchId === "br-cikarang")!,
-  prodManagerCikupa: () =>
+  prodManagerDadap: () =>
     employees.find((e) => e.positionId === "pos-prod-mgr" && e.branchId === "br-cikupa")!,
   plantGm: () => employees.find((e) => e.positionId === "pos-gm-plant")!,
   warehouseManager: () => employees.find((e) => e.positionId === "pos-wh-mgr")!,
 };
 
 export { jobLevels, jobPositions };
+
+/**
+ * Records removed from the directory with "Delete" (Talenta's Remove employee).
+ * Kept in memory so history elsewhere still resolves, but hidden from every
+ * scoped list.
+ */
+export const deletedEmployeeIds = new Set<string>();

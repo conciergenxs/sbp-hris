@@ -1,16 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { LogIn, LogOut, ChevronRight, ShieldAlert } from "lucide-react";
+import { LogIn, LogOut } from "lucide-react";
 import { holidayName } from "@/lib/app/describe";
 import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
-import { day, monthKey } from "@/mocks/dates";
+import { day } from "@/mocks/dates";
 import { getTodayCard, type TodayCard } from "@/lib/api/app";
-import { employeeAttendance, getAttendance } from "@/lib/api/time";
-import { myCorrections } from "@/lib/api/app-attendance";
+import { getAttendance } from "@/lib/api/time";
 import {
-  Card,
   IconTile,
   ListGroup,
   ListRow,
@@ -26,6 +24,7 @@ import {
   LiveBadge,
 } from "@/components/mobile/attendance-block";
 import { StoredPhoto } from "@/components/mobile/attendance/shared";
+import { RejectedAttendanceBanner } from "@/components/mobile/attendance/rejected-banner";
 import { placeOf } from "@/mocks/time/geo";
 
 /**
@@ -64,7 +63,7 @@ function Attendance() {
       </div>
       <div className="relative -mt-6 rounded-t-[28px] bg-app-canvas">
         <ScreenBody className="gap-8 px-4 pt-6">
-          <Banner />
+          <RejectedAttendanceBanner />
           <TodayLog />
         </ScreenBody>
       </div>
@@ -141,7 +140,8 @@ function TodayLog() {
       ) : punches.length ? (
         <ListGroup>
           {punches.map(([kind, p]) => {
-            const review = p.check === "flagged" && p.review?.status !== "accepted";
+            // The day is under review while a punch outside the area waits for HR.
+            const review = p.check === "flagged" && p.review?.status === "pending";
             return (
               <ListRow
                 key={kind}
@@ -169,41 +169,5 @@ function TodayLog() {
         </p>
       )}
     </section>
-  );
-}
-
-// ── Banner: a clock-in HR rejected and not corrected yet ───────────────────
-
-function Banner() {
-  const me = useMe();
-  const { t } = useT();
-  const f = useFmt();
-  const month = useApi(() => employeeAttendance(me.id, monthKey(0)), [me.id]);
-  const cors = useApi(() => myCorrections(me.id), [me.id]);
-  if (!month.data || !cors.data) return null;
-  const rejected = month.data.days
-    .filter((d) => d.rejectedIn && d.date >= day(-7))
-    .filter(
-      (d) =>
-        !cors.data!.some(
-          (c) => c.date === d.date && (c.status === "pending" || c.status === "approved"),
-        ),
-    )
-    .at(-1);
-  if (!rejected) return null;
-  return (
-    <Card
-      to={`/app/kehadiran/koreksi/baru?tanggal=${rejected.date}&kategori=rejected`}
-      className="flex items-center gap-3.5 p-4"
-    >
-      <IconTile icon={ShieldAlert} tone="rose" size="lg" />
-      <div className="min-w-0 flex-1">
-        <p className="text-app-headline text-app-ink">
-          {t("att.rejectedBanner", { date: f.dayMonth(rejected.date) })}
-        </p>
-        <p className="mt-0.5 text-app-subhead text-app-ink-2">{t("att.rejectedBannerLine")}</p>
-      </div>
-      <ChevronRight size={18} className="shrink-0 text-app-ink-3" />
-    </Card>
   );
 }

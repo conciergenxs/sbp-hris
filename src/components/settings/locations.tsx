@@ -1,9 +1,12 @@
 import { useState } from "react";
+import { SheetActions } from "@/components/app/sheet-actions";
 import { Loader2, MoreHorizontal, Pencil, Plus, Power } from "lucide-react";
 import { useApi, useMutation } from "@/lib/use-api";
 import {
+  getMobileSetup,
   listLocations,
   saveLocation,
+  updateMobileSetup,
   setLocationActive,
   type LocationInput,
   type LocationRow,
@@ -15,6 +18,7 @@ import { LoadingBlock, Panel } from "@/components/app/page";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
@@ -27,7 +31,6 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -69,6 +72,7 @@ export function LocationsPage() {
           </Button>
         }
       />
+      <MobileSetupCard />
       {loading && !data ? (
         <LoadingBlock />
       ) : (
@@ -145,9 +149,7 @@ export function LocationsPage() {
                   </div>
                   <div className="min-w-0">
                     <dt className="text-xs text-muted-foreground">Attendance area</dt>
-                    <dd className="mt-0.5 font-medium tabular">
-                      {b.checks.radius} m radius, face {b.checks.face}%
-                    </dd>
+                    <dd className="mt-0.5 font-medium tabular">{b.checks.radius} m radius</dd>
                   </div>
                 </dl>
                 <SiteMap
@@ -186,47 +188,12 @@ const EMPTY: LocationInput = {
   city: "",
   umk: 5_729_876,
   phone: "",
-  attendance: "GPS and selfie or face terminal",
+  attendance: "SBP People app",
   lat: -6.1754,
   lng: 106.8272,
   radius: 100,
   faceThreshold: 85,
 };
-
-function Threshold({
-  id,
-  label,
-  value,
-  min,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: number;
-  min: number;
-  onChange: (v: number) => void;
-}) {
-  return (
-    <div className="grid gap-1.5">
-      <div className="flex items-baseline justify-between">
-        <label htmlFor={id} className="text-[0.875rem] font-medium">
-          {label}
-        </label>
-        <span className="text-sm font-semibold tabular">{value}%</span>
-      </div>
-      <input
-        id={id}
-        type="range"
-        min={min}
-        max={99}
-        step={1}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full cursor-pointer accent-[var(--magenta)]"
-      />
-    </div>
-  );
-}
 
 function LocationSheet({ row, onClose }: { row: LocationRow | "new" | null; onClose: () => void }) {
   const [form, setForm] = useState<LocationInput>(EMPTY);
@@ -260,7 +227,7 @@ function LocationSheet({ row, onClose }: { row: LocationRow | "new" | null; onCl
     setForm((f) => ({ ...f, [k]: v }));
   const errs = {
     name: form.name.trim().length < 3 ? "Enter the location name." : null,
-    code: !/^[A-Z]{2}-[A-Z]{3}$/.test(form.code) ? "Use a code like FC-CKP." : null,
+    code: !/^[A-Z]{2}-[A-Z]{3}$/.test(form.code) ? "Use a code like GD-DDP." : null,
     address: !form.address.trim() ? "Enter the address." : null,
   };
   const valid = !Object.values(errs).some(Boolean);
@@ -351,30 +318,9 @@ function LocationSheet({ row, onClose }: { row: LocationRow | "new" | null; onCl
 
           <div className="grid gap-5 border-t pt-4">
             <p className="text-sm font-semibold">Clock-in</p>
-            <Field label="Methods">
-              <Select
-                value={form.attendance}
-                onValueChange={(v) => set("attendance", v as LocationInput["attendance"])}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="GPS and selfie">GPS and selfie</SelectItem>
-                  <SelectItem value="GPS and selfie or face terminal">
-                    GPS and selfie or face terminal
-                  </SelectItem>
-                  <SelectItem value="Face terminal only">Face terminal only</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-            <Threshold
-              id="loc-face"
-              label="Face match to pass"
-              value={form.faceThreshold}
-              min={50}
-              onChange={(v) => set("faceThreshold", v)}
-            />
+            <p className="-mt-2 text-sm text-muted-foreground">
+              Employees clock in with the SBP People app, inside the circle below.
+            </p>
             <div className="grid gap-3">
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Pin latitude" htmlFor="loc-lat">
@@ -424,8 +370,8 @@ function LocationSheet({ row, onClose }: { row: LocationRow | "new" | null; onCl
                 label="Attendance area preview"
               />
               <p className="text-xs text-muted-foreground">
-                Clock-ins outside the circle need a note and go to HR review, as do selfies below
-                the face match.
+                Clock-ins outside the circle need a note and go to review. Inside it, nothing needs
+                checking.
               </p>
             </div>
           </div>
@@ -449,7 +395,7 @@ function LocationSheet({ row, onClose }: { row: LocationRow | "new" | null; onCl
             </div>
           </Field>
         </div>
-        <SheetFooter className="border-t px-6 py-3">
+        <SheetActions>
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
@@ -470,8 +416,71 @@ function LocationSheet({ row, onClose }: { row: LocationRow | "new" | null; onCl
             {save.pending ? <Loader2 className="animate-spin" /> : null}{" "}
             {row === "new" ? "Add location" : "Save location"}
           </Button>
-        </SheetFooter>
+        </SheetActions>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** Talenta's Mobile set up: the selfie and face recognition are optional. */
+function MobileSetupCard() {
+  const session = useSession();
+  const { data } = useApi(getMobileSetup, []);
+  const save = useMutation(updateMobileSetup);
+  const canEdit = session.role.key === "super-admin";
+  const row = (
+    label: string,
+    hint: string,
+    checked: boolean,
+    onChange: (v: boolean) => void,
+    disabled?: boolean,
+  ) => (
+    <label
+      className={cn("flex items-start justify-between gap-6 py-3.5", disabled && "opacity-60")}
+    >
+      <span>
+        <span className="block text-sm font-medium">{label}</span>
+        <span className="mt-0.5 block text-[13px] text-muted-foreground">{hint}</span>
+      </span>
+      <Switch
+        checked={checked}
+        disabled={disabled || !canEdit || save.pending}
+        onCheckedChange={onChange}
+        aria-label={label}
+      />
+    </label>
+  );
+  return (
+    <Panel
+      className="mb-6"
+      title="Mobile set up"
+      description="How employees clock in from the SBP People app. Only a clock-in outside the location's radius goes to review."
+    >
+      <div className="-my-3.5 divide-y">
+        {row(
+          "Selfie required",
+          data?.selfieRequired
+            ? "Every clock-in and clock-out needs a selfie."
+            : "Off: employees can add a selfie, but they don't have to.",
+          !!data?.selfieRequired,
+          (v) =>
+            void attempt(
+              () => save.run({ selfieRequired: v }),
+              v ? "Selfie is now required" : "Selfie is now optional",
+            ),
+        )}
+        {row(
+          "Face recognition",
+          "Compares the selfie with the profile photo and shows the match on the record. It never blocks or flags a clock-in.",
+          !!data?.faceRecognition,
+          (v) =>
+            void attempt(
+              () => save.run({ faceRecognition: v }),
+              v ? "Face recognition is on" : "Face recognition is off",
+            ),
+          !data?.selfieRequired,
+        )}
+      </div>
+    </Panel>
   );
 }

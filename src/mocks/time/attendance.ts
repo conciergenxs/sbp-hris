@@ -28,7 +28,7 @@ import {
   toMin,
 } from "@/mocks/time/util";
 import { addMockFileDescriber } from "@/mocks/files";
-import { checksFor, fixAt, type GeoFix } from "@/mocks/time/geo";
+import { checksFor, fixAt, type GeoFix, mobileSetup } from "@/mocks/time/geo";
 import { fetchPhoto, selfiePhoto } from "@/mocks/time/photos";
 import { liveDay, liveFlagged } from "@/mocks/app/attendance";
 
@@ -42,23 +42,27 @@ export type AttStatus =
   | "Day off"
   | "Holiday"
   | "Not clocked in"
-  | "Scheduled";
+  | "Scheduled"
+  /** HR rejected the day's attendance at review: it doesn't count. */
+  | "Rejected";
 
-export type Method =
-  | "GPS and selfie"
-  | "Face recognition terminal"
-  | "Attendance machine import"
-  | "Manual adjustment";
+export type Method = "GPS and selfie" | "Attendance machine import" | "Manual adjustment";
 
 /** What the AI checks decided when the selfie was taken. */
 export type CheckResult = "passed" | "flagged";
-export type CheckFlag = "face" | "location";
+/** Only a clock-in outside the site radius needs review. */
+export type CheckFlag = "location";
 
 export interface PunchReview {
   status: "pending" | "accepted" | "rejected";
   byId: string | null;
   at: string | null;
   note: string | null;
+}
+
+/** The review of a day's attendance, and which punches were outside the area. */
+export interface AttendanceReview extends PunchReview {
+  outside: ("in" | "out")[];
 }
 
 export interface Punch {
@@ -97,8 +101,12 @@ export interface AttendanceRecord {
   scheduleOut: string | null;
   clockIn: Punch | null;
   clockOut: Punch | null;
-  /** A flagged clock-in HR rejected: kept for the record, not counted. */
-  rejectedIn: Punch | null;
+  /**
+   * HR's review of the day when a clock-in or clock-out was outside the area.
+   * The decision covers the whole attendance: rejected means the day doesn't
+   * count (no worked hours, treated as absent) until a correction is approved.
+   */
+  review: AttendanceReview | null;
   status: AttStatus;
   lateMinutes: number;
   earlyMinutes: number;
@@ -134,8 +142,10 @@ interface Raw {
   outSpot: [number, number, number];
   inFace: number;
   outFace: number;
-  /** Which check a GPS clock-in fails, if any. */
-  inFlag: "face" | "location" | "both" | null;
+  /** A GPS clock-in taken outside the site radius. */
+  inFlag: "location" | null;
+  /** A clock-out outside the site radius (home straight from a client, etc.). */
+  outFlag: "location" | null;
   /** How far outside the site a location-flagged clock-in was (home or a street nearby). */
   away: "home" | "street";
   /** Index into the note lists, or -1 for no note. */
@@ -182,16 +192,22 @@ export function attendanceOdds(e: Employee, grace: number): { absent: number; la
   return { absent, late: rate.late * f * pastGrace(grace) };
 }
 
+// Same number of terminals per site as before, so the seeded picks don't move.
 const DEVICES: Record<string, string[]> = {
+  // Head Office Asemka
   "br-asemka": ["Lobby face terminal"],
-  "br-kapuk": ["Gate A face terminal", "Loading dock face terminal"],
+  // Gudang Asemka
+  "br-kapuk": ["Warehouse gate face terminal", "Loading dock face terminal"],
+  // Gudang Dadap
   "br-cikupa": [
     "Main gate face terminal",
-    "Plating hall face terminal",
-    "Assembly hall face terminal",
+    "Raw material store face terminal",
+    "Packing area face terminal",
   ],
-  "br-kalideres": ["Workshop entrance terminal"],
-  "br-cikarang": ["Plant gate face terminal", "Sewing hall face terminal"],
+  // Gudang PIK
+  "br-kalideres": ["Warehouse entrance face terminal"],
+  // Pabrik BTP, Laksana Business Park
+  "br-cikarang": ["Factory gate face terminal", "Weaving hall face terminal"],
 };
 
 const propensity = new Map<string, number>();
@@ -258,8 +274,8 @@ function rawFor(e: Employee, date: string): Raw {
         : branch.kind === "workshop"
           ? 0.55
           : 0.42;
-  const pickMethod = (): Method =>
-    r.next() < qrShare ? "GPS and selfie" : "Face recognition terminal";
+  // Everyone clocks in from the SBP People app; the draw stays so the seed is unchanged.
+  const pickMethod = (): Method => (r.next() < qrShare, "GPS and selfie");
   // Inside the site: mostly near the pin, sometimes out by the gate.
   const radius = checksFor(branch.id).radius;
   const spot = (): [number, number, number] => [
@@ -268,14 +284,17 @@ function rawFor(e: Employee, date: string): Raw {
     r.int(5, 24),
   ];
   // Today carries a few more, so the review queue and the map have examples.
-  const inFlag = r.chance(date === day(0) ? FLAG_RATE * 2.5 : FLAG_RATE)
-    ? r.weighted([
+  // The weighted draw stays so the rest of the seed is unchanged; every flag is
+  // now a location flag (face checks no longer send a clock-in to review).
+  const inFlag: "location" | null = r.chance(date === day(0) ? FLAG_RATE * 2.5 : FLAG_RATE)
+    ? (r.weighted([
         ["location", 55],
         ["face", 35],
         ["both", 10],
-      ] as const)
+      ] as const),
+      "location")
     : null;
-  const faceFail = inFlag === "face" || inFlag === "both";
+  const faceFail = false;
   const raw: Raw = {
     outcome,
     inDelta,
@@ -289,6 +308,7 @@ function rawFor(e: Employee, date: string): Raw {
     inFace: faceFail ? 41 + r.next() * 38 : 87 + r.next() * 12.4,
     outFace: 87 + r.next() * 12.4,
     inFlag,
+    outFlag: null,
     away: r.chance(0.3) ? "home" : "street",
     inNote: r.chance(0.07) ? r.int(0, 99) : -1,
     outNote: r.chance(0.06) ? r.int(0, 99) : -1,
@@ -296,6 +316,12 @@ function rawFor(e: Employee, date: string): Raw {
     reviewAfter: r.int(12, 240),
     device: r.pick(DEVICES[branch.id] ?? ["Face terminal"]),
   };
+  // Drawn from its own stream so every other value keeps its seed.
+  raw.outFlag = rngFor("out-flag", e.id, date).chance(
+    date === day(0) ? FLAG_RATE * 0.7 : FLAG_RATE * 0.35,
+  )
+    ? "location"
+    : null;
   rawCache.set(key, raw);
   return raw;
 }
@@ -351,8 +377,8 @@ function otFor(employeeId: string, date: string): OvertimeRequest | undefined {
   return otIndex.get(`${employeeId}|${date}`);
 }
 
-// ── Clock-in reviews ───────────────────────────────────────────────────────
-/** HR decisions on flagged clock-ins taken during the session, by record id. */
+// ── Attendance reviews ─────────────────────────────────────────────────────
+/** HR decisions on attendance outside the area taken during the session, by record id. */
 export const reviewDecisions = new Map<string, PunchReview>();
 
 /** Nobody clocks in later than 2 hours after shift start; past that it's an absence. */
@@ -372,9 +398,9 @@ const ACCEPT_NOTES = [
   "Supplier visit approved by the supervisor.",
 ];
 const REJECT_NOTES = [
-  "Clock-in was not taken at the site.",
-  "Face does not match the registered photo.",
-  "Selfie taken away from the site. Submit a correction with your supervisor's note.",
+  "Absen tidak dilakukan di lokasi kerja.",
+  "Wajah tidak sesuai dengan foto terdaftar.",
+  "Selfie diambil di luar lokasi. Ajukan koreksi dengan catatan dari atasan.",
 ];
 
 /** Notes employees leave on a punch, in their own words. */
@@ -390,6 +416,11 @@ const OUT_NOTES = [
   "Lanjut lembur sesuai SPL",
   "Izin pulang, sudah lapor supervisor",
   "Serah terima shift ke tim malam",
+];
+const OUT_AWAY_NOTES = [
+  "Pulang langsung dari kunjungan ke toko",
+  "Antar barang ke klien, langsung pulang",
+  "Selesai meeting di luar, absen pulang dari sana",
 ];
 const AWAY_NOTES = [
   "Kunjungan ke supplier di Pasar Pagi",
@@ -426,25 +457,30 @@ function punch(
     flags: [],
     review: null,
   };
-  if (method === "Face recognition terminal") return { ...empty, device: raw.device };
   if (method === "Attendance machine import")
     return { ...empty, device: "Fingerprint machine (imported)" };
   if (method !== "GPS and selfie") return empty;
 
   const face = Math.round((kind === "in" ? raw.inFace : raw.outFace) * 10) / 10;
-  const flag = kind === "in" ? raw.inFlag : null;
-  const flags: CheckFlag[] = flag === "both" ? ["face", "location"] : flag ? [flag] : [];
+  const flag = kind === "in" ? raw.inFlag : raw.outFlag;
+  const flags: CheckFlag[] = flag ? ["location"] : [];
+  // The selfie is optional unless Mobile set up asks for it; most still take one.
+  const withSelfie = mobileSetup.selfieRequired || (raw.jitA + (kind === "in" ? 0 : 3)) % 10 < 6;
   const away = flags.includes("location");
   const [m, bearing, acc] = kind === "in" ? raw.inSpot : raw.outSpot;
   const meters = away
     ? raw.away === "home"
       ? 1800 + ((raw.jitA * 37) % 7200)
-      : checksFor(e.branchId).radius + 60 + ((raw.jitB * 13) % 520)
+      : checksFor(e.branchId).radius +
+        60 +
+        ((kind === "in" ? raw.jitB * 13 : raw.jitA * 29 + 140) % 520)
     : m;
   const location = fixAt(e.branchId, meters, bearing, away ? acc + 6 : acc, raw.jitA);
   const noteIdx = kind === "in" ? raw.inNote : raw.outNote;
   const note = away
-    ? AWAY_NOTES[raw.jitB % AWAY_NOTES.length]!
+    ? kind === "in"
+      ? AWAY_NOTES[raw.jitB % AWAY_NOTES.length]!
+      : OUT_AWAY_NOTES[raw.jitA % OUT_AWAY_NOTES.length]!
     : noteIdx >= 0
       ? (kind === "in" ? IN_NOTES : OUT_NOTES)[
           noteIdx % (kind === "in" ? IN_NOTES : OUT_NOTES).length
@@ -452,8 +488,7 @@ function punch(
       : null;
   let review: PunchReview | null = null;
   if (flags.length) {
-    const id = `${e.id}|${date}`;
-    const decided = reviewDecisions.get(id);
+    const decided = reviewDecisions.get(`${e.id}|${date}`);
     const ms = new Date(at).getTime();
     if (decided) review = decided;
     else if (ms >= nowMs - PENDING_WINDOW_MS)
@@ -472,8 +507,8 @@ function punch(
     ...empty,
     location,
     note,
-    selfie: selfiePath(e.id, date, kind),
-    faceMatch: face,
+    selfie: withSelfie ? selfiePath(e.id, date, kind) : null,
+    faceMatch: withSelfie && mobileSetup.faceRecognition ? face : null,
     check: flags.length ? "flagged" : "passed",
     flags,
     review,
@@ -492,7 +527,7 @@ function base(e: Employee, date: string, s: Shift): AttendanceRecord {
     scheduleOut: s.kind === "work" ? s.end : null,
     clockIn: null,
     clockOut: null,
-    rejectedIn: null,
+    review: null,
     status: "Day off",
     lateMinutes: 0,
     earlyMinutes: 0,
@@ -531,8 +566,9 @@ export function deriveRecord(
       rec.clockOut = punch(e, date, outMin, raw.outMethod, raw, "out", nowMs);
       rec.source = raw.inMethod === "GPS and selfie" ? "GPS and selfie" : "Attendance machine";
       maskFuture(rec, nowMs);
-      dropRejected(rec);
-      if (rec.clockIn && rec.clockOut)
+      settleReview(rec);
+      if (rec.review?.status === "rejected") reject(rec);
+      else if (rec.clockIn && rec.clockOut)
         rec.workMinutes = Math.max(0, outMin - inMin - ot.breakMinutes);
     }
     return rec;
@@ -595,24 +631,26 @@ export function deriveRecord(
   }
 
   if (live) {
-    rec.clockIn = live.in && livePunch(rec.id, live.in);
+    rec.clockIn = live.in;
     rec.clockOut = live.out;
   } else {
     if (inMin !== null) rec.clockIn = punch(e, date, inMin, inMethod, raw, "in", nowMs);
     if (outMin !== null) rec.clockOut = punch(e, date, outMin, outMethod, raw, "out", nowMs);
     maskFuture(rec, nowMs);
   }
-  dropRejected(rec);
+  settleReview(rec);
+  if (rec.review?.status === "rejected") {
+    reject(rec);
+    if (rec.timeOff) rec.status = "Time off";
+    return rec;
+  }
 
   const startMs = new Date(isoAt(date, span.start)).getTime();
   const endMs = new Date(isoAt(date, span.end)).getTime();
   // The presenter's own day runs on the demo clock; everyone else's is closed.
   if (live) nowMs = demoNowMs();
   if (!rec.clockIn) {
-    if (rec.rejectedIn) {
-      rec.status = nowMs < endMs ? "Not clocked in" : "Absent";
-      rec.note = rec.note ?? "Clock-in rejected at review. Waiting for an attendance correction.";
-    } else if (rec.clockOut) {
+    if (rec.clockOut) {
       rec.status = "No clock out";
       rec.note = rec.note ?? "Clock-out without a clock-in";
     } else if (nowMs < startMs) rec.status = "Scheduled";
@@ -644,18 +682,39 @@ export function deriveRecord(
   return rec;
 }
 
-/** An app clock-in with HR's latest decision on it, if it was flagged. */
-function livePunch(id: string, p: Punch): Punch {
-  if (!p.flags.length) return p;
-  return { ...p, review: reviewDecisions.get(id) ?? p.review };
+/**
+ * One decision for the day: the session's decision if HR made one, else
+ * pending while any punch outside the area is still waiting, else the
+ * seeded outcome. Every flagged punch carries the same decision.
+ */
+function settleReview(rec: AttendanceRecord) {
+  const flagged = (["in", "out"] as const).filter(
+    (k) => (k === "in" ? rec.clockIn : rec.clockOut)?.check === "flagged",
+  );
+  if (!flagged.length) return;
+  const punches = flagged.map((k) => (k === "in" ? rec.clockIn : rec.clockOut)!);
+  const decided = reviewDecisions.get(rec.id);
+  const seeded = punches.find((p) => p.review?.status === "pending")?.review ??
+    punches.find((p) => p.review?.status === "rejected")?.review ??
+    punches.find((p) => p.review)?.review ?? {
+      status: "pending" as const,
+      byId: null,
+      at: null,
+      note: null,
+    };
+  const review = decided ?? seeded;
+  rec.review = { ...review, outside: flagged };
+  if (rec.clockIn?.check === "flagged") rec.clockIn = { ...rec.clockIn, review };
+  if (rec.clockOut?.check === "flagged") rec.clockOut = { ...rec.clockOut, review };
 }
 
-/** A rejected clock-in no longer counts; the record keeps it for reference. */
-function dropRejected(rec: AttendanceRecord) {
-  if (rec.clockIn?.review?.status === "rejected") {
-    rec.rejectedIn = rec.clockIn;
-    rec.clockIn = null;
-  }
+/** A rejected attendance keeps its punches for reference but counts for nothing. */
+function reject(rec: AttendanceRecord) {
+  rec.status = "Rejected";
+  rec.lateMinutes = 0;
+  rec.earlyMinutes = 0;
+  rec.workMinutes = 0;
+  rec.overtimeMinutes = 0;
 }
 
 function maskFuture(rec: AttendanceRecord, nowMs: number) {
@@ -726,18 +785,39 @@ export interface MonthlyRecap {
   leaveDays: number;
   workMinutes: number;
   overtimeMinutes: number;
-  /** GPS clock-ins that failed a check and went a check and went to HR review. */
+  /** Days with a punch outside the area that went to HR review. */
   flaggedClockIns: number;
-  /** Flagged clock-ins HR rejected. */
+  /** Of those, days whose attendance HR rejected (also counted as absent). */
   rejectedClockIns: number;
   attendanceRate: number;
 }
 
+/** Every day from `from` to `to` (inclusive) the employee was employed. */
+export function employeeRange(
+  employeeId: string,
+  from: string,
+  to: string,
+  nowMs = attendanceNowMs(),
+): AttendanceRecord[] {
+  const e = employeeById(employeeId);
+  if (!e || from > to) return [];
+  return dateRange(from, to)
+    .filter((d) => employedOn(e, d))
+    .map((d) => deriveRecord(e, d, nowMs));
+}
+
 export function recapFor(employeeId: string, monthKey: string): MonthlyRecap {
-  const rows = employeeMonth(employeeId, monthKey).filter((r) => r.date <= day(0));
+  const [y, m] = monthKey.split("-").map(Number);
+  const last = new Date(y!, m!, 0).getDate();
+  return recapBetween(employeeId, `${monthKey}-01`, `${monthKey}-${String(last).padStart(2, "0")}`);
+}
+
+/** The recap for any period, counted up to today. */
+export function recapBetween(employeeId: string, from: string, to: string): MonthlyRecap {
+  const rows = employeeRange(employeeId, from, to).filter((r) => r.date <= day(0));
   const r: MonthlyRecap = {
     employeeId,
-    monthKey,
+    monthKey: from.slice(0, 7),
     scheduledDays: 0,
     presentDays: 0,
     onTimeDays: 0,
@@ -755,8 +835,14 @@ export function recapFor(employeeId: string, monthKey: string): MonthlyRecap {
   };
   for (const a of rows) {
     r.overtimeMinutes += a.overtimeMinutes;
-    if (a.clockIn?.check === "flagged" || a.rejectedIn) r.flaggedClockIns++;
-    if (a.rejectedIn) r.rejectedClockIns++;
+    if (a.review) r.flaggedClockIns++;
+    if (a.review?.status === "rejected") r.rejectedClockIns++;
+    if (a.status === "Rejected") {
+      // Counted like an absence, rest days included (their overtime isn't paid either).
+      r.scheduledDays++;
+      r.absentDays++;
+      continue;
+    }
     if (a.status === "Day off" || a.status === "Holiday" || a.status === "Scheduled") continue;
     r.scheduledDays++;
     if (a.status === "Time off") {
@@ -804,23 +890,31 @@ export function todaysPunches() {
   return out.sort((a, b) => b.punch.at.localeCompare(a.punch.at));
 }
 
-/** Flagged clock-ins still waiting for HR, oldest first: yesterday's and today's. */
-export function pendingReviews(list: Employee[] = employees): AttendanceRecord[] {
+/** A day whose attendance waits for HR because a punch was outside the area. */
+export interface AttendanceReviewEntry {
+  record: AttendanceRecord;
+  /** The punches taken outside the area. */
+  outside: ("in" | "out")[];
+}
+
+/** Attendance with a clock-in or clock-out outside the area still waiting for a decision, oldest first. */
+export function pendingReviews(list: Employee[] = employees): AttendanceReviewEntry[] {
   const now = attendanceNowMs();
-  const out: AttendanceRecord[] = [];
+  const out: AttendanceReviewEntry[] = [];
   for (const e of list) {
     for (const d of [day(-1), day(0)]) {
       if (!employedOn(e, d)) continue;
       const raw = rawFor(e, d);
-      if (!raw.inFlag && !liveFlagged(e.id, d)) continue;
+      if (!raw.inFlag && !raw.outFlag && !liveFlagged(e.id, d)) continue;
       const rec = deriveRecord(e, d, now);
-      if (rec.clockIn?.review?.status === "pending") out.push(rec);
+      if (rec.review?.status === "pending") out.push({ record: rec, outside: rec.review.outside });
     }
   }
-  return out.sort((a, b) => a.clockIn!.at.localeCompare(b.clockIn!.at));
+  const at = (x: AttendanceReviewEntry) => (x.record.clockIn ?? x.record.clockOut)!.at;
+  return out.sort((a, b) => at(a).localeCompare(at(b)));
 }
 
-/** HR settles a flagged clock-in. A rejected one no longer counts for the day. */
+/** HR settles a day's attendance. Rejected, the day no longer counts. */
 export function decideReview(
   employeeId: string,
   date: string,
@@ -837,14 +931,14 @@ export function decideReview(
     by,
     action:
       status === "accepted"
-        ? "Flagged clock-in accepted"
-        : `Flagged clock-in rejected: ${note ?? ""}`.trim(),
+        ? "Attendance outside the area approved"
+        : `Attendance rejected: ${note ?? ""}`.trim(),
   });
   attendanceLogs.set(id, log);
   bumpVersion();
 }
 
-/** Flagged clock-ins HR rejected between two dates (for seeding corrections). */
+/** Attendance HR rejected over a clock-in outside the area, between two dates (for seeding corrections). */
 export function rejectedClockIns(from: string, to: string): AttendanceRecord[] {
   const out: AttendanceRecord[] = [];
   const dates = dateRange(from, to);
@@ -852,7 +946,7 @@ export function rejectedClockIns(from: string, to: string): AttendanceRecord[] {
     for (const d of dates) {
       if (!employedOn(e, d) || !rawFor(e, d).inFlag) continue;
       const rec = deriveRecord(e, d);
-      if (rec.rejectedIn) out.push(rec);
+      if (rec.review?.status === "rejected" && rec.clockIn) out.push(rec);
     }
   }
   return out;

@@ -5,6 +5,7 @@ import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
 import { useAppViewport } from "@/components/mobile/device";
 import { IconTile, type TileTone } from "@/components/mobile/icon-tile";
+import { IllustratedTile, type IllustratedKey } from "@/components/mobile/illustrated-icons";
 
 /**
  * Bottom sheet: a floating card inset from the screen edges, its corners
@@ -26,6 +27,7 @@ export function BottomSheet({
   description,
   icon,
   tone = "plum",
+  art,
   footer,
   children,
   className,
@@ -40,6 +42,8 @@ export function BottomSheet({
   description?: ReactNode;
   icon?: LucideIcon;
   tone?: TileTone;
+  /** Full-colour icon for the centred header, in place of `icon`. */
+  art?: IllustratedKey;
   footer?: ReactNode;
   children?: ReactNode;
   className?: string;
@@ -130,12 +134,16 @@ export function BottomSheet({
             <span className="h-[5px] w-10 rounded-full bg-app-ink/12" />
           </div>
 
-          {icon ? (
+          {icon || art ? (
             <div
               data-sheet-handle
               className="flex shrink-0 flex-col items-center px-7 pt-4 pb-3 text-center"
             >
-              <IconTile icon={icon} tone={tone} size="xl" />
+              {art ? (
+                <IllustratedTile name={art} size={72} />
+              ) : (
+                icon && <IconTile icon={icon} tone={tone} size="xl" />
+              )}
               <Dialog.Title className="mt-5 text-[19px] leading-6 font-bold tracking-[-0.015em] text-app-ink">
                 {title}
               </Dialog.Title>
@@ -214,7 +222,7 @@ export function SheetOption({
       className={cn(
         "app-press flex min-h-[64px] w-full items-center gap-3.5 rounded-[18px] px-3 py-2.5 text-left outline-none",
         "active:bg-app-sunken focus-visible:bg-app-sunken",
-        selected && "bg-app-plum-tint",
+        selected && "bg-app-magenta-tint",
       )}
     >
       {leading ?? (icon && <IconTile icon={icon} tone={tone} size="md" />)}

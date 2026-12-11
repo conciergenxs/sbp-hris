@@ -11,10 +11,10 @@ import {
 } from "@/mocks/inbox";
 import { notFound } from "@/mocks/runtime";
 import { employeeById } from "@/mocks/data/employees";
-import { branchById } from "@/mocks/data/company";
+
 import { fmtDate, fmtDuration, idr } from "@/lib/format";
 import { leaveRequests, policyById } from "@/mocks/time/leave";
-import { calcOvertime, overtimePlans, overtimeRequests } from "@/mocks/time/overtime";
+import { calcOvertime, overtimeRequests } from "@/mocks/time/overtime";
 import {
   applyCorrection,
   applyShiftChange,
@@ -125,34 +125,7 @@ function registerAll() {
     reject: (id, approverId, note) => decide(overtimeRequests, id, approverId, "rejected", note),
   });
 
-  registerInboxSource({
-    key: "overtime-plan",
-    category: "Overtime",
-    list: () =>
-      overtimePlans.map((p): InboxItem => ({
-        id: `overtime-plan:${p.id}`,
-        sourceKey: "overtime-plan",
-        recordId: p.id,
-        category: "Overtime",
-        employeeId: p.createdBy,
-        title: `Overtime plan: ${p.name}`,
-        summary: `${fmtDate(p.date)}, ${p.employeeIds.length} employees, ${fmtDuration(p.minutes)} each`,
-        submittedAt: p.submittedAt,
-        status: p.status,
-        details: [
-          { label: "Site", value: branchById(p.branchId)?.name ?? "" },
-          { label: "Date", value: fmtDate(p.date) },
-          { label: "Start", value: p.startTime },
-          { label: "Planned duration", value: fmtDuration(p.minutes) },
-          { label: "Employees", value: String(p.employeeIds.length) },
-          { label: "Reason", value: p.reason },
-        ],
-        steps: p.steps,
-        href: `/time/overtime?tab=plans&id=${p.id}`,
-      })),
-    approve: (id, approverId, note) => decide(overtimePlans, id, approverId, "approved", note),
-    reject: (id, approverId, note) => decide(overtimePlans, id, approverId, "rejected", note),
-  });
+  // Overtime plans are hidden for now, so they stay out of the Inbox.
 
   registerInboxSource({
     key: "attendance",

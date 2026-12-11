@@ -1,36 +1,42 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ChevronRight, Landmark } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { HandCoins, Landmark } from "lucide-react";
 import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
-import { myLoans, type LoanRow } from "@/lib/api/app-requests";
+import { loanOverview, type LoanOverview, type LoanRow } from "@/lib/api/app-requests";
 import {
-  AppLink,
-  Card,
   EmptyState,
   Header,
-  HeroCard,
-  IconTile,
-  ListGroup,
   ListRow,
+  PillButton,
   Screen,
   ScreenBody,
   Skeleton,
   SkeletonList,
 } from "@/components/mobile";
-import { LOAN_ICON, LoadError, Meter } from "@/components/mobile/requests";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
+import {
+  HistoryGroup,
+  HistoryPanel,
+  LoadError,
+  Meter,
+  PlumCard,
+  RowStatus,
+  loanArt,
+} from "@/components/mobile/requests";
 
 export const Route = createFileRoute("/app/pinjaman/")({ component: Loans });
 
+/**
+ * Pinjaman, laid out like Lembur and Reimburse: what is left to repay and
+ * how much a month is still free on the plum card, then my loans below.
+ */
 function Loans() {
   const me = useMe();
   const { t } = useT();
-  const q = useApi(() => myLoans(me.id), [me.id]);
-  const active = q.data?.filter((l) => l.status === "Active") ?? [];
-  const pending = q.data?.filter((l) => l.status === "Pending") ?? [];
-  const past = q.data?.filter((l) => !["Active", "Pending"].includes(l.status)) ?? [];
-  const [first, ...more] = active;
+  const navigate = useNavigate();
+  const q = useApi(() => loanOverview(me.id), [me.id]);
   return (
     <Screen
       header={<Header large title={t("screen.pinjaman")} backTo="/app" />}
@@ -38,32 +44,26 @@ function Loans() {
         invalidate();
         await q.reload();
       }}
+      footer={
+        <PillButton block icon={HandCoins} onClick={() => navigate({ to: "/app/pinjaman/baru" })}>
+          {t("ln.request")}
+        </PillButton>
+      }
     >
       <ScreenBody>
         {q.error && !q.data ? (
           <LoadError onRetry={q.reload} />
         ) : !q.data ? (
           <>
-            <Skeleton className="h-[260px] rounded-app-hero" />
-            <SkeletonList rows={2} />
-          </>
-        ) : !q.data.length ? (
-          <>
-            <EmptyState
-              icon={Landmark}
-              tone="slate"
-              title={t("ln.emptyTitle")}
-              body={t("ln.emptyBody")}
-            />
+            <Skeleton className="h-[250px] rounded-app-card" />
+            <SkeletonList rows={3} />
           </>
         ) : (
           <>
-            {first && <ActiveHero l={first} />}
-            {more.map((l) => (
-              <ActiveCard key={l.id} l={l} />
-            ))}
-            {pending.length > 0 && <Rows title={t("ln.pending")} rows={pending} />}
-            {past.length > 0 && <Rows title={t("ln.history")} rows={past} />}
+            <LoanCard ov={q.data} />
+            <HistoryPanel>
+              <MyLoans loans={q.data.loans} />
+            </HistoryPanel>
           </>
         )}
       </ScreenBody>
@@ -71,107 +71,148 @@ function Loans() {
   );
 }
 
-function ActiveHero({ l }: { l: LoanRow }) {
+// ── Summary card ──────────────────────────────────────────────────────────
+
+function LoanCard({ ov }: { ov: LoanOverview }) {
   const { t } = useT();
   const f = useFmt();
+  const active = ov.loans.filter((l) => l.status === "Active");
+  const remaining = active.reduce((s, l) => s + l.remaining, 0);
+  const principal = active.reduce((s, l) => s + l.principal, 0);
+  const paid = active.reduce((s, l) => s + l.paidPrincipal, 0);
+  const next = active.filter((l) => l.nextInstallment);
+  const nextTotal = next.reduce((s, l) => s + l.nextInstallment!.total, 0);
+  const nextMonth = next.map((l) => l.nextInstallment!.month).sort()[0];
+  const free = Math.max(0, ov.maxMonthly - ov.usedMonthly);
+  const one = active.length === 1 ? active[0]! : null;
+
   return (
-    <AppLink to={`/app/pinjaman/${l.id}`} className="app-press block rounded-app-hero outline-none">
-      <HeroCard>
-        <div className="flex items-center justify-between">
-          <p className="text-[15px] font-semibold text-white/75">{t(`policy.${l.policyId}`)}</p>
-          <span className="inline-flex items-center gap-0.5 text-[14px] font-semibold text-white/80">
-            {t("ln.schedule")}
-            <ChevronRight size={16} strokeWidth={2.4} />
-          </span>
-        </div>
-        <p className="mt-3 text-[13px] font-medium text-white/65">{t("ln.remaining")}</p>
-        <p className="text-[38px] leading-[46px] font-[750] tracking-[-0.04em] text-white tabular-nums">
-          {f.money(l.remaining)}
-        </p>
-        <Meter onDark className="mt-4" used={l.paidPrincipal} total={l.principal} />
-        <p className="mt-2 text-app-footnote text-white/70">
-          {t("ln.progress", { paid: l.paidCount, total: l.tenor, principal: f.money(l.principal) })}
-        </p>
-        {l.nextInstallment && (
-          <div className="mt-4 flex items-center justify-between rounded-[18px] bg-white/10 px-4 py-3">
-            <div>
-              <p className="text-[13px] font-medium text-white/65">{t("ln.next")}</p>
-              <p className="text-[15px] font-semibold text-white">
-                {f.month(l.nextInstallment.month)}
-              </p>
-            </div>
-            <p className="text-[18px] font-bold text-white tabular-nums">
-              {f.money(l.nextInstallment.total)}
+    <PlumCard>
+      <div className="px-5 pt-5 pb-4">
+        <div className="flex items-center gap-3.5">
+          <IllustratedTile name="loan" size={50} />
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] leading-[18px] font-semibold text-white/75">
+              {t("ln.remaining")}
+            </p>
+            <p className="truncate text-[28px] leading-9 font-[750] tracking-[-0.04em] text-white tabular-nums">
+              {f.money(remaining)}
             </p>
           </div>
+        </div>
+        {active.length > 0 ? (
+          <>
+            <Meter onDark className="mt-4" used={paid} total={principal} />
+            <p className="mt-2 text-[13.5px] leading-[18px] text-white/70">
+              {one
+                ? t("ln.progress", {
+                    paid: one.paidCount,
+                    total: one.tenor,
+                    principal: f.money(one.principal),
+                  })
+                : t("ln.activeCount", { n: active.length })}
+            </p>
+          </>
+        ) : (
+          <p className="mt-3 text-[13.5px] leading-[18px] text-white/70">{t("ln.noneActive")}</p>
         )}
-      </HeroCard>
-    </AppLink>
-  );
-}
-
-function ActiveCard({ l }: { l: LoanRow }) {
-  const { t } = useT();
-  const f = useFmt();
-  return (
-    <Card to={`/app/pinjaman/${l.id}`}>
-      <div className="flex items-center gap-3">
-        <IconTile icon={LOAN_ICON[l.policyId] ?? Landmark} tone="slate" />
-        <p className="min-w-0 flex-1 truncate text-app-headline text-app-ink">
-          {t(`policy.${l.policyId}`)}
-        </p>
-        <ChevronRight size={18} className="text-app-ink-3" />
       </div>
-      <p className="mt-4 text-app-footnote text-app-ink-2">{t("ln.remaining")}</p>
-      <p className="text-[26px] leading-8 font-[750] tracking-[-0.03em] text-app-ink tabular-nums">
-        {f.money(l.remaining)}
-      </p>
-      <Meter className="mt-3" used={l.paidPrincipal} total={l.principal} tone="slate" />
-      <p className="mt-2 text-app-footnote text-app-ink-2">
-        {t("ln.progress", { paid: l.paidCount, total: l.tenor, principal: f.money(l.principal) })}
-      </p>
-    </Card>
+
+      {/* The next deduction, and what is still free under the 30% cap. */}
+      <div className="mx-3 mb-3 flex rounded-[18px] bg-white/12">
+        {nextMonth && (
+          <>
+            <Figure
+              label={t("ln.nextIn", { month: f.monthsShort[Number(nextMonth.slice(5, 7)) - 1]! })}
+              value={f.money(nextTotal)}
+              foot={t("ln.fromSalary")}
+            />
+            <span aria-hidden className="my-4 w-px shrink-0 bg-white/18" />
+          </>
+        )}
+        <Figure
+          label={t("ln.free")}
+          value={f.money(free)}
+          foot={t("ln.freeFoot", { max: f.money(ov.maxMonthly) })}
+        />
+      </div>
+    </PlumCard>
   );
 }
 
-function Rows({ title, rows }: { title: string; rows: LoanRow[] }) {
+function Figure({ label, value, foot }: { label: string; value: string; foot: string }) {
+  return (
+    <div className="min-w-0 flex-1 px-4 py-3.5">
+      <p className="truncate text-[13.5px] font-semibold text-white/80">{label}</p>
+      <p className="mt-1 truncate text-[19px] leading-6 font-[750] tracking-[-0.02em] text-white tabular-nums">
+        {value}
+      </p>
+      <p className="truncate text-[12.5px] leading-[17px] text-white/60">{foot}</p>
+    </div>
+  );
+}
+
+// ── My loans ──────────────────────────────────────────────────────────────
+
+function MyLoans({ loans }: { loans: LoanRow[] }) {
+  const { t } = useT();
+  if (!loans.length)
+    return (
+      <EmptyState
+        icon={Landmark}
+        tone="slate"
+        title={t("ln.emptyTitle")}
+        body={t("ln.emptyBody")}
+        className="py-8"
+      />
+    );
+  const groups: [string, LoanRow[]][] = [
+    [t("ln.g.review"), loans.filter((l) => l.status === "Pending")],
+    [t("ln.g.active"), loans.filter((l) => l.status === "Active")],
+    [t("ln.g.done"), loans.filter((l) => l.status !== "Pending" && l.status !== "Active")],
+  ];
+  return (
+    <>
+      <p className="text-[16px] font-bold text-app-ink">
+        {t("ln.mine")} <span className="font-semibold text-app-ink-3">· {loans.length}</span>
+      </p>
+      {groups
+        .filter(([, rows]) => rows.length)
+        .map(([title, rows]) => (
+          <HistoryGroup key={title} title={title}>
+            {rows.map((l) => (
+              <LoanItem key={l.id} l={l} />
+            ))}
+          </HistoryGroup>
+        ))}
+    </>
+  );
+}
+
+function LoanItem({ l }: { l: LoanRow }) {
   const { t } = useT();
   const f = useFmt();
+  const subtitle =
+    l.status === "Active"
+      ? t("ln.row.active", {
+          left: f.money(l.remaining),
+          n: l.tenor - l.paidCount,
+        })
+      : l.status === "Paid off" && l.endMonth
+        ? t("ln.row.paidOff", { amount: f.money(l.principal), month: f.month(l.endMonth) })
+        : `${f.money(l.principal)}, ${t("ln.months", { n: l.tenor })}`;
   return (
-    <ListGroup title={<span className="text-[15px]">{title}</span>}>
-      {rows.map((l) => (
-        <ListRow
-          key={l.id}
-          icon={LOAN_ICON[l.policyId] ?? Landmark}
-          tone="slate"
-          title={t(`policy.${l.policyId}`)}
-          subtitle={`${f.money(l.principal)}, ${t("ln.months", { n: l.tenor })}`}
-          meta={
-            <span
-              className={
-                l.status === "Rejected"
-                  ? "text-app-danger"
-                  : l.status === "Pending"
-                    ? "text-app-warning"
-                    : "text-app-ink-2"
-              }
-            >
-              {l.status === "Paid off" && l.endMonth
-                ? t("ln.paidOffIn", { month: f.month(l.endMonth) })
-                : t(
-                    {
-                      Pending: "status.pending",
-                      Rejected: "status.rejected",
-                      Terminated: "req.st.terminated",
-                      "Paid off": "req.st.paidOff",
-                      Active: "req.st.active",
-                    }[l.status],
-                  )}
-            </span>
-          }
-          to={`/app/pinjaman/${l.id}`}
-        />
-      ))}
-    </ListGroup>
+    <ListRow
+      leading={<IllustratedTile name={loanArt(l.policyId)} size={40} />}
+      title={t(`policy.${l.policyId}`)}
+      subtitle={subtitle}
+      // The group or the subtitle already says where it stands; a pill only for a rejection.
+      meta={
+        l.status === "Pending" || l.status === "Active" || l.status === "Paid off" ? undefined : (
+          <RowStatus pill status={l.status} steps={l.steps} />
+        )
+      }
+      to={`/app/pinjaman/${l.id}`}
+    />
   );
 }

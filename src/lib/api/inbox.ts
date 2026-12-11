@@ -1,12 +1,12 @@
 import { mockRequest, must } from "@/mocks/runtime";
 import "@/mocks/inbox-sources";
-import { inboxSources, type InboxItem } from "@/mocks/inbox";
+import { inboxSources, visibleInboxSources, type InboxItem } from "@/mocks/inbox";
 
 export type { InboxItem, InboxStatus, InboxCategory, InboxStep } from "@/mocks/inbox";
 
 export function listInbox(): Promise<InboxItem[]> {
   return mockRequest(() =>
-    inboxSources()
+    visibleInboxSources()
       .flatMap((s) => s.list())
       .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)),
   );
@@ -15,6 +15,7 @@ export function listInbox(): Promise<InboxItem[]> {
 function sourceOf(itemId: string) {
   const [key] = itemId.split(":");
   return must(
+    // Every source, so the (hidden) manpower planning page can still decide its own requests.
     inboxSources().find((s) => s.key === key),
     "Request type",
   );

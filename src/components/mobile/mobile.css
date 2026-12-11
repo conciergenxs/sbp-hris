@@ -218,6 +218,16 @@
     display: none;
   }
 
+  /* Content that replaces a skeleton fades in rather than popping. */
+  .app-screen-body > * {
+    animation: app-fade 260ms var(--ease-app-out) both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app-screen-body > * {
+      animation: none;
+    }
+  }
+
   .app-skeleton {
     background: linear-gradient(
       100deg,
@@ -318,4 +328,12 @@
   .app-press:active:not(:disabled) {
     transform: none;
   }
+}
+
+/*
+ * Cards inside the white history/detail panel (HistoryPanel) lose their
+ * drop shadow for a hairline outline: white on white needs an edge, not depth.
+ */
+.app-panel .shadow-app-card {
+  box-shadow: 0 0 0 1px var(--color-app-line);
 }

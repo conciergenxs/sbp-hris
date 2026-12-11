@@ -3,6 +3,8 @@
  * reports, and read helpers for other modules (Home, employee profile).
  */
 import { fail, mockRequest, must } from "@/mocks/runtime";
+import { lockedMonths } from "@/mocks/time/attendance";
+import { bumpVersion } from "@/mocks/time/util";
 import { day, monthKey, monthLabel, today, ymd, parseYmd } from "@/mocks/dates";
 import {
   branchById,
@@ -369,7 +371,14 @@ export function generateBankFile(id: string, by: string): Promise<BankFile> {
 }
 
 export function markRunPaid(id: string, by: string): Promise<void> {
-  return mockRequest(() => markPaid(must(runById(id), "Payroll run"), by));
+  return mockRequest(() => {
+    const run = must(runById(id), "Payroll run");
+    markPaid(run, by);
+    // Once payroll is paid, that month's attendance is locked (Talenta's data
+    // locking). Unlock it from the run's menu to correct it.
+    lockedMonths.add(run.month);
+    bumpVersion();
+  });
 }
 
 // ── Read helpers for Home and the employee profile ──────────────────────

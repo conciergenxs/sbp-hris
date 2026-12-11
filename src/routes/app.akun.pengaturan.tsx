@@ -103,7 +103,7 @@ function SettingsScreen() {
                   className={cn(
                     "flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-all duration-300 ease-app-spring",
                     lang === l
-                      ? "scale-100 bg-app-plum text-white"
+                      ? "scale-100 bg-app-magenta text-white"
                       : "scale-90 border-2 border-app-line",
                   )}
                 >
@@ -246,7 +246,7 @@ function SettingsScreen() {
               selected={prefs.reminders.minutes === n}
               trailing={
                 prefs.reminders.minutes === n ? (
-                  <Check size={22} strokeWidth={2.6} className="shrink-0 text-app-plum" />
+                  <Check size={22} strokeWidth={2.6} className="shrink-0 text-app-magenta" />
                 ) : null
               }
               onClick={() => {
@@ -272,7 +272,7 @@ function SettingsScreen() {
               selected={prefs.autoLock === n}
               trailing={
                 prefs.autoLock === n ? (
-                  <Check size={22} strokeWidth={2.6} className="shrink-0 text-app-plum" />
+                  <Check size={22} strokeWidth={2.6} className="shrink-0 text-app-magenta" />
                 ) : null
               }
               onClick={() => {

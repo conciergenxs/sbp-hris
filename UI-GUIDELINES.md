@@ -9,6 +9,8 @@ These rules override earlier habits in the codebase. If a screen breaks one, fix
 - **Header.** The title goes left and **one** primary action goes right. Secondary actions go into an outline button or a `⋯` overflow menu, never as three or more equal buttons.
   - The description is optional. Keep it to one short line (at most about 90 characters) and drop it when the title already says it all.
 - **Order.** The header comes first, then the view switch (tabs), then a filter row, then content. Nothing decorative sits between them.
+- **One tab style everywhere.** A muted rounded track with the active tab raised in white (`Segmented`, `CardTabs`, or `TAB_LIST` + `tabItem` from `components/app/page.tsx`). A count in the active tab sits in a soft magenta circle with magenta text (`TabCount`); counts in other tabs stay plain muted. No underline tabs. A second level directly under tabs (e.g. Personal / Employment under General) uses `SubTabs`: no track, the active item on a soft grey chip. Never stack two tab tracks.
+- **Employee profile.** A header across the top (photo, name, status, role, one line of key facts, Edit and Actions), then Needs attention, then one row of tabs. Each section stays its own card. Inside `InsetDividers`, lines in a card (under the header, between rows) stop 24px short of the card edges.
 - **Metrics only when they drive an action.** Use at most 4. Hide a metric that would read 0 or "-" unless zero is the point, as in "0 pending".
   - Clicking a metric should filter the table below.
   - Prefer one slim summary strip over a row of big cards on list pages. Big metric cards belong on Home and on report or run-detail pages.

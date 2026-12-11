@@ -73,7 +73,7 @@ export function RejectSheet({
             }}
             className={cn(
               "app-press h-9 shrink-0 rounded-full px-3.5 text-[14px] font-semibold whitespace-nowrap",
-              note === q ? "bg-app-plum text-white" : "bg-app-sunken text-app-ink",
+              note === q ? "bg-app-magenta text-white" : "bg-app-sunken text-app-ink",
             )}
           >
             {q}

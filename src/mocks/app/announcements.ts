@@ -87,7 +87,7 @@ export const announcements: Announcement[] = [
     category: "safety",
     pinned: false,
     publishedAt: at(-4, 8, 0),
-    author: "K3 Factory Cikupa",
+    author: "K3 Gudang Dadap",
     branchIds: ["br-cikupa", "br-cikarang"],
     attachment: { name: "SOP APD area plating.pdf", path: "/docs/announcement/ann-ppe-plating" },
     title: {

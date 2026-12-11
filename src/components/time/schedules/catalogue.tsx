@@ -18,7 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ShiftChip } from "@/components/time/shared";
-import { fmtDate, fmtDuration, num } from "@/lib/format";
+import { fmtDuration, num } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/use-api";
 import { createShift, listPatterns, listShifts, setShiftActive, type Shift } from "@/lib/api/time";
 import { branchById } from "@/mocks/data/company";
@@ -42,13 +42,10 @@ export function ShiftsView({
       cell: (s) => (
         <span className="inline-flex min-w-[14rem] items-center gap-2.5" title={s.description}>
           {s.kind === "work" ? (
-            <ShiftChip code={s.code} showTime={false} />
+            <ShiftChip code={s.code} showTime={false} className="font-medium" />
           ) : (
-            <span className="inline-flex h-5 min-w-[2rem] items-center justify-center rounded bg-muted px-1.5 text-xs font-semibold text-muted-foreground">
-              {s.code}
-            </span>
+            <span className="font-medium">{s.name}</span>
           )}
-          <span className="font-medium">{s.name}</span>
         </span>
       ),
       sort: (s) => s.name,
@@ -353,7 +350,7 @@ export function PatternsView() {
   const { data, loading } = useApi(listPatterns, []);
   if (loading && !data) return <LoadingBlock />;
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5">
       {(data ?? []).map((p) => (
         <Panel
           key={p.id}
@@ -371,7 +368,7 @@ export function PatternsView() {
           }
         >
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[420px] text-xs">
+            <table className="w-full min-w-[640px] table-fixed text-xs">
               <thead>
                 <tr className="text-muted-foreground">
                   {p.preview.length > 1 ? <th className="w-16 pb-2 text-left font-medium" /> : null}
@@ -398,13 +395,8 @@ export function PatternsView() {
               </tbody>
             </table>
           </div>
-          <p className="mt-4 text-sm text-muted-foreground">
-            {p.workWeek}-day week, {p.rotation.toLowerCase()},{" "}
-            {p.observesHolidays ? "off on public holidays" : "works holidays"}. Since{" "}
-            {fmtDate(p.effectiveFrom)}.
-          </p>
           <p
-            className="mt-1 flex items-center gap-1.5 truncate text-sm text-muted-foreground"
+            className="mt-4 flex items-center gap-1.5 truncate text-sm text-muted-foreground"
             title={p.description}
           >
             <MapPin className="h-3.5 w-3.5 shrink-0" />

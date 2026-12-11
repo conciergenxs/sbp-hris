@@ -77,13 +77,29 @@ export function RowStatus({
   status,
   steps,
   label,
+  pill,
 }: {
   status: string;
   steps: InboxStep[];
   /** Overrides the text for non-pending states. */
   label?: string;
+  /** A coloured chip instead of plain text (request histories). */
+  pill?: boolean;
 }) {
   const { t } = useT();
+  if (pill) {
+    const s = status.charAt(0).toUpperCase() + status.slice(1);
+    return (
+      <StatusPill
+        tone={s === "Paid" ? "info" : (TONE[s] ?? "neutral")}
+        live={s === "Pending"}
+        icon={ICON[s as keyof typeof ICON]}
+        className="h-6 px-2 text-[12.5px]"
+      >
+        {label ?? t(KEY[s] ?? `status.${status}`)}
+      </StatusPill>
+    );
+  }
   if (status === "Pending" || status === "pending") {
     return <LiveStatus>{t("status.pending")}</LiveStatus>;
   }

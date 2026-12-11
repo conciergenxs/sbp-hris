@@ -1,7 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, CircleCheckBig, ReceiptText, SearchX } from "lucide-react";
-import { cn } from "@/lib/app/cn";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
@@ -11,6 +10,7 @@ import {
   payrollMonthFor,
   requestError,
   settleCashAdvance,
+  todayYmd,
   type ExpenseLine,
 } from "@/lib/api/app-requests";
 import {
@@ -25,14 +25,17 @@ import {
   appToast,
   type Attachment,
 } from "@/components/mobile";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
 import {
   LineReceipt,
   LineSheet,
-  LinesCard,
   LoadError,
   Note,
+  PlumCard,
   ReviewCard,
 } from "@/components/mobile/requests";
+import { DueChip, ExpenseLines, FormSection } from "@/components/mobile/requests/cash-advance";
+import { caArt, daysFromToday } from "@/components/mobile/requests/cash-advance-util";
 
 export const Route = createFileRoute("/app/kasbon/$id/pertanggungjawaban")({
   component: Settlement,
@@ -192,30 +195,43 @@ function Settlement() {
         </PillButton>
       }
     >
-      <ScreenBody>
-        <div className="flex items-center gap-4 rounded-app-card bg-app-surface p-4 shadow-app-card">
-          <div className="min-w-0 flex-1">
-            <p className="text-app-footnote text-app-ink-2">{t("ca.disbursed")}</p>
-            <p className="text-[22px] font-[750] tracking-[-0.02em] text-app-ink tabular-nums">
-              {f.money(c.amount)}
-            </p>
-            <p className="truncate text-app-footnote text-app-ink-2">{c.purpose}</p>
+      <ScreenBody className="gap-6">
+        {/* What was disbursed, and by when to settle it */}
+        <PlumCard>
+          <div className="px-5 pt-5">
+            <div className="flex items-center gap-3.5">
+              <IllustratedTile name={caArt(c.category)} size={50} />
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] leading-[18px] font-semibold text-white/75">
+                  {t("ca.disbursed")}
+                </p>
+                <p className="truncate text-[28px] leading-9 font-[750] tracking-[-0.04em] text-white tabular-nums">
+                  {f.money(c.amount)}
+                </p>
+              </div>
+            </div>
+            <p className="mt-3 line-clamp-1 text-[14px] leading-5 text-white/80">{c.purpose}</p>
           </div>
-          <span className="rounded-full bg-app-info-tint px-3 py-1.5 text-[13px] font-bold text-app-info">
-            {t("ca.dueOn", { date: f.dayMonth(c.dueDate) })}
-          </span>
-        </div>
+          <div className="m-3 mt-4 flex items-center gap-3 rounded-[18px] bg-white/12 px-4 py-3">
+            <DueChip days={daysFromToday(c.dueDate, todayYmd())} />
+            <span className="truncate text-[14px] text-white/75">
+              {t("ca.dueOn", { date: f.dayMonth(c.dueDate) })}
+            </span>
+          </div>
+        </PlumCard>
 
-        <div className="flex flex-col gap-2">
-          <p className="px-1 text-[15px] font-semibold text-app-ink">{t("ca.actualTitle")}</p>
-          <p className="-mt-1 px-1 text-app-footnote text-app-ink-2">{t("ca.actualHint")}</p>
-          <LinesCard
+        <FormSection
+          label={t("ca.actualTitle")}
+          hint={t("ca.actualHint")}
+          aside={t("ca.spentAside", { amount: f.money(actual) })}
+          error={showErr && missing.some(Boolean) ? t("req.err.ca.settleReceipts") : null}
+        >
+          <ExpenseLines
             lines={lines}
             onEdit={(i) => setEditing(i)}
             onAdd={() => setEditing("new")}
             addLabel={t("ca.line.addSpend")}
-            totalLabel={t("ca.spent")}
-            error={showErr && missing.some(Boolean) ? t("req.err.ca.settleReceipts") : null}
+            invalid={showErr && missing.some(Boolean)}
             trailing={(i) => (
               <LineReceipt
                 value={lines[i]!.photos}
@@ -226,9 +242,16 @@ function Settlement() {
               />
             )}
           />
-        </div>
+        </FormSection>
 
-        <Variance variance={variance} returned={returned} onReturned={setReturned} month={month} />
+        <FormSection label={t("req.summary")}>
+          <Variance
+            variance={variance}
+            returned={returned}
+            onReturned={setReturned}
+            month={month}
+          />
+        </FormSection>
       </ScreenBody>
       <LineSheet
         open={editing !== null}
@@ -272,45 +295,38 @@ function Variance({
     );
   const over = variance > 0;
   return (
-    <section className="overflow-hidden rounded-app-card bg-app-surface shadow-app-card">
-      <div className="flex items-center gap-3.5 p-4">
-        <span
-          className={cn(
-            "flex h-11 w-11 shrink-0 items-center justify-center rounded-full",
-            over ? "bg-app-success-tint text-app-success" : "bg-app-info-tint text-app-info",
-          )}
-        >
-          {over ? <ArrowDownLeft size={22} /> : <ArrowUpRight size={22} />}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-app-footnote font-semibold text-app-ink-2">
-            {over ? t("ca.leftover") : t("ca.shortfall")}
-          </p>
-          <p className="text-[22px] font-[750] tracking-[-0.02em] text-app-ink tabular-nums">
-            {f.money(Math.abs(variance))}
-          </p>
-        </div>
-      </div>
-      {over ? (
-        <>
-          <div className="flex min-h-[64px] items-center gap-3 border-t border-app-line px-4 py-3">
-            <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-semibold text-app-ink">{t("ca.returnedToggle")}</p>
-              <p className="text-app-footnote text-app-ink-2">{t("ca.returnedHint")}</p>
-            </div>
-            <Toggle label={t("ca.returnedToggle")} checked={returned} onChange={onReturned} />
+    <>
+      <PlumCard>
+        <div className="flex items-center gap-3.5 px-5 pt-5 pb-3">
+          <span className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-white/14 text-white">
+            {over ? <ArrowDownLeft size={24} /> : <ArrowUpRight size={24} />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] leading-[18px] font-semibold text-white/75">
+              {over ? t("ca.leftover") : t("ca.shortfall")}
+            </p>
+            <p className="truncate text-[28px] leading-8 font-[750] tracking-[-0.04em] tabular-nums">
+              {f.money(Math.abs(variance))}
+            </p>
           </div>
-          <p className="border-t border-app-line bg-app-sunken/60 px-4 py-3 text-app-subhead text-app-ink">
-            {returned
+        </div>
+        <p className="px-5 pb-4 text-[13.5px] leading-[19px] text-white/75">
+          {!over
+            ? t("ca.res.topup", { amount: f.money(-variance), month: f.month(month) })
+            : returned
               ? t("ca.res.returned", { amount: f.money(variance) })
               : t("ca.res.deduct", { amount: f.money(variance), month: f.month(month) })}
-          </p>
-        </>
-      ) : (
-        <p className="border-t border-app-line bg-app-sunken/60 px-4 py-3 text-app-subhead text-app-ink">
-          {t("ca.res.topup", { amount: f.money(-variance), month: f.month(month) })}
         </p>
+      </PlumCard>
+      {over && (
+        <div className="flex min-h-[64px] items-center gap-3 rounded-app-card bg-app-surface px-4 py-3 shadow-app-card">
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-semibold text-app-ink">{t("ca.returnedToggle")}</p>
+            <p className="text-app-footnote text-app-ink-2">{t("ca.returnedHint")}</p>
+          </div>
+          <Toggle label={t("ca.returnedToggle")} checked={returned} onChange={onReturned} />
+        </div>
       )}
-    </section>
+    </>
   );
 }

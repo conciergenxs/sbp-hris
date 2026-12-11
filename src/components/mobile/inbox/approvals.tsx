@@ -8,13 +8,14 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ClipboardCheck, PartyPopper } from "lucide-react";
+import { ClipboardCheck, LayoutGrid, PartyPopper } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useApi, useMutation, invalidate } from "@/lib/use-api";
 import { useT, type TFn } from "@/lib/app/i18n";
 import { useFmt, type Fmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
 import { CATEGORY_META, approvalPath } from "@/lib/app/requests";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
 import { isManager } from "@/lib/api/app";
 import { APPROVAL_ORDER, approvalQueue, approveMany, approveRequest } from "@/lib/api/app-inbox";
 import type { InboxCategory, InboxItem } from "@/mocks/inbox";
@@ -23,12 +24,12 @@ import {
   AppLink,
   Avatar,
   BottomSheet,
-  IconTile,
   ListGroup,
   ListRow,
   LiveStatus,
   PillButton,
   RequestStatusPill,
+  SheetOption,
   SkeletonList,
   SuccessScreen,
   EmptyState,
@@ -36,6 +37,7 @@ import {
   haptic,
 } from "@/components/mobile";
 import { SwipeToApprove } from "@/components/mobile/inbox/swipe-row";
+import { FilterButton } from "@/components/mobile/inbox/my-requests";
 import { ago, describeItem, shortWhat } from "@/components/mobile/inbox/describe";
 
 const ORDER = APPROVAL_ORDER;
@@ -60,6 +62,7 @@ export function ApprovalsView({ embedded = false }: { embedded?: boolean }) {
   const navigate = useNavigate();
   const { data, error, reload } = useApi(() => approvalQueue(me.id), [me.id]);
   const [filter, setFilter] = useState<InboxCategory | "all">("all");
+  const [picker, setPicker] = useState(false);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [bulk, setBulk] = useState<{ cat: InboxCategory; items: InboxItem[] } | null>(null);
   const [bulkDone, setBulkDone] = useState<number | null>(null);
@@ -152,8 +155,12 @@ export function ApprovalsView({ embedded = false }: { embedded?: boolean }) {
     cat,
     items: actionable.filter((i) => i.category === cat),
   })).filter((g) => g.items.length);
-  const shown = filter === "all" ? groups : groups.filter((g) => g.cat === filter);
-  const firstSimple = shown.find((g) => SIMPLE.has(g.cat))?.cat;
+  // Filtered type that does not exist any more (all approved): back to everything.
+  const active = groups.some((g) => g.cat === filter) ? filter : "all";
+  const list = active === "all" ? actionable : actionable.filter((i) => i.category === active);
+  // "Setujui semua" only for one simple type at a time, so the manager knows what they sign.
+  const bulkGroup =
+    active !== "all" && SIMPLE.has(active) && list.length > 1 ? { cat: active, items: list } : null;
 
   return (
     <div className="flex flex-col gap-7">
@@ -178,80 +185,98 @@ export function ApprovalsView({ embedded = false }: { embedded?: boolean }) {
         />
       ) : (
         <>
+          {/* One list of who is waiting on me; a type dropdown when there is more than one type. */}
           {groups.length > 1 && (
-            <div className="app-no-scrollbar -mx-5 -mb-2 flex gap-2 overflow-x-auto px-5">
-              <Chip active={filter === "all"} onClick={() => setFilter("all")}>
-                {t("appr.all")}
-                <Count n={actionable.length} active={filter === "all"} />
-              </Chip>
-              {groups.map((g) => {
-                const m = CATEGORY_META[g.cat];
-                const Icon = m.icon;
-                const active = filter === g.cat;
-                return (
-                  <Chip
-                    key={g.cat}
-                    active={active}
-                    onClick={() => setFilter(active ? "all" : g.cat)}
-                  >
-                    <Icon size={15} strokeWidth={2.3} className={active ? "" : "text-app-ink-2"} />
-                    {t(m.labelKey)}
-                    <Count n={g.items.length} active={active} />
-                  </Chip>
-                );
-              })}
+            <div className="-mb-2 grid grid-cols-2 gap-2">
+              <FilterButton
+                icon={filter === "all" ? LayoutGrid : CATEGORY_META[filter].icon}
+                active={filter !== "all"}
+                label={filter === "all" ? t("mine.filter.type") : t(CATEGORY_META[filter].labelKey)}
+                onClick={() => {
+                  haptic();
+                  setPicker(true);
+                }}
+              />
             </div>
           )}
+          <section>
+            <div className="mb-2.5 flex items-baseline gap-2 px-1">
+              <h2 className="min-w-0 flex-1 text-[17px] leading-6 font-bold tracking-[-0.01em] text-app-ink">
+                {t("appr.waitingYou")}{" "}
+                <span className="text-[15px] font-semibold text-app-ink-3 tabular-nums">
+                  {list.length}
+                </span>
+              </h2>
+              {bulkGroup && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic();
+                    setBulk(bulkGroup);
+                  }}
+                  className="app-press -my-1 rounded-full px-1 py-1 text-[15px] font-semibold text-app-magenta"
+                >
+                  {t("appr.approveAll")}
+                </button>
+              )}
+            </div>
+            <ListGroup
+              footer={list.some((i) => SIMPLE.has(i.category)) ? t("appr.swipeHint") : undefined}
+            >
+              {list.map((item) => (
+                <SwipeToApprove
+                  key={item.id}
+                  enabled={SIMPLE.has(item.category)}
+                  label={t("appr.swipeApprove")}
+                  onCommit={() => swipeApprove(item)}
+                >
+                  <ApprovalRow item={item} />
+                </SwipeToApprove>
+              ))}
+            </ListGroup>
+          </section>
 
-          {shown.map((g) => {
-            const m = CATEGORY_META[g.cat];
-            const simple = SIMPLE.has(g.cat);
-            return (
-              <section key={g.cat}>
-                <div className="mb-2.5 flex items-center gap-2.5 px-1">
-                  <IconTile icon={m.icon} tone={m.tone} size="sm" />
-                  <h2 className="flex min-w-0 flex-1 items-baseline gap-2 text-[17px] leading-6 font-bold tracking-[-0.01em] text-app-ink">
-                    <span className="truncate">{t(m.labelKey)}</span>
-                    <span className="text-[15px] font-semibold text-app-ink-3 tabular-nums">
+          <BottomSheet open={picker} onOpenChange={setPicker} title={t("mine.filter.sheet")}>
+            <div className="-mx-2 flex flex-col gap-1">
+              <SheetOption
+                leading={<IllustratedTile name="all" size={40} />}
+                title={t("mine.filter.allTypes")}
+                selected={filter === "all"}
+                trailing={
+                  <span className="text-[15px] text-app-ink-3 tabular-nums">
+                    {actionable.length}
+                  </span>
+                }
+                onClick={() => {
+                  setFilter("all");
+                  setPicker(false);
+                }}
+              />
+              {groups.map((g) => (
+                <SheetOption
+                  key={g.cat}
+                  leading={<IllustratedTile name={CATEGORY_META[g.cat].art} size={40} />}
+                  title={t(CATEGORY_META[g.cat].labelKey)}
+                  selected={filter === g.cat}
+                  trailing={
+                    <span className="text-[15px] text-app-ink-3 tabular-nums">
                       {g.items.length}
                     </span>
-                  </h2>
-                  {simple && g.items.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        haptic();
-                        setBulk(g);
-                      }}
-                      className="app-press -my-1 rounded-full px-1 py-1 text-[15px] font-semibold text-app-magenta"
-                    >
-                      {t("appr.approveAll")}
-                    </button>
-                  )}
-                </div>
-                <ListGroup
-                  footer={simple && g.cat === firstSimple ? t("appr.swipeHint") : undefined}
-                >
-                  {g.items.map((item) => (
-                    <SwipeToApprove
-                      key={item.id}
-                      enabled={simple}
-                      label={t("appr.swipeApprove")}
-                      onCommit={() => swipeApprove(item)}
-                    >
-                      <ApprovalRow item={item} />
-                    </SwipeToApprove>
-                  ))}
-                </ListGroup>
-              </section>
-            );
-          })}
+                  }
+                  onClick={() => {
+                    setFilter(g.cat);
+                    setPicker(false);
+                  }}
+                />
+              ))}
+            </div>
+          </BottomSheet>
         </>
       )}
 
-      {data.inProgress.length > 0 && filter === "all" && <InProgress items={data.inProgress} />}
+      {data.inProgress.length > 0 && active === "all" && <InProgress items={data.inProgress} />}
 
-      {data.decided.length > 0 && filter === "all" && (
+      {data.decided.length > 0 && active === "all" && (
         <ListGroup title={t("appr.decided")}>
           {data.decided.slice(0, embedded ? 4 : 8).map((d) => {
             const e = employeeById(d.item.employeeId);
@@ -302,6 +327,7 @@ function ApprovalRow({ item }: { item: InboxItem }) {
   const f = useFmt();
   const e = employeeById(item.employeeId);
   if (!e) return null;
+  const line = describeItem(item, t, f);
   return (
     <AppLink
       to={approvalPath(item)}
@@ -318,9 +344,10 @@ function ApprovalRow({ item }: { item: InboxItem }) {
             {ago(item.submittedAt, t, f)}
           </span>
         </span>
-        <span className="mt-0.5 block truncate text-app-subhead text-app-ink-2">
-          {askLine(item, t, f)}
+        <span className="mt-0.5 block truncate text-app-subhead font-medium text-app-ink">
+          {line.title}
         </span>
+        <span className="block truncate text-app-subhead text-app-ink-2">{line.subtitle}</span>
       </span>
     </AppLink>
   );
@@ -367,39 +394,6 @@ function InProgress({ items }: { items: InboxItem[] }) {
   );
 }
 
-function Chip({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={() => {
-        haptic();
-        onClick();
-      }}
-      className={cn(
-        "app-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-semibold whitespace-nowrap transition-colors",
-        active ? "bg-app-plum text-white" : "bg-app-surface text-app-ink shadow-app-card",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Count({ n, active }: { n: number; active: boolean }) {
-  return (
-    <span className={cn("tabular-nums", active ? "text-white/70" : "text-app-ink-3")}>{n}</span>
-  );
-}
-
 function BulkSheet({
   group,
   pending,
@@ -423,8 +417,7 @@ function BulkSheet({
     <BottomSheet
       open={!!group}
       onOpenChange={onOpenChange}
-      icon={m.icon}
-      tone={m.tone}
+      art={m.art}
       title={t("appr.bulkTitle", { n: g.items.length, what: t(m.labelKey).toLowerCase() })}
       description={t("appr.bulkBody")}
       footer={

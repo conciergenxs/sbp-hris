@@ -141,7 +141,7 @@ function TeamToday() {
                 className={cn(
                   "app-press relative flex flex-col items-center rounded-[16px] py-2 transition-colors",
                   active
-                    ? "bg-app-plum text-white shadow-[0_8px_18px_-10px_rgb(101_39_97/0.8)]"
+                    ? "bg-app-magenta text-white shadow-[0_8px_18px_-10px_rgb(196_0_122/0.7)]"
                     : "bg-app-surface text-app-ink shadow-app-card",
                 )}
               >
@@ -205,7 +205,7 @@ function TeamToday() {
                     <span
                       className={cn(
                         "mt-0.5 px-0.5 text-center text-[13px] leading-4 font-semibold text-balance",
-                        active ? "text-app-plum" : "text-app-ink-2",
+                        active ? "text-app-magenta" : "text-app-ink-2",
                       )}
                     >
                       {t(`team.s.${c.key}`)}

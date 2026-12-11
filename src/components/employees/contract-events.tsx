@@ -2,9 +2,9 @@ import { useMemo, useState } from "react";
 import { BadgeCheck, CalendarClock, MoreHorizontal, UserX } from "lucide-react";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
-import { StatusBadge } from "@/components/app/status-badge";
 import { Segmented } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/app/status-badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -87,7 +87,7 @@ export function ContractEventsTable({
         r.kind !== "Contract" ? (
           <span className="text-muted-foreground">-</span>
         ) : r.pkwtMonths > 60 ? (
-          <StatusBadge tone="danger">Over 5 years</StatusBadge>
+          <span className="whitespace-nowrap font-medium text-danger">Over 5 years</span>
         ) : (
           <span className="whitespace-nowrap">
             {Math.floor(r.pkwtMonths / 12)}y {r.pkwtMonths % 12}m
@@ -103,9 +103,9 @@ export function ContractEventsTable({
       cell: (r) => (
         <span className="inline-flex items-center gap-2 whitespace-nowrap">
           {r.daysLeft <= 7 ? (
-            <StatusBadge tone="danger">
+            <span className="font-medium text-danger">
               {r.daysLeft === 0 ? "Today" : `${r.daysLeft} day${r.daysLeft === 1 ? "" : "s"}`}
-            </StatusBadge>
+            </span>
           ) : (
             <span className="text-muted-foreground">{r.daysLeft} days</span>
           )}
@@ -121,7 +121,7 @@ export function ContractEventsTable({
       align: "right",
       cell: (r) =>
         r.actionTaken ? (
-          <span className="whitespace-nowrap text-muted-foreground">{r.actionTaken}</span>
+          <StatusBadge tone="success">{r.actionTaken}</StatusBadge>
         ) : canAct ? (
           <RowActions>
             <Button
@@ -131,7 +131,7 @@ export function ContractEventsTable({
             >
               {primary(r) === "permanent"
                 ? "Make permanent"
-                : r.kind === "Internship"
+                : r.kind === "Apprentice"
                   ? "Extend"
                   : "Renew"}
             </Button>
@@ -186,7 +186,7 @@ export function ContractEventsTable({
                 {
                   key: "kind",
                   label: "Types",
-                  options: ["Contract", "Probation", "Internship"].map((v) => ({
+                  options: ["Contract", "Probation", "Apprentice"].map((v) => ({
                     value: v,
                     label: v,
                   })),

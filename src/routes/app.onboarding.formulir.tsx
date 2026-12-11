@@ -157,7 +157,7 @@ function OnboardingForm() {
                   className={cn(
                     "app-press h-14 rounded-app-field text-[16px] font-bold transition-colors",
                     shirt === s
-                      ? "bg-app-plum text-white shadow-[0_6px_14px_-6px_rgb(101_39_97/0.7)]"
+                      ? "bg-app-magenta text-white shadow-[0_6px_14px_-6px_rgb(196_0_122/0.55)]"
                       : "border border-app-line bg-app-surface text-app-ink",
                   )}
                 >

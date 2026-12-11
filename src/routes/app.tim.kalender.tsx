@@ -117,7 +117,7 @@ function CalendarBody({
                 }}
                 className={cn(
                   "app-press relative mx-0.5 my-0.5 flex h-[58px] flex-col items-center rounded-[14px] pt-1.5 transition-colors",
-                  isSel ? "bg-app-plum text-white" : "active:bg-app-sunken",
+                  isSel ? "bg-app-magenta text-white" : "active:bg-app-sunken",
                 )}
               >
                 <span
@@ -147,7 +147,7 @@ function CalendarBody({
                           size={18}
                           className={cn(
                             "ring-[1.5px]",
-                            isSel ? "ring-app-plum" : "ring-app-surface",
+                            isSel ? "ring-app-magenta" : "ring-app-surface",
                             k > 0 && "-ml-1.5",
                             pending && "opacity-50",
                           )}

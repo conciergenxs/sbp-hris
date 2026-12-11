@@ -21,6 +21,7 @@ export function cardStatus(c: Candidate): CardStatus | null {
   switch (c.stage) {
     case "sourced":
       if (c.analyzing) return { text: "AI is scoring the CV…", spinning: true };
+      if (c.source === "ecommurz") return { text: "Review the LinkedIn profile", hr: true };
       if (!c.cv) return { text: "No CV yet, first-contact email sent" };
       return c.cvMatch ? { text: "Review the CV", hr: true } : { text: "Analyze the CV", hr: true };
     case "shortlisted":
@@ -29,6 +30,8 @@ export function cardStatus(c: Candidate): CardStatus | null {
           text: db ? "Sending the invitation…" : "Sending the intake form…",
           spinning: true,
         };
+      if (c.source === "ecommurz" && !c.intake.openedAt)
+        return { text: "Send the first-contact message by LinkedIn DM", hr: true };
       return c.intake.openedAt
         ? {
             text: db ? "Filling in the application…" : "Filling in the intake form…",

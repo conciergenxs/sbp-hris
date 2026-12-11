@@ -4,6 +4,7 @@ import { useT } from "@/lib/app/i18n";
 import { REQUEST_TYPES } from "@/lib/app/requests";
 import { BottomSheet, SheetOption } from "@/components/mobile/bottom-sheet";
 import { haptic } from "@/components/mobile/haptics";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
 
 /** The sheet behind the centre (+) tab: every request type, most used first. */
 export function RequestSheet({
@@ -21,13 +22,12 @@ export function RequestSheet({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     window.setTimeout(() => navigate({ to: to as any }), 120);
   };
+  // Resignation is not a quick request: it stays on Akun, not on the (+) sheet.
   const main = REQUEST_TYPES.filter((r) => r.group === "main");
-  const other = REQUEST_TYPES.filter((r) => r.group === "other");
   const row = (r: (typeof REQUEST_TYPES)[number]) => (
     <SheetOption
       key={r.key}
-      icon={r.icon}
-      tone={r.tone}
+      leading={<IllustratedTile name={r.art} size={44} />}
       title={t(r.labelKey)}
       onClick={() => go(r.to)}
       trailing={<ChevronRight size={18} className="shrink-0 text-app-ink-3" />}
@@ -36,10 +36,6 @@ export function RequestSheet({
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} title={t("request.sheetTitle")}>
       <div className="-mx-2 flex flex-col gap-0.5">{main.map(row)}</div>
-      <p className="mt-4 mb-1 px-1 text-[14px] font-semibold text-app-ink-2">
-        {t("request.other")}
-      </p>
-      <div className="-mx-2 flex flex-col gap-0.5">{other.map(row)}</div>
     </BottomSheet>
   );
 }

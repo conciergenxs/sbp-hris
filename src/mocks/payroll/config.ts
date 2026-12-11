@@ -437,19 +437,19 @@ export const COMPANY_BANK: Record<
     bank: "BCA",
     account: "5270442107",
     corporateId: "SBPGROUP01",
-    companyCode: "BKA01",
+    companyCode: "BHJ01",
   },
   "ent-bdn": {
     bank: "BCA",
     account: "5270556231",
     corporateId: "SBPGROUP01",
-    companyCode: "BDN01",
+    companyCode: "MAI01",
   },
   "ent-btg": {
     bank: "BCA",
     account: "5270671893",
     corporateId: "SBPGROUP01",
-    companyCode: "BTG01",
+    companyCode: "BTP01",
   },
 };
 

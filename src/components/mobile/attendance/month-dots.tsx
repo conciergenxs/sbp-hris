@@ -119,7 +119,7 @@ export function MonthHeatmap({
               aria-label={f.weekdayDate(d)}
             >
               {n}
-              {(r.clockIn?.check === "flagged" || r.rejectedIn) && (
+              {r.review && (
                 <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-app-magenta" />
               )}
             </AppLink>

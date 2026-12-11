@@ -153,7 +153,7 @@ function ContactCard({
       <div className="mt-4 flex gap-2.5">
         <a
           href={`tel:${c.phone}`}
-          className="app-press flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-app-plum-tint text-[15px] font-semibold text-app-plum"
+          className="app-press flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-app-magenta-tint text-[15px] font-semibold text-app-magenta"
         >
           <Phone size={17} />
           {t("ec.call")}

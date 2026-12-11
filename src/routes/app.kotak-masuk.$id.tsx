@@ -6,6 +6,7 @@ import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
 import { CATEGORY_META, myRequestPath } from "@/lib/app/requests";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
 import { requestDetail, type RequestDetail } from "@/lib/api/app-inbox";
 import { employeeById } from "@/mocks/data/employees";
 import {
@@ -13,7 +14,6 @@ import {
   Card,
   EmptyState,
   Header,
-  IconTile,
   PillButton,
   RequestStatusPill,
   Screen,
@@ -130,7 +130,7 @@ function DetailBody({ d, me }: { d: RequestDetail; me: string }) {
     <ScreenBody className="pt-1">
       <Card className="p-5">
         <div className="flex items-start gap-3.5">
-          <IconTile icon={meta.icon} tone={meta.tone} size="lg" />
+          <IllustratedTile name={meta.art} size={52} />
           <div className="min-w-0 flex-1 pt-0.5">
             <p className="text-app-headline text-app-ink">{t(meta.labelKey)}</p>
             <p className="mt-0.5 text-app-subhead text-app-ink-2">

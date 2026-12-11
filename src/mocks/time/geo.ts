@@ -1,8 +1,9 @@
 /**
  * Live attendance by location (as in Talenta). Every site has a pin and a
- * radius: a clock-in inside the circle passes the location check, one
- * outside it still records, with the employee's note, and goes to HR review.
- * Sites also carry the face-match threshold for the selfie.
+ * radius: a clock-in inside the circle passes, one outside it still records,
+ * with the employee's note, and goes to review. That is the only check that
+ * needs a person. The selfie and face recognition are optional mobile
+ * settings (Talenta's Mobile set up), both off by default.
  */
 import { branchById, type Branch } from "@/mocks/data/company";
 
@@ -38,6 +39,16 @@ const RADIUS: Record<Branch["kind"], number> = {
 };
 
 export const DEFAULT_FACE = 85;
+
+/** Talenta's Mobile set up for live attendance. */
+export interface MobileSetup {
+  /** Ask for a selfie on every clock-in and clock-out. Off: the selfie is optional. */
+  selfieRequired: boolean;
+  /** Compare the selfie with the profile photo (needs a selfie). Shown only, never blocks. */
+  faceRecognition: boolean;
+}
+
+export const mobileSetup: MobileSetup = { selfieRequired: false, faceRecognition: false };
 
 /** Per-site overrides set in Settings › Locations. */
 export const siteChecks: Record<string, SiteChecks> = {
@@ -91,28 +102,28 @@ const NEARBY: Record<string, string[]> = {
     "Jl. Hayam Wuruk, Gambir",
   ],
   "br-kapuk": [
-    "Jl. Kapuk Raya, Penjaringan",
-    "Jl. Kamal Raya, Cengkareng",
-    "Jl. Peternakan II, Kapuk",
-    "Jl. Pantai Indah Kapuk, Penjaringan",
+    "Jl. Asemka, Pinangsia",
+    "Jl. Pintu Kecil, Tamansari",
+    "Jl. Pejagalan Raya, Penjaringan",
+    "Jl. Kopi, Roa Malaka",
   ],
   "br-cikupa": [
-    "Jl. Raya Serang Km. 16, Cikupa",
-    "Jl. Citra Raya Boulevard, Cikupa",
-    "Jl. Pasar Kemis Raya, Tangerang",
-    "Perumahan Bumi Mas Raya, Cikupa",
+    "Jl. Raya Dadap, Kosambi",
+    "Jl. Perancis, Kosambi",
+    "Jl. Raya Prof. Dr. Sedyatmo, Kosambi",
+    "Perumahan Taman Dadap, Kosambi",
   ],
   "br-kalideres": [
-    "Jl. Daan Mogot Km. 14, Kalideres",
-    "Jl. Kamal Raya, Kalideres",
-    "Jl. Semanan Raya, Kalideres",
-    "Jl. Peta Barat, Kalideres",
+    "Jl. Pantai Indah Utara, Kapuk Muara",
+    "Jl. Marina Indah Raya, Penjaringan",
+    "Jl. Kapuk Kamal Raya, Kamal Muara",
+    "Jl. Mandara Permai, Pantai Indah Kapuk",
   ],
   "br-cikarang": [
-    "Jl. Niaga Raya, Jababeka",
-    "Jl. Raya Cikarang–Cibarusah",
-    "Perumahan Jababeka Residence, Cikarang",
-    "Jl. Industri Selatan, Cikarang",
+    "Jl. Raya Kampung Melayu, Teluknaga",
+    "Jl. Raya Pakuhaji, Pakuhaji",
+    "Jl. Raya Mauk, Sepatan",
+    "Perumahan Laksana Residence, Pakuhaji",
   ],
 };
 

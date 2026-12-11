@@ -1,13 +1,8 @@
 import { useEffect, useState } from "react";
-import { FileUp, Loader2, Lock, MapPin, PencilLine, ScanFace } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { FileUp, Loader2, Lock, MapPin, PencilLine } from "lucide-react";
 import { toast } from "sonner";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 import {
   Dialog,
   DialogContent,
@@ -20,116 +15,43 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { DetailList } from "@/components/app/page";
-import { EmployeeCell } from "@/components/app/person";
-import { StoredImage } from "@/components/time/station-image";
-import { ClockInSheet, ResultBadge, type ClockInEntry } from "@/components/time/clock-in-review";
-import { AttendanceBadge, PunchTime, ShiftChip, timeOf } from "@/components/time/shared";
+import {
+  Banner,
+  DetailBody,
+  DetailFooter,
+  DetailHeader,
+  Facts,
+  Section,
+  type BannerTone,
+} from "@/components/time/detail-sheet";
+import {
+  ClockInSheet,
+  PunchBlock,
+  PunchMap,
+  outsideText,
+  punchSource,
+  type ClockInEntry,
+} from "@/components/time/clock-in-review";
+import { AttendanceBadge, ShiftChip, timeOf } from "@/components/time/shared";
 import { cn } from "@/lib/utils";
 import { fmtDateDay, fmtDateTime, fmtDuration } from "@/lib/format";
-import { useApi, useMutation } from "@/lib/use-api";
+import { useMutation } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
-import { adjustAttendance, type AttendanceRecord, type Method, type Punch } from "@/lib/api/time";
-import { branchById } from "@/mocks/data/company";
+import { adjustAttendance, type AttendanceRecord, type Method } from "@/lib/api/time";
+import { branchById, entityById } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
-import { fmtDistance, placeOf } from "@/mocks/time/geo";
+import { fmtDistance } from "@/mocks/time/geo";
 
 export function MethodIcon({ method, className }: { method: Method; className?: string }) {
   const Icon =
     method === "GPS and selfie"
       ? MapPin
-      : method === "Face recognition terminal"
-        ? ScanFace
-        : method === "Attendance machine import"
-          ? FileUp
-          : PencilLine;
+      : method === "Attendance machine import"
+        ? FileUp
+        : PencilLine;
   return (
     <Icon className={cn("h-3.5 w-3.5 text-muted-foreground", className)} aria-label={method} />
-  );
-}
-
-function PunchCard({
-  title,
-  punch,
-  record,
-  onOpen,
-}: {
-  title: string;
-  punch: Punch | null;
-  record: AttendanceRecord;
-  onOpen?: () => void;
-}) {
-  if (!punch) {
-    return (
-      <div className="rounded-lg border border-dashed p-4">
-        <p className="text-xs font-medium text-muted-foreground">{title}</p>
-        <p className="mt-1 text-sm text-muted-foreground">No punch recorded</p>
-      </div>
-    );
-  }
-  const branchId = employeeById(record.employeeId)?.branchId ?? "";
-  const where =
-    punch.method === "GPS and selfie"
-      ? (placeOf(punch.location, branchId) ?? "App")
-      : (punch.device ?? punch.method);
-  const pending = punch.review?.status === "pending";
-  return (
-    <div className="rounded-lg border p-4">
-      <div className="mb-2 flex min-h-5 items-center justify-between gap-2">
-        <p className="text-xs font-medium text-muted-foreground">{title}</p>
-        {punch.check ? <ResultBadge punch={punch} /> : null}
-      </div>
-      <div className="flex items-center gap-3">
-        {punch.selfie ? (
-          <button
-            type="button"
-            onClick={onOpen}
-            className="shrink-0 cursor-pointer overflow-hidden rounded-md border"
-            aria-label={`Open ${title.toLowerCase()} selfie`}
-          >
-            <StoredImage path={punch.selfie} alt="Selfie" className="h-[64px] w-[48px]" />
-          </button>
-        ) : null}
-        <div className="min-w-0 flex-1">
-          <p
-            className={cn(
-              "text-xl font-bold tabular",
-              punch.review?.status === "rejected" && "text-muted-foreground line-through",
-            )}
-          >
-            <PunchTime iso={punch.at} date={record.date} />
-          </p>
-          <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-            <MethodIcon method={punch.method} />
-            <span className="truncate">{where}</span>
-          </p>
-        </div>
-      </div>
-      {punch.check ? (
-        <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t pt-3 text-xs">
-          <dt className="text-muted-foreground">Face match</dt>
-          <dd className="text-right font-medium tabular">{Math.round(punch.faceMatch ?? 0)}%</dd>
-          <dt className="whitespace-nowrap text-muted-foreground">Distance from site pin</dt>
-          <dd
-            className={cn(
-              "text-right font-medium tabular",
-              punch.location && !punch.location.inside && "text-warning",
-            )}
-          >
-            {punch.location ? fmtDistance(punch.location.distance) : "-"}
-          </dd>
-        </dl>
-      ) : null}
-      {punch.note ? (
-        <p className="mt-3 rounded-md bg-muted/60 px-3 py-2 text-xs">{punch.note}</p>
-      ) : null}
-      {pending && onOpen ? (
-        <Button size="sm" variant="outline" className="mt-3 w-full" onClick={onOpen}>
-          Review clock-in
-        </Button>
-      ) : null}
-    </div>
   );
 }
 
@@ -145,125 +67,239 @@ export function AttendanceSheet({
   onAdjust: (r: AttendanceRecord) => void;
 }) {
   const e = record ? employeeById(record.employeeId) : undefined;
-  const branch = e ? branchById(e.branchId) : undefined;
   const [clockIn, setClockIn] = useState<ClockInEntry | null>(null);
-  const inPunch = record ? (record.clockIn ?? record.rejectedIn) : null;
+  const inPunch = record?.clockIn ?? null;
+  const outPunch = record?.clockOut ?? null;
+  const review = record?.review ?? null;
+  const site = e ? (branchById(e.branchId)?.name ?? "the site") : "";
+  const works =
+    !!record &&
+    (inPunch ||
+      record.clockOut ||
+      !["Day off", "Holiday", "Time off", "Scheduled"].includes(record.status));
+  // Everything that happened to this day, newest first: the punches, the
+  // review of a clock-in outside the area, and HR's edits.
+  const activity: { at: string; text: string; by: string; tone?: "warn" | "bad" | "good" }[] = [];
+  if (record && e) {
+    const where = (p: NonNullable<typeof inPunch>) =>
+      p.location
+        ? p.location.inside
+          ? ` at ${site}`
+          : `, ${fmtDistance(p.location.distance)} outside ${site}`
+        : "";
+    if (inPunch && inPunch.method === "GPS and selfie")
+      activity.push({
+        at: inPunch.at,
+        text: `Clocked in${where(inPunch)}`,
+        by: `${e.firstName}, ${punchSource(inPunch)}`,
+        tone: inPunch.location && !inPunch.location.inside ? "warn" : undefined,
+      });
+    if (outPunch && outPunch.method === "GPS and selfie")
+      activity.push({
+        at: outPunch.at,
+        text: `Clocked out${where(outPunch)}`,
+        by: `${e.firstName}, ${punchSource(outPunch)}`,
+        tone: outPunch.location && !outPunch.location.inside ? "warn" : undefined,
+      });
+    // The day's review; decisions made in this session are already in the log.
+    if (
+      review &&
+      review.status !== "pending" &&
+      review.at &&
+      !record.log.some((l) => l.at === review.at)
+    )
+      activity.push({
+        at: review.at,
+        text:
+          review.status === "accepted"
+            ? `Attendance outside the area approved${review.note ? `: ${review.note}` : ""}`
+            : `Attendance rejected${review.note ? `: ${review.note}` : ""}`,
+        by: employeeById(review.byId ?? "")?.fullName ?? "HR",
+        tone: review.status === "accepted" ? "good" : "bad",
+      });
+    for (const l of record.log)
+      activity.push({
+        at: l.at,
+        text: l.action,
+        by: employeeById(l.by)?.fullName ?? "System",
+        tone: l.action.startsWith("Attendance rejected")
+          ? "bad"
+          : l.action.startsWith("Attendance outside the area approved")
+            ? "good"
+            : undefined,
+      });
+    activity.sort((a, b) => b.at.localeCompare(a.at));
+  }
+
+  // One line on what this day needs, if anything.
+  const banner: { tone: BannerTone; text: string; review?: boolean } | null = !record
+    ? null
+    : review?.status === "pending"
+      ? {
+          tone: "wait",
+          text: `${outsideText(record).replace(/^c/, "C")} outside ${site}. Waiting for review of the day's attendance.`,
+          review: true,
+        }
+      : review?.status === "rejected"
+        ? {
+            tone: "bad",
+            text: `Attendance rejected${review.note ? `: ${review.note}` : "."} The day doesn't count until an attendance request is approved.`,
+          }
+        : record.status === "Absent"
+          ? { tone: "bad", text: "No clock-in and no time off on this day." }
+          : record.status === "No clock out"
+            ? { tone: "wait", text: "No clock-out recorded. Adjust it if the employee forgot." }
+            : record.status === "Not clocked in"
+              ? { tone: "wait", text: "Not clocked in yet." }
+              : record.status === "Time off" && record.timeOff
+                ? { tone: "info", text: `On ${record.timeOff.name}.` }
+                : record.status === "Holiday"
+                  ? {
+                      tone: "off",
+                      text: `Public holiday${record.holiday ? `: ${record.holiday}` : ""}.`,
+                    }
+                  : record.status === "Day off"
+                    ? { tone: "off", text: "Day off." }
+                    : record.status === "Scheduled"
+                      ? { tone: "off", text: "Planned shift. Punches show on the day." }
+                      : null;
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
         {record && e ? (
           <>
-            <SheetHeader>
-              <SheetTitle>Attendance detail</SheetTitle>
-              <SheetDescription>{fmtDateDay(record.date)}</SheetDescription>
-            </SheetHeader>
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <EmployeeCell
-                  employee={e}
-                  sub={`${e.employeeId}, ${branch?.name ?? ""}`}
-                  size={40}
-                />
-                <div className="flex items-center gap-3 text-sm">
+            <DetailHeader
+              employeeId={record.employeeId}
+              badges={
+                <>
+                  <AttendanceBadge status={record.status} />
+                  <span className="text-[13px] text-muted-foreground">
+                    {fmtDateDay(record.date)}
+                  </span>
                   {record.locked ? (
-                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                      <Lock className="h-3.5 w-3.5" /> Locked
+                    <span className="inline-flex items-center gap-1 text-[13px] text-muted-foreground">
+                      <Lock className="h-3.5 w-3.5" /> Locked for payroll
                     </span>
                   ) : null}
-                  <AttendanceBadge status={record.status} />
-                </div>
-              </div>
-              <DetailList
-                columns={2}
+                </>
+              }
+            />
+            <DetailBody>
+              {banner ? (
+                <Banner
+                  tone={banner.tone}
+                  action={
+                    banner.review ? (
+                      <Button size="sm" onClick={() => setClockIn({ record })}>
+                        Review
+                      </Button>
+                    ) : null
+                  }
+                >
+                  {banner.text}
+                </Banner>
+              ) : null}
+
+              <Facts
+                columns={4}
                 items={[
-                  { label: "Shift", value: <ShiftChip code={record.shiftCode} /> },
+                  { label: "Shift", value: <ShiftChip code={record.shiftCode} showTime={false} /> },
                   {
                     label: "Schedule",
                     value: record.scheduleIn
-                      ? `${record.scheduleIn} to ${record.scheduleOut}`
-                      : "No work scheduled",
+                      ? `${record.scheduleIn}–${record.scheduleOut}`
+                      : "No work",
                   },
                   {
-                    label: "Late",
-                    value: record.lateMinutes ? fmtDuration(record.lateMinutes) : "-",
-                  },
-                  {
-                    label: "Early out",
-                    value: record.earlyMinutes ? fmtDuration(record.earlyMinutes) : "-",
-                  },
-                  {
-                    label: "Work hours",
+                    label: "Worked",
                     value: record.workMinutes ? fmtDuration(record.workMinutes) : "-",
                   },
                   {
-                    label: "Approved overtime",
-                    value: record.overtimeMinutes ? fmtDuration(record.overtimeMinutes) : "-",
+                    label: "Overtime",
+                    value: record.overtimeMinutes ? fmtDuration(record.overtimeMinutes) : "None",
                   },
                   ...(record.timeOff
-                    ? [
-                        {
-                          label: "Time off",
-                          value: `${record.timeOff.name} (${record.timeOff.code})`,
-                        },
-                      ]
+                    ? [{ label: "Time off", value: record.timeOff.name, wide: true }]
                     : []),
-                  ...(record.holiday ? [{ label: "Holiday", value: record.holiday }] : []),
-                  ...(record.source ? [{ label: "Source", value: record.source }] : []),
-                  ...(record.note ? [{ label: "Note", value: record.note }] : []),
+                  ...(record.note ? [{ label: "HR note", value: record.note, wide: true }] : []),
                 ]}
               />
-              {(record.status !== "Day off" &&
-                record.status !== "Holiday" &&
-                record.status !== "Time off") ||
-              inPunch ? (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <PunchCard
-                    title="Clock in"
-                    punch={inPunch}
-                    record={record}
-                    onOpen={() => setClockIn({ record, kind: "in" })}
-                  />
-                  <PunchCard
-                    title="Clock out"
-                    punch={record.clockOut}
-                    record={record}
-                    onOpen={() => setClockIn({ record, kind: "out" })}
-                  />
-                </div>
+
+              {works ? (
+                <Section title="Clock in and out">
+                  <div className="space-y-3">
+                    <PunchBlock kind="in" title="Clock in" punch={inPunch} record={record} />
+                    <PunchBlock kind="out" title="Clock out" punch={outPunch} record={record} />
+                  </div>
+                </Section>
               ) : null}
-              <div>
-                <p className="mb-2 text-sm font-semibold">History</p>
-                {record.log.length ? (
-                  <ul className="divide-y border-y">
-                    {[...record.log].reverse().map((l, i) => (
-                      <li key={i} className="py-2 text-sm">
-                        <p>{l.action}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {employeeById(l.by)?.fullName ?? "System"}, {fmtDateTime(l.at)}
+
+              {inPunch?.location || outPunch?.location ? (
+                <Section title="Location">
+                  <PunchMap
+                    record={record}
+                    punches={[
+                      { kind: "in", punch: inPunch },
+                      { kind: "out", punch: outPunch },
+                    ]}
+                  />
+                </Section>
+              ) : null}
+
+              {activity.length ? (
+                <Section title="Activity">
+                  <ol className="relative space-y-4 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-border">
+                    {activity.map((a, i) => (
+                      <li key={i} className="relative pl-6 text-sm">
+                        <span
+                          className={cn(
+                            "absolute left-0 top-1.5 h-[11px] w-[11px] rounded-full border-2 border-card",
+                            a.tone === "warn"
+                              ? "bg-warning"
+                              : a.tone === "bad"
+                                ? "bg-danger"
+                                : a.tone === "good"
+                                  ? "bg-success"
+                                  : "bg-muted-foreground/50",
+                          )}
+                        />
+                        <p>{a.text}</p>
+                        <p className="text-[13px] text-muted-foreground">
+                          {a.by}, {fmtDateTime(a.at)}
                         </p>
                       </li>
                     ))}
-                  </ul>
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    No changes since the punches were recorded.
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2 border-t bg-background py-4 sticky -bottom-6 -mx-6 -mb-6 px-6">
-                <Button
-                  onClick={() => onAdjust(record)}
-                  disabled={record.locked || record.date > day(0)}
-                >
+                  </ol>
+                </Section>
+              ) : null}
+            </DetailBody>
+            {record.date <= day(0) ? (
+              <DetailFooter
+                note={
+                  record.locked ? (
+                    <p className="text-[13px] text-muted-foreground">
+                      Locked because this month's payroll is paid. To correct it, unlock the month
+                      from the{" "}
+                      <Link
+                        to="/payroll/run/$runId"
+                        params={{
+                          runId: `pr-${record.date.slice(0, 7)}-${(entityById(e.entityId)?.code ?? "").toLowerCase()}`,
+                        }}
+                        className="font-medium text-primary hover:underline"
+                      >
+                        payroll run
+                      </Link>
+                      .
+                    </p>
+                  ) : null
+                }
+              >
+                <Button variant="outline" onClick={() => onAdjust(record)} disabled={record.locked}>
                   <PencilLine /> Adjust attendance
                 </Button>
-                {record.locked ? (
-                  <p className="self-center text-xs text-muted-foreground">
-                    This period is locked for payroll.
-                  </p>
-                ) : null}
-              </div>
-            </div>
+              </DetailFooter>
+            ) : null}
           </>
         ) : null}
       </SheetContent>
@@ -364,7 +400,7 @@ export function AdjustDialog({
             rows={3}
             value={note}
             onChange={(ev) => setNote(ev.target.value)}
-            placeholder="For example: face terminal at the gate was offline"
+            placeholder="For example: phone battery died before clocking in"
           />
         </div>
         {error ? <p className="text-sm text-danger">{error}</p> : null}

@@ -205,7 +205,7 @@ function TopA() {
         <div className="rounded-[26px] bg-white p-5 shadow-[0_24px_44px_-22px_rgba(42,13,39,0.55)]">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[13px] font-medium text-app-ink-2">Pabrik reguler</p>
+              <p className="text-[13px] font-medium text-app-ink-2">Shift pagi</p>
               <p className="mt-0.5 text-[20px] font-bold tabular-nums">07:30 – 15:30</p>
             </div>
             <Status light />
@@ -252,7 +252,7 @@ function TopB() {
         </div>
         <div className="mt-5 flex items-center justify-between px-5">
           <p className="text-[14px] font-medium text-white/70">
-            Pabrik reguler <span className="text-white">07:30 – 15:30</span>
+            Shift pagi <span className="text-white">07:30 – 15:30</span>
           </p>
           <Status />
         </div>
@@ -292,7 +292,7 @@ function TopC() {
               <Clock3 size={20} />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-medium text-white/60">Selasa, 8 Des, Pabrik reguler</p>
+              <p className="text-[13px] font-medium text-white/60">Selasa, 8 Des, Shift pagi</p>
               <p className="text-[18px] font-bold text-white tabular-nums">07:30 – 15:30</p>
             </div>
             <Status />
@@ -353,8 +353,8 @@ function Figures() {
 }
 
 const DAYS = [
-  ["Sel, 8 Des", "Pabrik reguler", "–", "–"],
-  ["Sen, 7 Des", "Pabrik reguler", "07:14", "17:00"],
+  ["Sel, 8 Des", "Shift pagi", "–", "–"],
+  ["Sen, 7 Des", "Shift pagi", "07:14", "17:00"],
   ["Min, 6 Des", "Libur", "–", "–"],
   ["Sab, 5 Des", "Cuti tahunan", "–", "–"],
   ["Jum, 4 Des", "Terlambat 19 m", "07:49", "19:36"],

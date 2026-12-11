@@ -22,6 +22,7 @@ import {
   type EmploymentStatus,
 } from "@/mocks/data/company";
 import {
+  deletedEmployeeIds,
   employeeById,
   employees,
   people,
@@ -55,6 +56,7 @@ import {
   reprimandStatus,
   resignations,
   rngFor,
+  transferApprovers,
   transfers,
   uploadedDocuments,
   type ChecklistTask,
@@ -76,7 +78,13 @@ import {
   type TransferType,
   type WorkExperience,
 } from "@/mocks/employees/store";
+import { accounts } from "@/mocks/data/users";
 import "@/mocks/employees/documents";
+import { scheduleAssignments } from "@/mocks/time/schedule-history";
+import "@/mocks/employees/company-transfers";
+import "@/mocks/employees/mpp";
+import "@/mocks/employees/reprimand-types";
+import { fmtDate } from "@/lib/format";
 import {
   calculateSeverance,
   reasonByKey,
@@ -116,7 +124,7 @@ const sessionUserId = () => people.hcManager().id;
 
 export interface DirectoryRow extends Employee {
   ess: EssStatus;
-  /** Contract, probation or internship end date. */
+  /** Contract, probation or apprenticeship end date. */
   endDate: string | null;
   /** Contract employees with more than 5 years of PKWT service. */
   pkwtOver5: boolean;
@@ -142,7 +150,7 @@ function toRow(e: Employee): DirectoryRow {
 export function listDirectory(): Promise<DirectoryRow[]> {
   return mockRequest(() => {
     applyDue();
-    return employees.map(toRow);
+    return employees.filter((e) => !deletedEmployeeIds.has(e.id)).map(toRow);
   });
 }
 
@@ -343,6 +351,12 @@ export function createEmployee(input: NewEmployeeInput): Promise<Employee> {
       fail("Another employee already uses this email.");
     if (input.nik && employees.some((x) => x.nik === input.nik))
       fail("Another employee already has this NIK.");
+    if (
+      input.status === "Apprentice" &&
+      input.endDate &&
+      input.endDate > addMonths(input.joinDate, 12)
+    )
+      fail("An apprenticeship can last at most a year (Permenaker 6/2020).");
     const br = must(branchById(input.branchId), "Site");
     const level = must(levelById(input.levelId), "Job level");
     const fullName = input.lastName.trim()
@@ -377,7 +391,7 @@ export function createEmployee(input: NewEmployeeInput): Promise<Employee> {
       status: input.status,
       joinDate: input.joinDate,
       contractEnd:
-        input.status === "Contract" || input.status === "Internship" ? input.endDate : null,
+        input.status === "Contract" || input.status === "Apprentice" ? input.endDate : null,
       probationEnd: input.status === "Probation" ? input.endDate : null,
       managerId: input.managerId,
       scheduleId: input.scheduleId,
@@ -410,6 +424,16 @@ export function createEmployee(input: NewEmployeeInput): Promise<Employee> {
   }, 350);
 }
 
+/** Talenta's Delete: removes records added by mistake. People who leave are resigned instead. */
+export function deleteEmployees(ids: string[]): Promise<number> {
+  return mockRequest(() => {
+    const found = ids.filter((id) => employeeById(id) && !deletedEmployeeIds.has(id));
+    if (!found.length) fail("Those employees were already deleted.");
+    found.forEach((id) => deletedEmployeeIds.add(id));
+    return found.length;
+  });
+}
+
 export function sendEssInvitations(ids: string[]): Promise<number> {
   return mockRequest(() => {
     let n = 0;
@@ -429,7 +453,17 @@ export function assignSchedule(ids: string[], scheduleId: ScheduleId): Promise<n
     if (!SCHEDULES.some((s) => s.id === scheduleId)) fail("Choose a schedule.");
     ids.forEach((id) => {
       const e = employeeById(id);
-      if (e) e.scheduleId = scheduleId;
+      if (!e) return;
+      e.scheduleId = scheduleId;
+      // Keep the Scheduler's history in step (effective today).
+      scheduleAssignments.push({
+        id: newId("sas"),
+        employeeId: id,
+        scheduleId,
+        effectiveDate: day(0),
+        assignedAt: new Date().toISOString(),
+        assignedById: people.hcManager().id,
+      });
     });
     return ids.length;
   });
@@ -480,7 +514,7 @@ export function rehireEmployee(
       grade: levelById(pos.levelId)?.grade ?? e.grade,
       basicSalary: input.basicSalary,
       contractEnd:
-        input.status === "Contract" || input.status === "Internship" ? input.endDate : null,
+        input.status === "Contract" || input.status === "Apprentice" ? input.endDate : null,
       probationEnd: input.status === "Probation" ? input.endDate : null,
     });
     essStatus.set(e.id, "Invited");
@@ -579,12 +613,17 @@ function generatedDocuments(e: Employee): EmployeeDocument[] {
       path,
       generated,
     });
-  const pkwt = e.status === "Contract" || e.status === "Internship";
+  const pkwt = e.status === "Contract";
+  const apprentice = e.status === "Apprentice";
   add(
     `${e.id}-contract`,
     "Contract",
-    pkwt ? "Employment agreement (PKWT)" : "Employment agreement (PKWTT)",
-    `${pkwt ? "PKWT" : "PKWTT"}_${e.employeeId}.pdf`,
+    apprentice
+      ? "Apprenticeship agreement"
+      : pkwt
+        ? "Employment agreement (PKWT)"
+        : "Employment agreement (PKWTT)",
+    `${apprentice ? "Magang" : pkwt ? "PKWT" : "PKWTT"}_${e.employeeId}.pdf`,
     joinIso,
     `/docs/employee-contract/${e.id}`,
     true,
@@ -840,10 +879,10 @@ function historyOf(e: Employee): HistoryEvent[] {
       id: s.id,
       date: s.effectiveDate,
       kind: "reprimand",
-      title: `${s.type === "Verbal warning" ? "Verbal warning" : `Warning letter ${s.type}`} issued${st === "Cancelled" ? " (cancelled)" : ""}`,
-      description: `${s.reason}. Valid until ${s.endDate}.`,
+      title: `${/^SP\d$/.test(s.type) ? `Warning letter ${s.type}` : s.type} issued${st === "Cancelled" ? " (cancelled)" : st === "Expired" ? " (expired)" : ""}`,
+      description: `${s.reason}. Valid ${fmtDate(s.effectiveDate)} to ${fmtDate(s.endDate)}.`,
       tone: st === "Cancelled" ? "neutral" : "danger",
-      href: `/docs/reprimand-letter/${s.id}`,
+      href: `/employees/reprimands?open=${s.id}`,
     });
   }
   const onb = onboardings.find((o) => o.employeeId === e.id);
@@ -959,6 +998,17 @@ export function approvalChain(employeeId: string): string[] {
   ];
 }
 
+/** Who approves a transfer for this employee (one step, the Super Admin). */
+export function transferApproversFor(employeeId: string): string[] {
+  const e = employeeById(employeeId);
+  return e ? transferApprovers(e) : [];
+}
+
+/** A Super Admin's own transfer needs no approval from themself. */
+export function createdBySuperAdmin(employeeId: string): boolean {
+  return accounts.some((a) => a.employeeId === employeeId && a.role === "super-admin");
+}
+
 export function createTransfer(input: NewTransferInput): Promise<TransferRecord> {
   return mockRequest(() => {
     const e = must(employeeById(input.employeeId), "Employee");
@@ -975,11 +1025,12 @@ export function createTransfer(input: NewTransferInput): Promise<TransferRecord>
     if (to.status === "Permanent") to.contractEnd = null;
     if (to.basicSalary < br.umk) fail(`Basic salary can't be below the ${br.city} UMK.`);
     if (JSON.stringify(from) === JSON.stringify(to)) fail("Change at least one field.");
-    const chain = approvalChain(e.id);
+    const chain = transferApprovers(e);
     const now = new Date().toISOString();
+    const needsApproval = input.requireApproval && !createdBySuperAdmin(input.createdById);
     const t: TransferRecord = {
       id: newId("trf"),
-      number: nextNumber("TRF", 40),
+      number: nextNumber("TRF", 300),
       employeeId: e.id,
       type: input.type,
       effectiveDate: input.effectiveDate,
@@ -988,15 +1039,17 @@ export function createTransfer(input: NewTransferInput): Promise<TransferRecord>
       reason: input.reason.trim(),
       createdById: input.createdById,
       createdAt: now,
-      status: input.requireApproval ? "pending" : "approved",
-      steps: input.requireApproval
+      status: needsApproval ? "pending" : "approved",
+      steps: needsApproval
         ? chain.map((approverId) => ({ approverId, status: "waiting" as const }))
         : [
             {
               approverId: input.createdById,
               status: "approved",
               actedAt: now,
-              note: "Recorded by HR without approval",
+              note: createdBySuperAdmin(input.createdById)
+                ? "Created by Super Admin, approved on creation"
+                : "Recorded by HR without approval",
             },
           ],
       applied: false,
@@ -1035,7 +1088,7 @@ export function cancelTransfer(id: string, reason: string): Promise<void> {
 
 export interface ContractEvent {
   employeeId: string;
-  kind: "Contract" | "Probation" | "Internship";
+  kind: "Contract" | "Probation" | "Apprentice";
   endDate: string;
   daysLeft: number;
   /** Months of PKWT service so far (contract staff). */
@@ -1051,7 +1104,7 @@ function contractEventsSync(days: number, entityIds?: string[]): ContractEvent[]
     const end =
       e.status === "Probation"
         ? e.probationEnd
-        : e.status === "Contract" || e.status === "Internship"
+        : e.status === "Contract" || e.status === "Apprentice"
           ? e.contractEnd
           : null;
     if (!end) continue;
@@ -1075,7 +1128,7 @@ function contractEventsSync(days: number, entityIds?: string[]): ContractEvent[]
   return out.sort((a, b) => a.daysLeft - b.daysLeft);
 }
 
-/** Contracts, probations and internships ending within `days`. */
+/** Contracts, probations and apprenticeships ending within `days`. */
 export function contractEvents(days = 30, entityIds?: string[]): Promise<ContractEvent[]> {
   return mockRequest(() => contractEventsSync(days, entityIds));
 }
@@ -1086,7 +1139,7 @@ function addMonths(d: string, months: number) {
   return ymd(x);
 }
 
-/** Renew a contract (PKWT) or extend an internship, recorded as a status change transfer. */
+/** Renew a contract (PKWT) or extend an apprenticeship, recorded as a status change transfer. */
 export function renewContract(
   employeeId: string,
   months: number,
@@ -1096,12 +1149,16 @@ export function renewContract(
     const e = must(employeeById(employeeId), "Employee");
     const end = e.contractEnd ?? e.probationEnd;
     if (!end) fail("This employee has no contract end date.");
+    if (e.status === "Apprentice" && addMonths(end, months) > addMonths(e.joinDate, 12))
+      fail(
+        "An apprenticeship can last at most a year. Offer a contract or permanent role instead.",
+      );
     if (daysSince(e.joinDate) + months * 30 > 365 * 5)
       fail("PKWT can't exceed 5 years in total. Convert to permanent instead.");
     const from = placementOf(e);
     const t: TransferRecord = {
       id: newId("trf"),
-      number: nextNumber("TRF", 40),
+      number: nextNumber("TRF", 300),
       employeeId,
       type: "Status change",
       effectiveDate: ymd(addDays(parseYmd(end), 1)),
@@ -1111,7 +1168,10 @@ export function renewContract(
         status: e.status === "Probation" ? "Contract" : e.status,
         contractEnd: addMonths(end, months),
       },
-      reason: `Contract renewed for ${months} months`,
+      reason:
+        e.status === "Apprentice"
+          ? `Apprenticeship extended for ${months} months`
+          : `Contract renewed for ${months} months`,
       createdById: byId,
       createdAt: new Date().toISOString(),
       status: "approved",
@@ -1137,7 +1197,7 @@ export function makePermanent(
     const from = placementOf(e);
     const t: TransferRecord = {
       id: newId("trf"),
-      number: nextNumber("TRF", 40),
+      number: nextNumber("TRF", 300),
       employeeId,
       type: "Status change",
       effectiveDate,
@@ -1378,6 +1438,7 @@ function severanceFor(r: Resignation): SeveranceResult {
     reasonKey: r.reasonKey,
     leaveBalance: r.leaveBalance,
     contractStart,
+    apprentice: e.status === "Apprentice",
   });
 }
 
@@ -1895,11 +1956,19 @@ const TENURE: { label: string; under: number }[] = [
 /** Active employees by status, length of service, job level and gender (Talenta's Home charts). */
 export function workforceBreakdown(
   entityIds?: string[],
-  branchId?: string,
+  filter: { branchId?: string; departmentId?: string } = {},
 ): Promise<WorkforceBreakdown> {
+  const { branchId, departmentId } = filter;
+  // A department includes its sub-departments.
+  const inDepartment = (id: string) =>
+    id === departmentId || departmentById(id)?.parentId === departmentId;
   return mockRequest(() => {
     const act = employees.filter(
-      (e) => e.active && inScope(e, entityIds) && (!branchId || e.branchId === branchId),
+      (e) =>
+        e.active &&
+        inScope(e, entityIds) &&
+        (!branchId || e.branchId === branchId) &&
+        (!departmentId || inDepartment(e.departmentId)),
     );
     const st = count(act, (e) => e.status);
     const lv = count(act, (e) => e.levelId);

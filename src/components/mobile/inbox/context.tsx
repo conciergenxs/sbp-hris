@@ -392,7 +392,6 @@ function ShiftContext({ c }: { c: Extract<RequestContext, { kind: "shift" }> }) 
     });
     return ((b! - a! + 1440) % 1440) / 60;
   };
-  const swap = c.swapWithId ? employeeById(c.swapWithId) : null;
   return (
     <section>
       <BlockTitle>{t("ctx.shiftChange")}</BlockTitle>
@@ -404,15 +403,6 @@ function ShiftContext({ c }: { c: Extract<RequestContext, { kind: "shift" }> }) 
           </span>
           <ShiftTile label={t("lbl.new")} code={c.to.code} s={c.to} hours={len(c.to)} accent />
         </div>
-        {swap && (
-          <div className="mt-4 flex items-center gap-3 border-t border-app-line pt-4">
-            <Avatar employee={swap} size={36} />
-            <p className="min-w-0 flex-1 truncate text-app-callout text-app-ink">
-              <span className="text-app-ink-2">{t("lbl.swap")} </span>
-              <span className="font-semibold">{swap.fullName}</span>
-            </p>
-          </div>
-        )}
         <p className="mt-3 text-app-footnote text-app-ink-3">{f.weekdayDate(c.date)}</p>
       </Card>
     </section>

@@ -1,7 +1,7 @@
 /** Colleague quick card (org chart, directory): who, where, and how to reach them. */
 import { Mail, Network, UserRound } from "lucide-react";
 import { useT } from "@/lib/app/i18n";
-import { positionOf, siteOf } from "@/lib/api/app";
+import { positionOf } from "@/lib/api/app";
 import { workEmailOf } from "@/lib/api/app-account";
 import { departmentById } from "@/mocks/data/company";
 import type { Employee } from "@/mocks/data/employees";
@@ -32,7 +32,7 @@ export function PersonSheet({
           <h2 className="mt-4 text-app-title2 text-app-ink">{person.fullName}</h2>
           <p className="mt-0.5 text-app-callout text-app-ink-2">{positionOf(person)}</p>
           <p className="text-app-subhead text-app-ink-3">
-            {departmentById(person.departmentId)?.name}, {siteOf(person)}
+            {departmentById(person.departmentId)?.name}
           </p>
           <div className="mt-6 grid w-full grid-cols-3 gap-2.5">
             <a

@@ -9,22 +9,25 @@
  * so they land in the dashboard Inbox with the normal approval chain.
  */
 import { fail, mockRequest, must } from "@/mocks/runtime";
-import { attendanceNowMs, day, parseYmd } from "@/mocks/dates";
+import { attendanceNowMs, day, jumpDemoClock, parseYmd } from "@/mocks/dates";
 import { branchById } from "@/mocks/data/company";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import { deriveRecord, type CheckFlag, type Punch } from "@/mocks/time/attendance";
 import { putLivePunch } from "@/mocks/app/attendance";
 import { correctionRequests, shiftChangeRequests } from "@/mocks/time/requests";
+import { calcOvertime, overtimeRequests } from "@/mocks/time/overtime";
+import { overtimeEligible } from "@/mocks/time/overtime-source";
 import { shiftByCode, shiftCodeFor, shiftFor, rosterOverrides } from "@/mocks/time/shifts";
 import { holidayOn } from "@/mocks/time/holidays";
 import { leaveOn } from "@/mocks/time/leave";
-import { checksFor, fixAt, siteCenter, type GeoFix } from "@/mocks/time/geo";
+import { checksFor, fixAt, mobileSetup, siteCenter, type GeoFix } from "@/mocks/time/geo";
 import { bumpVersion, rngFor } from "@/mocks/time/util";
 import { registerMockFile } from "@/mocks/files";
 import { appNow } from "@/lib/app/clock";
 import { todayCardSync, type TodayCard } from "@/lib/api/app";
 import {
   createCorrection,
+  createOvertime,
   createShiftChange,
   type CorrectionRequest,
   type ShiftChangeRequest,
@@ -61,6 +64,16 @@ export type Precheck =
       site: SiteArea;
       /** Clock-out before the shift end (minus grace): minutes early. */
       earlyMinutes: number;
+      /** Minutes after the shift start before a clock-in counts as late. */
+      graceIn: number;
+      /** Mobile set up: a selfie must be taken before sending. */
+      selfieRequired: boolean;
+      /**
+       * Clocking out 30+ minutes after the shift, eligible, with no overtime
+       * on record for today: the time it could be claimed from (the shift
+       * end). The app offers "Clock out with overtime".
+       */
+      overtimeFrom: string | null;
     }
   | { ok: false; error: ClockError; vars: Record<string, string> };
 
@@ -113,14 +126,42 @@ function precheckSync(employeeId: string, forceOut = false): Precheck {
   const kind = card.state === "open" && !forceOut ? "in" : "out";
   const shift = shiftFor(e, card.date);
   let earlyMinutes = 0;
+  let overtimeFrom: string | null = null;
   if (kind === "out") {
     const end = atTime(card.date, shift.end).getTime();
     const now = appNow().getTime();
     if (now > end + 4 * 3_600_000) return no("outClosed");
     const early = Math.round((end - now) / 60_000);
     if (early > shift.graceOut) earlyMinutes = early;
+    if (!!card.clockIn && overtimeOpen(e, card.date) && now - end >= OT_MIN_MINUTES * 60_000)
+      overtimeFrom = shift.end;
   }
-  return { ok: true, kind, card, site: siteArea(e.branchId), earlyMinutes };
+  return {
+    ok: true,
+    kind,
+    card,
+    site: siteArea(e.branchId),
+    earlyMinutes,
+    graceIn: shift.graceIn,
+    selfieRequired: mobileSetup.selfieRequired,
+    overtimeFrom,
+  };
+}
+
+/** Overtime is claimed in blocks of at least 30 minutes. */
+const OT_MIN_MINUTES = 30;
+
+/** Can claim overtime today: eligible, and nothing pending or approved for the day. */
+function overtimeOpen(e: Employee, date: string) {
+  return (
+    overtimeEligible(e) &&
+    !overtimeRequests.some(
+      (r) =>
+        r.employeeId === e.id &&
+        r.date === date &&
+        (r.status === "pending" || r.status === "approved"),
+    )
+  );
 }
 
 /** What the clock-in screen should do right now: clock in, clock out, or why not. */
@@ -151,10 +192,17 @@ export interface PunchInput {
   employeeId: string;
   kind: "in" | "out";
   location: GeoFix;
-  selfie: Blob;
+  /** Optional unless Mobile set up requires it. */
+  selfie: Blob | null;
   note: string;
-  /** The selfie was too dark to see a face (measured on the phone). */
-  dark: boolean;
+  /** The selfie was too dark to see a face (measured on the phone). Kept for the record only. */
+  dark?: boolean;
+  /**
+   * "Clock out with overtime": the same punch also files an overtime request
+   * from the shift end to the clock-out, with this reason. It goes through
+   * the normal approval line; the day itself stays a plain clock-out.
+   */
+  overtime?: { reason: string; attachmentName: string | null };
 }
 
 export interface PunchResult {
@@ -171,18 +219,58 @@ export interface PunchResult {
   location: GeoFix;
   note: string | null;
   shift: { code: string; name: string; start: string; end: string };
-  selfie: string;
+  selfie: string | null;
+  /** The overtime filed with the clock-out, waiting for approval. */
+  overtime: { id: string; minutes: number; pay: number } | null;
 }
 
 let punchSeq = 0;
 
 /**
- * Records a clock-in or clock-out at server time. The face and location
- * checks run here: a selfie too dark to show a face, or a punch outside the
- * site's radius, goes to HR review (the dashboard's Needs review queue).
- * Outside the radius the employee must say why in the note.
+ * Records a clock-in or clock-out at server time. Only a punch outside the
+ * site's radius goes to review (as Talenta); the employee must say why in the
+ * note. The selfie is optional unless Mobile set up requires it.
  */
-export function submitPunch(input: PunchInput): Promise<PunchResult> {
+export async function submitPunch(input: PunchInput): Promise<PunchResult> {
+  const result = await recordPunch(input);
+  if (result.kind === "in") {
+    // Demo: straight on to a couple of hours past the shift end, so the
+    // presenter can clock out (with overtime) without waiting all day.
+    const end = atTime(day(0), result.shift.end).getTime();
+    jumpDemoClock(end + DEMO_OVERTIME_MS);
+    return result;
+  }
+  if (!input.overtime) return result;
+  const out = new Date(result.at);
+  const r = await createOvertime(
+    {
+      employeeId: input.employeeId,
+      date: day(0),
+      startTime: result.shift.end,
+      endTime: hhmm(out),
+      breakMinutes: 0,
+      reason: input.overtime.reason,
+      attachmentName: input.overtime.attachmentName,
+      approveNow: false,
+    },
+    input.employeeId,
+  );
+  const e = must(employeeById(input.employeeId), "Employee");
+  bumpVersion();
+  return {
+    ...result,
+    overtime: {
+      id: r.id,
+      minutes: r.minutes,
+      pay: calcOvertime(e, r.date, r.minutes, r.dayType).total,
+    },
+  };
+}
+
+/** How far past the shift end the demo clock lands after a clock-in. */
+const DEMO_OVERTIME_MS = (2 * 60 + 3) * 60_000;
+
+function recordPunch(input: PunchInput): Promise<PunchResult> {
   return mockRequest(() => {
     const pre = precheckSync(input.employeeId, input.kind === "out");
     if (!pre.ok) fail(pre.error);
@@ -194,13 +282,13 @@ export function submitPunch(input: PunchInput): Promise<PunchResult> {
     // Server time. Never ahead of the attendance clock, so the dashboard's
     // live feed (which stops at that clock) always includes the punch.
     const now = new Date(Math.min(appNow().getTime(), attendanceNowMs()));
-    const path = `/files/selfies/app/${e.id}/${date}/${input.kind}-${++punchSeq}`;
+    if (mobileSetup.selfieRequired && !input.selfie) fail("selfieRequired");
     const blob = input.selfie;
-    registerMockFile(path, { kind: "custom", build: () => blob });
+    const path = blob ? `/files/selfies/app/${e.id}/${date}/${input.kind}-${++punchSeq}` : null;
+    if (path && blob) registerMockFile(path, { kind: "custom", build: () => blob });
 
     const r = rngFor("app-punch", e.id, date, input.kind);
     const flags: CheckFlag[] = [];
-    if (input.kind === "in" && input.dark) flags.push("face");
     if (!input.location.inside) flags.push("location");
     const punch: Punch = {
       at: now.toISOString(),
@@ -210,7 +298,9 @@ export function submitPunch(input: PunchInput): Promise<PunchResult> {
       device: null,
       selfie: path,
       faceMatch:
-        Math.round((flags.includes("face") ? 48 + r.next() * 20 : 90 + r.next() * 8) * 10) / 10,
+        path && mobileSetup.faceRecognition
+          ? Math.round((input.dark ? 48 + r.next() * 20 : 90 + r.next() * 8) * 10) / 10
+          : null,
       check: flags.length ? "flagged" : "passed",
       flags,
       review: flags.length ? { status: "pending", byId: null, at: null, note: null } : null,
@@ -237,6 +327,7 @@ export function submitPunch(input: PunchInput): Promise<PunchResult> {
       note: punch.note,
       shift: { code: shift.code, name: shift.name, start: shift.start, end: shift.end },
       selfie: path,
+      overtime: null,
     };
   }, 1500);
 }
@@ -248,7 +339,7 @@ export type CorrectionCategory = CorrectionRequest["category"];
 export const CORRECTION_CATEGORIES: CorrectionCategory[] = [
   "Forgot to clock in",
   "Forgot to clock out",
-  "Clock-in rejected",
+  "Attendance rejected",
   "Machine offline",
   "Wrong time recorded",
 ];
@@ -375,22 +466,6 @@ export function shiftmates(employeeId: string, date: string) {
     return employees.filter(
       (x) => x.active && x.id !== e.id && team(x) && shiftCodeFor(x, date) === code,
     );
-  }, 60);
-}
-
-/** Colleagues I could swap with: same site and department. */
-export function swapCandidates(employeeId: string) {
-  return mockRequest(() => {
-    const e = must(employeeById(employeeId), "Employee");
-    return employees
-      .filter(
-        (x) =>
-          x.active &&
-          x.id !== e.id &&
-          x.branchId === e.branchId &&
-          x.departmentId === e.departmentId,
-      )
-      .sort((a, b) => a.fullName.localeCompare(b.fullName));
   }, 60);
 }
 

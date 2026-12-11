@@ -147,7 +147,12 @@ export function EmployeePicker({
         >
           {selected ? (
             <span className="flex min-w-0 items-center gap-2">
-              <PersonAvatar name={selected.fullName} hue={selected.avatarHue} size={20} />
+              <PersonAvatar
+                id={selected.id}
+                name={selected.fullName}
+                hue={selected.avatarHue}
+                size={20}
+              />
               <span className="truncate text-foreground">{selected.fullName}</span>
               <span className="truncate text-xs text-muted-foreground">{selected.employeeId}</span>
             </span>
@@ -175,7 +180,7 @@ export function EmployeePicker({
                     setOpen(false);
                   }}
                 >
-                  <PersonAvatar name={e.fullName} hue={e.avatarHue} size={22} />
+                  <PersonAvatar id={e.id} name={e.fullName} hue={e.avatarHue} size={22} />
                   <span className="min-w-0 flex-1 truncate">
                     {e.fullName}
                     <span className="ml-1.5 text-xs text-muted-foreground">

@@ -1,32 +1,42 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { CalendarClock, CalendarDays, Paperclip, XCircle } from "lucide-react";
+import { CalendarCheck, FileText, SearchX, XCircle } from "lucide-react";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
 import { cancelCorrection, getCorrection } from "@/lib/api/app-attendance";
+import type { CorrectionRequest } from "@/lib/api/time";
 import {
-  BottomSheet,
-  Card,
   DetailRow,
   EmptyState,
   Header,
-  IconTile,
   ListGroup,
   ListRow,
-  PillButton,
   RequestStatusPill,
   Screen,
   ScreenBody,
   SectionTitle,
+  Skeleton,
   SkeletonCard,
-  SkeletonList,
   appToast,
 } from "@/components/mobile";
-import { StatusTimeline } from "@/components/mobile/attendance/shared";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
+import {
+  ApprovalTimeline,
+  ConfirmSheet,
+  HistoryPanel,
+  LoadError,
+  SummaryCard,
+  type TimelineExtra,
+} from "@/components/mobile/requests";
+import { correctionArt } from "@/components/mobile/attendance/correction-meta";
 
-/** T10 Correction detail: what was asked, where it stands, and cancel while waiting. */
+/**
+ * T10 Koreksi detail, like the other request details: the day and the times
+ * asked for (against what was recorded) on the plum card, then where it
+ * stands, the request itself, and cancel while it waits.
+ */
 export const Route = createFileRoute("/app/kehadiran/koreksi/$id")({
   component: CorrectionDetail,
 });
@@ -39,127 +49,174 @@ function CorrectionDetail() {
   const q = useApi(() => getCorrection(id), [id]);
   const [confirm, setConfirm] = useState(false);
   const cancel = useMutation(cancelCorrection);
+  const header = (
+    <Header title={t("screen.kehadiran.koreksi.id")} backTo="/app/kehadiran/koreksi" />
+  );
+
+  if (q.error && !q.data)
+    return (
+      <Screen header={header}>
+        <ScreenBody>
+          {/not found/i.test(q.error.message) ? (
+            <EmptyState icon={SearchX} tone="slate" title={t("cor.notFound")} />
+          ) : (
+            <LoadError onRetry={q.reload} />
+          )}
+        </ScreenBody>
+      </Screen>
+    );
+  if (!q.data)
+    return (
+      <Screen header={header}>
+        <ScreenBody>
+          <SkeletonCard className="h-[250px]" />
+          <Skeleton className="h-[300px] rounded-app-card" />
+        </ScreenBody>
+      </Screen>
+    );
+
   const c = q.data;
+  const doCancel = async () => {
+    try {
+      await cancel.run(c.id, me.id);
+      setConfirm(false);
+      appToast.success(t("cor.cancelled"));
+      q.reload();
+    } catch {
+      appToast.error(t("common.loadFailed"));
+    }
+  };
 
   return (
-    <Screen
-      header={<Header title={t("screen.kehadiran.koreksi.id")} backTo="/app/kehadiran/koreksi" />}
-    >
+    <Screen header={header}>
       <ScreenBody>
-        {q.error ? (
-          <EmptyState icon={CalendarClock} tone="orange" title={t("cor.notFound")} />
-        ) : !c ? (
-          <>
-            <SkeletonCard />
-            <SkeletonList rows={4} />
-          </>
-        ) : (
-          <>
-            <Card className="p-5">
-              <div className="flex items-start justify-between gap-3">
-                <IconTile icon={CalendarClock} tone="orange" size="lg" />
-                <RequestStatusPill status={c.status} />
-              </div>
-              <p className="mt-4 text-[15px] font-semibold text-app-ink-2">
-                {t(`cor.cat.${c.category}`)}
-              </p>
-              <p className="mt-0.5 text-app-title2 text-app-ink">{f.weekdayDate(c.date)}</p>
-              <div className="mt-4 grid grid-cols-2 gap-3 border-t border-app-line pt-4">
-                <div>
-                  <p className="text-[13px] font-semibold text-app-ink-3">{t("cor.recorded")}</p>
-                  <p className="mt-0.5 text-[20px] leading-7 font-[750] tracking-[-0.02em] text-app-ink-2 tabular-nums">
-                    {c.originalIn ?? "--:--"}–{c.originalOut ?? "--:--"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[13px] font-semibold text-app-ink-3">{t("cor.requested")}</p>
-                  <p className="mt-0.5 text-[20px] leading-7 font-[750] tracking-[-0.02em] text-app-ink tabular-nums">
-                    {c.clockIn ?? "--:--"}–{c.clockOut ?? "--:--"}
-                  </p>
-                </div>
-              </div>
-            </Card>
+        <SummaryCard
+          plum
+          art={correctionArt(c.category)}
+          status={<RequestStatusPill status={c.status} />}
+          eyebrow={t(`cor.cat.${c.category}`)}
+          title={f.weekdayDate(c.date)}
+        >
+          <Times c={c} />
+        </SummaryCard>
 
-            <ListGroup title={t("cor.details")}>
-              <DetailRow label={t("cor.category")} value={t(`cor.cat.${c.category}`)} />
-              <DetailRow label={t("cor.submitted")} value={f.relative(c.submittedAt)} />
-              <div className="relative px-4 py-3.5">
-                <p className="text-[15px] text-app-ink-2">{t("cor.reason")}</p>
-                <p className="mt-1 text-app-body text-app-ink">{c.reason}</p>
-              </div>
-              {c.attachmentName && (
-                <ListRow
-                  icon={Paperclip}
-                  tone="slate"
-                  title={t("cor.attach")}
-                  subtitle={c.attachmentName}
+        <HistoryPanel noFooter>
+          <Progress c={c} />
+
+          <section>
+            <SectionTitle title={t("cor.details")} />
+            <div className="flex flex-col gap-3">
+              <ListGroup>
+                <DetailRow
+                  label={t("cor.reason")}
+                  value={<span className="font-medium">{c.reason}</span>}
                 />
-              )}
-            </ListGroup>
+                {c.attachmentName && (
+                  <DetailRow
+                    label={t("cor.attach")}
+                    value={
+                      <span className="inline-flex items-center gap-1.5">
+                        <FileText size={16} className="shrink-0 text-app-plum" />
+                        {c.attachmentName}
+                      </span>
+                    }
+                  />
+                )}
+                <DetailRow
+                  label={t("cor.submitted")}
+                  value={`${f.date(c.submittedAt)}, ${f.time(c.submittedAt)}`}
+                />
+              </ListGroup>
+              <ListGroup>
+                <ListRow
+                  leading={<IllustratedTile name="history" size={40} />}
+                  title={t("day.seeDay")}
+                  subtitle={f.weekdayDate(c.date)}
+                  to={`/app/kehadiran/riwayat/${c.date}`}
+                />
+              </ListGroup>
+            </div>
+          </section>
 
-            <section>
-              <SectionTitle title={t("cor.status")} />
-              <StatusTimeline
-                requester={me}
-                submittedAt={c.submittedAt}
-                status={c.status}
-                steps={c.steps}
-              />
-            </section>
-
+          {c.status === "pending" && c.employeeId === me.id && (
             <ListGroup>
               <ListRow
-                icon={CalendarDays}
-                tone="plum"
-                title={t("day.seeDay")}
-                to={`/app/kehadiran/riwayat/${c.date}`}
+                icon={XCircle}
+                destructive
+                title={t("cor.cancel")}
+                onClick={() => setConfirm(true)}
+                chevron={false}
               />
-              {c.status === "pending" && (
-                <ListRow
-                  icon={XCircle}
-                  destructive
-                  title={t("cor.cancel")}
-                  onClick={() => setConfirm(true)}
-                />
-              )}
             </ListGroup>
-          </>
-        )}
+          )}
+        </HistoryPanel>
       </ScreenBody>
 
-      {c && (
-        <BottomSheet
-          open={confirm}
-          onOpenChange={setConfirm}
-          icon={XCircle}
-          tone="rose"
-          title={t("cor.cancelTitle", { date: f.dayMonth(c.date) })}
-          description={t("cor.cancelLine")}
-          footer={
-            <div className="flex flex-col gap-2">
-              <PillButton
-                block
-                variant="destructive"
-                loading={cancel.pending}
-                onClick={async () => {
-                  try {
-                    await cancel.run(c.id, me.id);
-                    setConfirm(false);
-                    appToast.success(t("cor.cancelled"));
-                  } catch (e) {
-                    appToast.error(e instanceof Error ? e.message : t("common.loadFailed"));
-                  }
-                }}
-              >
-                {t("cor.cancelYes")}
-              </PillButton>
-              <PillButton block variant="ghost" onClick={() => setConfirm(false)}>
-                {t("common.cancel")}
-              </PillButton>
-            </div>
-          }
-        />
-      )}
+      <ConfirmSheet
+        open={confirm}
+        onOpenChange={setConfirm}
+        icon={XCircle}
+        title={t("cor.cancelTitle", { date: f.dayMonth(c.date) })}
+        description={t("cor.cancelLine")}
+        confirmLabel={t("cor.cancelYes")}
+        loading={cancel.pending}
+        onConfirm={doCancel}
+      />
     </Screen>
+  );
+}
+
+/**
+ * The asked-for times on the frosted strip, with what was recorded under
+ * each one when it differs.
+ */
+function Times({ c }: { c: CorrectionRequest }) {
+  const { t } = useT();
+  const cell = (label: string, asked: string | null, was: string | null) => (
+    <div className="min-w-0 flex-1 px-4 py-3">
+      <p className="truncate text-[12.5px] font-semibold text-white/65">{label}</p>
+      <p className="mt-0.5 text-[22px] leading-7 font-[750] tracking-[-0.03em] text-white tabular-nums">
+        {asked ?? "--:--"}
+      </p>
+      <p className="truncate text-[13px] leading-[18px] text-white/60">
+        {asked === was ? t("cor.unchanged") : was ? t("cor.was", { time: was }) : t("cor.wasNone")}
+      </p>
+    </div>
+  );
+  return (
+    <div className="-mx-2 mt-4 flex rounded-[18px] bg-white/12">
+      {cell(t("cor.in"), c.clockIn, c.originalIn)}
+      <span aria-hidden className="my-3.5 w-px shrink-0 bg-white/18" />
+      {cell(t("cor.out"), c.clockOut, c.originalOut)}
+    </div>
+  );
+}
+
+/** Approvals, then the day's record being updated. */
+function Progress({ c }: { c: CorrectionRequest }) {
+  const { t } = useT();
+  const stopped = c.status === "rejected" || c.status === "cancelled";
+  const extra: TimelineExtra[] = stopped
+    ? []
+    : [
+        {
+          key: "apply",
+          icon: CalendarCheck,
+          title: t("cor.tl.apply"),
+          subtitle: c.status === "pending" ? t("cor.tl.applySub") : undefined,
+          state: c.status === "approved" ? "done" : "upcoming",
+        },
+      ];
+  return (
+    <section>
+      <SectionTitle title={t("cor.status")} />
+      <ApprovalTimeline
+        submittedAt={c.submittedAt}
+        submitterId={c.filedBy ?? c.employeeId}
+        steps={c.steps}
+        status={c.status}
+        extra={extra}
+      />
+    </section>
   );
 }

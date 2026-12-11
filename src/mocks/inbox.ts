@@ -69,6 +69,14 @@ export function inboxSources(): InboxSource[] {
   return [...sources.values()];
 }
 
+/** Request types whose module is hidden for now (manpower planning, and cash advance, which
+ *  the employee app no longer offers). Their data stays, but they stay out of every inbox. */
+const HIDDEN_SOURCES = new Set(["emp-mpp", "cash-advance"]);
+
+export function visibleInboxSources(): InboxSource[] {
+  return inboxSources().filter((s) => !HIDDEN_SOURCES.has(s.key));
+}
+
 /**
  * Helper for sources: applies one approval step to a request with a
  * multi-layer chain. Returns the new overall status.

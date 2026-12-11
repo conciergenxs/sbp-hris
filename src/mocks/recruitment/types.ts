@@ -1,8 +1,9 @@
 /**
  * Recruitment domain types, shared by the store, the API and the UI.
  *
- * One flow, end to end: HR opens a recruitment for a role, AI drafts the
- * JobStreet ad, HR approves it, applicants arrive and get an AI CV match,
+ * One flow, end to end: HR opens a recruitment for a role, AI fills in the
+ * JobStreet ad and drafts the LinkedIn post, HR reviews and posts them,
+ * applicants arrive and get an AI CV match,
  * strong matches are shortlisted automatically, then intake form, recorded
  * video assessment, HR review, interview, AI interview review, offer and
  * onboarding.
@@ -44,14 +45,26 @@ export const STAGE_LABEL: Record<Stage, string> = {
 export const SHORTLIST_THRESHOLD = 70;
 
 /** Where HR can search when opening a recruitment. */
-export type Platform = "jobstreet" | "database";
-export const PLATFORMS: Platform[] = ["jobstreet", "database"];
+export type Platform = "jobstreet" | "linkedin" | "threads" | "ecommurz" | "database";
+export const PLATFORMS: Platform[] = ["jobstreet", "linkedin", "threads", "ecommurz", "database"];
+/** Platforms with a job post HR approves before applicants arrive. */
+export type PostPlatform = "linkedin" | "threads";
 
 /** Where a candidate came from. */
-export type Source = "jobstreet" | "database" | "import";
-export const SOURCES: Source[] = ["jobstreet", "database", "import"];
+export type Source = "jobstreet" | "linkedin" | "threads" | "ecommurz" | "database" | "import";
+export const SOURCES: Source[] = [
+  "jobstreet",
+  "linkedin",
+  "threads",
+  "ecommurz",
+  "database",
+  "import",
+];
 export const SOURCE_LABEL: Record<Source, string> = {
   jobstreet: "JobStreet",
+  linkedin: "LinkedIn",
+  threads: "Threads",
+  ecommurz: "Ecommurz",
   database: "SBP Database",
   import: "CSV import",
 };
@@ -66,8 +79,11 @@ export interface DatabaseOrigin {
   recordedAt: string;
 }
 
-export type AdStatus =
-  "generating" | "awaiting-approval" | "submitting" | "in-review" | "live" | "expired" | "deleted";
+/**
+ * JobStreet ad lifecycle. AI fills in the posting from the role ("draft"),
+ * HR checks it and posts; SEEK may review it before it goes live.
+ */
+export type AdStatus = "draft" | "submitting" | "in-review" | "live" | "expired" | "deleted";
 
 export interface AdStats {
   views: number;
@@ -78,18 +94,64 @@ export interface AdStats {
   updatedAt: string;
 }
 
-/** The AI-drafted JobStreet job ad for one recruitment run. */
+export type WorkType = "Full time" | "Part time" | "Contract/Temp" | "Casual/Vacation";
+export const WORK_TYPES: WorkType[] = [
+  "Full time",
+  "Part time",
+  "Contract/Temp",
+  "Casual/Vacation",
+];
+export type WorkArrangement = "On-site" | "Hybrid" | "Remote";
+export const WORK_ARRANGEMENTS: WorkArrangement[] = ["On-site", "Hybrid", "Remote"];
+
+/** JobStreet ad products. Basic is free; the others rank higher and add branding. */
+export type AdType = "basic" | "branded" | "premium" | "premium-plus";
+export const AD_TYPES: { id: AdType; label: string; detail: string }[] = [
+  { id: "basic", label: "Basic", detail: "Free. Standard placement in search." },
+  { id: "branded", label: "Branded", detail: "Logo, cover image and key selling points." },
+  { id: "premium", label: "Premium", detail: "Branded, plus priority in search and job alerts." },
+  {
+    id: "premium-plus",
+    label: "Premium Plus",
+    detail: "Premium, plus top of candidate matches.",
+  },
+];
+
+/** A screening question applicants answer when they apply on JobStreet. */
+export interface ScreeningQuestion {
+  question: string;
+  options: string[];
+  /** The answer HR wants to see; applicants who give another one rank lower. */
+  preferred: string | null;
+}
+
+/** The JobStreet job ad for one recruitment run, in JobStreet's own fields. */
 export interface JobStreetAd {
   status: AdStatus;
   title: string;
+  /** JobStreet location, for example "Kosambi, Banten". */
   location: string;
-  workType: string;
-  salaryLabel: string;
-  /** Short selling points, shown on the ad poster. */
-  highlights: string[];
-  content: string;
-  lastFeedback: string | null;
-  revision: number;
+  classification: string;
+  subClassification: string;
+  workType: WorkType;
+  workArrangement: WorkArrangement;
+  /** Monthly pay range in rupiah. */
+  payMin: number;
+  payMax: number;
+  /** Whether applicants see the pay range on the ad. */
+  showPay: boolean;
+  /** Extra pay detail shown on the ad, for example allowances. */
+  payDescription: string;
+  adType: AdType;
+  /** The short summary shown in search results. */
+  summary: string;
+  /** The full job description. */
+  description: string;
+  /** Three key selling points, shown in search results. */
+  sellingPoints: string[];
+  questions: ScreeningQuestion[];
+  /** When HR last changed the posting (null while it's still the AI draft). */
+  editedAt: string | null;
   jobStreetId: string | null;
   url: string | null;
   submittedAt: string | null;
@@ -97,6 +159,66 @@ export interface JobStreetAd {
   expiresAt: string | null;
   stats: AdStats | null;
 }
+
+export type PostStatus = "generating" | "awaiting-approval" | "live" | "deleted";
+/** @deprecated use PostStatus */
+export type LinkedInPostStatus = PostStatus;
+
+export type LinkedInReactionType =
+  "LIKE" | "PRAISE" | "EMPATHY" | "INTEREST" | "APPRECIATION" | "ENTERTAINMENT";
+
+export interface LinkedInComment {
+  id: string;
+  author: { name: string; headline: string | null };
+  text: string;
+  createdAt: string;
+  /** The AI reply posted under the comment from the SBP Group page. */
+  reply: { status: "replying" } | { status: "replied"; text: string; createdAt: string } | null;
+}
+
+/** Live stats, reactions and comments on the LinkedIn post; null until the first fetch. */
+export interface LinkedInEngagement {
+  updatedAt: string;
+  stats: {
+    impressions: number;
+    uniqueImpressions: number;
+    clicks: number;
+    reactions: number;
+    comments: number;
+    reposts: number;
+  };
+  reactions: { type: LinkedInReactionType; count: number }[];
+  comments: LinkedInComment[];
+}
+
+/** A comment on the Threads post. Read-only: applicants come through the link in the post. */
+export interface ThreadsComment {
+  username: string;
+  text: string;
+  postedAt: string;
+}
+
+/**
+ * The AI-drafted job post for one recruitment run, posted from the SBP Group
+ * account on LinkedIn or Threads.
+ */
+export interface SocialPost {
+  status: PostStatus;
+  content: string;
+  /** Images attached to the post, in carousel order. */
+  posterUrls: string[];
+  lastFeedback: string | null;
+  revision: number;
+  /** The public application form linked in the post. Each submission is a new candidate. */
+  applyUrl: string;
+  url: string | null;
+  postedAt: string | null;
+  /** Set when the post was taken down (the recruitment closed); fetching stops. */
+  deletedAt: string | null;
+  /** LinkedIn only: stats, reactions and comments. */
+  engagement: LinkedInEngagement | null;
+}
+export type LinkedInPost = SocialPost;
 
 export interface Recruitment {
   id: string;
@@ -113,8 +235,18 @@ export interface Recruitment {
   platforms: Platform[];
   lastSyncAt: string | null;
   lastDatabaseSyncAt: string | null;
+  /** Last time LinkedIn applications were pulled in. */
+  lastLinkedInSyncAt: string | null;
+  lastThreadsSyncAt: string | null;
+  lastEcommurzSyncAt: string | null;
   /** The JobStreet ad. Only used when the run searches JobStreet. */
   ad: JobStreetAd;
+  /** The LinkedIn post, when the run searches LinkedIn. */
+  linkedin: SocialPost | null;
+  /** The Threads post, when the run searches Threads. */
+  threads: SocialPost | null;
+  /** Comments on the live Threads post. */
+  threadsComments: ThreadsComment[];
   /** The approved headcount request (Manpower planning) this run hires for, if any. */
   mppRequestId?: string | null;
   /** Positions that request asks for. */
@@ -300,6 +432,8 @@ export interface Candidate {
   birthDate: string | null;
   gender: "male" | "female" | null;
   source: Source;
+  /** LinkedIn profile: LinkedIn applicants, and the only contact for Ecommurz profiles. */
+  linkedinUrl: string | null;
   importFile: string | null;
   /** Set for profiles in the SBP Database: how they got there. */
   databaseOrigin: DatabaseOrigin | null;

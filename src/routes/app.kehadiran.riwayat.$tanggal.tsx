@@ -1,15 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import {
-  CalendarOff,
-  Fingerprint,
-  Lock,
-  MapPin,
-  PenLine,
-  ScanFace,
-  ShieldAlert,
-  TreePalm,
-} from "lucide-react";
+import { CalendarOff, Fingerprint, Lock, MapPin, PenLine, ShieldAlert } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useApi } from "@/lib/use-api";
 import { useT, type TFn } from "@/lib/app/i18n";
@@ -23,20 +13,26 @@ import { shiftByCode } from "@/mocks/time/shifts";
 import { getAttendance, type AttendanceRecord, type Punch } from "@/lib/api/time";
 import { myCorrections } from "@/lib/api/app-attendance";
 import {
-  Card,
-  DetailRow,
   EmptyState,
   Header,
-  ListGroup,
   ListRow,
   PillButton,
   Screen,
   ScreenBody,
+  SectionTitle,
   Skeleton,
   SkeletonCard,
   StatusPill,
   type StatusTone,
 } from "@/components/mobile";
+import { IllustratedTile, type IllustratedKey } from "@/components/mobile/illustrated-icons";
+import {
+  HistoryGroup,
+  HistoryPanel,
+  Note,
+  RowStatus,
+  SummaryCard,
+} from "@/components/mobile/requests";
 import { StoredPhoto } from "@/components/mobile/attendance/shared";
 import {
   CORRECTABLE,
@@ -44,12 +40,13 @@ import {
   shiftName,
   statusLabel,
 } from "@/components/mobile/attendance/status";
-import { CorrectionSheet } from "@/components/mobile/attendance/correction-sheet";
+import { correctionArt } from "@/components/mobile/attendance/correction-meta";
 
 /**
- * T8 Day detail: the shift, each punch with its selfie, place, note and check
- * result, the figures of the day, HR's changes, and a correction when the
- * day needs one.
+ * T8 Day detail, like the request details: the shift, the day's status and
+ * its figures on the plum card; each punch with its selfie, place and check
+ * result, the corrections and HR's changes on the panel; a correction when
+ * the day needs one.
  */
 export const Route = createFileRoute("/app/kehadiran/riwayat/$tanggal")({
   component: DayDetail,
@@ -63,31 +60,27 @@ function DayDetail() {
   const navigate = useNavigate();
   const q = useApi(() => getAttendance(me.id, tanggal), [me.id, tanggal]);
   const cors = useApi(() => myCorrections(me.id), [me.id]);
-  const [sheet, setSheet] = useState(false);
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(tanggal);
   const r = q.data;
 
-  const pending = cors.data?.find((c) => c.date === tanggal && c.status === "pending");
+  const mine = (cors.data ?? []).filter((c) => c.date === tanggal);
+  const live = mine.some((c) => c.status === "pending");
   const work = !!r?.scheduleIn;
   const canCorrect =
     !!r &&
     work &&
     !r.locked &&
     tanggal <= day(0) &&
-    !pending &&
-    (CORRECTABLE.includes(r.status) || !!r.rejectedIn) &&
+    !live &&
+    CORRECTABLE.includes(r.status) &&
     !(tanggal === day(0) && r.status === "Not clocked in");
 
-  const footer = !r ? undefined : pending ? (
+  const footer = canCorrect ? (
     <PillButton
       block
-      variant="secondary"
-      onClick={() => navigate({ to: "/app/kehadiran/koreksi/$id", params: { id: pending.id } })}
+      icon={PenLine}
+      onClick={() => navigate({ to: "/app/kehadiran/koreksi/baru", search: { tanggal } })}
     >
-      {t("day.seeCorrection")}
-    </PillButton>
-  ) : canCorrect ? (
-    <PillButton block icon={PenLine} onClick={() => setSheet(true)}>
       {t("day.correct")}
     </PillButton>
   ) : undefined;
@@ -107,44 +100,52 @@ function DayDetail() {
           <EmptyState icon={CalendarOff} title={t("day.notFound")} />
         ) : !r ? (
           <>
-            <SkeletonCard />
-            <div className="grid grid-cols-2 gap-3">
-              <Skeleton className="h-[300px] rounded-app-card" />
-              <Skeleton className="h-[300px] rounded-app-card" />
-            </div>
+            <SkeletonCard className="h-[220px]" />
+            <Skeleton className="h-[360px] rounded-app-card" />
           </>
         ) : (
           <>
             <Summary r={r} />
-            {work || r.clockIn ? (
-              <div className="grid grid-cols-2 items-start gap-3">
-                <PunchCard kind="in" punch={r.clockIn} r={r} />
-                <PunchCard kind="out" punch={r.clockOut} r={r} />
-              </div>
-            ) : null}
-            {r.rejectedIn && <Rejected r={r} />}
-            <Figures r={r} />
-            {pending && (
-              <p className="-mt-3 px-1 text-app-footnote text-app-ink-2">
-                {t("day.correctionPending")}
-              </p>
-            )}
-            {r.log.length > 0 && <ChangeLog r={r} />}
-            {r.locked && work && (
-              <div className="flex items-start gap-3 rounded-[18px] bg-app-sunken px-4 py-3.5">
-                <Lock size={18} className="mt-0.5 shrink-0 text-app-ink-2" />
-                <p className="text-app-subhead text-app-ink-2">{t("day.locked")}</p>
-              </div>
-            )}
+            <HistoryPanel noFooter={!footer}>
+              {r.review?.status === "rejected" && <Rejected r={r} />}
+              {(work || r.clockIn) && (
+                <section>
+                  <SectionTitle title={t("day.punches")} />
+                  <div className="grid grid-cols-2 items-start gap-3">
+                    <PunchCard kind="in" punch={r.clockIn} r={r} />
+                    <PunchCard kind="out" punch={r.clockOut} r={r} />
+                  </div>
+                </section>
+              )}
+              {mine.length > 0 && (
+                <HistoryGroup title={t("day.corrections")}>
+                  {mine.map((c) => (
+                    <ListRow
+                      key={c.id}
+                      leading={<IllustratedTile name={correctionArt(c.category)} size={40} />}
+                      title={t(`cor.cat.${c.category}`)}
+                      subtitle={`${c.clockIn ?? "--:--"}–${c.clockOut ?? "--:--"}`}
+                      meta={<RowStatus pill status={c.status} steps={c.steps} />}
+                      to={`/app/kehadiran/koreksi/${c.id}`}
+                    />
+                  ))}
+                </HistoryGroup>
+              )}
+              {r.log.length > 0 && <ChangeLog r={r} />}
+              {r.locked && work && (
+                <Note icon={Lock} tone="plum">
+                  {t("day.locked")}
+                </Note>
+              )}
+              {!work && !r.clockIn && !r.timeOff && !r.holiday && (
+                <p className="px-1 py-6 text-center text-app-callout text-app-ink-2">
+                  {t("day.offLine")}
+                </p>
+              )}
+            </HistoryPanel>
           </>
         )}
       </ScreenBody>
-      <CorrectionSheet
-        open={sheet}
-        onOpenChange={setSheet}
-        initialDate={tanggal}
-        onFinished={() => undefined}
-      />
     </Screen>
   );
 }
@@ -163,46 +164,57 @@ function Summary({ r }: { r: AttendanceRecord }) {
   const { t } = useT();
   const f = useFmt();
   const s = shiftByCode(r.shiftCode);
+  const work = !!r.scheduleIn;
   const label =
     r.status === "Late"
       ? t("att.lateBy", { dur: f.durationLong(r.lateMinutes) })
       : r.status === "Early out"
         ? t("att.earlyBy", { dur: f.duration(r.earlyMinutes) })
         : statusLabel(t, r.status);
+  const art: IllustratedKey = r.timeOff ? "leave" : work ? "clock" : "calendar";
+  const title = r.timeOff
+    ? t(`policy.${r.timeOff.policyId}`)
+    : r.holiday
+      ? holidayName(r.holiday, t)
+      : work
+        ? `${r.scheduleIn}–${r.scheduleOut}`
+        : statusLabel(t, r.status);
+  const figures: [string, string][] = [];
+  if (r.workMinutes) figures.push([t("day.work"), f.duration(r.workMinutes)]);
+  if (r.lateMinutes) figures.push([t("day.late"), f.duration(r.lateMinutes)]);
+  if (r.earlyMinutes) figures.push([t("day.early"), f.duration(r.earlyMinutes)]);
+  if (r.overtimeMinutes) figures.push([t("day.overtime"), f.duration(r.overtimeMinutes)]);
   return (
-    <Card className="p-5">
-      <div className="flex items-center justify-between gap-3">
-        <p className="min-w-0 truncate text-[15px] font-semibold text-app-ink-2">
-          {shiftName(t, r.shiftCode, r.shiftName)}
-        </p>
-        <StatusPill tone={TONE_PILL[dayTone(r.status)]} className="shrink-0">
+    <SummaryCard
+      plum
+      art={art}
+      status={
+        <StatusPill tone={TONE_PILL[dayTone(r.status)]} className="max-w-[60%]">
           {label}
         </StatusPill>
-      </div>
-      <p className="mt-1 text-[30px] leading-9 font-[750] tracking-[-0.035em] whitespace-nowrap text-app-ink tabular-nums">
-        {r.scheduleIn ? `${r.scheduleIn}–${r.scheduleOut}` : statusLabel(t, r.status)}
-      </p>
-      {s?.breakStart && r.scheduleIn && (
-        <p className="mt-0.5 text-app-subhead text-app-ink-2">
-          {t("day.break")} {s.breakStart}–{s.breakEnd}
-        </p>
-      )}
-      {(r.timeOff || r.holiday) && (
-        <div className="mt-4 flex items-center gap-2.5 border-t border-app-line pt-4 text-app-callout text-app-ink">
-          {r.timeOff ? (
-            <>
-              <TreePalm size={18} className="shrink-0 text-app-info" />
-              {t(`policy.${r.timeOff.policyId}`)}
-            </>
-          ) : (
-            <>
-              <CalendarOff size={18} className="shrink-0 text-app-success" />
-              {holidayName(r.holiday!, t)}
-            </>
-          )}
+      }
+      eyebrow={work ? shiftName(t, r.shiftCode, r.shiftName) : undefined}
+      title={<span className="tabular-nums">{title}</span>}
+      caption={
+        work && s?.breakStart ? `${t("day.break")} ${s.breakStart}–${s.breakEnd}` : undefined
+      }
+    >
+      {figures.length > 0 && (
+        <div className="-mx-2 mt-4 flex rounded-[18px] bg-white/12">
+          {figures.map(([k, v], i) => (
+            <div key={k} className="flex min-w-0 flex-1">
+              {i > 0 && <span aria-hidden className="my-3.5 w-px shrink-0 bg-white/18" />}
+              <div className="min-w-0 flex-1 px-4 py-3">
+                <p className="truncate text-[12.5px] font-semibold text-white/65">{k}</p>
+                <p className="mt-0.5 text-[18px] leading-6 font-[750] tracking-[-0.02em] whitespace-nowrap text-white tabular-nums">
+                  {v}
+                </p>
+              </div>
+            </div>
+          ))}
         </div>
       )}
-    </Card>
+    </SummaryCard>
   );
 }
 
@@ -235,7 +247,7 @@ function PunchCard({
   const label = t(kind === "in" ? "day.clockIn" : "day.clockOut");
   if (!punch)
     return (
-      <div className="flex min-h-[300px] flex-col rounded-app-card border-2 border-dashed border-app-line p-4">
+      <div className="flex min-h-[280px] flex-col rounded-[22px] border-2 border-dashed border-app-line p-4">
         <p className="text-[14px] font-semibold text-app-ink-2">{label}</p>
         <div className="flex flex-1 flex-col items-center justify-center text-center">
           <span className="text-[28px] leading-9 font-[750] text-app-ink-3">--:--</span>
@@ -249,25 +261,19 @@ function PunchCard({
   const late = kind === "in" ? r.lateMinutes : r.earlyMinutes;
   const where =
     placeOf(punch.location, me.branchId) ??
-    (punch.method === "Face recognition terminal"
-      ? [t("day.terminal"), punch.device?.replace(/\s*(face )?terminal$/i, "")]
-          .filter(Boolean)
-          .join(", ")
-      : punch.method === "Attendance machine import"
-        ? t("day.machine")
-        : r.source === "Correction request"
-          ? t("day.correction")
-          : t("day.manual"));
+    (punch.method === "Attendance machine import"
+      ? t("day.machine")
+      : r.source === "Correction request"
+        ? t("day.correction")
+        : t("day.manual"));
   const Icon =
-    punch.method === "Face recognition terminal"
-      ? ScanFace
-      : punch.method === "Attendance machine import"
-        ? Fingerprint
-        : punch.method === "Manual adjustment"
-          ? PenLine
-          : MapPin;
+    punch.method === "Attendance machine import"
+      ? Fingerprint
+      : punch.method === "Manual adjustment"
+        ? PenLine
+        : MapPin;
   return (
-    <div className="flex flex-col overflow-hidden rounded-app-card bg-app-surface shadow-app-card">
+    <div className="flex flex-col overflow-hidden rounded-[22px] bg-app-surface ring-1 ring-app-line">
       <div
         className={cn("relative w-full bg-app-sunken", punch.selfie ? "aspect-[4/5]" : "h-[104px]")}
       >
@@ -292,9 +298,11 @@ function PunchCard({
             late ? "text-app-warning" : "text-app-ink-3",
           )}
         >
-          {late
-            ? t(kind === "in" ? "att.lateBy" : "att.earlyBy", { dur: f.durationLong(late) })
-            : t("att.status.On time")}
+          {r.status === "Rejected"
+            ? t("att.status.Rejected")
+            : late
+              ? t(kind === "in" ? "att.lateBy" : "att.earlyBy", { dur: f.durationLong(late) })
+              : t("att.status.On time")}
         </p>
         <p className="mt-2 flex items-start gap-1.5 text-app-footnote text-app-ink-2">
           <Icon size={14} strokeWidth={2.2} className="mt-0.5 shrink-0 text-app-ink-3" />
@@ -309,7 +317,8 @@ function PunchCard({
       {punch.note && (
         <p className="mx-3.5 mb-3.5 text-app-footnote text-app-ink-2">“{punch.note}”</p>
       )}
-      {punch.review?.note && (
+      {/* A rejection's reason sits on the day's banner; an accepted review's note stays here. */}
+      {punch.review?.status === "accepted" && punch.review.note && (
         <p className="mx-3.5 mb-3.5 rounded-[12px] bg-app-sunken px-3 py-2 text-app-footnote text-app-ink">
           {punch.review.note}
         </p>
@@ -318,48 +327,25 @@ function PunchCard({
   );
 }
 
+/** The day's attendance HR rejected at review: it doesn't count until a correction is approved. */
 function Rejected({ r }: { r: AttendanceRecord }) {
   const { t } = useT();
   const f = useFmt();
-  const p = r.rejectedIn!;
+  const note = r.review?.note;
   return (
-    <Card className="flex gap-3.5 p-4">
-      <div className="h-[84px] w-[66px] shrink-0 overflow-hidden rounded-[14px] bg-app-sunken">
-        {p.selfie && <StoredPhoto path={p.selfie} alt="" className="h-full w-full" />}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 text-app-headline text-app-danger">
-          <ShieldAlert size={17} className="shrink-0" />
-          {t("day.rejectedIn", { time: f.time(p.at) })}
+    <div className="rounded-[20px] bg-app-danger-tint p-4">
+      <p className="flex items-center gap-1.5 text-app-headline text-app-danger">
+        <ShieldAlert size={17} className="shrink-0" />
+        {t("att.rejectedBanner", { date: f.dayMonth(r.date) })}
+      </p>
+      {note && (
+        <p className="mt-1.5 text-app-subhead text-app-ink-2">
+          <span className="font-semibold text-app-ink">{t("day.hrNote")}: </span>
+          {note}
         </p>
-        {p.review?.note && (
-          <p className="mt-1.5 text-app-subhead text-app-ink-2">
-            <span className="font-semibold text-app-ink">{t("day.hrNote")}: </span>
-            {p.review.note}
-          </p>
-        )}
-      </div>
-    </Card>
-  );
-}
-
-// ── Figures ─────────────────────────────────────────────────────────────────
-
-function Figures({ r }: { r: AttendanceRecord }) {
-  const { t } = useT();
-  const f = useFmt();
-  const rows: [string, string][] = [];
-  if (r.workMinutes) rows.push([t("day.work"), f.duration(r.workMinutes)]);
-  if (r.lateMinutes) rows.push([t("day.late"), f.duration(r.lateMinutes)]);
-  if (r.earlyMinutes) rows.push([t("day.early"), f.duration(r.earlyMinutes)]);
-  if (r.overtimeMinutes) rows.push([t("day.overtime"), f.duration(r.overtimeMinutes)]);
-  if (!rows.length) return null;
-  return (
-    <ListGroup>
-      {rows.map(([k, v]) => (
-        <DetailRow key={k} label={k} value={<span className="tabular-nums">{v}</span>} />
-      ))}
-    </ListGroup>
+      )}
+      <p className="mt-1.5 text-app-subhead text-app-ink-2">{t("att.rejectedBannerLine")}</p>
+    </div>
   );
 }
 
@@ -370,25 +356,25 @@ function ChangeLog({ r }: { r: AttendanceRecord }) {
   const action = (a: string) =>
     a.startsWith("Correction request approved")
       ? t("day.correction")
-      : a.startsWith("Flagged clock-in accepted")
+      : a.startsWith("Attendance outside the area approved") ||
+          a.startsWith("Flagged clock-in accepted")
         ? t("att.check.accepted")
-        : a.startsWith("Flagged clock-in rejected")
+        : a.startsWith("Attendance rejected") || a.startsWith("Flagged clock-in rejected")
           ? t("att.check.rejected")
           : t("day.manual");
   return (
-    <ListGroup title={t("day.log")}>
+    <HistoryGroup title={t("day.log")}>
       {[...r.log].reverse().map((l, i) => {
         const who = employeeById(l.by);
         return (
           <ListRow
             key={i}
-            icon={PenLine}
-            tone="slate"
+            leading={<IllustratedTile name="dataChange" size={40} />}
             title={action(l.action)}
             subtitle={`${who?.fullName ?? ""}${who ? ", " : ""}${f.dayMonth(l.at)} ${f.time(l.at)}`}
           />
         );
       })}
-    </ListGroup>
+    </HistoryGroup>
   );
 }

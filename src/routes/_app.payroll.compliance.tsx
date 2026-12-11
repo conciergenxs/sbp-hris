@@ -4,6 +4,7 @@ import { Landmark } from "lucide-react";
 import { PageHeader, Panel, Metric, LoadingBlock, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
+import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -185,11 +186,9 @@ function Monthly() {
       header: "Status",
       cell: (r) =>
         r.state === "Paid" ? (
-          <span className="text-muted-foreground" title={r.reference ?? undefined}>
-            Paid {r.paidAt ? fmtDate(r.paidAt) : ""}
+          <span title={r.reference ?? undefined}>
+            <StatusBadge tone="success">{`Paid${r.paidAt ? ` ${fmtDate(r.paidAt)}` : ""}`}</StatusBadge>
           </span>
-        ) : r.state === "Awaiting payroll" ? (
-          <span className="text-muted-foreground">Awaiting payroll</span>
         ) : (
           <PayrollStatus status={r.state} />
         ),

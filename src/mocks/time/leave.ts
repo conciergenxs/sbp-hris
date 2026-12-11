@@ -8,6 +8,7 @@ import { addDays, at, day, daysBetween, minutesAgo, parseYmd, today, ymd } from 
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import type { InboxStatus, InboxStep } from "@/mocks/inbox";
 import { isWorkday } from "@/mocks/time/shifts";
+import { calendarEvents } from "@/mocks/time/holidays";
 import {
   buildSteps,
   bumpVersion,
@@ -308,6 +309,8 @@ export interface BalanceAdjustment {
   effectiveDate: string;
   by: string;
   at: string;
+  /** Rows saved together in one Adjust balance transaction share this. */
+  batchId?: string;
 }
 
 /** Days a request consumes for one employee. */
@@ -606,7 +609,13 @@ export function leaveOn(employeeId: string, date: string): LeaveRequest | undefi
 export interface LedgerEntry {
   date: string;
   label: string;
-  source: "Entitlement" | "Carry forward" | "Time off request" | "Adjustment" | "Expired";
+  source:
+    | "Entitlement"
+    | "Carry forward"
+    | "Time off request"
+    | "Cuti bersama"
+    | "Adjustment"
+    | "Expired";
   days: number;
   ref?: string;
 }
@@ -622,6 +631,8 @@ export interface AnnualBalance {
   entitlement: number;
   adjustments: number;
   taken: number;
+  /** Collective leave days (cuti bersama) taken from annual leave, part of `taken`. */
+  collective: number;
   pending: number;
   remaining: number;
   expiresOn: string;
@@ -693,6 +704,19 @@ export function annualBalance(employeeId: string): AnnualBalance {
       });
   }
 
+  // Cuti bersama deducts annual leave (SE Menaker 70/2018), on the day itself,
+  // for employees already eligible and not on approved leave that day.
+  const collectiveDays = calendarEvents.filter(
+    (h) =>
+      h.kind === "collective" &&
+      h.deductsLeave &&
+      h.date >= yStart &&
+      h.date <= day(0) &&
+      h.date >= eligibleFrom &&
+      h.date >= e.joinDate &&
+      (!h.branchIds || h.branchIds.includes(e.branchId)),
+  );
+
   // Leave taken before the requests on record (January to the window start).
   const windowStart = historyStart();
   let prior = 0;
@@ -712,6 +736,8 @@ export function annualBalance(employeeId: string): AnnualBalance {
     prior =
       bonus >= 3 ? 0 : Math.max(0, Math.min(entitlement - inWindow - rng.int(0, 4), rng.int(2, 8)));
     if (empNumMod(e.id, 61) === 0) prior = Math.max(0, entitlement - inWindow + 1); // a few run slightly negative
+    // Collective leave already used part of what people took early in the year.
+    prior = Math.max(0, prior - collectiveDays.filter((h) => h.date < windowStart).length);
     let left = prior;
     let chunk = 0;
     while (left > 0 && chunk < 4) {
@@ -735,6 +761,27 @@ export function annualBalance(employeeId: string): AnnualBalance {
 
   let taken = prior;
   let pending = 0;
+  let collective = 0;
+  for (const h of collectiveDays) {
+    if (
+      leaveRequests.some(
+        (x) =>
+          x.employeeId === e.id &&
+          x.status === "approved" &&
+          x.startDate <= h.date &&
+          x.endDate >= h.date,
+      )
+    )
+      continue;
+    collective += 1;
+    ledger.push({
+      date: h.date,
+      label: `Cuti bersama: ${h.name}`,
+      source: "Cuti bersama",
+      days: -1,
+    });
+  }
+  taken += collective;
   for (const r of leaveRequests) {
     if (r.employeeId !== e.id || r.policyId !== "lp-annual") continue;
     if (r.startDate < yStart || r.startDate > yEnd) continue;
@@ -777,6 +824,7 @@ export function annualBalance(employeeId: string): AnnualBalance {
     entitlement,
     adjustments,
     taken,
+    collective,
     pending,
     remaining,
     expiresOn: yEnd,

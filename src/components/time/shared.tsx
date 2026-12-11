@@ -60,8 +60,9 @@ import { shiftByCode, type AttStatus } from "@/lib/api/time";
 import type { InboxStatus, InboxStep } from "@/mocks/inbox";
 
 /**
- * A shift on one line: a small tinted code tag followed by the hours in plain text.
- * Day off and holiday read as muted words, not chips.
+ * A shift on one line: a colour dot, the shift name and its hours. Codes stay
+ * in the data only (SBP's real shift codes aren't known yet). Small chips (the
+ * roster grid) show just the dot and hours. Day off and holiday read as muted words.
  */
 export function ShiftChip({
   code,
@@ -93,23 +94,32 @@ export function ShiftChip({
   const color = s?.color ?? "#8A7B86";
   return (
     <span
-      className={cn("inline-flex items-center gap-1.5 whitespace-nowrap", className)}
+      className={cn(
+        "inline-flex items-center gap-1.5 whitespace-nowrap",
+        small ? "text-xs" : "text-sm",
+        className,
+      )}
       title={title}
     >
       <span
-        className={cn(
-          "inline-flex items-center justify-center rounded font-semibold leading-none",
-          small ? "h-[18px] min-w-[1.75rem] px-1 text-[12px]" : "h-5 min-w-[2rem] px-1.5 text-xs",
-        )}
-        style={{ backgroundColor: `${color}1f`, color }}
-      >
-        {code}
-      </span>
-      {showTime && s ? (
-        <span className={cn("text-muted-foreground tabular", small ? "text-xs" : "text-sm")}>
+        aria-hidden
+        className={cn("shrink-0 rounded-full", small ? "h-2 w-2" : "h-2.5 w-2.5")}
+        style={{ backgroundColor: color }}
+      />
+      {small && showTime && s ? (
+        <span className="tabular">
           {s.start}–{s.end}
         </span>
-      ) : null}
+      ) : (
+        <>
+          <span>{s?.name ?? code}</span>
+          {showTime && s ? (
+            <span className="text-muted-foreground tabular">
+              {s.start}–{s.end}
+            </span>
+          ) : null}
+        </>
+      )}
     </span>
   );
 }
@@ -120,22 +130,13 @@ const ATT_BADGE: Partial<Record<AttStatus, Tone>> = {
   "Early out": "warning",
   "No clock out": "danger",
   Absent: "danger",
+  Rejected: "danger",
 };
 
+/** An attendance status, always as a badge so a column reads the same top to bottom. */
 export function AttendanceBadge({ status, suffix }: { status: AttStatus; suffix?: string }) {
-  const tone = ATT_BADGE[status];
-  if (tone) return <StatusBadge tone={tone}>{status}</StatusBadge>;
-  const muted =
-    status === "Day off" ||
-    status === "Holiday" ||
-    status === "Scheduled" ||
-    status === "Not clocked in";
-  return (
-    <span className={cn("whitespace-nowrap", muted && "text-muted-foreground")}>
-      {status}
-      {suffix ? <span className="text-muted-foreground"> ({suffix})</span> : null}
-    </span>
-  );
+  const tone = ATT_BADGE[status] ?? (status === "On time" ? "success" : "neutral");
+  return <StatusBadge tone={tone}>{suffix ? `${status} (${suffix})` : status}</StatusBadge>;
 }
 
 export function requestStatusLabel(status: InboxStatus): string {
@@ -144,13 +145,15 @@ export function requestStatusLabel(status: InboxStatus): string {
   ];
 }
 
-export function pendingLabel(steps?: InboxStep[]): string {
-  if (!steps) return "Pending";
-  const idx = steps.findIndex((s) => s.status === "waiting");
-  return idx > 0 ? "Waiting for HR" : steps.length > 1 ? "Waiting for manager" : "Pending";
+/**
+ * One label for anything still waiting, whichever step it's on. Who it waits
+ * for is in the detail's Approval section.
+ */
+export function pendingLabel(_steps?: InboxStep[]): string {
+  return "Waiting for approval";
 }
 
-/** Waiting and rejected are badges; approved and cancelled are plain text. */
+/** Every request status is a badge: waiting (warning), approved, rejected, cancelled. */
 export function RequestBadge({ status, steps }: { status: InboxStatus; steps?: InboxStep[] }) {
   if (status === "pending")
     return (
@@ -159,11 +162,8 @@ export function RequestBadge({ status, steps }: { status: InboxStatus; steps?: I
       </StatusBadge>
     );
   if (status === "rejected") return <StatusBadge tone="danger">Rejected</StatusBadge>;
-  return (
-    <span className={cn("whitespace-nowrap", status === "cancelled" && "text-muted-foreground")}>
-      {requestStatusLabel(status)}
-    </span>
-  );
+  if (status === "approved") return <StatusBadge tone="success">Approved</StatusBadge>;
+  return <StatusBadge tone="neutral">{requestStatusLabel(status)}</StatusBadge>;
 }
 
 /** One primary action plus a ⋯ menu for the rest, for page headers. */
@@ -255,7 +255,17 @@ export function QueueToggle({
 }
 
 /** The one row action on request tables: opens the detail sheet to decide. */
-export function ReviewButton({ onClick }: { onClick: () => void }) {
+/**
+ * The row action in a table: one small outline button, "Review" when the
+ * viewer can act and "Details" otherwise, so a column never mixes styles.
+ */
+export function ReviewButton({
+  onClick,
+  label = "Review",
+}: {
+  onClick: () => void;
+  label?: string;
+}) {
   return (
     <Button
       size="sm"
@@ -266,7 +276,7 @@ export function ReviewButton({ onClick }: { onClick: () => void }) {
         onClick();
       }}
     >
-      Review
+      {label}
     </Button>
   );
 }
@@ -281,7 +291,8 @@ export function ApprovalTimeline({
   submittedBy?: string;
 }) {
   return (
-    <ol className="space-y-3">
+    // Newest at the top: the submission sits at the bottom.
+    <ol className="flex flex-col-reverse gap-3">
       <li className="flex gap-3">
         <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-plum">
           <Clock3 className="h-3.5 w-3.5" />
@@ -536,7 +547,7 @@ export function FilterSelect({
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger
         className={cn(
-          "h-9 w-auto min-w-[9rem] gap-2",
+          "h-9 w-auto min-w-[9rem] max-w-[13rem] gap-2 [&>span]:truncate",
           value !== "all" && "border-primary/40 bg-magenta-soft/40",
           className,
         )}
@@ -590,7 +601,12 @@ export function EmployeePicker({
         >
           {selected ? (
             <span className="flex min-w-0 items-center gap-2">
-              <PersonAvatar name={selected.fullName} hue={selected.avatarHue} size={20} />
+              <PersonAvatar
+                id={selected.id}
+                name={selected.fullName}
+                hue={selected.avatarHue}
+                size={20}
+              />
               <span className="truncate">{selected.fullName}</span>
               <span className="truncate text-xs text-muted-foreground">{selected.employeeId}</span>
             </span>
@@ -615,7 +631,7 @@ export function EmployeePicker({
                     setOpen(false);
                   }}
                 >
-                  <PersonAvatar name={e.fullName} hue={e.avatarHue} size={22} />
+                  <PersonAvatar id={e.id} name={e.fullName} hue={e.avatarHue} size={22} />
                   <span className="truncate">{e.fullName}</span>
                   <span className="ml-auto text-xs text-muted-foreground">{e.employeeId}</span>
                   {value === e.id ? <Check className="h-4 w-4 text-primary" /> : null}

@@ -14,6 +14,7 @@ export function ListGroup({
   action,
   to,
   footer,
+  divider = "inset",
   className,
   children,
 }: {
@@ -22,13 +23,22 @@ export function ListGroup({
   to?: string;
   /** Small note under the group. */
   footer?: ReactNode;
+  /** "inset" starts the hairline at the row text; "edge" keeps 16px on both sides. */
+  divider?: "inset" | "edge";
   className?: string;
   children: ReactNode;
 }) {
   return (
     <section className={className}>
       {title && <SectionTitle title={title} action={action} to={to} />}
-      <div className="overflow-hidden rounded-app-card bg-app-surface shadow-app-card [&>*+*]:before:absolute [&>*+*]:before:top-0 [&>*+*]:before:right-0 [&>*+*]:before:left-[var(--inset,16px)] [&>*+*]:before:h-px [&>*+*]:before:bg-app-line [&>*+*]:before:content-['']">
+      <div
+        className={cn(
+          "overflow-hidden rounded-app-card bg-app-surface shadow-app-card [&>*+*]:before:absolute [&>*+*]:before:top-0 [&>*+*]:before:h-px [&>*+*]:before:bg-app-line [&>*+*]:before:content-['']",
+          divider === "edge"
+            ? "[&>*+*]:before:right-4 [&>*+*]:before:left-4"
+            : "[&>*+*]:before:right-0 [&>*+*]:before:left-[var(--inset,16px)]",
+        )}
+      >
         {children}
       </div>
       {footer && <p className="mt-2 px-4 text-app-footnote text-app-ink-2">{footer}</p>}

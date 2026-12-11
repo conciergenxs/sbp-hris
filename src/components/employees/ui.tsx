@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { MoreHorizontal, X } from "lucide-react";
+import { ChevronDown, MoreHorizontal, X } from "lucide-react";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,20 +10,18 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * Employment status as the guidelines want it: the default (Permanent) is
- * plain text, states worth noticing (Contract, Probation) are badges.
+ * Employment status as a badge, every status alike so a column of them reads
+ * evenly. Permanent is green; the others carry an end date HR acts on.
  */
-const STATUS_TONE: Record<string, Tone | null> = {
-  Permanent: null,
-  Internship: null,
+const STATUS_TONE: Record<string, Tone> = {
+  Permanent: "success",
+  Apprentice: "brand",
   Contract: "info",
   Probation: "plum",
 };
 
 export function EmploymentStatus({ status }: { status: string }) {
-  const tone = STATUS_TONE[status];
-  if (!tone) return <span className="text-muted-foreground">{status}</span>;
-  return <StatusBadge tone={tone}>{status}</StatusBadge>;
+  return <StatusBadge tone={STATUS_TONE[status] ?? "neutral"}>{status}</StatusBadge>;
 }
 
 /** A removable chip that shows a filter applied from outside the table (a metric, a link). */
@@ -48,18 +46,27 @@ export function RowMenu({
   label,
   children,
   className,
+  trigger = "icon",
 }: {
   label: string;
   children: ReactNode;
   className?: string;
+  /** "button": a labelled "Actions" button, as on Talenta's employee list. */
+  trigger?: "icon" | "button";
 }) {
   return (
     <div onClick={(e) => e.stopPropagation()} className={cn("flex justify-end", className)}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={label}>
-            <MoreHorizontal />
-          </Button>
+          {trigger === "button" ? (
+            <Button size="sm" variant="outline" className="h-8 gap-1 pr-2" aria-label={label}>
+              Actions <ChevronDown className="opacity-70" />
+            </Button>
+          ) : (
+            <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={label}>
+              <MoreHorizontal />
+            </Button>
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
           {children}

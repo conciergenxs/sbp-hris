@@ -97,11 +97,11 @@ export function ReceiptCapture({
         <div
           className={cn(
             "relative overflow-hidden rounded-app-card border-[1.5px] border-dashed bg-app-surface p-5 shadow-app-card",
-            err ? "border-app-danger/50" : "border-app-plum/25",
+            err ? "border-app-danger/50" : "border-app-magenta/30",
           )}
         >
           <div className="flex flex-col items-center pt-3 pb-1 text-center">
-            <span className="relative flex h-[72px] w-[72px] items-center justify-center rounded-[24px] bg-app-plum-tint text-app-plum">
+            <span className="relative flex h-[72px] w-[72px] items-center justify-center rounded-[24px] bg-app-magenta-tint text-app-magenta">
               <ScanLine size={34} strokeWidth={1.8} />
             </span>
             <p className="mt-4 text-app-headline text-app-ink">{t("req.receipt.title")}</p>
@@ -161,13 +161,13 @@ export function ReceiptCapture({
                 className={cn(
                   "app-press relative h-14 w-14 shrink-0 overflow-hidden rounded-[14px] bg-app-sunken outline-none",
                   i === active &&
-                    "ring-[2.5px] ring-app-plum ring-offset-2 ring-offset-app-surface",
+                    "ring-[2.5px] ring-app-magenta ring-offset-2 ring-offset-app-surface",
                 )}
               >
                 {a.type.startsWith("image/") ? (
                   <img src={a.url} alt="" className="h-full w-full object-cover" />
                 ) : (
-                  <FileText size={22} className="m-auto mt-4 text-app-plum" />
+                  <FileText size={22} className="m-auto mt-4 text-app-magenta" />
                 )}
               </button>
             ))}
@@ -177,7 +177,7 @@ export function ReceiptCapture({
                   type="button"
                   onClick={() => camera.current?.click()}
                   aria-label={t("req.receipt.camera")}
-                  className="app-press flex h-14 w-14 shrink-0 items-center justify-center rounded-[14px] bg-app-plum-tint text-app-plum"
+                  className="app-press flex h-14 w-14 shrink-0 items-center justify-center rounded-[14px] bg-app-magenta-tint text-app-magenta"
                 >
                   <Camera size={22} />
                 </button>
@@ -185,7 +185,7 @@ export function ReceiptCapture({
                   type="button"
                   onClick={() => upload.current?.click()}
                   aria-label={t("req.receipt.upload")}
-                  className="app-press flex h-14 w-14 shrink-0 items-center justify-center rounded-[14px] border-[1.5px] border-dashed border-app-plum/30 text-app-plum"
+                  className="app-press flex h-14 w-14 shrink-0 items-center justify-center rounded-[14px] border-[1.5px] border-dashed border-app-magenta/30 text-app-magenta"
                 >
                   <Plus size={22} />
                 </button>
@@ -247,7 +247,7 @@ export function LineReceipt({
             ? "bg-app-sunken"
             : error
               ? "border-[1.5px] border-dashed border-app-danger/60 bg-app-danger-tint text-app-danger"
-              : "border-[1.5px] border-dashed border-app-plum/30 bg-app-plum-tint/60 text-app-plum",
+              : "border-[1.5px] border-dashed border-app-magenta/30 bg-app-magenta-tint/60 text-app-magenta",
         )}
       >
         {first ? (
@@ -255,7 +255,7 @@ export function LineReceipt({
             {first.type.startsWith("image/") ? (
               <img src={first.url} alt="" className="h-full w-full object-cover" />
             ) : (
-              <FileText size={20} className="text-app-plum" />
+              <FileText size={20} className="text-app-magenta" />
             )}
             <span className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/50 text-white">
               <X size={10} strokeWidth={3} />

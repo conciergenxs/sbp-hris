@@ -1,22 +1,29 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { ClipboardList, Eye, EyeOff, Timer, TimerOff } from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  CalendarDays,
+  Check,
+  ChevronDown,
+  Eye,
+  EyeOff,
+  Hourglass,
+  Timer,
+  TimerOff,
+} from "lucide-react";
+import { cn } from "@/lib/app/cn";
 import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
 import {
-  assignedOvertime,
   canRequestOvertime,
-  overtimeMonth,
-  recentMonths,
+  myOvertime,
+  todayYmd,
+  type OvertimeItem,
 } from "@/lib/api/app-requests";
 import {
-  Card,
   EmptyState,
   Header,
-  HeroCard,
-  ListGroup,
   ListRow,
   PillButton,
   Screen,
@@ -24,20 +31,44 @@ import {
   Skeleton,
   SkeletonList,
 } from "@/components/mobile";
-import { FilterChips, LoadError, RowStatus } from "@/components/mobile/requests";
+import { IllustratedTile, type IllustratedKey } from "@/components/mobile/illustrated-icons";
+import {
+  HistoryFilters,
+  HistoryGroup,
+  HistoryPanel,
+  InfoTip,
+  LoadError,
+  PeriodSheet,
+  PlumCard,
+  RowStatus,
+  inPeriod,
+  periodLabel,
+  type Period,
+} from "@/components/mobile/requests";
 
 export const Route = createFileRoute("/app/lembur/")({ component: OvertimeOverview });
 
+type Status = "pending" | "approved" | "rejected" | "cancelled";
+
+const DAY_ART: Record<string, IllustratedKey> = {
+  Workday: "overtime",
+  "Rest day": "schedule",
+  "Public holiday": "calendar",
+};
+
+/**
+ * Lembur, laid out like Talenta's Overtime: the period is picked on the pay
+ * card, and the pay, the approved and waiting hours and the history below
+ * all follow it.
+ */
 function OvertimeOverview() {
   const me = useMe();
   const { t } = useT();
-  const f = useFmt();
   const navigate = useNavigate();
   const eligible = canRequestOvertime(me.id);
-  const months = recentMonths(3);
-  const [month, setMonth] = useState(months[0]!);
-  const q = useApi(() => overtimeMonth(me.id, month), [me.id, month]);
-  const plans = useApi(() => assignedOvertime(me.id), [me.id]);
+  const q = useApi(() => myOvertime(me.id), [me.id]);
+  const thisMonth = todayYmd().slice(0, 7);
+  const [period, setPeriod] = useState<Period>({ from: thisMonth, to: thisMonth });
 
   if (!eligible)
     return (
@@ -53,8 +84,7 @@ function OvertimeOverview() {
       </Screen>
     );
 
-  const unclaimed = plans.data?.filter((p) => p.state === "unclaimed").length ?? 0;
-  const upcoming = plans.data?.filter((p) => p.state === "upcoming").length ?? 0;
+  const items = q.data?.items.filter((r) => inPeriod(period, r.date)) ?? [];
 
   return (
     <Screen
@@ -70,50 +100,24 @@ function OvertimeOverview() {
       }
     >
       <ScreenBody>
-        <FilterChips
-          value={month}
-          onChange={setMonth}
-          options={months.map((m) => ({
-            value: m,
-            label: f.monthsLong[Number(m.slice(5, 7)) - 1]!,
-          }))}
-          className="-mt-1"
-        />
         {q.error && !q.data ? (
           <LoadError onRetry={q.reload} />
         ) : !q.data ? (
           <>
-            <Skeleton className="h-[212px] rounded-app-hero" />
+            <Skeleton className="h-[250px] rounded-app-card" />
             <SkeletonList rows={3} />
           </>
         ) : (
           <>
-            <Summary data={q.data} />
-            {plans.data && plans.data.length > 0 && (
-              <ListGroup>
-                <ListRow
-                  icon={ClipboardList}
-                  tone="violet"
-                  title={t("ot.assigned")}
-                  subtitle={
-                    unclaimed
-                      ? t("ot.assignedUnclaimed", { n: unclaimed })
-                      : upcoming
-                        ? t("ot.assignedUpcoming", { n: upcoming })
-                        : t("ot.assignedNone")
-                  }
-                  trailing={
-                    unclaimed ? (
-                      <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-app-magenta px-1.5 text-[13px] font-bold text-white">
-                        {unclaimed}
-                      </span>
-                    ) : undefined
-                  }
-                  to="/app/lembur/ditugaskan"
-                />
-              </ListGroup>
-            )}
-            <List items={q.data.items} />
+            <SummaryCard
+              items={items}
+              months={new Set(q.data.items.map((r) => r.date.slice(0, 7)))}
+              period={period}
+              onPeriod={setPeriod}
+            />
+            <HistoryPanel>
+              <MyRequests key={periodKey(period)} items={items} />
+            </HistoryPanel>
           </>
         )}
       </ScreenBody>
@@ -121,93 +125,220 @@ function OvertimeOverview() {
   );
 }
 
-function Summary({ data }: { data: Awaited<ReturnType<typeof overtimeMonth>> }) {
+const periodKey = (p: Period) => (p ? `${p.from}_${p.to}` : "all");
+
+// ── Summary card ──────────────────────────────────────────────────────────
+
+function SummaryCard({
+  items,
+  months,
+  period,
+  onPeriod,
+}: {
+  items: OvertimeItem[];
+  months: Set<string>;
+  period: Period;
+  onPeriod: (p: Period) => void;
+}) {
   const { t } = useT();
   const f = useFmt();
   const [shown, setShown] = useState(false);
-  const pending = data.requestedMinutes - data.approvedMinutes;
+  const [sheet, setSheet] = useState(false);
+  const [nonce, setNonce] = useState(0);
+  const approved = items.filter((r) => r.status === "approved");
+  const pending = items.filter((r) => r.status === "pending");
+  const sum = (rs: OvertimeItem[], k: "minutes" | "amount") => rs.reduce((s, r) => s + r[k], 0);
+
   return (
-    <HeroCard>
-      <div className="flex items-center justify-between">
-        <p className="text-[15px] font-semibold text-white/75">{t("ot.estimate")}</p>
+    <PlumCard>
+      <div className="px-5 pt-5 pb-4">
         <button
           type="button"
-          aria-label={shown ? t("ot.hidePay") : t("ot.showPay")}
-          onClick={() => setShown((s) => !s)}
-          className="app-press -mr-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-white/12 text-white backdrop-blur-md"
+          onClick={() => {
+            setNonce((n) => n + 1);
+            setSheet(true);
+          }}
+          className="app-press flex h-11 w-full items-center gap-2.5 rounded-full bg-white/14 px-4 text-[15px] font-semibold text-white outline-none"
         >
-          {shown ? <EyeOff size={17} /> : <Eye size={17} />}
+          <CalendarDays size={18} className="shrink-0 text-white/80" />
+          <span className="flex-1 truncate text-left">{periodLabel(period, f, t)}</span>
+          <ChevronDown size={18} className="shrink-0 text-white/70" />
         </button>
-      </div>
-      <button
-        type="button"
-        onClick={() => setShown((s) => !s)}
-        className="mt-2 block text-left text-[36px] leading-[44px] font-[750] tracking-[-0.04em] text-white tabular-nums outline-none"
-      >
-        {shown ? f.money(data.approvedPay) : "Rp ••••••"}
-      </button>
-      {data.pendingPay > 0 && shown && (
-        <p className="mt-1 text-app-footnote text-white/65">
-          {t("ot.estimatePending", { amount: f.money(data.pendingPay) })}
-        </p>
-      )}
-      <div className="mt-5 grid grid-cols-3 gap-2 border-t border-white/12 pt-4">
-        {[
-          [t("ot.requested"), data.requestedMinutes],
-          [t("ot.approved"), data.approvedMinutes],
-          [t("ot.waiting"), pending],
-        ].map(([k, v]) => (
-          <div key={k as string}>
-            <p className="text-[13px] font-medium text-white/65">{k}</p>
-            <p className="mt-0.5 text-[18px] font-bold tracking-[-0.02em] text-white tabular-nums">
-              {f.duration(v as number)}
+        <div className="mt-4 flex items-center gap-3.5">
+          <IllustratedTile name="overtime" size={50} />
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 text-[14px] leading-[18px] font-semibold text-white/75">
+              {t("ot.pay")}
+              <InfoTip onDark label={t("ot.payTipLabel")}>
+                {t("ot.payTip")}
+              </InfoTip>
             </p>
+            {/* Pay is hidden until asked for, as on a payslip. */}
+            <button
+              type="button"
+              onClick={() => setShown((s) => !s)}
+              className="block max-w-full truncate text-left text-[26px] leading-8 font-[750] tracking-[-0.04em] text-white tabular-nums outline-none"
+            >
+              {shown ? f.money(sum(approved, "amount")) : "Rp ••••••"}
+            </button>
           </div>
-        ))}
+          <button
+            type="button"
+            aria-label={shown ? t("ot.hidePay") : t("ot.showPay")}
+            onClick={() => setShown((s) => !s)}
+            className="app-press -mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/14 text-white outline-none"
+          >
+            {shown ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </div>
       </div>
-    </HeroCard>
+
+      {/* Approved and waiting, each with its own number, one frosted strip. */}
+      <div className="mx-3 mb-3 flex rounded-[18px] bg-white/12">
+        <StateFigure
+          state="approved"
+          label={t("status.approved")}
+          minutes={sum(approved, "minutes")}
+          count={approved.length}
+        />
+        {/* Inset divider: clear of the strip's top and bottom edges. */}
+        <span aria-hidden className="my-4 w-px shrink-0 bg-white/18" />
+        <StateFigure
+          state="pending"
+          label={t("status.pending")}
+          minutes={sum(pending, "minutes")}
+          count={pending.length}
+        />
+      </div>
+
+      <PeriodSheet
+        open={sheet}
+        onClose={() => setSheet(false)}
+        nonce={nonce}
+        period={period}
+        months={months}
+        onApply={onPeriod}
+      />
+    </PlumCard>
   );
 }
 
-function List({ items }: { items: Awaited<ReturnType<typeof overtimeMonth>>["items"] }) {
+function StateFigure({
+  state,
+  label,
+  minutes,
+  count,
+}: {
+  state: "approved" | "pending";
+  label: string;
+  minutes: number;
+  count: number;
+}) {
   const { t } = useT();
   const f = useFmt();
-  const navigate = useNavigate();
+  return (
+    <div className="min-w-0 flex-1 px-4 py-3.5">
+      <p className="flex items-center gap-2 text-[14px] font-semibold text-white/85">
+        <span
+          className={cn(
+            "flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full",
+            state === "approved" ? "bg-[#3ccf91] text-[#063d27]" : "bg-[#ffc94d] text-[#5c3b00]",
+          )}
+        >
+          {state === "approved" ? (
+            <Check size={13} strokeWidth={3} />
+          ) : (
+            <Hourglass size={11} strokeWidth={2.6} />
+          )}
+        </span>
+        {label}
+      </p>
+      <p className="mt-2 text-[22px] leading-7 font-[750] tracking-[-0.03em] text-white tabular-nums">
+        {minutes ? f.duration(minutes) : "0j"}
+      </p>
+      <p className="text-[13px] leading-[18px] text-white/65">{t("ot.countReq", { n: count })}</p>
+    </div>
+  );
+}
+
+// ── My requests ───────────────────────────────────────────────────────────
+
+/** The history for the card's period, with a type and status filter. */
+function MyRequests({ items }: { items: OvertimeItem[] }) {
+  const { t } = useT();
+  const f = useFmt();
+  const types = useMemo(() => [...new Set(items.map((r) => r.dayType))], [items]);
+  const [type, setType] = useState<string | "all">("all");
+  const [status, setStatus] = useState<Status | "all">("all");
+
   if (!items.length)
     return (
-      <Card>
-        <EmptyState
-          icon={Timer}
-          tone="violet"
-          title={t("ot.emptyTitle")}
-          body={t("ot.emptyBody")}
-          className="py-4"
-          action={
-            <PillButton
-              size="md"
-              variant="secondary"
-              onClick={() => navigate({ to: "/app/lembur/baru" })}
-            >
-              {t("ot.request")}
-            </PillButton>
-          }
-        />
-      </Card>
+      <EmptyState
+        icon={Timer}
+        tone="violet"
+        title={t("ot.periodEmpty")}
+        body={t("ot.emptyBody")}
+        className="py-8"
+      />
     );
+
+  const shown = items.filter(
+    (r) => (type === "all" || r.dayType === type) && (status === "all" || r.status === status),
+  );
+  const groups = new Map<string, OvertimeItem[]>();
+  for (const r of shown) {
+    const k = r.date.slice(0, 7);
+    groups.set(k, [...(groups.get(k) ?? []), r]);
+  }
+
   return (
-    <ListGroup title={t("ot.history")}>
-      {items.map((r) => (
-        <ListRow
-          key={r.id}
-          icon={Timer}
-          tone="violet"
-          title={f.weekdayDate(r.date)}
-          // Day type only when it is not an ordinary workday.
-          subtitle={`${r.startTime}–${r.endTime}, ${f.duration(r.minutes)}${r.dayType === "Workday" ? "" : `, ${t(`ot.day.${r.dayType}`).toLowerCase()}`}`}
-          meta={<RowStatus status={r.status} steps={r.steps} />}
-          to={`/app/lembur/${r.id}`}
-        />
-      ))}
-    </ListGroup>
+    <>
+      <HistoryFilters
+        label={
+          <p className="text-[16px] font-bold text-app-ink">
+            {t("ot.historyTitle")}{" "}
+            <span className="font-semibold text-app-ink-3">
+              · {t("ot.countReq", { n: shown.length })}
+            </span>
+          </p>
+        }
+        typeTitle={t("ot.filterType")}
+        types={types.map((d) => ({
+          value: d,
+          label: t(`ot.day.${d}`),
+          art: DAY_ART[d] ?? "overtime",
+        }))}
+        type={type}
+        onType={setType}
+        statuses={(["pending", "approved", "rejected", "cancelled"] as const).map((v) => ({
+          value: v,
+          label: t(`status.${v}`),
+        }))}
+        status={status}
+        onStatus={setStatus}
+      />
+
+      {!shown.length ? (
+        <p className="px-1 py-8 text-center text-app-callout text-app-ink-2">
+          {t("req.filter.none")}
+        </p>
+      ) : (
+        [...groups].map(([month, rows]) => (
+          <HistoryGroup key={month} title={f.month(month)}>
+            {rows.map((r) => (
+              <ListRow
+                key={r.id}
+                leading={<IllustratedTile name={DAY_ART[r.dayType] ?? "overtime"} size={40} />}
+                title={f.weekdayDate(r.date)}
+                // Day type only when it is not an ordinary workday.
+                subtitle={`${r.startTime}–${r.endTime}, ${f.duration(r.minutes)}${r.dayType === "Workday" ? "" : `, ${t(`ot.day.${r.dayType}`).toLowerCase()}`}`}
+                meta={<RowStatus pill status={r.status} steps={r.steps} />}
+                to={`/app/lembur/${r.id}`}
+              />
+            ))}
+          </HistoryGroup>
+        ))
+      )}
+    </>
   );
 }

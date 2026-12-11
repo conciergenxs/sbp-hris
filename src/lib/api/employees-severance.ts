@@ -176,6 +176,8 @@ export interface SeveranceInput {
   leaveBalance: number;
   /** For PKWT compensation: start of the current contract. */
   contractStart?: string | null;
+  /** Apprentices (peserta magang) aren't workers: no severance or PKWT compensation. */
+  apprentice?: boolean;
 }
 
 export interface SeveranceLine {
@@ -213,6 +215,8 @@ export function calculateSeverance(input: SeveranceInput): SeveranceResult {
   const serviceLabel = `${y} yr ${months % 12} mo`;
   const w = input.monthlyWage;
   const lines: SeveranceLine[] = [];
+  if (input.apprentice)
+    return { reason, serviceYears: years, serviceLabel, lines, gross: 0, tax: 0, net: 0 };
 
   if (reason.up > 0) {
     const m = upMonths(years);

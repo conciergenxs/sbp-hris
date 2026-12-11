@@ -198,7 +198,7 @@ function NodeCard({
         highlighted && "border-primary ring-2 ring-primary/30",
       )}
     >
-      <PersonAvatar name={e.fullName} hue={e.avatarHue} size={32} />
+      <PersonAvatar id={e.id} name={e.fullName} hue={e.avatarHue} size={32} />
       <div className="min-w-0 leading-tight">
         <Link
           to="/employees/$employeeId"
@@ -240,7 +240,7 @@ function CompactCard({ employee: e, highlighted }: { employee: Employee; highlig
         highlighted && "border-primary ring-2 ring-primary/30",
       )}
     >
-      <PersonAvatar name={e.fullName} hue={e.avatarHue} size={26} />
+      <PersonAvatar id={e.id} name={e.fullName} hue={e.avatarHue} size={26} />
       <span className="min-w-0 leading-tight">
         <span className="block truncate text-xs font-semibold">{e.fullName}</span>
         <span className="block truncate text-[12px] text-muted-foreground">

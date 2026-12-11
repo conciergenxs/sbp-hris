@@ -28,6 +28,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
+import type { IllustratedKey } from "@/components/mobile/illustrated-icons";
 
 export const LEAVE_ICON: Record<string, LucideIcon> = {
   "lp-annual": Palmtree,
@@ -53,6 +54,19 @@ export const BENEFIT_ICON: Record<string, LucideIcon> = {
   "rp-trip": Plane,
 };
 
+const BENEFIT_ART: Record<string, IllustratedKey> = {
+  "rp-medical": "medical",
+  "rp-optical": "optical",
+  "rp-dental": "dental",
+  "rp-transport": "transport",
+  "rp-phone": "phone",
+  "rp-trip": "trip",
+};
+
+export function benefitArt(policyId: string): IllustratedKey {
+  return BENEFIT_ART[policyId] ?? "reimburse";
+}
+
 export const CA_CATEGORY_ICON: Record<string, LucideIcon> = {
   "Business trip": BriefcaseBusiness,
   "Trade show": Presentation,
@@ -70,6 +84,11 @@ export const EXPENSE_ICON: Record<string, LucideIcon> = {
   Entertainment: HeartPulse,
   Other: BadgeDollarSign,
 };
+
+/** Illustrated tile per loan policy. */
+export function loanArt(policyId: string): IllustratedKey {
+  return policyId === "lp-emergency" ? "medical" : policyId === "lp-vehicle" ? "transport" : "loan";
+}
 
 export const LOAN_ICON: Record<string, LucideIcon> = {
   "lp-employee": WalletMinimal,

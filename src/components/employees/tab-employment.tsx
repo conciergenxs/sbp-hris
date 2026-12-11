@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRightLeft, Info } from "lucide-react";
 import { toast } from "sonner";
-import { DetailList, EmptyState, Panel } from "@/components/app/page";
+import { DetailList, Panel } from "@/components/app/page";
 import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Input } from "@/components/ui/input";
@@ -11,8 +11,10 @@ import {
   EditSheet,
   SectionCard,
   type ProfileTabContext,
+  SECTION_GROUP,
 } from "@/components/employees/profile-shared";
-import { updateEmployment, type EmploymentPatch } from "@/lib/api/employees";
+import { approvalChain, updateEmployment, type EmploymentPatch } from "@/lib/api/employees";
+import { EmploymentStatus as EmploymentStatusBadge } from "@/components/employees/ui";
 import { useMutation } from "@/lib/use-api";
 import {
   branches,
@@ -24,7 +26,7 @@ import {
   jobPositions,
   type EmploymentStatus,
 } from "@/mocks/data/company";
-import { SCHEDULES, type Employee, type ScheduleId } from "@/mocks/data/employees";
+import { employeeById, SCHEDULES, type Employee, type ScheduleId } from "@/mocks/data/employees";
 import {
   branchName,
   departmentName,
@@ -35,13 +37,13 @@ import {
 } from "@/mocks/employees/labels";
 import { placementSummary } from "@/mocks/employees/labels";
 import { fmtDate, fmtTenure } from "@/lib/format";
-import { Users } from "lucide-react";
 
 export function EmploymentTab({ profile, canEdit, session }: ProfileTabContext) {
   const e = profile.employee;
   const [open, setOpen] = useState(false);
   const end = e.status === "Probation" ? e.probationEnd : e.contractEnd;
   const t = profile.pendingTransfer;
+  const chain = approvalChain(e.id);
   return (
     <div className="grid gap-5">
       {t ? (
@@ -60,12 +62,13 @@ export function EmploymentTab({ profile, canEdit, session }: ProfileTabContext) 
           </Link>
         </div>
       ) : null}
-      <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
+      <div className={SECTION_GROUP}>
         <SectionCard
           title="Employment data"
           onEdit={canEdit && e.active ? () => setOpen(true) : undefined}
         >
           <DetailList
+            columns={3}
             items={[
               { label: "Employee ID", value: <span className="tabular">{e.employeeId}</span> },
               { label: "Company", value: entityName(e.entityId) },
@@ -76,7 +79,7 @@ export function EmploymentTab({ profile, canEdit, session }: ProfileTabContext) 
               },
               { label: "Job position", value: positionName(e.positionId) },
               { label: "Job level and grade", value: levelName(e.levelId) },
-              { label: "Employment status", value: e.status },
+              { label: "Employment status", value: <EmploymentStatusBadge status={e.status} /> },
               {
                 label: e.status === "Probation" ? "Probation ends" : "Contract ends",
                 value: end ? fmtDate(end) : e.status === "Permanent" ? "No end date (PKWTT)" : "-",
@@ -91,7 +94,7 @@ export function EmploymentTab({ profile, canEdit, session }: ProfileTabContext) 
                 label: "ESS account",
                 value:
                   e.ess === "Active" ? (
-                    "Active"
+                    <StatusBadge tone="success">Active</StatusBadge>
                   ) : (
                     <StatusBadge tone={e.ess === "Invited" ? "info" : "warning"}>
                       {e.ess}
@@ -107,36 +110,61 @@ export function EmploymentTab({ profile, canEdit, session }: ProfileTabContext) 
             ]}
           />
         </SectionCard>
-        <div className="grid content-start gap-5">
-          <Panel title="Manager" description="Approves time off, overtime and claims">
-            {profile.manager ? (
-              <EmployeeCell employee={profile.manager} size={36} />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                No manager set. This employee is at the top of the reporting line.
+        <Panel
+          title="Reporting line"
+          description="Who approves this employee's time off, overtime and claims, and who reports to them"
+        >
+          <div className="grid gap-8 md:grid-cols-2">
+            <div>
+              <p className="mb-3 text-[13px] font-medium text-muted-foreground">Approval line</p>
+              {chain.length ? (
+                <ol className="space-y-3">
+                  {chain.map((id, i) => {
+                    const a = employeeById(id);
+                    if (!a) return null;
+                    return (
+                      <li key={id} className="flex items-center gap-3">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-[12px] font-semibold text-muted-foreground tabular">
+                          {i + 1}
+                        </span>
+                        <EmployeeCell
+                          employee={a}
+                          size={32}
+                          sub={`${positionName(a.positionId)}${i === 0 && profile.manager?.id === id ? ", manager" : ""}`}
+                        />
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No approver. Requests from this employee are approved by HR directly.
+                </p>
+              )}
+            </div>
+            <div>
+              <p className="mb-3 text-[13px] font-medium text-muted-foreground">
+                Direct reports
+                {profile.directReports.length ? (
+                  <span className="ml-1.5 rounded-full bg-muted px-1.5 text-[12px] tabular">
+                    {profile.directReports.length}
+                  </span>
+                ) : null}
               </p>
-            )}
-          </Panel>
-          <Panel
-            title="Direct reports"
-            description={
-              profile.directReports.length ? `${profile.directReports.length} people` : undefined
-            }
-            bodyClassName={profile.directReports.length ? "p-0" : undefined}
-          >
-            {profile.directReports.length ? (
-              <ul className="max-h-80 divide-y overflow-y-auto">
-                {profile.directReports.map((r) => (
-                  <li key={r.id} className="px-6 py-2.5">
-                    <EmployeeCell employee={r} size={30} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyState icon={Users} title="No direct reports" className="py-6" />
-            )}
-          </Panel>
-        </div>
+              {profile.directReports.length ? (
+                <ul className="max-h-72 space-y-3 overflow-y-auto">
+                  {profile.directReports.map((d) => (
+                    <li key={d.id}>
+                      <EmployeeCell employee={d} size={32} sub={positionName(d.positionId)} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">Nobody reports to this employee.</p>
+              )}
+            </div>
+          </div>
+        </Panel>
       </div>
       <EmploymentSheet
         open={open}
@@ -195,7 +223,7 @@ function EmploymentSheet({
       joinDate: f.joinDate,
       managerId: f.managerId,
       scheduleId: f.scheduleId,
-      contractEnd: f.status === "Contract" || f.status === "Internship" ? f.endDate : null,
+      contractEnd: f.status === "Contract" || f.status === "Apprentice" ? f.endDate : null,
       probationEnd: f.status === "Probation" ? f.endDate : null,
     };
     try {

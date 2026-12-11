@@ -1,17 +1,13 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, CheckCheck, Flag, Loader2, Lock, Pencil } from "lucide-react";
+import { CheckCheck, Flag, Loader2, Lock, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Metric, Panel } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
-import {
-  AttendanceBadge,
-  DateStepper,
-  FilterSelect,
-  PunchTime,
-  ShiftChip,
-} from "@/components/time/shared";
+import { PunchTime, ShiftChip } from "@/components/time/shared";
+import { StatusBadge } from "@/components/app/status-badge";
+import { companyColumn, companyFilter } from "@/components/app/company";
 import {
   AdjustDialog,
   AttendanceSheet,
@@ -20,14 +16,8 @@ import {
 import { fmtDuration, num } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
-import {
-  bulkMarkPresent,
-  listAttendance,
-  type AttendanceRecord,
-  type AttStatus,
-  type Punch,
-} from "@/lib/api/time";
-import { branches, branchById, departments } from "@/mocks/data/company";
+import { bulkMarkPresent, listAttendance, type AttendanceRecord, type Punch } from "@/lib/api/time";
+import { departments } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
 
@@ -56,36 +46,41 @@ const BUCKETS: {
     tone: "warning",
     match: (r) => r.earlyMinutes > 0 && r.status !== "Time off",
   },
-  { key: "absent", label: "Absent", tone: "danger", match: (r) => r.status === "Absent" },
+  {
+    key: "absent",
+    label: "Absent",
+    tone: "danger",
+    // A rejected attendance counts as an absence.
+    match: (r) => r.status === "Absent" || r.status === "Rejected",
+  },
 ];
+
+/** Talenta's attendance code: H present, A absent, the policy code on time off. */
+function attendanceCode(r: AttendanceRecord): string {
+  if (r.timeOff) return r.timeOff.code;
+  if (r.status === "Absent" || r.status === "Rejected") return "A";
+  if (r.status === "Day off") return "OFF";
+  if (r.status === "Holiday") return "PH";
+  if (r.clockIn || r.clockOut) return "H";
+  return "-";
+}
 
 const expected = (r: AttendanceRecord) =>
   r.status !== "Day off" && r.status !== "Holiday" && r.status !== "Time off";
 
-const STATUS_OPTIONS: AttStatus[] = [
-  "On time",
-  "Late",
-  "Early out",
-  "No clock out",
-  "Absent",
-  "Time off",
-  "Day off",
-  "Holiday",
-  "Not clocked in",
-  "Scheduled",
-];
+/** Late or On time for anyone who clocked in; nothing for the rest of the day's statuses. */
+function punctuality(r: AttendanceRecord): "Late" | "On time" | null {
+  if (!r.clockIn) return null;
+  return r.lateMinutes > 0 ? "Late" : "On time";
+}
 
-export function DailyAttendance({
-  pendingCorrections = 0,
-  onReview,
-}: {
-  pendingCorrections?: number;
-  onReview?: () => void;
-}) {
+/** One day, one row per employee. The date comes from the Attendance header. */
+export function DailyAttendance({ date }: { date: string }) {
   const session = useSession();
   const scope = useScope();
-  const [date, setDate] = useState(day(0));
-  const [site, setSite] = useState("all");
+  // The company filter sits in the table toolbar but also scopes the cards.
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const company = filters.company && filters.company !== "__all" ? filters.company : "all";
   const [bucket, setBucket] = useState<Bucket>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adjustId, setAdjustId] = useState<string | null>(null);
@@ -96,15 +91,29 @@ export function DailyAttendance({
     () =>
       (data ?? []).filter((r) => {
         const e = employeeById(r.employeeId);
-        return e && scope.visibleEmployee(e) && (site === "all" || e.branchId === site);
+        return e && scope.visibleEmployee(e) && (company === "all" || e.entityId === company);
       }),
-    [data, scope, site],
+    [data, scope, company],
   );
   const counts = useMemo(
     () => Object.fromEntries(BUCKETS.map((b) => [b.key, scoped.filter(b.match).length])),
     [scoped],
   );
   const expectedCount = useMemo(() => scoped.filter(expected).length, [scoped]);
+  const feet = useMemo(() => {
+    const avg = (list: number[]) =>
+      list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : 0;
+    const late = scoped.filter(BUCKETS[1]!.match).map((r) => r.lateMinutes);
+    const early = scoped.filter(BUCKETS[2]!.match).map((r) => r.earlyMinutes);
+    return {
+      present: `of ${num(expectedCount)} expected`,
+      late: late.length ? `${fmtDuration(avg(late))} late on average` : "Everyone on time",
+      early: early.length
+        ? `Left ${fmtDuration(avg(early))} early on average`
+        : "Nobody left early",
+      absent: counts.absent ? "No clock-in and no time off" : "Nobody absent",
+    } as Record<string, string>;
+  }, [scoped, expectedCount, counts]);
   const rows = useMemo(() => {
     const b = BUCKETS.find((x) => x.key === bucket);
     return b ? scoped.filter(b.match) : scoped;
@@ -112,9 +121,6 @@ export function DailyAttendance({
   const selected = scoped.find((r) => r.id === selectedId) ?? null;
   const adjusting = scoped.find((r) => r.id === adjustId) ?? null;
   const locked = scoped[0]?.locked ?? false;
-  const siteOptions = branches
-    .filter((b) => scope.entityIds.includes(b.entityId))
-    .map((b) => ({ value: b.id, label: b.name }));
 
   const columns: Column<AttendanceRecord>[] = [
     {
@@ -123,38 +129,37 @@ export function DailyAttendance({
       cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[13rem] max-w-[16rem]",
+      className: "min-w-[10rem] max-w-[13rem]",
     },
+    companyColumn((r) => employeeById(r.employeeId)?.entityId),
     {
       key: "empid",
       header: "Employee ID",
-      cell: () => null,
-      csv: (r) => employeeById(r.employeeId)?.employeeId,
-      className: "hidden",
-      headClassName: "hidden",
-    },
-    {
-      key: "site",
-      header: "Site",
       cell: (r) => (
-        <span className="text-muted-foreground">
-          {branchById(employeeById(r.employeeId)?.branchId ?? "")?.name}
+        <span className="text-muted-foreground tabular">
+          {employeeById(r.employeeId)?.employeeId}
         </span>
       ),
-      sort: (r) => branchById(employeeById(r.employeeId)?.branchId ?? "")?.name,
-      hideOnMobile: true,
+      csv: (r) => employeeById(r.employeeId)?.employeeId,
+      optional: "hidden",
     },
     {
       key: "shift",
       header: "Shift",
-      cell: (r) => <ShiftChip code={r.shiftCode} />,
+      // Name over hours so the row keeps room for Company.
+      cell: (r) => (
+        <ShiftChip
+          code={r.shiftCode}
+          className="max-w-[8.5rem] flex-wrap gap-y-0 whitespace-normal"
+        />
+      ),
       sort: (r) => r.scheduleIn ?? "99",
       csv: (r) => r.shiftName,
     },
     {
       key: "in",
       header: "In",
-      cell: (r) => <PunchCell punch={r.clockIn ?? r.rejectedIn} date={r.date} />,
+      cell: (r) => <PunchCell punch={r.clockIn} date={r.date} />,
       sort: (r) => r.clockIn?.at ?? "",
       csv: (r) => (r.clockIn ? new Date(r.clockIn.at).toTimeString().slice(0, 5) : ""),
     },
@@ -168,6 +173,7 @@ export function DailyAttendance({
     {
       key: "hours",
       header: "Worked",
+      icon: null,
       align: "right",
       cell: (r) =>
         r.workMinutes ? (
@@ -181,6 +187,7 @@ export function DailyAttendance({
     {
       key: "late",
       header: "Late / early",
+      icon: null,
       align: "right",
       cell: (r) =>
         r.lateMinutes || r.earlyMinutes ? (
@@ -199,66 +206,82 @@ export function DailyAttendance({
     },
     {
       key: "earlycsv",
-      header: "Early out minutes",
-      cell: () => null,
+      header: "Early out",
+      align: "right",
+      cell: (r) =>
+        r.earlyMinutes ? (
+          <span className="tabular">{fmtDuration(r.earlyMinutes)}</span>
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        ),
       csv: (r) => r.earlyMinutes,
-      className: "hidden",
-      headClassName: "hidden",
+      optional: "hidden",
     },
     {
       key: "otcsv",
-      header: "Overtime minutes",
-      cell: () => null,
+      header: "Overtime",
+      align: "right",
+      cell: (r) =>
+        r.overtimeMinutes ? (
+          <span className="tabular">{fmtDuration(r.overtimeMinutes)}</span>
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        ),
+      sort: (r) => r.overtimeMinutes,
       csv: (r) => r.overtimeMinutes,
-      className: "hidden",
-      headClassName: "hidden",
+      optional: "hidden",
+    },
+    {
+      key: "code",
+      header: "Attendance code",
+      cell: (r) => <span className="font-medium tabular">{attendanceCode(r)}</span>,
+      sort: (r) => attendanceCode(r),
+      csv: (r) => attendanceCode(r),
+      optional: "hidden",
     },
     {
       key: "status",
       header: "Status",
-      cell: (r) => (
-        <span className="inline-flex items-center gap-1.5">
-          <AttendanceBadge status={r.status} suffix={r.timeOff?.code} />
-          {r.edited ? (
-            <Pencil className="h-3 w-3 text-muted-foreground" aria-label="Edited by HR" />
-          ) : null}
-        </span>
-      ),
-      sort: (r) => r.status,
-      csv: (r) => r.status,
+      // Punctuality only: Late or On time once the employee clocked in.
+      // Absence, time off and the rest show in the cards and the punch columns.
+      cell: (r) => {
+        const st = punctuality(r);
+        return st ? (
+          <span className="inline-flex items-center gap-1.5">
+            <StatusBadge tone={st === "Late" ? "warning" : "success"}>{st}</StatusBadge>
+            {r.edited ? (
+              <Pencil className="h-3 w-3 text-muted-foreground" aria-label="Edited by HR" />
+            ) : null}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        );
+      },
+      sort: (r) => punctuality(r) ?? "",
+      csv: (r) => punctuality(r) ?? "",
     },
   ];
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <DateStepper value={date} onChange={setDate} min={day(-90)} max={day(14)} />
-        <FilterSelect value={site} onChange={setSite} allLabel="All sites" options={siteOptions} />
-        {locked ? (
-          <span className="inline-flex items-center gap-1.5 px-1 text-sm text-muted-foreground">
-            <Lock className="h-3.5 w-3.5" /> Locked for payroll
-          </span>
-        ) : null}
-        {date > day(0) ? (
-          <span className="px-1 text-sm text-muted-foreground">Planned roster</span>
-        ) : null}
-        {pendingCorrections > 0 && onReview ? (
-          <Button variant="ghost" size="sm" className="ml-auto text-primary" onClick={onReview}>
-            {pendingCorrections === 1
-              ? "1 correction to review"
-              : `${num(pendingCorrections)} corrections to review`}
-            <ArrowRight />
-          </Button>
-        ) : null}
-      </div>
-
+      {locked || date > day(0) ? (
+        <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+          {locked ? (
+            <>
+              <Lock className="h-3.5 w-3.5" /> Locked for payroll
+            </>
+          ) : (
+            "Planned roster"
+          )}
+        </p>
+      ) : null}
       <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
         {BUCKETS.map((b) => (
           <Metric
             key={b.key}
             label={b.label}
             value={loading && !data ? "–" : num(counts[b.key] ?? 0)}
-            foot={b.key === "present" ? `of ${num(expectedCount)} expected` : undefined}
+            foot={loading && !data ? undefined : feet[b.key]}
             tone={b.tone && counts[b.key] ? b.tone : "default"}
             active={bucket === b.key}
             className="flex flex-col"
@@ -271,19 +294,29 @@ export function DailyAttendance({
         <DataTable
           rows={data ? rows : undefined}
           loading={loading}
-          columns={site === "all" ? columns : columns.filter((c) => c.key !== "site")}
+          columns={company === "all" ? columns : columns.filter((c) => c.key !== "company")}
           rowKey={(r) => r.id}
           searchText={(r) => {
             const e = employeeById(r.employeeId);
             return `${e?.fullName} ${e?.employeeId}`;
           }}
           searchPlaceholder="Search employees"
+          filterValues={filters}
+          onFilterValuesChange={setFilters}
           filters={[
+            // Applied above, so the cards follow the company too.
+            ...companyFilter(scope.entityIds, () => undefined).map((f) => ({
+              ...f,
+              match: () => true,
+            })),
             {
               key: "status",
               label: "Status",
-              options: STATUS_OPTIONS.map((s) => ({ value: s, label: s })),
-              match: (r, v) => r.status === v,
+              options: [
+                { value: "On time", label: "On time" },
+                { value: "Late", label: "Late" },
+              ],
+              match: (r, v) => punctuality(r) === v,
             },
             {
               key: "dept",
@@ -293,18 +326,15 @@ export function DailyAttendance({
             },
             {
               key: "check",
-              label: "Selfie checks",
+              label: "Location checks",
               options: [
-                { value: "flagged", label: "Flagged" },
-                { value: "pending", label: "Needs review" },
-                { value: "accepted", label: "Accepted after review" },
+                { value: "flagged", label: "Outside location" },
+                { value: "pending", label: "Waiting for approval" },
+                { value: "accepted", label: "Approved" },
                 { value: "rejected", label: "Rejected" },
               ],
-              match: (r, v) => {
-                const p = r.clockIn ?? r.rejectedIn;
-                if (p?.check !== "flagged") return false;
-                return v === "flagged" || p.review?.status === v;
-              },
+              // The day's review, whichever punch was outside the area.
+              match: (r, v) => !!r.review && (v === "flagged" || r.review.status === v),
             },
           ]}
           onRowClick={(r) => setSelectedId(r.id)}
@@ -335,7 +365,7 @@ export function DailyAttendance({
           )}
           exportName={`attendance-${date}`}
           emptyTitle="No attendance for this selection"
-          emptyDescription="Pick another date or site."
+          emptyDescription="Pick another date or company."
           initialSort={{ key: "in", dir: "desc" }}
         />
       </Panel>
@@ -365,11 +395,14 @@ function PunchCell({ punch, date }: { punch: Punch | null; date: string }) {
         date={date}
         className={review === "rejected" ? "text-muted-foreground line-through" : undefined}
       />
-      <MethodIcon method={punch.method} className="opacity-70" />
+      {/* The app (GPS) is the norm; only imported or edited punches get an icon. */}
+      {punch.method !== "GPS and selfie" ? (
+        <MethodIcon method={punch.method} className="opacity-70" />
+      ) : null}
       {review === "pending" ? (
-        <Flag className="h-3.5 w-3.5 text-warning" aria-label="Clock-in needs review" />
+        <Flag className="h-3.5 w-3.5 text-warning" aria-label="Needs review" />
       ) : review === "rejected" ? (
-        <Flag className="h-3.5 w-3.5 text-danger" aria-label="Clock-in rejected" />
+        <Flag className="h-3.5 w-3.5 text-danger" aria-label="Rejected at review" />
       ) : null}
     </span>
   );

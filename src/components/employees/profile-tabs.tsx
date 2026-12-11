@@ -21,6 +21,7 @@ import { PayrollTab } from "@/components/employees/tab-payroll";
 import { BackgroundTab } from "@/components/employees/tab-background";
 import { DocumentsTab } from "@/components/employees/tab-documents";
 import { HistoryTab } from "@/components/employees/tab-history";
+import { FinanceTab } from "@/components/employees/tab-finance";
 import { EmployeeTimeTab, EmployeePayslipsTab } from "@/components/employees/tab-crossmodule";
 
 export type { ProfileTabContext } from "@/components/employees/profile-shared";
@@ -29,6 +30,8 @@ export interface EmployeeProfileTab {
   /** URL key, e.g. "personal" → `?tab=personal`. */
   key: string;
   label: string;
+  /** Label in the tab row, where space is tight. Default: `label`. */
+  short?: string;
   /** Hide the tab for some sessions (role, module access). Default: shown. */
   visible?: (ctx: ProfileTabContext) => boolean;
   render: (ctx: ProfileTabContext) => ReactNode;
@@ -38,12 +41,6 @@ export const employeeProfileTabs: EmployeeProfileTab[] = [
   { key: "personal", label: "Personal", render: (ctx) => <PersonalTab {...ctx} /> },
   { key: "employment", label: "Employment", render: (ctx) => <EmploymentTab {...ctx} /> },
   {
-    key: "payroll-info",
-    label: "Payroll info",
-    visible: (ctx) => ctx.session.role.key !== "manager",
-    render: (ctx) => <PayrollTab {...ctx} />,
-  },
-  {
     key: "family-education",
     label: "Family and education",
     render: (ctx) => <BackgroundTab {...ctx} />,
@@ -51,8 +48,16 @@ export const employeeProfileTabs: EmployeeProfileTab[] = [
   {
     key: "time",
     label: "Attendance and leave",
+    short: "Time",
     visible: (ctx) => ctx.session.can("time"),
     render: (ctx) => <EmployeeTimeTab {...ctx} />,
+  },
+  {
+    key: "payroll-info",
+    label: "Payroll info",
+    short: "Payroll",
+    visible: (ctx) => ctx.canSeePayroll,
+    render: (ctx) => <PayrollTab {...ctx} />,
   },
   {
     key: "payslips",
@@ -60,6 +65,18 @@ export const employeeProfileTabs: EmployeeProfileTab[] = [
     visible: (ctx) => ctx.canSeePayroll,
     render: (ctx) => <EmployeePayslipsTab {...ctx} />,
   },
-  { key: "documents", label: "Documents", render: (ctx) => <DocumentsTab {...ctx} /> },
+  {
+    key: "finance",
+    label: "Finance",
+    visible: (ctx) =>
+      ctx.session.can("finance") || ctx.session.employee.id === ctx.profile.employee.id,
+    render: (ctx) => <FinanceTab {...ctx} />,
+  },
+  {
+    key: "documents",
+    label: "Documents",
+    short: "Files",
+    render: (ctx) => <DocumentsTab {...ctx} />,
+  },
   { key: "history", label: "History", render: (ctx) => <HistoryTab {...ctx} /> },
 ];

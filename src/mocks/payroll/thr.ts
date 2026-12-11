@@ -53,7 +53,9 @@ export function serviceMonths(joinDate: string, on: string): number {
   return Math.max(0, m);
 }
 
+/** THR is for workers on PKWT or PKWTT; apprentices (peserta magang) don't get it. */
 export function thrEligible(e: Employee, holiday: string): boolean {
+  if (e.status === "Apprentice") return false;
   return e.joinDate <= holiday && (!e.resignDate || e.resignDate >= holiday);
 }
 

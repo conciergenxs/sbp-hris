@@ -1,5 +1,13 @@
-import { Outlet, createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
+import {
+  Outlet,
+  createFileRoute,
+  useNavigate,
+  useRouter,
+  useRouterState,
+} from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
+import { ApiCacheContext } from "@/lib/use-api";
+import { setMockLatency } from "@/mocks/runtime";
 import { I18nProvider } from "@/lib/app/i18n";
 import { AppSessionProvider, useAppSession } from "@/lib/app/session";
 import { DeviceFrame } from "@/components/mobile/device";
@@ -81,19 +89,51 @@ function Gate() {
     });
   }, [redirect, navigate, path, isPublic]);
 
-  const motion = useTransition(path, location.state as { __TSR_index?: number });
+  // The screen shown is the one the router has finished loading: keying on
+  // the requested location would replay the old screen's enter animation
+  // under the new key while the new route's code is still loading.
+  const shown = useRouterState({ select: (s) => s.resolvedLocation ?? s.location });
+  const shownPath = shown.pathname.replace(/\/+$/, "") || "/app";
+  const motion = useTransition(shownPath, shown.state as { __TSR_index?: number });
+  usePreloadScreens();
 
   if (redirect) return null;
 
-  const tabs = !!session && unlocked && isTabRoot(path);
+  const tabs = !!session && unlocked && isTabRoot(shownPath);
   return (
     <TabBarContext.Provider value={tabs}>
-      <div key={path} className={`absolute inset-0 ${motion}`}>
-        <Outlet />
+      <div key={shownPath} className={`absolute inset-0 ${motion}`}>
+        <ApiCacheContext.Provider value={{ scope: shownPath }}>
+          <Outlet />
+        </ApiCacheContext.Provider>
       </div>
       {tabs && session && <TabBar employeeId={session.employeeId} />}
     </TabBarContext.Provider>
   );
+}
+
+/**
+ * Makes the app feel like one: the mock API answers almost at once (the
+ * dashboard keeps its slower, network-like delay), so a new screen has its
+ * data before its slide-in is visible instead of flashing a skeleton; and
+ * every screen's code is fetched while the app is idle, so the first visit
+ * to a screen doesn't wait on it.
+ */
+function usePreloadScreens() {
+  const router = useRouter();
+  useEffect(() => {
+    const restore = setMockLatency(20, 70);
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 600));
+    const id = idle(() => {
+      for (const route of Object.values(router.routesById)) {
+        if (route.id.startsWith("/app/")) void router.loadRouteChunk(route)?.catch(() => {});
+      }
+    });
+    return () => {
+      restore();
+      (window.cancelIdleCallback ?? window.clearTimeout)(id as number);
+    };
+  }, [router]);
 }
 
 /** Picks the enter animation from the history direction. */

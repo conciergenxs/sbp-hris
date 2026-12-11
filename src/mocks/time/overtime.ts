@@ -9,6 +9,7 @@
  * against approved plans. The pay calculation lives in the shared module.
  */
 import { createRng } from "@/mocks/rng";
+import { FEATURED_ACCOUNTS } from "@/mocks/app/accounts";
 import {
   addDays,
   at,
@@ -85,7 +86,11 @@ export interface OvertimePlan {
   submittedAt: string;
   status: InboxStatus;
   steps: InboxStep[];
-  claims: Record<string, "Not yet claimed" | "Claimed" | "Approved">;
+  claims: Record<string, "Not yet claimed" | "Claimed" | "Approved" | "Rejected">;
+  /** Planned minutes per employee when they differ from `minutes` (Talenta sets them per row). */
+  minutesByEmployee?: Record<string, number>;
+  /** People told about the plan (Talenta: "Send overtime planning detail to", up to 5). */
+  notifyIds?: string[];
 }
 
 export function dayTypeFor(e: Employee, date: string): DayType {
@@ -237,6 +242,8 @@ function toRequest(d: Draft, id: string): OvertimeRequest {
   };
 }
 
+const FRESH_TODAY = new Set(FEATURED_ACCOUNTS.map((a) => a.employeeId));
+
 function seedRequests(): OvertimeRequest[] {
   const rng = createRng(18_000_35);
   const from = historyStart();
@@ -251,6 +258,9 @@ function seedRequests(): OvertimeRequest[] {
       const e = employeeById(empId)!;
       for (const o of list) {
         if (o.date < from || o.date > to) continue;
+        // The app's featured accounts start today empty (the presenter clocks
+        // in and out live), so nothing is filed for it yet.
+        if (o.date === day(0) && FRESH_TODAY.has(empId)) continue;
         const offset = daysBetween(day(0), o.date);
         // Only some overtime for the coming days has been filed yet.
         if (offset > 0 && !rng.chance(0.3)) continue;
@@ -383,7 +393,7 @@ function seedPlans(): OvertimePlan[] {
   return [
     plan(
       "otp-1",
-      "Year-end stock opname, Distribution Center Kapuk",
+      "Year-end stock opname, Gudang Asemka",
       weekday(22),
       "br-kapuk",
       "15:30",

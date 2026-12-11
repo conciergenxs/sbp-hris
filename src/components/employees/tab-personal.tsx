@@ -11,6 +11,7 @@ import {
   EditSheet,
   SectionCard,
   type ProfileTabContext,
+  SECTION_GROUP,
 } from "@/components/employees/profile-shared";
 import { updatePersonal, type PersonalPatch } from "@/lib/api/employees";
 import { useMutation } from "@/lib/use-api";
@@ -40,12 +41,13 @@ export function PersonalTab({ profile, canEdit }: ProfileTabContext) {
           </Button>
         </div>
       ) : null}
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className={SECTION_GROUP}>
         <SectionCard
           title="Personal data"
           onEdit={canEdit ? () => setSheet("personal") : undefined}
         >
           <DetailList
+            columns={3}
             items={[
               { label: "Full name", value: e.fullName },
               { label: "Gender", value: e.gender },
@@ -85,6 +87,7 @@ export function PersonalTab({ profile, canEdit }: ProfileTabContext) {
           onEdit={canEdit ? () => setSheet("identity") : undefined}
         >
           <DetailList
+            columns={3}
             items={[
               { label: "NIK (KTP)", value: <span className="tabular">{e.nik}</span> },
               { label: "NPWP", value: <span className="tabular">{e.npwp || "-"}</span> },

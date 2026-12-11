@@ -194,9 +194,9 @@ function UsersView() {
         u.twoFactor === "Not set up" ? (
           <StatusBadge tone="warning">Not set up</StatusBadge>
         ) : (
-          <span className="whitespace-nowrap">
+          <StatusBadge tone="success">
             {u.twoFactor === "Authenticator app" ? "Authenticator" : u.twoFactor}
-          </span>
+          </StatusBadge>
         ),
       sort: (u) => u.twoFactor,
       hideOnMobile: true,
@@ -204,12 +204,13 @@ function UsersView() {
     {
       key: "status",
       header: "Status",
-      cell: (u) =>
-        u.status === "Invited" ? (
-          <StatusBadge tone="info">Invited</StatusBadge>
-        ) : (
-          <span className={u.status === "Active" ? "" : "text-muted-foreground"}>{u.status}</span>
-        ),
+      cell: (u) => (
+        <StatusBadge
+          tone={u.status === "Invited" ? "info" : u.status === "Active" ? "success" : "neutral"}
+        >
+          {u.status}
+        </StatusBadge>
+      ),
       sort: (u) => u.status,
     },
     {
@@ -587,7 +588,7 @@ function InviteDialog({
               rows={2}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Welcome to SBP People. You'll manage attendance for the Kalideres workshop."
+              placeholder="Welcome to SBP People. You'll manage attendance for Gudang PIK."
             />
           </Field>
         </div>
@@ -683,7 +684,7 @@ function RolesView() {
         ))}
       </div>
 
-      <div className="grid min-w-0 content-start gap-5">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5">
         <Panel
           title={role.name}
           description={`${role.description} Data scope: ${role.dataScope}.`}

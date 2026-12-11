@@ -1,8 +1,8 @@
 /**
  * Recruitment seed: SBP's recruitment runs (some roles with a past, closed
  * run), about 100 candidates in active runs spread over the 8 stages (a
- * share of them pulled from the SBP Database), JobStreet ads in different
- * approval states, about 40 unassigned SBP Database profiles (past
+ * share of them pulled from the SBP Database), JobStreet ads and LinkedIn
+ * posts in different states, about 40 unassigned SBP Database profiles (past
  * applicants and former staff) plus CSV imports, and the activity log.
  * Deterministic and relative to today.
  */
@@ -17,10 +17,15 @@ import {
   cvMatchFor,
   defaultAssets,
   draftAd,
+  draftLinkedInPost,
   employmentTerms,
   intakeMessage,
   intakeQuestions,
   interviewReviewFor,
+  draftThreadsPost,
+  linkedInApplyUrl,
+  linkedInPosters,
+  threadsApplyUrl,
   offerStartDate,
   relatedPositions,
   roleProfile,
@@ -35,6 +40,10 @@ import type {
   DatabaseOrigin,
   IntakeAnswer,
   JobStreetAd,
+  LinkedInComment,
+  LinkedInEngagement,
+  PostStatus,
+  SocialPost,
   Platform,
   Recruitment,
   Source,
@@ -169,27 +178,27 @@ function makeName(r: typeof rng, femaleP: number): { name: string; gender: "male
 
 export const AREAS: Record<string, [string, string][]> = {
   "br-cikarang": [
-    ["Cikarang Utara", "Kabupaten Bekasi"],
-    ["Cikarang Barat", "Kabupaten Bekasi"],
-    ["Tambun", "Kabupaten Bekasi"],
-    ["Cibitung", "Kabupaten Bekasi"],
-    ["Setu", "Kabupaten Bekasi"],
-    ["Bekasi Barat", "Kota Bekasi"],
+    ["Pakuhaji", "Kabupaten Tangerang"],
+    ["Teluknaga", "Kabupaten Tangerang"],
+    ["Sepatan", "Kabupaten Tangerang"],
+    ["Kosambi", "Kabupaten Tangerang"],
+    ["Mauk", "Kabupaten Tangerang"],
+    ["Neglasari", "Kota Tangerang"],
   ],
   "br-cikupa": [
-    ["Cikupa", "Kabupaten Tangerang"],
-    ["Balaraja", "Kabupaten Tangerang"],
-    ["Pasar Kemis", "Kabupaten Tangerang"],
-    ["Tigaraksa", "Kabupaten Tangerang"],
-    ["Curug", "Kabupaten Tangerang"],
-    ["Karawaci", "Kota Tangerang"],
+    ["Kosambi", "Kabupaten Tangerang"],
+    ["Teluknaga", "Kabupaten Tangerang"],
+    ["Benda", "Kota Tangerang"],
+    ["Neglasari", "Kota Tangerang"],
+    ["Kalideres", "Jakarta Barat"],
+    ["Cengkareng", "Jakarta Barat"],
   ],
   "br-kapuk": [
-    ["Kapuk Muara", "Jakarta Utara"],
-    ["Penjaringan", "Jakarta Utara"],
-    ["Cengkareng", "Jakarta Barat"],
-    ["Kalideres", "Jakarta Barat"],
+    ["Tambora", "Jakarta Barat"],
+    ["Taman Sari", "Jakarta Barat"],
     ["Pademangan", "Jakarta Utara"],
+    ["Penjaringan", "Jakarta Utara"],
+    ["Grogol Petamburan", "Jakarta Barat"],
   ],
   "br-asemka": [
     ["Tambora", "Jakarta Barat"],
@@ -200,9 +209,9 @@ export const AREAS: Record<string, [string, string][]> = {
     ["Cengkareng", "Jakarta Barat"],
   ],
   "br-kalideres": [
-    ["Kalideres", "Jakarta Barat"],
+    ["Penjaringan", "Jakarta Utara"],
     ["Cengkareng", "Jakarta Barat"],
-    ["Cipondoh", "Kota Tangerang"],
+    ["Kalideres", "Jakarta Barat"],
   ],
 };
 
@@ -251,7 +260,7 @@ function emailFor(r: typeof rng, name: string): string {
   return `${parts[0]}.${parts[parts.length - 1]}${r.int(1, 99)}@${r.pick(["gmail.com", "gmail.com", "yahoo.co.id"])}`;
 }
 
-/** A JobStreet applicant (or CSV-imported profile) for a recruitment run. */
+/** A JobStreet or LinkedIn applicant (or CSV-imported profile) for a recruitment run. */
 export function makeApplicant(
   r: typeof rng,
   rec: Pick<Recruitment, "id" | "positionId" | "role" | "branchId">,
@@ -313,6 +322,7 @@ export function makeApplicant(
     birthDate: ymd(birth),
     gender,
     source,
+    linkedinUrl: null,
     importFile: source === "import" ? "Database_kandidat_Nov.csv" : null,
     databaseOrigin: null,
     appliedAt,
@@ -415,6 +425,10 @@ interface RunSpec {
   createdDaysAgo: number;
   closedDaysAgo?: number;
   ad: JobStreetAd["status"];
+  /** The LinkedIn and Threads posts, for runs that search them. */
+  linkedin?: PostStatus;
+  threads?: PostStatus;
+  /** HR feedback on the LinkedIn draft, and the draft number it produced. */
   feedback?: string;
   revision?: number;
   /** Defaults to JobStreet only. */
@@ -424,6 +438,7 @@ interface RunSpec {
 }
 
 const BOTH: Platform[] = ["jobstreet", "database"];
+const ALL: Platform[] = ["jobstreet", "linkedin", "database"];
 
 const RUN_SPECS: RunSpec[] = [
   {
@@ -441,7 +456,8 @@ const RUN_SPECS: RunSpec[] = [
     branchId: "br-cikupa",
     createdDaysAgo: 12,
     ad: "live",
-    platforms: BOTH,
+    threads: "awaiting-approval",
+    platforms: ["jobstreet", "threads", "database"],
     mpp: { requestId: "mpr-005", headcount: 3 },
   },
   {
@@ -450,6 +466,8 @@ const RUN_SPECS: RunSpec[] = [
     branchId: "br-asemka",
     createdDaysAgo: 15,
     ad: "live",
+    linkedin: "live",
+    platforms: ["jobstreet", "linkedin", "ecommurz"],
   },
   {
     id: "rec-pick-1",
@@ -457,17 +475,19 @@ const RUN_SPECS: RunSpec[] = [
     branchId: "br-kapuk",
     createdDaysAgo: 9,
     ad: "live",
-    platforms: BOTH,
+    threads: "live",
+    platforms: ["jobstreet", "threads", "database"],
   },
   {
     id: "rec-ar-1",
     positionId: "pos-ar",
     branchId: "br-asemka",
     createdDaysAgo: 1,
-    ad: "awaiting-approval",
+    ad: "draft",
+    linkedin: "awaiting-approval",
     revision: 2,
-    feedback: "Mention e-Faktur experience and drop the line about hybrid work.",
-    platforms: BOTH,
+    feedback: "Mention e-Faktur experience and keep it short",
+    platforms: ALL,
   },
   {
     id: "rec-merch-1",
@@ -475,7 +495,8 @@ const RUN_SPECS: RunSpec[] = [
     branchId: "br-asemka",
     createdDaysAgo: 0,
     ad: "in-review",
-    platforms: BOTH,
+    linkedin: "live",
+    platforms: ALL,
   },
   {
     id: "rec-sew-1",
@@ -495,6 +516,52 @@ const RUN_SPECS: RunSpec[] = [
   },
 ];
 
+/** A run's LinkedIn post. Engagement is filled in once the candidates exist. */
+function buildPost(
+  s: RunSpec,
+  base: Parameters<typeof draftAd>[0],
+  platform: "linkedin" | "threads",
+): SocialPost {
+  const status = s[platform]!;
+  const linkedin = platform === "linkedin";
+  const revision = linkedin ? (s.revision ?? 1) : 1;
+  const feedback = linkedin ? (s.feedback ?? null) : null;
+  const applyUrl = linkedin ? linkedInApplyUrl(s.id) : threadsApplyUrl(s.id);
+  const generating = status === "generating";
+  const posted = status === "live" || status === "deleted";
+  const posters = linkedInPosters(base);
+  return {
+    status,
+    content: generating
+      ? ""
+      : linkedin
+        ? draftLinkedInPost(base, revision - 1, feedback, applyUrl)
+        : draftThreadsPost(base, revision - 1, feedback, applyUrl),
+    posterUrls: generating ? [] : linkedin ? posters : posters.slice(0, 1),
+    lastFeedback: feedback,
+    revision,
+    applyUrl,
+    url: posted
+      ? linkedin
+        ? `https://www.linkedin.com/feed/update/urn:li:activity:72${(hashStr(s.id) % 10 ** 9).toString().padStart(9, "0")}`
+        : `https://www.threads.net/@sbpgroup.id/post/C${hashStr(s.id) % 999_999}sbp`
+      : null,
+    postedAt: posted
+      ? s.createdDaysAgo === 0
+        ? minutesAgo(100)
+        : at(-(s.createdDaysAgo - 1), linkedin ? 10 : 12, 5)
+      : null,
+    deletedAt: status === "deleted" && s.closedDaysAgo ? at(-s.closedDaysAgo, 16) : null,
+    engagement: null,
+  };
+}
+
+function hashStr(v: string): number {
+  let h = 0;
+  for (let i = 0; i < v.length; i++) h = (h * 31 + v.charCodeAt(i)) >>> 0;
+  return h;
+}
+
 function buildRun(s: RunSpec): Recruitment {
   const pos = positionById(s.positionId)!;
   const br = branchById(s.branchId)!;
@@ -506,15 +573,13 @@ function buildRun(s: RunSpec): Recruitment {
     branchId: br.id,
     departmentId: pos.departmentId,
   };
-  const revision = s.revision ?? 1;
-  const drafted = draftAd({ ...base }, revision - 1, s.feedback ?? null);
+  const drafted = draftAd({ ...base });
   const liveDays = s.createdDaysAgo - 1;
   const live = s.ad === "live" || s.ad === "expired" || s.ad === "deleted";
   const ad: JobStreetAd = {
     ...drafted,
     status: s.ad,
-    lastFeedback: s.feedback ?? null,
-    revision,
+    editedAt: null,
     jobStreetId: live || s.ad === "in-review" ? `${80_000_000 + rng.int(100_000, 999_999)}` : null,
     url: null,
     submittedAt: live ? at(-s.createdDaysAgo, 11) : s.ad === "in-review" ? minutesAgo(95) : null,
@@ -529,11 +594,17 @@ function buildRun(s: RunSpec): Recruitment {
     status: s.closedDaysAgo ? "closed" : "open",
     createdAt,
     closedAt: s.closedDaysAgo ? at(-s.closedDaysAgo, 16) : null,
-    openedById: (s.branchId === "br-cikarang" ? people.hrCikarang() : people.recruiter()).id,
+    openedById: (s.branchId === "br-cikarang" ? people.hrBtp() : people.recruiter()).id,
     platforms: s.platforms ?? ["jobstreet"],
     lastSyncAt: live && !s.closedDaysAgo ? minutesAgo(rng.int(30, 300)) : null,
     lastDatabaseSyncAt: null,
+    lastLinkedInSyncAt: null,
+    lastThreadsSyncAt: null,
+    lastEcommurzSyncAt: null,
     ad,
+    linkedin: s.linkedin ? buildPost(s, base, "linkedin") : null,
+    threads: s.threads ? buildPost(s, base, "threads") : null,
+    threadsComments: [],
     ...(s.mpp ? { mppRequestId: s.mpp.requestId, headcount: s.mpp.headcount } : {}),
   };
 }
@@ -1177,12 +1248,236 @@ POOL_ROLES.forEach(([positionId, branchId], i) => {
   candidates.push(c);
 });
 
+// ── LinkedIn engagement ────────────────────────────────────────────────────
+const HEADLINES = [
+  "Sewing operator at a garment factory",
+  "Fresh graduate, Universitas Tarumanagara",
+  "Admin staff | Open to work",
+  "Digital marketing enthusiast",
+  "Finance & accounting, 3 years",
+  "HR Business Partner",
+  "Looking for new opportunities",
+  null,
+];
+const QUESTIONS: [string, string][] = [
+  [
+    "Is this open for fresh graduates?",
+    "Hi {first}, yes. Fresh graduates are welcome to apply through the link in the post.",
+  ],
+  [
+    "Interested! How do I apply?",
+    "Thanks {first}! Apply through the link in the post. It takes about five minutes.",
+  ],
+  [
+    "Is there a shuttle from Tangerang?",
+    "Hi {first}, there's a shuttle from the main areas near the site. Details come with the intake form.",
+  ],
+  [
+    "What are the working hours?",
+    "Hi {first}, Monday to Friday 08:00 to 17:00, with some Saturdays. Apply through the link to see the details.",
+  ],
+  [
+    "Can I send my CV by email instead?",
+    "Hi {first}, please apply through the link in the post so we receive your CV and answers together.",
+  ],
+  ["Interested", "Thanks {first}! Apply through the link in the post and we'll get back to you."],
+];
+
+/** Builds a deterministic engagement snapshot for a post live for `hours`. */
+export function buildEngagement(
+  r: ReturnType<typeof createRng>,
+  rec: Pick<Recruitment, "role">,
+  postedAt: string,
+  hours: number,
+  applied: number,
+): LinkedInEngagement {
+  const days = hours / 24;
+  const impressions = Math.round(180 + days * r.int(260, 420) + applied * 60);
+  const clicks = Math.max(applied * 3, Math.round(impressions * (0.025 + r.next() * 0.02)));
+  const reactionTotal = Math.max(3, Math.round(impressions * (0.012 + r.next() * 0.01)));
+  const commentCount = Math.min(
+    QUESTIONS.length + 2,
+    Math.max(1, Math.round(days * 0.8) + r.int(1, 3)),
+  );
+  const comments: LinkedInComment[] = [];
+  const start = new Date(postedAt).getTime();
+  for (let i = 0; i < commentCount; i++) {
+    const female = r.chance(0.5);
+    const name = `${r.pick(female ? F_FIRST : M_FIRST)} ${r.pick(LASTS)}`;
+    const [text, reply] = QUESTIONS[i % QUESTIONS.length]!;
+    const createdAt = new Date(
+      start + ((i + 1) / (commentCount + 1)) * hours * 3_600_000,
+    ).toISOString();
+    comments.push({
+      id: `${rec.role.slice(0, 3).toLowerCase()}-c${i + 1}`,
+      author: { name, headline: r.pick(HEADLINES) },
+      text,
+      createdAt,
+      reply: {
+        status: "replied",
+        text: reply.replace("{first}", name.split(" ")[0]!),
+        createdAt: new Date(new Date(createdAt).getTime() + r.int(2, 9) * 60_000).toISOString(),
+      },
+    });
+  }
+  comments.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const like = Math.round(reactionTotal * 0.6);
+  const praise = Math.round(reactionTotal * 0.2);
+  const support = Math.round(reactionTotal * 0.12);
+  return {
+    updatedAt: minutesAgo(r.int(3, 20)),
+    stats: {
+      impressions,
+      uniqueImpressions: Math.round(impressions * 0.72),
+      clicks,
+      reactions: reactionTotal,
+      comments: comments.length,
+      reposts: r.int(0, Math.max(1, Math.round(days))),
+    },
+    reactions: [
+      { type: "LIKE" as const, count: like },
+      { type: "PRAISE" as const, count: praise },
+      { type: "APPRECIATION" as const, count: support },
+      { type: "INTEREST" as const, count: Math.max(0, reactionTotal - like - praise - support) },
+    ].filter((x) => x.count > 0),
+    comments,
+  };
+}
+
+/** A LinkedIn profile link for a candidate's name. */
+export function linkedInProfile(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z ]/g, "")
+    .trim()
+    .replace(/\s+/g, "-");
+  return `https://www.linkedin.com/in/${slug}-${(hashStr(name) % 9000) + 1000}`;
+}
+
+// LinkedIn applicants: every third candidate on a run with a live LinkedIn
+// post applied through the post's link. Reassigned after the fact so the
+// other seeded data stays the same.
+for (const rec of recruitments) {
+  if (!rec.linkedin?.postedAt) continue;
+  const postedAt = rec.linkedin.postedAt;
+  candidates
+    .filter((c) => c.recruitmentId === rec.id && !c.importFile && c.appliedAt >= postedAt)
+    .filter((c) => c.source === "jobstreet" || (!rec.ad.liveAt && c.source === "database"))
+    .forEach((c, i) => {
+      if (i % 3 !== 1) return;
+      c.source = "linkedin";
+      c.databaseOrigin = null;
+      c.linkedinUrl = linkedInProfile(c.name);
+      if (c.intake)
+        c.intake.message = intakeMessage(c, entityById(rec.entityId)!.legalName, c.intake.token);
+    });
+  const li = candidates
+    .filter((c) => c.recruitmentId === rec.id && c.source === "linkedin")
+    .map((c) => c.appliedAt)
+    .sort();
+  rec.lastLinkedInSyncAt = li[li.length - 1] ?? null;
+}
+
+// Threads applicants: every fourth JobStreet applicant on a run with a live
+// Threads post applied through its link instead.
+const THREADS_COMMENTS: [string, string][] = [
+  ["dimas.prtm", "Masih buka kak? Lokasinya di mana ya"],
+  ["rina_aulia", "Info gaji berapa kak?"],
+  ["bagus.setiawan_", "Sudah daftar lewat link ya kak 🙏"],
+  ["yuni.kartika", "Lulusan SMK bisa daftar?"],
+  ["arya.wijaya21", "Shift malam ada kak?"],
+];
+for (const rec of recruitments) {
+  if (!rec.threads?.postedAt) continue;
+  const postedAt = rec.threads.postedAt;
+  candidates
+    .filter((c) => c.recruitmentId === rec.id && !c.importFile && c.appliedAt >= postedAt)
+    .filter((c) => c.source === "jobstreet")
+    .forEach((c, i) => {
+      if (i % 4 !== 2) return;
+      c.source = "threads";
+      if (c.intake)
+        c.intake.message = intakeMessage(c, entityById(rec.entityId)!.legalName, c.intake.token);
+    });
+  const th = candidates
+    .filter((c) => c.recruitmentId === rec.id && c.source === "threads")
+    .map((c) => c.appliedAt)
+    .sort();
+  rec.lastThreadsSyncAt = th[th.length - 1] ?? null;
+  const start = new Date(postedAt).getTime();
+  const span = Date.now() - start;
+  rec.threadsComments = THREADS_COMMENTS.map(([username, text], i) => ({
+    username,
+    text,
+    postedAt: new Date(start + ((i + 1) / (THREADS_COMMENTS.length + 1)) * span).toISOString(),
+  })).reverse();
+}
+
+// Ecommurz profiles: on runs that search Ecommurz, a few JobStreet applicants
+// are recast as Ecommurz finds (name and LinkedIn link only) at different stages.
+for (const rec of recruitments) {
+  if (!rec.platforms.includes("ecommurz")) continue;
+  const pool = candidates.filter(
+    (c) => c.recruitmentId === rec.id && c.source === "jobstreet" && !c.excluded,
+  );
+  const sourced = pool.filter((c) => c.stage === "sourced").slice(0, 2);
+  const shortlisted = pool.find((c) => c.stage === "shortlisted" && c.intake?.status === "sent");
+  const assessed = pool.find((c) => c.stage === "assessment");
+  for (const c of sourced) {
+    asEcommurzProfile(c);
+    c.firstOpenedAt = null;
+  }
+  if (shortlisted) {
+    const keepIntake = shortlisted.intake!;
+    asEcommurzProfile(shortlisted);
+    keepIntake.sentAt = null;
+    keepIntake.openedAt = null;
+    keepIntake.message = intakeMessage(
+      shortlisted,
+      entityById(rec.entityId)!.legalName,
+      keepIntake.token,
+    );
+  }
+  if (assessed) {
+    // Filled in the intake form, so their contact details and CV are on file now.
+    assessed.source = "ecommurz";
+    assessed.linkedinUrl = linkedInProfile(assessed.name);
+  }
+  const found = [...sourced, shortlisted, assessed].filter(Boolean).map((c) => c!.appliedAt);
+  rec.lastEcommurzSyncAt = found.sort().reverse()[0] ?? rec.createdAt;
+}
+
+function asEcommurzProfile(c: Candidate) {
+  c.source = "ecommurz";
+  c.linkedinUrl = linkedInProfile(c.name);
+  c.email = null;
+  c.phone = null;
+  c.cv = null;
+  c.cvMatch = null;
+  c.currentSalary = null;
+  c.expectedSalary = null;
+  c.expectedJoin = null;
+  c.birthDate = null;
+  c.databaseOrigin = null;
+}
+
 // JobStreet ad stats follow the applicants each live run received.
 for (const rec of recruitments) {
   if (!rec.ad.liveAt) continue;
   const n = candidates.filter((c) => c.recruitmentId === rec.id && c.source === "jobstreet").length;
   const liveDays = Math.round((Date.now() - new Date(rec.ad.liveAt).getTime()) / 86_400_000);
   rec.ad.stats = stats(rec.status === "closed" ? 14 : liveDays, n, rec.status === "closed");
+}
+
+// LinkedIn engagement on live posts, from its own random stream.
+for (const rec of recruitments) {
+  const post = rec.linkedin;
+  if (!post?.postedAt) continue;
+  const applied = candidates.filter(
+    (c) => c.recruitmentId === rec.id && c.source === "linkedin",
+  ).length;
+  const hours = Math.max(1, (Date.now() - new Date(post.postedAt).getTime()) / 3_600_000);
+  post.engagement = buildEngagement(createRng(hashStr(rec.id)), rec, post.postedAt, hours, applied);
 }
 
 // ── Activity log ───────────────────────────────────────────────────────────
@@ -1211,14 +1506,40 @@ for (const rec of recruitments.filter((r) => r.status === "open")) {
     rec.id,
     null,
   );
-  if (rec.ad.status === "awaiting-approval")
+  if (rec.threads?.status === "awaiting-approval")
     act(
-      minutesAgo(50),
-      "Generated JobStreet ad",
+      minutesAgo(35),
+      "Generated Threads post",
       `${rec.role}, awaiting your approval`,
       rec.id,
       null,
     );
+  if (rec.threads?.postedAt)
+    act(rec.threads.postedAt, "Published Threads post", rec.role, rec.id, null);
+  if (rec.lastEcommurzSyncAt)
+    act(rec.lastEcommurzSyncAt, "Synced Ecommurz", `${rec.role}, profiles found`, rec.id, null);
+  if (rec.linkedin?.status === "awaiting-approval")
+    act(
+      minutesAgo(50),
+      "Generated LinkedIn post",
+      `${rec.role}, awaiting your approval`,
+      rec.id,
+      null,
+    );
+  if (rec.linkedin?.postedAt)
+    act(rec.linkedin.postedAt, "Published LinkedIn post", rec.role, rec.id, null);
+  if (rec.lastLinkedInSyncAt) {
+    const n = candidates.filter(
+      (c) => c.recruitmentId === rec.id && c.source === "linkedin",
+    ).length;
+    act(
+      rec.lastLinkedInSyncAt,
+      "Synced LinkedIn applicants",
+      `${rec.role}, ${n} applied through the post`,
+      rec.id,
+      null,
+    );
+  }
   if (rec.ad.status === "in-review")
     act(rec.ad.submittedAt!, "Submitted JobStreet ad", `${rec.role}, in SEEK review`, rec.id, null);
   if (rec.ad.liveAt) act(rec.ad.liveAt, "Published JobStreet ad", rec.role, rec.id, null);

@@ -1,6 +1,7 @@
 /**
  * The recruitment store and its automation. Every step the AI or the
- * candidate takes on its own (drafting the ad, scoring CVs, sending the
+ * candidate takes on its own (posting the JobStreet ad, drafting the LinkedIn
+ * post and answering its comments, scoring CVs, sending the
  * welcome message and assessment, booking the interview, the AI interview
  * review, drafting the offer, the onboarding messages) runs here on a timer,
  * and the candidate-facing pages call the same functions when the candidate
@@ -16,9 +17,11 @@ import {
   assessmentQuestions,
   assessmentResult,
   cvMatchFor,
-  draftAd,
+  draftLinkedInPost,
+  draftThreadsPost,
   intakeMessage,
   interviewReviewFor,
+  linkedInPosters,
   offerLetterLines,
   relatedPositions,
   roleProfile,
@@ -27,7 +30,9 @@ import {
   activity,
   AREAS,
   answersFromProfile,
+  buildEngagement,
   candidates,
+  linkedInProfile,
   makeApplicant,
   nextCandidateId,
   onboardingAnswersFor,
@@ -37,6 +42,7 @@ import {
   SHORTLIST_THRESHOLD,
   type Candidate,
   type IntakeAnswer,
+  type PostPlatform,
   type Recruitment,
   type RecordedAnswer,
 } from "./types";
@@ -45,8 +51,10 @@ export const db = { recruitments, candidates, activity };
 
 /** How long each automated step takes, in milliseconds. */
 export const TIMING = {
-  adDraft: 5000,
-  adRevise: 4000,
+  postDraft: 5000,
+  postRevise: 4000,
+  postStats: 6000,
+  commentReply: 5000,
   adSubmit: 2500,
   adReview: 5000,
   cvAnalyze: 4000,
@@ -66,6 +74,8 @@ export const TIMING = {
 };
 
 const sim = createRng(91_2026);
+/** LinkedIn draws use their own stream so JobStreet results stay the same. */
+const liSim = createRng(53_2026);
 /** CV match scores for each JobStreet sync, in arrival order. */
 const SHORTLIST_SCORES = [84, 63, 77, 55, 72];
 export const nowIso = () => new Date().toISOString();
@@ -126,23 +136,177 @@ export function setStage(c: Candidate, stage: Candidate["stage"]) {
   c.stageAt = nowIso();
 }
 
-// ── JobStreet ad ───────────────────────────────────────────────────────────
-export function generateAd(rec: Recruitment, ms: number) {
-  rec.ad.status = "generating";
-  const revision = rec.ad.revision;
+// ── LinkedIn and Threads posts ─────────────────────────────────────────────
+const POST_NAME: Record<PostPlatform, string> = { linkedin: "LinkedIn", threads: "Threads" };
+
+/** AI drafts (or redrafts after feedback) the post, then waits for HR. */
+export function generatePost(rec: Recruitment, platform: PostPlatform, ms: number) {
+  const post = rec[platform];
+  if (!post) return;
+  post.status = "generating";
+  const revision = post.revision;
   later(ms, () => {
-    if (rec.ad.status !== "generating" || rec.ad.revision !== revision) return;
-    Object.assign(rec.ad, draftAd(rec, revision - 1, rec.ad.lastFeedback));
-    rec.ad.status = "awaiting-approval";
-    log("Generated JobStreet ad", `${rec.role}, awaiting your approval`, rec.id, null);
+    if (post.status !== "generating" || post.revision !== revision) return;
+    post.content =
+      platform === "linkedin"
+        ? draftLinkedInPost(rec, revision - 1, post.lastFeedback, post.applyUrl)
+        : draftThreadsPost(rec, revision - 1, post.lastFeedback, post.applyUrl);
+    post.posterUrls =
+      platform === "linkedin" ? linkedInPosters(rec) : linkedInPosters(rec).slice(0, 1);
+    post.status = "awaiting-approval";
+    log(
+      `Generated ${POST_NAME[platform]} post`,
+      `${rec.role}, awaiting your approval`,
+      rec.id,
+      null,
+    );
     emit({
-      title: `JobStreet ad ready for ${rec.role}`,
-      description: "AI drafted the ad. Review it and approve to post.",
+      title: `${POST_NAME[platform]} post ready for ${rec.role}`,
+      description: "AI drafted the post. Review it and approve to post.",
       recruitmentId: rec.id,
     });
   });
 }
 
+/** Posts it from the SBP Group account; LinkedIn stats arrive shortly after. */
+export function publishPost(rec: Recruitment, platform: PostPlatform) {
+  const post = rec[platform];
+  if (!post) return;
+  post.status = "live";
+  post.postedAt = nowIso();
+  post.url =
+    platform === "linkedin"
+      ? `https://www.linkedin.com/feed/update/urn:li:activity:72${liSim.int(100_000_000, 999_999_999)}`
+      : `https://www.threads.net/@sbpgroup.id/post/C${liSim.int(100_000, 999_999)}sbp`;
+  log(`Published ${POST_NAME[platform]} post`, rec.role, rec.id, null);
+  if (platform !== "linkedin") return;
+  later(TIMING.postStats, () => {
+    if (post.status !== "live" || post.engagement) return;
+    const e = buildEngagement(liSim, rec, post.postedAt!, 1, 0);
+    e.comments = e.comments.slice(0, 1);
+    e.stats.comments = e.comments.length;
+    post.engagement = e;
+  });
+}
+
+/** Takes the posts down when the recruitment closes; fetching stops. */
+export function deletePosts(rec: Recruitment) {
+  for (const post of [rec.linkedin, rec.threads]) {
+    if (!post || post.status !== "live") continue;
+    post.status = "deleted";
+    post.deletedAt = nowIso();
+  }
+}
+
+/** New applications from the Threads post's link. Comments never become candidates. */
+export function pullThreadsApplicants(rec: Recruitment): Candidate[] {
+  const count = liSim.int(1, 2);
+  const added: Candidate[] = [];
+  for (let i = 0; i < count; i++) {
+    const c = makeApplicant(liSim, rec, nextCandidateId(), nowIso(), "threads");
+    c.firstOpenedAt = null;
+    c.appliedAt = new Date(Date.now() - liSim.int(10, 600) * 60_000).toISOString();
+    c.stageAt = c.appliedAt;
+    candidates.push(c);
+    added.push(c);
+  }
+  rec.threadsComments.unshift({
+    username: added[0]!.name.toLowerCase().replace(/[^a-z]+/g, "."),
+    text: "Udah daftar ya kak 🙏",
+    postedAt: nowIso(),
+  });
+  rec.lastThreadsSyncAt = nowIso();
+  added.forEach((c, i) =>
+    analyzeCv(c, TIMING.cvAnalyze + i * 400, SHORTLIST_SCORES[(i + 2) % SHORTLIST_SCORES.length]),
+  );
+  return added;
+}
+
+/**
+ * Ecommurz search results: profiles with a name and a LinkedIn link only, so
+ * there's no CV to score until they fill in the intake form.
+ */
+export function pullFromEcommurz(rec: Recruitment, limit: number): Candidate[] {
+  const added: Candidate[] = [];
+  for (let i = 0; i < limit; i++) {
+    const c = makeApplicant(liSim, rec, nextCandidateId(), nowIso(), "ecommurz", { hasCv: false });
+    asEcommurz(c);
+    c.firstOpenedAt = null;
+    candidates.push(c);
+    added.push(c);
+  }
+  rec.lastEcommurzSyncAt = nowIso();
+  return added;
+}
+
+/** Strips what an Ecommurz profile doesn't have: anything but a name, a city and a LinkedIn link. */
+export function asEcommurz(c: Candidate) {
+  c.source = "ecommurz";
+  c.linkedinUrl = linkedInProfile(c.name);
+  c.email = null;
+  c.phone = null;
+  c.cv = null;
+  c.cvMatch = null;
+  c.currentSalary = null;
+  c.expectedSalary = null;
+  c.expectedJoin = null;
+  c.birthDate = null;
+  c.databaseOrigin = null;
+}
+
+/** New applications from the post's link, plus fresh engagement with AI replies. */
+export function pullLinkedInApplicants(rec: Recruitment): Candidate[] {
+  const post = rec.linkedin!;
+  const count = liSim.int(1, 3);
+  const added: Candidate[] = [];
+  for (let i = 0; i < count; i++) {
+    const c = makeApplicant(liSim, rec, nextCandidateId(), nowIso(), "linkedin");
+    c.firstOpenedAt = null;
+    c.appliedAt = new Date(Date.now() - liSim.int(10, 600) * 60_000).toISOString();
+    c.stageAt = c.appliedAt;
+    c.linkedinUrl = linkedInProfile(c.name);
+    candidates.push(c);
+    added.push(c);
+  }
+  const e = post.engagement;
+  if (e) {
+    e.stats.impressions += count * liSim.int(60, 120);
+    e.stats.uniqueImpressions = Math.round(e.stats.impressions * 0.72);
+    e.stats.clicks += count * liSim.int(2, 4);
+    const like = e.reactions.find((x) => x.type === "LIKE");
+    if (like) {
+      like.count += count;
+      e.stats.reactions += count;
+    }
+    const comment = {
+      id: `c-${Date.now().toString(36)}`,
+      author: { name: added[0]!.name, headline: "Looking for new opportunities" },
+      text: "Just applied, hope to hear from you!",
+      createdAt: nowIso(),
+      reply: { status: "replying" as const },
+    };
+    e.comments.unshift(comment);
+    e.stats.comments += 1;
+    e.updatedAt = nowIso();
+    later(TIMING.commentReply, () => {
+      const target = e.comments.find((x) => x.id === comment.id);
+      if (!target) return;
+      target.reply = {
+        status: "replied",
+        text: `Thanks ${firstName(added[0]!)}! We received your application and will be in touch soon.`,
+        createdAt: nowIso(),
+      };
+    });
+  }
+  rec.lastLinkedInSyncAt = nowIso();
+  added.forEach((c, i) =>
+    analyzeCv(c, TIMING.cvAnalyze + i * 400, SHORTLIST_SCORES[(i + 1) % SHORTLIST_SCORES.length]),
+  );
+  return added;
+}
+
+// ── JobStreet ad ───────────────────────────────────────────────────────────
+/** Posts the ad to JobStreet; SEEK reviews it before it goes live. */
 export function submitAd(rec: Recruitment) {
   rec.ad.status = "submitting";
   rec.ad.submittedAt = nowIso();
@@ -316,6 +480,30 @@ export function shortlist(c: Candidate) {
     submittedAt: null,
     answers: [],
   };
+  if (c.source === "ecommurz") {
+    // No email or phone on file: HR sends the message by LinkedIn DM.
+    c.intake.status = "sent";
+    log(
+      "First-contact message ready",
+      `${label(c)}, to send by LinkedIn DM`,
+      c.recruitmentId,
+      c.id,
+    );
+    later(TIMING.intakeAuto * 2, () => {
+      if (c.stage !== "shortlisted" || c.excluded || c.intake?.token !== token) return;
+      if (c.intake.openedAt || c.intake.status !== "sent") return;
+      const slug = c.name.toLowerCase().replace(/[^a-z]+/g, ".");
+      submitIntake(c, answersFromProfile(c), {
+        email: `${slug}@gmail.com`,
+        phone: `08${String(Math.abs(c.hue * 7919) % 10 ** 9).padStart(9, "1")}`,
+        cv: {
+          fileName: `CV_${c.name.replace(/\s+/g, "_")}.pdf`,
+          url: `/docs/recruitment-cv/${c.id}`,
+        },
+      });
+    });
+    return;
+  }
   later(TIMING.welcome, () => {
     if (c.intake?.token !== token || c.intake.status !== "sending") return;
     c.intake.status = "sent";
@@ -358,6 +546,8 @@ export function submitIntake(
     if (v !== undefined && v !== null && v !== "") (c as unknown as Record<string, unknown>)[k] = v;
   }
   log("Intake form submitted", label(c), c.recruitmentId, c.id);
+  // Ecommurz profiles had no CV to score until now.
+  if (c.source === "ecommurz" && c.cv && !c.cvMatch) analyzeCv(c, TIMING.cvAnalyze);
   emit({
     title: `${c.name} submitted the intake form`,
     description: "AI is sending the video assessment.",

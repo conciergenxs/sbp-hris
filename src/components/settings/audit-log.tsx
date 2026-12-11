@@ -165,7 +165,7 @@ export function AuditLogPage() {
       header: "Severity",
       cell: (e) =>
         e.severity === "Info" ? (
-          <span className="text-muted-foreground">Info</span>
+          <StatusBadge tone="neutral">Info</StatusBadge>
         ) : (
           <StatusBadge tone={SEVERITY_TONE[e.severity]}>{e.severity}</StatusBadge>
         ),

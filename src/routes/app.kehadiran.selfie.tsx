@@ -16,6 +16,7 @@ import {
 import { ClockErrorSheet, type FlowError } from "@/components/mobile/attendance/error-sheet";
 import { captureFrame, useCamera } from "@/components/mobile/attendance/use-camera";
 import { SELFIE_SESSION_MS, getFlow, updateFlow } from "@/components/mobile/attendance/flow";
+import { usePunchSubmit } from "@/components/mobile/attendance/submit";
 import "@/components/mobile/attendance/attendance.css";
 
 /**
@@ -40,6 +41,7 @@ function Selfie() {
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState(flow?.note ?? "");
   const [error, setError] = useState<FlowError | null>(null);
+  const submit = usePunchSubmit();
   // Front camera by default; switch to the back one if the front fails or
   // the person flips it (the selfie is then taken by someone else).
   const [facing, setFacing] = useState<"user" | "environment">("user");
@@ -92,7 +94,7 @@ function Selfie() {
   const send = () => {
     haptic();
     updateFlow({ note });
-    navigate({ to: "/app/kehadiran/kirim", replace: true });
+    void submit.send();
   };
 
   return (
@@ -240,6 +242,7 @@ function Selfie() {
               </PillButton>
               <PillButton
                 block
+                loading={submit.sending}
                 onClick={needsNote ? () => setNoteOpen(true) : send}
                 className="flex-1"
               >
@@ -278,6 +281,14 @@ function Selfie() {
         onRetry={() => {
           setError(null);
           cam.retry();
+        }}
+      />
+      <ClockErrorSheet
+        error={submit.error}
+        onRetry={submit.clearError}
+        onClose={() => {
+          submit.clearError();
+          navigate({ to: "/app/kehadiran", replace: true });
         }}
       />
     </div>

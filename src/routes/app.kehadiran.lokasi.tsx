@@ -1,6 +1,18 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import { Camera, Clock3, LocateFixed, MapPin, X } from "lucide-react";
+import {
+  Camera,
+  Check,
+  Clock3,
+  LocateFixed,
+  LogIn,
+  LogOut,
+  MapPin,
+  NotebookPen,
+  ShieldCheck,
+  Timer,
+  X,
+} from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
@@ -8,23 +20,28 @@ import { useAppNow } from "@/lib/app/clock";
 import { useMe } from "@/lib/app/session";
 import { photoOf } from "@/lib/api/app";
 import { clockPrecheck, locateMe, type Precheck } from "@/lib/api/app-attendance";
+import { previewOvertime } from "@/lib/api/app-requests";
 import type { GeoFix } from "@/mocks/time/geo";
 import {
   BottomSheet,
   IconButton,
   PillButton,
+  TextAreaField,
   haptic,
   useGoBack,
   useStatusBar,
 } from "@/components/mobile";
 import { ClockErrorSheet, type FlowError } from "@/components/mobile/attendance/error-sheet";
-import { startFlow } from "@/components/mobile/attendance/flow";
+import { startFlow, updateFlow } from "@/components/mobile/attendance/flow";
+import { usePunchSubmit } from "@/components/mobile/attendance/submit";
 import { SiteMap } from "@/components/geo/site-map";
+import "@/components/mobile/attendance/attendance.css";
 
 /**
  * T2 Location (Talenta's Live Attendance): a map with the site's attendance
- * circle and where the phone is, then the selfie. Outside the circle the
- * punch still goes through, with a note, and HR reviews it.
+ * circle and where the phone is, a note and an optional selfie, then the
+ * clock-in button. The punch is sent straight from here to the result. Outside
+ * the circle the punch still goes through, with a note, and HR reviews it.
  *
  * The demo has no GPS at the site, so the phone is placed just inside it a
  * moment after the screen opens. `?luar=1` places it a couple of kilometres
@@ -89,15 +106,75 @@ function Lokasi() {
     if (pre?.ok) locate();
   }, [pre, locate]);
 
-  const next = () => {
-    if (!pre?.ok || !fix) return;
+  // The note sheet either just saves, or (sliding outside the area without
+  // one) saves and sends.
+  const [noteSheet, setNoteSheet] = useState<null | "edit" | "send">(null);
+  const [note, setNote] = useState("");
+  const [draft, setDraft] = useState("");
+  const submit = usePunchSubmit();
+  const selfieRequired = pre?.ok ? pre.selfieRequired : false;
+
+  // Past the shift end: ask once whether this clock-out also claims overtime.
+  const [plainOut, setPlainOut] = useState(false);
+  const [otAsk, setOtAsk] = useState<null | "send" | "selfie">(null);
+  const askOvertime = (then: "send" | "selfie") => {
+    if (pre?.ok && pre.overtimeFrom && !plainOut) {
+      haptic();
+      setOtAsk(then);
+      return true;
+    }
+    return false;
+  };
+
+  const openNote = (mode: "edit" | "send") => {
+    setDraft(note);
+    setNoteSheet(mode);
+  };
+
+  /** To the camera: required by Mobile set up, or the employee chose to add one. */
+  const toSelfie = () => {
+    if (!pre?.ok || !fix) return false;
     haptic();
     startFlow(pre.kind, pre.site, fix);
+    updateFlow({ note });
     navigate({ to: "/app/kehadiran/selfie", replace: true });
+  };
+
+  /** Without a selfie (optional, as in Talenta): straight to the result. */
+  const sendNow = (withNote = note) => {
+    if (!pre?.ok || !fix) return false;
+    if (!fix.inside && !withNote.trim()) {
+      openNote("send");
+      return false;
+    }
+    startFlow(pre.kind, pre.site, fix);
+    updateFlow({ note: withNote });
+    void submit.send();
   };
 
   const site = pre?.ok ? pre.site : null;
   const kind = pre?.ok ? pre.kind : "in";
+  const ready = !!fix && !locating && !!pre?.ok && !early;
+  const outside = !!fix && !fix.inside && !locating;
+  const noteNeeded = outside && !note.trim();
+
+  // Against the shift: late on the way in, early on the way out.
+  let timing: { tone: "ok" | "warn"; text: string } | null = null;
+  if (pre?.ok) {
+    if (pre.kind === "in") {
+      const [h, m] = pre.card.shift.start.split(":").map(Number);
+      const late = now.getHours() * 60 + now.getMinutes() - (h! * 60 + m!);
+      timing =
+        late > pre.graceIn
+          ? { tone: "warn", text: t("loc.lateBy", { dur: f.duration(late) }) }
+          : { tone: "ok", text: t("loc.onTime") };
+    } else {
+      timing =
+        pre.earlyMinutes > 0
+          ? { tone: "warn", text: t("loc.earlyBy", { dur: f.duration(pre.earlyMinutes) }) }
+          : { tone: "ok", text: t("loc.onSchedule") };
+    }
+  }
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-[#ecebe6]">
@@ -109,7 +186,7 @@ function Lokasi() {
           fit
           zoom={18}
           insetTop={110}
-          insetBottom={fix && !fix.inside ? 360 : 330}
+          insetBottom={420}
           padding={32}
           label={t("screen.kehadiran.lokasi")}
           pins={
@@ -131,16 +208,21 @@ function Lokasi() {
       {/* Keeps the status bar and buttons readable over the tiles. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--app-sat)+96px)] bg-gradient-to-b from-white/85 via-white/40 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--app-sat)+110px)] bg-gradient-to-b from-white/90 via-white/50 to-transparent"
       />
 
       {/* Top bar */}
       <div className="absolute inset-x-0 top-0 z-20 pt-[var(--app-sat)]">
-        <div className="flex h-[52px] items-center gap-2 px-4">
+        <div className="flex h-[60px] items-center gap-2 px-4">
           <IconButton icon={X} label={t("common.cancel")} onClick={goBack} />
-          <h1 className="min-w-0 flex-1 truncate text-center text-[17px] font-bold tracking-[-0.015em] text-app-ink">
-            {t(kind === "out" ? "loc.titleOut" : "loc.titleIn")}
-          </h1>
+          <div className="min-w-0 flex-1 text-center">
+            <h1 className="truncate text-[17px] leading-[22px] font-bold tracking-[-0.015em] text-app-ink">
+              {t(kind === "out" ? "loc.titleOut" : "loc.titleIn")}
+            </h1>
+            <p className="truncate text-[13px] leading-[18px] text-app-ink-2">
+              {f.weekdayDate(now)}
+            </p>
+          </div>
           <IconButton
             icon={LocateFixed}
             label={t("loc.refresh")}
@@ -153,34 +235,67 @@ function Lokasi() {
         </div>
       </div>
 
-      {/* Bottom card */}
-      <div className="absolute inset-x-2 bottom-2 z-20 rounded-[34px] bg-app-surface p-5 pb-[calc(max(var(--app-sab)_-_8px,0px)_+_18px)] shadow-[0_-10px_40px_-18px_rgb(42_13_39/0.45)]">
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <p className="text-[13px] font-medium text-app-ink-2">{f.weekdayDate(now)}</p>
-            <p className="text-[34px] leading-[38px] font-bold tracking-[-0.03em] text-app-ink tabular-nums">
+      {/* Bottom panel */}
+      <div className="absolute inset-x-2 bottom-2 z-20 animate-app-rise rounded-[34px] bg-app-surface p-5 pb-[calc(max(var(--app-sab)_-_8px,0px)_+_16px)] shadow-[0_-10px_40px_-18px_rgb(42_13_39/0.45)]">
+        {/* The clock, ticking. */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="flex items-baseline text-[44px] leading-[48px] font-[750] tracking-[-0.045em] text-app-ink tabular-nums">
               {f.time(now)}
+              <span className="ml-1 text-[20px] font-semibold tracking-[-0.02em] text-app-ink-3">
+                {String(now.getSeconds()).padStart(2, "0")}
+              </span>
             </p>
+            {pre?.ok && (
+              <p className="mt-0.5 text-[14px] text-app-ink-2 tabular-nums">
+                {t("loc.shift", { start: pre.card.shift.start, end: pre.card.shift.end })}
+              </p>
+            )}
           </div>
-          {pre?.ok && (
-            <p className="pb-1 text-[13px] font-medium text-app-ink-2 tabular-nums">
-              {t("home.schedule")} {pre.card.shift.start} – {pre.card.shift.end}
-            </p>
+          {timing && (
+            <span
+              className={cn(
+                "mt-1.5 flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold",
+                timing.tone === "ok"
+                  ? "bg-[#e2f4ec] text-[#12805c]"
+                  : "bg-[#fef4d6] text-[#a35f00]",
+              )}
+            >
+              <span
+                className={cn(
+                  "h-1.5 w-1.5 rounded-full",
+                  timing.tone === "ok" ? "bg-[#12a06e]" : "bg-app-amber",
+                )}
+              />
+              {timing.text}
+            </span>
           )}
         </div>
 
-        <div className="mt-4 flex items-start gap-3 rounded-[22px] bg-app-sunken p-3.5">
-          <span
-            className={cn(
-              "flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px]",
-              !fix || locating
-                ? "bg-app-surface text-app-ink-3"
-                : fix.inside
-                  ? "bg-[#e2f4ec] text-[#12805c]"
-                  : "bg-[#fef4d6] text-[#a35f00]",
+        {/* Where I am against the site. */}
+        <div className="mt-4 flex items-center gap-3.5 rounded-[22px] bg-app-sunken p-3.5">
+          <span className="relative flex h-11 w-11 shrink-0 items-center justify-center">
+            {fix && !locating && (
+              <span
+                aria-hidden
+                className={cn(
+                  "att-ping absolute h-3 w-3 rounded-full",
+                  fix.inside ? "bg-[#12a06e]" : "bg-app-amber",
+                )}
+              />
             )}
-          >
-            <MapPin size={20} strokeWidth={2.2} className={cn(locating && "animate-pulse")} />
+            <span
+              className={cn(
+                "relative flex h-11 w-11 items-center justify-center rounded-[14px]",
+                !fix || locating
+                  ? "bg-app-surface text-app-ink-3"
+                  : fix.inside
+                    ? "bg-[#e2f4ec] text-[#12805c]"
+                    : "bg-[#fef4d6] text-[#a35f00]",
+              )}
+            >
+              <MapPin size={21} strokeWidth={2.2} className={cn(locating && "animate-pulse")} />
+            </span>
           </span>
           <div className="min-w-0 flex-1">
             {!fix || locating ? (
@@ -203,29 +318,112 @@ function Lokasi() {
                 <p className="mt-0.5 truncate text-[16px] leading-[22px] font-bold text-app-ink">
                   {fix.inside ? site?.name : fix.address}
                 </p>
-                <p className="mt-0.5 text-[13px] leading-[18px] text-app-ink-2 tabular-nums">
+                <p className="mt-0.5 truncate text-[13px] leading-[18px] text-app-ink-2 tabular-nums">
                   {t("loc.distance", { d: f.distance(fix.distance), site: site?.name ?? "" })}
                 </p>
               </>
             )}
           </div>
         </div>
-        {fix && !fix.inside && !locating && (
-          <p className="mt-3 px-1 text-[13px] leading-[19px] text-app-ink-2">
-            {t("loc.outsideLine")}
-          </p>
-        )}
+
+        {/* Note and selfie: real buttons, not links. */}
+        <div className={cn("mt-2.5 grid gap-2.5", !selfieRequired && "grid-cols-2")}>
+          <ActionTile
+            icon={NotebookPen}
+            title={t("loc.note")}
+            sub={note.trim() ? note.trim() : noteNeeded ? t("loc.noteNeeded") : t("loc.optional")}
+            state={note.trim() ? "done" : noteNeeded ? "needed" : "idle"}
+            disabled={!pre?.ok || submit.sending}
+            onClick={() => openNote("edit")}
+          />
+          {!selfieRequired && (
+            <ActionTile
+              icon={Camera}
+              title={t("loc.selfie")}
+              sub={t("loc.optional")}
+              state="idle"
+              disabled={!ready || submit.sending}
+              onClick={() => askOvertime("selfie") || toSelfie()}
+            />
+          )}
+        </div>
 
         <PillButton
           block
-          icon={Camera}
           className="mt-4"
-          disabled={!fix || locating || !pre?.ok || early}
-          onClick={next}
+          disabled={!ready}
+          loading={submit.sending}
+          icon={selfieRequired ? Camera : kind === "in" ? LogIn : LogOut}
+          onClick={() =>
+            askOvertime(selfieRequired ? "selfie" : "send") ||
+            (selfieRequired ? toSelfie() : sendNow())
+          }
         >
-          {t("loc.next")}
+          {!ready
+            ? t("loc.waiting")
+            : selfieRequired
+              ? t("loc.next")
+              : t(kind === "in" ? "loc.clockInNow" : "loc.clockOutNow")}
         </PillButton>
       </div>
+
+      <BottomSheet
+        open={noteSheet !== null}
+        onOpenChange={(o) => !o && setNoteSheet(null)}
+        title={t("selfie.noteTitle")}
+        description={outside ? t("loc.outsideLine") : undefined}
+        footer={
+          <PillButton
+            block
+            disabled={outside && !draft.trim()}
+            onClick={() => {
+              const mode = noteSheet;
+              setNote(draft);
+              setNoteSheet(null);
+              if (mode === "send") sendNow(draft);
+            }}
+          >
+            {noteSheet === "send"
+              ? t(kind === "in" ? "loc.clockInNow" : "loc.clockOutNow")
+              : t("selfie.noteSave")}
+          </PillButton>
+        }
+      >
+        <TextAreaField
+          value={draft}
+          onChange={(e) => setDraft(e.target.value.slice(0, 200))}
+          placeholder={t("selfie.notePlaceholder")}
+          maxLength={200}
+        />
+      </BottomSheet>
+
+      {pre?.ok && pre.overtimeFrom && (
+        <OvertimeSheet
+          open={otAsk !== null}
+          date={pre.card.date}
+          from={pre.overtimeFrom}
+          now={now}
+          onOpenChange={(o) => !o && setOtAsk(null)}
+          onChoose={(ot) => {
+            const then = otAsk;
+            setOtAsk(null);
+            if (ot && fix) {
+              // The overtime form fills in what the system knows; the punch
+              // goes from there (or on to the selfie).
+              startFlow(pre.kind, pre.site, fix);
+              updateFlow({ note });
+              navigate({
+                to: "/app/kehadiran/lembur",
+                search: then === "selfie" ? { next: "selfie" } : {},
+              });
+              return;
+            }
+            setPlainOut(true);
+            if (then === "selfie") toSelfie();
+            else sendNow();
+          }}
+        />
+      )}
 
       {pre?.ok && pre.kind === "out" && (
         <BottomSheet
@@ -267,6 +465,137 @@ function Lokasi() {
           if (code !== "noLocation") goBack();
         }}
       />
+      {/* Sending failed: try again from here, or leave. */}
+      <ClockErrorSheet
+        error={submit.error}
+        onRetry={() => {
+          submit.clearError();
+        }}
+        onClose={() => {
+          submit.clearError();
+          navigate({ to: "/app/kehadiran", replace: true });
+        }}
+      />
     </div>
+  );
+}
+
+/**
+ * Past the shift end: claim the extra time as overtime, or just clock out.
+ * The time and what it would pay, at a glance; the form comes next.
+ */
+function OvertimeSheet({
+  open,
+  date,
+  from,
+  now,
+  onOpenChange,
+  onChoose,
+}: {
+  open: boolean;
+  date: string;
+  from: string;
+  now: Date;
+  onOpenChange: (o: boolean) => void;
+  onChoose: (overtime: boolean) => void;
+}) {
+  const { t } = useT();
+  const f = useFmt();
+  const me = useMe();
+  const to = f.time(now);
+  const p = previewOvertime(me.id, date, from, to, 0);
+  const minutes = p?.minutes ?? 0;
+  return (
+    <BottomSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      art="overtime"
+      title={t("clockOt.title", { dur: f.duration(minutes) })}
+      description={t("clockOt.line")}
+      footer={
+        <div className="flex flex-col gap-2.5">
+          <PillButton block icon={Timer} onClick={() => onChoose(true)}>
+            {t("clockOt.with")}
+          </PillButton>
+          <PillButton block variant="secondary" onClick={() => onChoose(false)}>
+            {t("clockOt.without")}
+          </PillButton>
+        </div>
+      }
+    >
+      <div className="mt-1 grid grid-cols-2 rounded-[20px] bg-app-sunken py-3.5">
+        <div className="px-4">
+          <p className="text-[13px] text-app-ink-2">{t("clockOt.time")}</p>
+          <p className="mt-0.5 text-[17px] font-bold text-app-ink tabular-nums">
+            {from} – {to}
+          </p>
+        </div>
+        <div className="border-l border-app-line px-4">
+          <p className="text-[13px] text-app-ink-2">{t("clockOt.pay")}</p>
+          <p className="mt-0.5 text-[17px] font-bold text-app-ink tabular-nums">
+            {f.money(p?.calc.total ?? 0)}
+          </p>
+        </div>
+      </div>
+      <p className="mt-3 flex items-center justify-center gap-1.5 text-[13.5px] text-app-ink-2">
+        <ShieldCheck size={15} strokeWidth={2.2} className="text-app-ink-3" />
+        {t("clockOt.approvalShort")}
+      </p>
+    </BottomSheet>
+  );
+}
+
+function ActionTile({
+  icon: Icon,
+  title,
+  sub,
+  state,
+  disabled,
+  onClick,
+}: {
+  icon: typeof Camera;
+  title: string;
+  sub: string;
+  state: "idle" | "done" | "needed";
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "app-press flex min-h-[64px] min-w-0 items-center gap-3 rounded-[18px] px-3 py-2.5 text-left outline-none disabled:opacity-50",
+        state === "needed" ? "bg-[#fef4d6] ring-1 ring-app-amber/60 ring-inset" : "bg-app-sunken",
+      )}
+    >
+      <span
+        className={cn(
+          "relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px]",
+          state === "needed" ? "bg-white text-[#a35f00]" : "bg-app-surface text-app-magenta",
+        )}
+      >
+        <Icon size={19} strokeWidth={2.2} />
+        {state === "done" && (
+          <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#12a06e] text-white ring-2 ring-app-sunken">
+            <Check size={10} strokeWidth={3.4} />
+          </span>
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] leading-5 font-semibold text-app-ink">
+          {title}
+        </span>
+        <span
+          className={cn(
+            "block truncate text-[13px] leading-[18px]",
+            state === "needed" ? "font-medium text-[#a35f00]" : "text-app-ink-2",
+          )}
+        >
+          {sub}
+        </span>
+      </span>
+    </button>
   );
 }

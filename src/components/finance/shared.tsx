@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { SheetActions } from "@/components/app/sheet-actions";
 import { Paperclip, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { StatusBadge } from "@/components/app/status-badge";
+import { StatusBadge, type Tone } from "@/components/app/status-badge";
 import { MoneyInput, RowMenu, type MenuItem } from "@/components/payroll/common";
 import { idr, num } from "@/lib/format";
 import { invalidate } from "@/lib/use-api";
@@ -257,20 +258,25 @@ export function ExpenseLinesEditor({
 }
 
 /**
- * Request status for finance lists. Only states worth noticing get a badge; settled, paid or
- * active rows read as plain text.
+ * Request status for finance lists. Every state is a badge so a column reads
+ * alike; the calm ones (paid, settled, cancelled) are neutral.
  */
 export function RequestStatus({ status, overdue }: { status: string; overdue?: boolean }) {
   if (overdue) return <StatusBadge tone="danger">Settlement overdue</StatusBadge>;
   if (status === "Pending")
     return (
       <StatusBadge tone="warning" dot>
-        Waiting approval
+        Waiting for approval
       </StatusBadge>
     );
   if (status === "Rejected") return <StatusBadge tone="danger">Rejected</StatusBadge>;
-  const muted = ["Cancelled", "Terminated", "Paid off", "Settled", "Paid"].includes(status);
-  return <span className={muted ? "text-muted-foreground" : "text-foreground"}>{status}</span>;
+  const tone: Tone =
+    status === "Approved"
+      ? "success"
+      : status === "Disbursed" || status === "Active"
+        ? "info"
+        : "neutral";
+  return <StatusBadge tone={tone}>{status}</StatusBadge>;
 }
 
 /** The single text action on a row (Review, Disburse, Settle). Doesn't trigger the row click. */
@@ -279,6 +285,7 @@ export function RowAction({ children, onClick }: { children: ReactNode; onClick:
     <Button
       variant="outline"
       size="sm"
+      className="h-7"
       onClick={(e) => {
         e.stopPropagation();
         onClick();
@@ -387,13 +394,15 @@ export function DetailSheet({
         </div>
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">{children}</div>
         {hasFooter ? (
-          <div className="flex items-center gap-2 border-t bg-card px-6 py-3">
-            {primary}
+          <SheetActions>
             {secondary}
-            <div className="ml-auto">
-              <RowMenu items={menu ?? []} variant="outline" />
-            </div>
-          </div>
+            {primary}
+            {menu?.some(Boolean) ? (
+              <div data-fixed>
+                <RowMenu items={menu ?? []} variant="outline" />
+              </div>
+            ) : null}
+          </SheetActions>
         ) : null}
       </SheetContent>
     </Sheet>

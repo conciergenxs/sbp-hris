@@ -1,7 +1,8 @@
+import { SECTION_GROUP } from "@/components/employees/profile-shared";
 import { useEffect, useState } from "react";
-import { GraduationCap, Loader2, Plus, Trash2, Briefcase, HeartHandshake } from "lucide-react";
+import { Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { EmptyState, LoadingBlock, Panel } from "@/components/app/page";
+import { LoadingBlock, Panel } from "@/components/app/page";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,7 +66,7 @@ export function BackgroundTab({ profile, canEdit }: ProfileTabContext) {
       </Button>
     ) : null;
   return (
-    <div className="grid gap-5">
+    <div className={SECTION_GROUP}>
       <Panel title="Family" flush actions={addBtn("family", "Add family member")}>
         {data.family.length ? (
           <div className="overflow-x-auto">
@@ -94,7 +95,7 @@ export function BackgroundTab({ profile, canEdit }: ProfileTabContext) {
                     <TableCell className="hidden md:table-cell">{m.occupation}</TableCell>
                     <TableCell>
                       {m.bpjsCovered ? (
-                        <span className="text-muted-foreground">Covered</span>
+                        <StatusBadge tone="success">Covered</StatusBadge>
                       ) : (
                         <StatusBadge tone="warning">Not covered</StatusBadge>
                       )}
@@ -114,14 +115,13 @@ export function BackgroundTab({ profile, canEdit }: ProfileTabContext) {
             </Table>
           </div>
         ) : (
-          <EmptyState
-            icon={HeartHandshake}
-            title="No family members recorded"
-            description="Add a spouse or children to register them for BPJS Kesehatan."
-          />
+          <p className="px-6 pb-5 pt-1 text-sm text-muted-foreground">
+            No family members recorded. Add a spouse or children to register them for BPJS
+            Kesehatan.
+          </p>
         )}
       </Panel>
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="divide-y">
         <Panel title="Formal education" flush actions={addBtn("education", "Add education")}>
           {data.education.length ? (
             <ul className="divide-y">
@@ -144,7 +144,7 @@ export function BackgroundTab({ profile, canEdit }: ProfileTabContext) {
                 ))}
             </ul>
           ) : (
-            <EmptyState icon={GraduationCap} title="No education recorded" />
+            <p className="px-6 pb-5 pt-1 text-sm text-muted-foreground">No education recorded.</p>
           )}
         </Panel>
         <Panel title="Working experience" flush actions={addBtn("experience", "Add experience")}>
@@ -163,11 +163,9 @@ export function BackgroundTab({ profile, canEdit }: ProfileTabContext) {
               ))}
             </ul>
           ) : (
-            <EmptyState
-              icon={Briefcase}
-              title="No previous employment"
-              description="This is their first job, or none was declared."
-            />
+            <p className="px-6 pb-5 pt-1 text-sm text-muted-foreground">
+              No working experience recorded.
+            </p>
           )}
         </Panel>
       </div>

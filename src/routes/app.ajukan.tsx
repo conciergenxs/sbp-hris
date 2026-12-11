@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Landmark } from "lucide-react";
 import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
 import { describeRequest } from "@/lib/app/describe";
 import { CATEGORY_META, REQUEST_TYPES, myRequestPath } from "@/lib/app/requests";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
 import { myRequests } from "@/lib/api/app";
 import { resignationLastDay } from "@/lib/api/app-requests";
 import {
@@ -29,7 +29,12 @@ function RequestHub() {
   const main = REQUEST_TYPES.filter((r) => r.group === "main");
   const other = REQUEST_TYPES.filter((r) => r.group === "other");
   const row = (r: (typeof REQUEST_TYPES)[number]) => (
-    <ListRow key={r.key} icon={r.icon} tone={r.tone} title={t(r.labelKey)} to={r.to} />
+    <ListRow
+      key={r.key}
+      leading={<IllustratedTile name={r.art} size={40} />}
+      title={t(r.labelKey)}
+      to={r.to}
+    />
   );
   return (
     <Screen
@@ -43,7 +48,11 @@ function RequestHub() {
         <ListGroup>{main.map(row)}</ListGroup>
         <ListGroup title={t("request.other")}>
           {other.map(row)}
-          <ListRow icon={Landmark} tone="slate" title={t("req.ajukan.loans")} to="/app/pinjaman" />
+          <ListRow
+            leading={<IllustratedTile name="loan" size={40} />}
+            title={t("req.ajukan.loans")}
+            to="/app/pinjaman"
+          />
         </ListGroup>
         {!pending.data ? (
           <SkeletonList rows={2} />
@@ -67,8 +76,7 @@ function RequestHub() {
               return (
                 <ListRow
                   key={item.id}
-                  icon={m.icon}
-                  tone={m.tone}
+                  leading={<IllustratedTile name={m.art} size={40} />}
                   title={line.title}
                   subtitle={line.subtitle}
                   to={myRequestPath(item)}

@@ -14,7 +14,7 @@ import {
   type Role,
   type UserAccount,
 } from "@/mocks/data/users";
-import { employeeById, employees, type Employee } from "@/mocks/data/employees";
+import { deletedEmployeeIds, employeeById, employees, type Employee } from "@/mocks/data/employees";
 import { entities, type Entity } from "@/mocks/data/company";
 import { installMockFileLinkInterceptor } from "@/mocks/files";
 
@@ -53,21 +53,6 @@ function readStored(): string | null {
   } catch {
     return null;
   }
-}
-
-function reportsOf(managerId: string): Set<string> {
-  const out = new Set<string>();
-  const queue = [managerId];
-  while (queue.length) {
-    const id = queue.shift()!;
-    for (const e of employees) {
-      if (e.managerId === id && !out.has(e.id)) {
-        out.add(e.id);
-        queue.push(e.id);
-      }
-    }
-  }
-  return out;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -159,7 +144,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           : effective === "all"
             ? allowedEntities.map((e) => e.id)
             : [effective],
-      teamIds: account.role === "manager" ? reportsOf(employee.id) : null,
+      // Admin roles see whole companies; team-only views belong to the mobile app.
+      teamIds: null,
     };
   }, [accountId, entityId, setEntityId]);
 
@@ -193,7 +179,9 @@ export function useScope() {
   return useMemo(() => {
     const inView = new Set(s.entityIdsInView);
     const visibleEmployee = (e: Pick<Employee, "id" | "entityId">) =>
-      inView.has(e.entityId) && (!s.teamIds || s.teamIds.has(e.id) || e.id === s.employee.id);
+      !deletedEmployeeIds.has(e.id) &&
+      inView.has(e.entityId) &&
+      (!s.teamIds || s.teamIds.has(e.id) || e.id === s.employee.id);
     return {
       entityIds: s.entityIdsInView,
       teamIds: s.teamIds,

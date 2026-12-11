@@ -1,50 +1,59 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { CalendarRange, Check, ChevronRight, TreePalm, UserRoundCheck } from "lucide-react";
+import { CalendarRange, TreePalm } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
-import { holdsApprovals, leaveOverview, type PolicyUse } from "@/lib/api/app-requests";
+import { leaveOverview, type PolicyUse } from "@/lib/api/app-requests";
 import type { AnnualBalance } from "@/lib/api/time";
-import { parseYmd, today } from "@/mocks/dates";
 import {
-  AppLink,
-  BottomSheet,
-  Card,
   EmptyState,
-  HeroCard,
-  IconTile,
-  ListGroup,
   ListRow,
   PillButton,
   Screen,
   ScreenBody,
   Header,
-  SectionTitle,
-  SheetOption,
+  SegmentedPills,
   Skeleton,
   SkeletonList,
 } from "@/components/mobile";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
 import {
-  FilterChips,
-  LEAVE_ICON,
+  DelegatedLeaveList,
+  HistoryFilters,
+  HistoryGroup,
+  HistoryPanel,
+  inPeriod,
+  type Period,
   LoadError,
   Meter,
+  PlumCard,
+  PlumDot,
+  PlumLink,
   RowStatus,
-  policyFigure,
+  annualFigures,
+  leaveArt,
 } from "@/components/mobile/requests";
 
 export const Route = createFileRoute("/app/cuti/")({ component: LeaveOverview });
 
-type Filter = "all" | "pending" | "approved" | "rejected" | "cancelled";
+type Tab = "mine" | "deleg";
+type Status = "pending" | "approved" | "rejected" | "cancelled";
+type Req = Awaited<ReturnType<typeof leaveOverview>>["requests"][number];
 
+/**
+ * Cuti, laid out like Talenta's Time Off: one card with the annual balance
+ * and a way into the other balances, then "Pengajuan saya" and "Delegasi"
+ * tabs over the request list.
+ */
 function LeaveOverview() {
   const me = useMe();
   const { t } = useT();
   const navigate = useNavigate();
   const q = useApi(() => leaveOverview(me.id), [me.id]);
+  const [tab, setTab] = useState<Tab>("mine");
   return (
     <Screen
       header={<Header large title={t("screen.cuti")} backTo="/app" />}
@@ -63,29 +72,29 @@ function LeaveOverview() {
           <LoadError onRetry={q.reload} />
         ) : !q.data ? (
           <>
-            <Skeleton className="h-[236px] rounded-app-hero" />
-            <div className="grid grid-cols-2 gap-3">
-              <Skeleton className="h-[120px] rounded-app-card" />
-              <Skeleton className="h-[120px] rounded-app-card" />
-            </div>
+            <Skeleton className="h-[210px] rounded-app-card" />
+            <Skeleton className="h-12 rounded-full" />
             <SkeletonList rows={3} />
           </>
         ) : (
           <>
-            <AnnualHero annual={q.data.annual} />
-            <OtherPolicies items={q.data.others} />
-            {holdsApprovals(me.id) && (
-              <ListGroup>
-                <ListRow
-                  icon={UserRoundCheck}
-                  tone="blue"
-                  title={t("leave.delegated")}
-                  subtitle={t("leave.delegatedHint")}
-                  to="/app/cuti/delegasi"
-                />
-              </ListGroup>
-            )}
-            <History requests={q.data.requests} />
+            <BalanceCard annual={q.data.annual} others={q.data.others} />
+            <HistoryPanel>
+              <SegmentedPills
+                tone="surface"
+                value={tab}
+                onChange={setTab}
+                options={[
+                  { value: "mine", label: t("leave.tabMine") },
+                  { value: "deleg", label: t("leave.tabDeleg") },
+                ]}
+              />
+              {tab === "mine" ? (
+                <MyRequests requests={q.data.requests} />
+              ) : (
+                <DelegatedLeaveList flat employeeId={me.id} />
+              )}
+            </HistoryPanel>
           </>
         )}
       </ScreenBody>
@@ -93,253 +102,195 @@ function LeaveOverview() {
   );
 }
 
-// ── Annual leave hero ─────────────────────────────────────────────────────
+// ── Balance card ──────────────────────────────────────────────────────────
 
-function AnnualHero({ annual }: { annual: AnnualBalance }) {
-  const { t } = useT();
+/** The other policies to glance at first, in order; the rest are behind "see all". */
+const FEATURED = ["lp-sick", "lp-menstrual", "lp-marriage", "lp-paternity", "lp-bereavement"];
+
+function BalanceCard({ annual, others }: { annual: AnnualBalance; others: PolicyUse[] }) {
+  const { t, lang } = useT();
   const f = useFmt();
-  const total = Math.max(annual.entitlement + annual.adjustments, annual.taken + annual.remaining);
-  const free = annual.remaining - annual.pending;
-  const daysToExpiry = Math.round(
-    (parseYmd(annual.expiresOn).getTime() - today().getTime()) / 86_400_000,
-  );
+  const fig = annualFigures(annual);
+  const featured = [
+    ...FEATURED.map((id) => others.find((u) => u.policy.id === id)).filter(
+      (u): u is PolicyUse => !!u,
+    ),
+    ...others.filter((u) => !FEATURED.includes(u.policy.id)),
+  ];
+  const short = (u: PolicyUse) => {
+    const name = t(`policy.${u.policy.id}`);
+    return lang === "id" ? name.replace(/^Cuti /, "") : name.replace(/ leave$/i, "");
+  };
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  const low = (s: string) => (lang === "id" ? s.toLowerCase() : s);
+  const [a, b] = featured;
+  const summary =
+    a && b
+      ? featured.length > 2
+        ? t("leave.othersLine", { a: cap(short(a)), b: low(short(b)), n: featured.length - 2 })
+        : t("leave.othersLineTwo", { a: cap(short(a)), b: low(short(b)) })
+      : a
+        ? cap(short(a))
+        : "";
+
   return (
-    <HeroCard className="pb-5">
-      <div className="flex items-center justify-between">
-        <p className="text-[15px] font-semibold text-white/75">
-          {t("leave.annualYear", { year: annual.year })}
-        </p>
-        <AppLink
-          to="/app/cuti/saldo"
-          className="app-press -mr-1 inline-flex h-9 items-center gap-1 rounded-full bg-white/12 pr-2.5 pl-3.5 text-[14px] font-semibold text-white backdrop-blur-md"
-        >
-          {t("leave.details")}
-          <ChevronRight size={16} strokeWidth={2.4} />
-        </AppLink>
-      </div>
-      {!annual.eligible && annual.entitlement === 0 ? (
-        <div className="mt-5">
-          <p className="text-app-title2 text-white">{t("leave.notEligible")}</p>
-          <p className="mt-1.5 text-app-callout text-white/70">
-            {t("leave.eligibleFrom", { date: f.date(annual.eligibleFrom) })}
-          </p>
-        </div>
-      ) : (
-        <>
-          <p className="mt-4 flex items-baseline gap-2">
-            <span className="text-[64px] leading-[60px] font-[750] tracking-[-0.05em] text-white tabular-nums">
-              {f.num(annual.remaining, 1)}
-            </span>
-            <span className="text-[17px] font-semibold text-white/75">{t("leave.daysFree")}</span>
-          </p>
-          <Meter
-            onDark
-            used={annual.taken}
-            pending={annual.pending}
-            total={total}
-            className="mt-5"
-          />
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            <HeroStat label={t("leave.taken")} value={f.num(annual.taken, 1)} dot="bg-white" />
-            <HeroStat
-              label={t("leave.pending")}
-              value={f.num(annual.pending, 1)}
-              dot="bg-[repeating-linear-gradient(135deg,rgb(255_255_255/0.8)_0_2px,rgb(255_255_255/0.3)_2px_4px)]"
-            />
-            <HeroStat label={t("leave.entitlement")} value={f.num(total, 1)} dot="bg-white/20" />
+    <PlumCard>
+      <div className="px-5 pt-5 pb-4">
+        {!annual.eligible && annual.entitlement === 0 ? (
+          <div className="flex items-center gap-3.5">
+            <IllustratedTile name="leave" size={50} />
+            <div className="min-w-0 flex-1">
+              <p className="text-[16px] leading-[22px] font-bold">{t("leave.notEligible")}</p>
+              <p className="mt-0.5 text-app-subhead text-white/75">
+                {t("leave.eligibleFrom", { date: f.date(annual.eligibleFrom) })}
+              </p>
+            </div>
           </div>
-          <p
-            className={cn(
-              "mt-4 border-t border-white/12 pt-3.5 text-app-footnote font-medium",
-              daysToExpiry <= 60 && free > 0 ? "text-app-amber" : "text-white/65",
-            )}
-          >
-            {daysToExpiry <= 60 && free > 0
-              ? t("leave.expiresSoon", { n: free, date: f.dayMonth(annual.expiresOn) })
-              : t("leave.expires", { date: f.date(annual.expiresOn) })}
-          </p>
-        </>
-      )}
-    </HeroCard>
-  );
-}
-
-function HeroStat({ label, value, dot }: { label: string; value: string; dot: string }) {
-  return (
-    <div>
-      <p className="flex items-center gap-1.5 text-[13px] font-medium text-white/65">
-        <span className={cn("h-2 w-2 rounded-full", dot)} />
-        {label}
-      </p>
-      <p className="mt-0.5 pl-3.5 text-[18px] font-bold tracking-[-0.02em] text-white tabular-nums">
-        {value}
-      </p>
-    </div>
-  );
-}
-
-// ── Other policies ────────────────────────────────────────────────────────
-
-const FEATURED = [
-  "lp-sick",
-  "lp-menstrual",
-  "lp-marriage",
-  "lp-bereavement",
-  "lp-paternity",
-  "lp-unpaid",
-];
-
-function OtherPolicies({ items }: { items: PolicyUse[] }) {
-  const { t } = useT();
-  const f = useFmt();
-  const shown = FEATURED.map((id) => items.find((u) => u.policy.id === id))
-    .filter((u): u is PolicyUse => !!u)
-    .slice(0, 4);
-  return (
-    <section>
-      <SectionTitle
-        title={t("leave.otherTypes")}
-        action={t("common.seeAll")}
-        to="/app/cuti/saldo"
-      />
-      <div className="grid grid-cols-2 gap-3">
-        {shown.map((u) => {
-          const fig = policyFigure(u, t, f);
-          return (
-            <Card
-              key={u.policy.id}
-              to={`/app/cuti/baru?policy=${u.policy.id}`}
-              className="flex min-h-[124px] flex-col p-4"
-            >
-              <IconTile icon={LEAVE_ICON[u.policy.id] ?? TreePalm} tone="blue" size="sm" />
-              <p className="mt-3 line-clamp-2 text-[15px] leading-5 font-semibold text-app-ink">
-                {t(`policy.${u.policy.id}`)}
-              </p>
-              <p className="mt-auto flex items-baseline gap-1 pt-2">
-                <span className="text-[24px] leading-7 font-[750] tracking-[-0.03em] text-app-ink tabular-nums">
-                  {fig.value}
+        ) : (
+          <>
+            {/* The tile is exactly as tall as the two lines beside it. */}
+            <div className="flex items-center gap-3.5">
+              <IllustratedTile name="leave" size={50} />
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] leading-[18px] font-semibold text-white/75">
+                  {t("leave.annualYear", { year: annual.year })}
+                </p>
+                <p className="flex items-baseline gap-1.5 leading-8">
+                  <span
+                    className={cn(
+                      "text-[28px] font-[750] tracking-[-0.04em] tabular-nums",
+                      fig.available < 0 ? "text-[#ffc2cf]" : "text-white",
+                    )}
+                  >
+                    {f.days(fig.available)}
+                  </span>
+                  <span className="text-[15px] font-semibold text-white/75">
+                    {t("leave.canTake")}
+                  </span>
+                </p>
+              </div>
+            </div>
+            <Meter
+              onDark
+              used={annual.taken}
+              pending={annual.pending}
+              total={fig.total}
+              className="mt-4"
+            />
+            <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-white/80">
+              <span className="flex items-center gap-1.5">
+                <PlumDot />
+                {t("leave.legendUsed", { n: f.num(annual.taken, 1) })}
+              </span>
+              {annual.pending > 0 && (
+                <span className="flex items-center gap-1.5">
+                  <PlumDot hatched />
+                  {t("leave.legendPending", { n: f.num(annual.pending, 1) })}
                 </span>
-                <span className="text-[14px] font-semibold text-app-ink-2">{fig.unit}</span>
-              </p>
-              <p className="text-app-footnote text-app-ink-3">{fig.caption}</p>
-            </Card>
-          );
-        })}
+              )}
+              <span className="text-white/60">
+                {t("leave.legendOf", { n: f.num(fig.total, 1) })}
+              </span>
+            </p>
+          </>
+        )}
       </div>
-    </section>
+
+      {featured.length > 0 && (
+        <PlumLink
+          to="/app/cuti/saldo"
+          leading={
+            <span className="flex shrink-0 -space-x-2.5">
+              {featured.slice(0, 3).map((u) => (
+                <IllustratedTile
+                  key={u.policy.id}
+                  name={leaveArt(u.policy.id)}
+                  size={32}
+                  className="ring-2 ring-[#6a2665]"
+                />
+              ))}
+            </span>
+          }
+          title={t("leave.othersTitle")}
+          subtitle={summary}
+        />
+      )}
+    </PlumCard>
   );
 }
 
-// ── History ───────────────────────────────────────────────────────────────
+// ── My requests ───────────────────────────────────────────────────────────
 
-type Req = Awaited<ReturnType<typeof leaveOverview>>["requests"][number];
-
-function History({ requests }: { requests: Req[] }) {
+function MyRequests({ requests }: { requests: Req[] }) {
   const { t } = useT();
   const f = useFmt();
-  const navigate = useNavigate();
-  const [filter, setFilter] = useState<Filter>("all");
-  const years = useMemo(
-    () => [...new Set(requests.map((r) => Number(r.startDate.slice(0, 4))))].sort((a, b) => b - a),
-    [requests],
-  );
-  const [year, setYear] = useState<number | null>(null);
-  const [yearOpen, setYearOpen] = useState(false);
-  const y = year ?? years[0] ?? today().getFullYear();
+  const months = useMemo(() => new Set(requests.map((r) => r.startDate.slice(0, 7))), [requests]);
+  const types = useMemo(() => [...new Set(requests.map((r) => r.policyId))], [requests]);
+  const [period, setPeriod] = useState<Period>(null);
+  const [type, setType] = useState<string | "all">("all");
+  const [status, setStatus] = useState<Status | "all">("all");
 
-  const inYear = requests.filter((r) => r.startDate.startsWith(String(y)));
-  const count = (s: Filter) =>
-    s === "all" ? inYear.length : inYear.filter((r) => r.status === s).length;
-  const shown = filter === "all" ? inYear : inYear.filter((r) => r.status === filter);
+  const shown = requests.filter(
+    (r) =>
+      inPeriod(period, r.startDate) &&
+      (type === "all" || r.policyId === type) &&
+      (status === "all" || r.status === status),
+  );
   const groups = new Map<string, Req[]>();
   for (const r of shown) {
     const k = r.startDate.slice(0, 7);
     groups.set(k, [...(groups.get(k) ?? []), r]);
   }
 
-  return (
-    <section className="flex flex-col gap-3">
-      <SectionTitle
-        title={t("leave.history")}
-        action={years.length > 1 ? String(y) : undefined}
-        onAction={() => setYearOpen(true)}
-        className="mb-0"
+  if (requests.length === 0)
+    return (
+      <EmptyState
+        icon={CalendarRange}
+        tone="blue"
+        title={t("leave.emptyTitle")}
+        body={t("leave.emptyBody")}
+        className="py-8"
       />
-      {requests.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={CalendarRange}
-            tone="blue"
-            title={t("leave.emptyTitle")}
-            body={t("leave.emptyBody")}
-            className="py-4"
-            action={
-              <PillButton
-                size="md"
-                variant="secondary"
-                onClick={() => navigate({ to: "/app/cuti/baru" })}
-              >
-                {t("leave.request")}
-              </PillButton>
-            }
-          />
-        </Card>
+    );
+
+  return (
+    <>
+      <HistoryFilters
+        months={months}
+        period={period}
+        onPeriod={setPeriod}
+        typeTitle={t("leave.filterType")}
+        types={types.map((p) => ({ value: p, label: t(`policy.${p}`), art: leaveArt(p) }))}
+        type={type}
+        onType={setType}
+        statuses={(["pending", "approved", "rejected", "cancelled"] as const).map((v) => ({
+          value: v,
+          label: t(`status.${v}`),
+        }))}
+        status={status}
+        onStatus={setStatus}
+      />
+
+      {shown.length === 0 ? (
+        <p className="px-1 py-8 text-center text-app-callout text-app-ink-2">
+          {t("req.filter.none")}
+        </p>
       ) : (
-        <>
-          <FilterChips
-            value={filter}
-            onChange={setFilter}
-            options={(["all", "pending", "approved", "rejected", "cancelled"] as Filter[]).map(
-              (v) => ({
-                value: v,
-                label: t(v === "all" ? "req.filter.all" : `status.${v}`),
-                count: v === "all" ? undefined : count(v),
-              }),
-            )}
-          />
-          {shown.length === 0 ? (
-            <p className="px-1 py-8 text-center text-app-callout text-app-ink-2">
-              {t("req.filter.none")}
-            </p>
-          ) : (
-            [...groups].map(([month, rows]) => (
-              <ListGroup key={month} title={<span className="text-[15px]">{f.month(month)}</span>}>
-                {rows.map((r) => (
-                  <ListRow
-                    key={r.id}
-                    icon={LEAVE_ICON[r.policyId] ?? TreePalm}
-                    tone="blue"
-                    title={t(`policy.${r.policyId}`)}
-                    subtitle={`${f.range(r.startDate, r.endDate)}, ${f.days(r.days)}${r.block ? `, ${t("leave.blockShort")}` : ""}`}
-                    meta={<RowStatus status={r.status} steps={r.steps} />}
-                    to={`/app/cuti/${r.id}`}
-                  />
-                ))}
-              </ListGroup>
-            ))
-          )}
-        </>
+        [...groups].map(([month, rows]) => (
+          <HistoryGroup key={month} title={f.month(month)}>
+            {rows.map((r) => (
+              <ListRow
+                key={r.id}
+                leading={<IllustratedTile name={leaveArt(r.policyId)} size={40} />}
+                title={t(`policy.${r.policyId}`)}
+                subtitle={`${f.range(r.startDate, r.endDate)}, ${f.days(r.days)}${r.block ? `, ${t("leave.blockShort")}` : ""}`}
+                meta={<RowStatus pill status={r.status} steps={r.steps} />}
+                to={`/app/cuti/${r.id}`}
+              />
+            ))}
+          </HistoryGroup>
+        ))
       )}
-      <BottomSheet open={yearOpen} onOpenChange={setYearOpen} title={t("req.filter.year")}>
-        <div className="-mx-2 flex flex-col gap-0.5">
-          {years.map((yy) => (
-            <SheetOption
-              key={yy}
-              title={String(yy)}
-              selected={yy === y}
-              onClick={() => {
-                setYear(yy);
-                setYearOpen(false);
-              }}
-              trailing={
-                yy === y ? (
-                  <Check size={22} strokeWidth={2.6} className="shrink-0 text-app-plum" />
-                ) : null
-              }
-            />
-          ))}
-        </div>
-      </BottomSheet>
-    </section>
+    </>
   );
 }

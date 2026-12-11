@@ -1,17 +1,15 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ArrowRight, Check, Info, Layers, TreePalm } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { AlertTriangle, ArrowRight, Check, ChevronDown, Info, TreePalm } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
 import {
-  BLOCK_LEAVE_MIN_DAYS,
   addDaysYmd,
   delegateCandidates,
   holdsApprovals,
-  leaveCalendarSync,
   leaveTypes,
   myApprovers,
   needsAttachment,
@@ -19,7 +17,6 @@ import {
   requestError,
   submitLeave,
   todayYmd,
-  workdaysBetween,
   type LeavePolicy,
 } from "@/lib/api/app-requests";
 import { positionOf } from "@/lib/api/app";
@@ -28,7 +25,6 @@ import {
   Avatar,
   BottomSheet,
   Header,
-  IconTile,
   PillButton,
   Screen,
   ScreenBody,
@@ -37,37 +33,30 @@ import {
   Skeleton,
   SuccessScreen,
   TextAreaField,
-  Toggle,
   appToast,
   haptic,
   type Attachment,
   type DateRange,
 } from "@/components/mobile";
-import {
-  ChoicePills,
-  LEAVE_ICON,
-  LeaveCalendar,
-  Meter,
-  Note,
-  ReviewCard,
-  StepPane,
-  StepProgress,
-  useStepDirection,
-  useStepBack,
-} from "@/components/mobile/requests";
-
-type Step = 1 | 2 | 3 | 4;
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
+import { LeaveCalendar, Meter, Note, ReviewCard, leaveArt } from "@/components/mobile/requests";
 
 export const Route = createFileRoute("/app/cuti/baru")({
-  validateSearch: (s: Record<string, unknown>): { policy?: string; step?: Step } => ({
+  validateSearch: (s: Record<string, unknown>): { policy?: string } => ({
     policy: typeof s.policy === "string" ? s.policy : undefined,
-    step: [1, 2, 3, 4].includes(Number(s.step)) ? (Number(s.step) as Step) : undefined,
   }),
   component: LeaveForm,
 });
 
 const COMMON = ["lp-annual", "lp-sick"];
 
+type TypeRow = Awaited<ReturnType<typeof leaveTypes>>[number];
+
+/**
+ * Ajukan cuti on one page, in Talenta's order: type, dates, reason,
+ * attachment, delegate. The summary at the bottom shows what it does to the
+ * balance, so there is no separate review step.
+ */
 function LeaveForm() {
   const me = useMe();
   const { t, lang } = useT();
@@ -77,81 +66,63 @@ function LeaveForm() {
   const types = useApi(() => leaveTypes(me.id), [me.id]);
 
   const [policyId, setPolicyId] = useState<string | null>(search.policy ?? null);
+  const [typeSheet, setTypeSheet] = useState(false);
   const [range, setRange] = useState<DateRange | null>(null);
-  const [half, setHalf] = useState<"morning" | "afternoon" | null>(null);
-  const [block, setBlock] = useState(false);
   const [reason, setReason] = useState("");
   const [files, setFiles] = useState<Attachment[]>([]);
   const [delegate, setDelegate] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string | null>>({});
-  const [blockInfo, setBlockInfo] = useState(false);
   const [done, setDone] = useState<{ id: string } | null>(null);
   const send = useMutation(submitLeave);
 
-  const policy = types.data?.find((x) => x.policy.id === policyId)?.policy ?? null;
+  const row = types.data?.find((x) => x.policy.id === policyId) ?? null;
+  const policy = row?.policy ?? null;
   const today = todayYmd();
+  const minDate = policy?.id === "lp-sick" ? addDaysYmd(today, -30) : today;
 
-  // Deep links can't skip ahead of what's been filled in.
-  const wanted: Step = search.step ?? (search.policy ? 2 : 1);
-  const step: Step = !policy ? 1 : wanted >= 3 && !range ? 2 : wanted;
-  const dir = useStepDirection(step);
-
-  const go = (s: Step, replace = false) =>
-    navigate({ to: "/app/cuti/baru", search: { policy: policyId ?? undefined, step: s }, replace });
-  const stepBack = useStepBack(step, 1, (s, replace) => go(s as Step, replace));
-
-  const marks = useMemo(
-    () => leaveCalendarSync(me.id, addDaysYmd(today, -45), addDaysYmd(today, 400)),
-    [me.id, today],
-  );
-  const single = !!half;
   const preview =
-    policy && range ? previewLeave(me.id, policy.id, range.start, range.end, !!half) : null;
-  const canHalf = !!policy?.halfDay && !!range && range.start === range.end;
-  useEffect(() => {
-    if (!canHalf && half) setHalf(null);
-  }, [canHalf, half]);
-  useEffect(() => {
-    if (policy?.id !== "lp-annual" && block) setBlock(false);
-  }, [policy?.id, block]);
+    policy && range ? previewLeave(me.id, policy.id, range.start, range.end, false) : null;
 
   const approvers = myApprovers(me.id);
   const delegates = useMemo(() => delegateCandidates(me.id), [me.id]);
   const canDelegate = holdsApprovals(me.id) && delegates.length > 0;
+  const attachNeeded = !!policy && !!preview && needsAttachment(policy, preview.days);
 
   const dateProblem = (): string | null => {
-    if (!policy || !range || !preview) return t("leave.form.pickDates");
+    if (!range) return t("leave.form.pickDates");
+    if (!policy || !preview) return null;
     if (preview.days <= 0) return t("req.err.leave.dayOff");
     if (preview.overlap) return t("req.err.leave.overlap");
     if (preview.overMax) return t("req.err.leave.max", { n: policy.maxPerRequest ?? 0 });
     if (!preview.enough)
       return t("req.err.leave.balance", { a: f.num(preview.available ?? 0, 1), d: preview.days });
-    if (block && workdaysBetween(me.id, range.start, range.end) < BLOCK_LEAVE_MIN_DAYS)
-      return t("req.err.leave.blockMin", { n: BLOCK_LEAVE_MIN_DAYS });
     return null;
   };
+  // Date problems show as soon as they exist; the rest wait for "Ajukan".
+  const liveDateProblem = range && policy ? dateProblem() : null;
 
-  const next = async () => {
-    if (step === 1) {
-      if (!policy) return setErrors({ type: t("leave.form.pickType") });
-      return go(2);
-    }
-    if (step === 2) {
-      const p = dateProblem();
-      setErrors({ dates: p });
-      if (!p) go(3);
-      return;
-    }
-    if (step === 3) {
-      const e: Record<string, string | null> = {
-        reason: reason.trim() ? null : t("req.err.reason"),
-        attach:
-          policy && preview && needsAttachment(policy, preview.days) && !files.length
-            ? t("leave.form.attachRequired")
-            : null,
-      };
-      setErrors(e);
-      if (!e.reason && !e.attach) go(4);
+  const pickType = (id: string) => {
+    haptic();
+    setPolicyId(id);
+    setTypeSheet(false);
+    setErrors((e) => ({ ...e, type: null, attach: null }));
+    const min = id === "lp-sick" ? addDaysYmd(today, -30) : today;
+    if (range && range.start < min) setRange(null);
+  };
+
+  const submit = async () => {
+    const e: Record<string, string | null> = {
+      type: policy ? null : t("leave.form.pickType"),
+      dates: dateProblem(),
+      reason: reason.trim() ? null : t("req.err.reason"),
+      attach: attachNeeded && !files.length ? t("leave.form.attachRequired") : null,
+    };
+    setErrors(e);
+    const first = (["type", "dates", "reason", "attach"] as const).find((k) => e[k]);
+    if (first) {
+      document
+        .getElementById(`leave-${first}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
     if (!policy || !range) return;
@@ -161,26 +132,16 @@ function LeaveForm() {
         policyId: policy.id,
         startDate: range.start,
         endDate: range.end,
-        halfDay: half,
+        halfDay: null,
         reason,
         delegateId: delegate,
         attachmentName: files[0]?.name ?? null,
-        block,
+        block: false,
       });
       setDone({ id: r.id });
-    } catch (e) {
-      appToast.error(requestError(e, t, lang));
+    } catch (err) {
+      appToast.error(requestError(err, t, lang));
     }
-  };
-
-  const titles: Record<Step, [string, string]> = {
-    1: [t("leave.form.typeTitle"), ""],
-    2: [
-      t("leave.form.datesTitle"),
-      half ? t("leave.form.datesSubSingle") : t("leave.form.datesSub"),
-    ],
-    3: [t("leave.form.detailsTitle"), t("leave.form.detailsSub")],
-    4: [t("leave.form.reviewTitle"), t("leave.form.reviewSub")],
   };
 
   if (done) {
@@ -213,247 +174,195 @@ function LeaveForm() {
 
   return (
     <Screen
-      header={<Header title={t("screen.cuti.baru")} backTo="/app/cuti" onBack={stepBack} />}
+      header={<Header title={t("screen.cuti.baru")} backTo="/app/cuti" />}
       footer={
-        step > 1 || policy ? (
-          <PillButton
-            block
-            loading={send.pending}
-            onClick={next}
-            icon={step === 4 ? TreePalm : undefined}
-          >
-            {step === 4 ? t("leave.form.submit") : t("common.next")}
-          </PillButton>
-        ) : undefined
+        <PillButton block loading={send.pending} onClick={submit} icon={TreePalm}>
+          {t("leave.form.submit")}
+        </PillButton>
       }
     >
       <ScreenBody className="gap-6">
-        <StepProgress step={step} total={4} title={titles[step][0]} subtitle={titles[step][1]} />
-        <StepPane stepKey={step} dir={dir}>
-          {step === 1 && (
-            <TypeStep
-              types={types.data}
-              value={policyId}
-              error={errors.type}
-              onPick={(id) => {
-                setPolicyId(id);
-                setRange(null);
-                setHalf(null);
-                setErrors({});
-                window.setTimeout(
-                  () => navigate({ to: "/app/cuti/baru", search: { policy: id, step: 2 } }),
-                  160,
-                );
-              }}
-            />
-          )}
-
-          {step === 2 && policy && (
-            <>
-              <Note icon={LEAVE_ICON[policy.id] ?? TreePalm}>
-                <span className="font-semibold">{t(`policy.${policy.id}`)}.</span>{" "}
-                <span className="text-app-ink-2">{t(`leave.desc.${policy.id}`)}</span>
-              </Note>
-              <div className="flex flex-col gap-3">
-                <LeaveCalendar
-                  value={range}
-                  onChange={(r) => {
-                    setRange(r);
-                    setErrors({});
-                  }}
-                  marks={marks}
-                  today={today}
-                  min={policy.id === "lp-sick" ? addDaysYmd(today, -30) : today}
-                  max={addDaysYmd(today, 365)}
-                  single={single}
-                />
-                <DatesSummary policy={policy} range={range} days={preview?.days ?? 0} half={half} />
-                {errors.dates && (
-                  <Note icon={AlertTriangle} tone="danger">
-                    {errors.dates}
-                  </Note>
-                )}
-              </div>
-
-              {(policy.halfDay || policy.id === "lp-annual") && (
-                <div className="overflow-hidden rounded-app-card bg-app-surface shadow-app-card [&>*+*]:border-t [&>*+*]:border-app-line">
-                  {policy.halfDay && (
-                    <div className="px-4 py-3.5">
-                      <div className="flex min-h-11 items-center gap-3">
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[16px] font-semibold text-app-ink">
-                            {t("leave.form.halfDay")}
-                          </p>
-                          <p className="text-app-footnote text-app-ink-2">
-                            {t("leave.form.halfDayHint")}
-                          </p>
-                        </div>
-                        <Toggle
-                          label={t("leave.form.halfDay")}
-                          checked={!!half}
-                          onChange={(v) => {
-                            setHalf(v ? "morning" : null);
-                            if (v) {
-                              setBlock(false);
-                              if (range && range.start !== range.end)
-                                setRange({ start: range.start, end: range.start });
-                            }
-                          }}
-                        />
-                      </div>
-                      {half && (
-                        <ChoicePills
-                          wrap
-                          className="mt-3"
-                          value={half}
-                          onChange={setHalf}
-                          options={[
-                            { value: "morning", label: t("leave.form.morning") },
-                            { value: "afternoon", label: t("leave.form.afternoon") },
-                          ]}
-                        />
-                      )}
-                    </div>
-                  )}
-                  {policy.id === "lp-annual" && (
-                    <div className="flex min-h-[72px] items-center gap-3 px-4 py-3.5">
-                      <IconTile icon={Layers} tone="blue" />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[16px] font-semibold text-app-ink">
-                          {t("leave.form.block")}
-                        </p>
-                        <p className="text-app-footnote text-app-ink-2">
-                          {t("leave.form.blockHint", { n: BLOCK_LEAVE_MIN_DAYS })}{" "}
-                          <button
-                            type="button"
-                            onClick={() => setBlockInfo(true)}
-                            className="font-semibold text-app-magenta"
-                          >
-                            {t("leave.form.learn")}
-                          </button>
-                        </p>
-                      </div>
-                      <Toggle
-                        label={t("leave.form.block")}
-                        checked={block}
-                        disabled={!!half}
-                        onChange={(v) => {
-                          setBlock(v);
-                          setErrors({});
-                        }}
-                      />
-                    </div>
-                  )}
-                </div>
+        {/* 1. Type */}
+        <Section id="leave-type" label={t("leave.form.typeLabel")} error={errors.type}>
+          {!types.data ? (
+            <Skeleton className="h-[68px] rounded-app-field" />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setTypeSheet(true)}
+              aria-invalid={!!errors.type || undefined}
+              className={cn(
+                "app-press flex min-h-[68px] w-full items-center gap-3 rounded-app-field border bg-app-surface px-3.5 py-2.5 text-left outline-none",
+                errors.type ? "border-app-danger/60" : "border-app-line",
               )}
-            </>
-          )}
-
-          {step === 3 && policy && (
-            <>
-              <TextAreaField
-                label={t("req.reason")}
-                placeholder={t("leave.form.reasonPh")}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                error={errors.reason}
-              />
-              <AttachField
-                label={
-                  <span className="flex items-center gap-2">
-                    {t("req.attachment")}
-                    {preview && needsAttachment(policy, preview.days) ? (
-                      <span className="rounded-full bg-app-magenta-tint px-2 py-0.5 text-[12px] font-bold text-app-magenta">
-                        {t("req.required")}
-                      </span>
-                    ) : (
-                      <span className="font-medium text-app-ink-3">({t("common.optional")})</span>
-                    )}
+            >
+              <IllustratedTile name={policy ? leaveArt(policy.id) : "leave"} size={44} />
+              <span className="min-w-0 flex-1">
+                {row ? (
+                  <>
+                    <span className="block truncate text-[16px] font-semibold text-app-ink">
+                      {t(`policy.${row.policy.id}`)}
+                    </span>
+                    <span className="block truncate text-app-footnote text-app-ink-2">
+                      {availabilityHint(row, t, f.num)}
+                    </span>
+                  </>
+                ) : (
+                  <span className="block text-[16px] font-medium text-app-ink-3">
+                    {t("leave.form.typePh")}
                   </span>
-                }
-                value={files}
-                onChange={setFiles}
-                error={errors.attach}
-                hint={
-                  policy.attachment === "over-1-day"
-                    ? t("leave.form.attachHintSick")
-                    : policy.attachment === "required"
-                      ? t("leave.form.attachHintRequired", { policy: t(`policy.${policy.id}`) })
-                      : undefined
-                }
-                max={3}
-              />
-              {canDelegate && (
-                <SelectField
-                  label={t("leave.form.delegate")}
-                  optional
-                  hint={t("leave.form.delegateHint")}
-                  value={delegate ?? "none"}
-                  onChange={(v) => setDelegate(v === "none" ? null : v)}
-                  options={[
-                    { value: "none", label: t("leave.form.delegateNone") },
-                    ...delegates.map((d) => ({
-                      value: d.id,
-                      label: d.fullName,
-                      hint: positionOf(d),
-                    })),
-                  ]}
-                />
-              )}
-            </>
+                )}
+              </span>
+              <ChevronDown size={20} className="shrink-0 text-app-ink-3" />
+            </button>
           )}
+          {policy && (
+            <p className="px-1 text-app-footnote text-app-ink-2">{t(`leave.desc.${policy.id}`)}</p>
+          )}
+        </Section>
 
-          {step === 4 && policy && range && preview && (
-            <Review
+        {/* 2. Dates */}
+        <Section id="leave-dates" label={t("leave.form.datesLabel")}>
+          <LeaveCalendar
+            value={range}
+            onChange={(r) => {
+              setRange(r);
+              setErrors((e) => ({ ...e, dates: null }));
+            }}
+            today={today}
+            min={minDate}
+            max={addDaysYmd(today, 365)}
+          />
+          {range && <DatesSummary policy={policy} range={range} days={preview?.days ?? 0} />}
+          {(errors.dates || liveDateProblem) && (
+            <Note icon={AlertTriangle} tone="danger">
+              {errors.dates ?? liveDateProblem}
+            </Note>
+          )}
+        </Section>
+
+        {/* 3. Reason */}
+        <div id="leave-reason">
+          <TextAreaField
+            label={t("req.reason")}
+            placeholder={t("leave.form.reasonPh")}
+            value={reason}
+            onChange={(e) => {
+              setReason(e.target.value);
+              if (errors.reason) setErrors((x) => ({ ...x, reason: null }));
+            }}
+            error={errors.reason}
+          />
+        </div>
+
+        {/* 4. Attachment: required or optional by policy and length */}
+        <div id="leave-attach">
+          <AttachField
+            label={
+              <span className="flex items-center gap-2">
+                {t("req.attachment")}
+                {attachNeeded ? (
+                  <span className="rounded-full bg-app-magenta-tint px-2 py-0.5 text-[12px] font-bold text-app-magenta">
+                    {t("req.required")}
+                  </span>
+                ) : (
+                  <span className="font-medium text-app-ink-3">({t("common.optional")})</span>
+                )}
+              </span>
+            }
+            value={files}
+            onChange={(v) => {
+              setFiles(v);
+              if (errors.attach) setErrors((x) => ({ ...x, attach: null }));
+            }}
+            error={errors.attach}
+            hint={
+              policy?.attachment === "over-1-day"
+                ? t("leave.form.attachHintSick")
+                : policy?.attachment === "required"
+                  ? t("leave.form.attachHintRequired", { policy: t(`policy.${policy.id}`) })
+                  : undefined
+            }
+            max={3}
+          />
+        </div>
+
+        {/* 5. Delegate, for people who approve others */}
+        {canDelegate && (
+          <SelectField
+            label={t("leave.form.delegate")}
+            optional
+            hint={t("leave.form.delegateHint")}
+            value={delegate ?? "none"}
+            onChange={(v) => setDelegate(v === "none" ? null : v)}
+            options={[
+              { value: "none", label: t("leave.form.delegateNone") },
+              ...delegates.map((d) => ({
+                value: d.id,
+                label: d.fullName,
+                hint: positionOf(d),
+                leading: <Avatar employee={d} size={40} />,
+              })),
+            ]}
+          />
+        )}
+
+        {/* 6. What it does to the balance, and who approves */}
+        {policy && range && preview && preview.days > 0 && (
+          <Section label={t("req.summary")}>
+            <BalanceImpact
               policy={policy}
-              range={range}
-              half={half}
-              block={block}
-              days={preview.days}
               available={preview.available}
               after={preview.afterRequest}
-              used={types.data?.find((x) => x.policy.id === policy.id)?.used ?? 0}
-              reason={reason}
-              files={files}
-              delegate={delegates.find((d) => d.id === delegate)?.fullName ?? null}
-              approvers={approvers}
-              onEdit={(s) => go(s)}
+              days={preview.days}
+              used={row?.used ?? 0}
             />
-          )}
-        </StepPane>
+          </Section>
+        )}
       </ScreenBody>
 
-      <BottomSheet
-        open={blockInfo}
-        onOpenChange={setBlockInfo}
-        icon={Layers}
-        tone="blue"
-        title={t("leave.form.blockTitle")}
-        description={t("leave.form.blockBody")}
-        footer={
-          <PillButton block variant="secondary" onClick={() => setBlockInfo(false)}>
-            {t("leave.form.gotIt")}
-          </PillButton>
-        }
-      >
-        <ul className="mt-2 flex flex-col gap-3 px-1">
-          {[1, 2, 3].map((n) => (
-            <li key={n} className="flex items-center gap-3 text-app-callout text-app-ink">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-app-success-tint text-app-success">
-                <Check size={16} strokeWidth={2.6} />
-              </span>
-              {t(`leave.form.blockRule${n}`)}
-            </li>
-          ))}
-        </ul>
-      </BottomSheet>
+      <TypeSheet
+        open={typeSheet}
+        onOpenChange={setTypeSheet}
+        types={types.data}
+        value={policyId}
+        onPick={pickType}
+      />
     </Screen>
   );
 }
 
-// ── Step 1: type ──────────────────────────────────────────────────────────
+/** A labelled block of the form; the id is where a failed submit scrolls to. */
+function Section({
+  id,
+  label,
+  aside,
+  error,
+  children,
+}: {
+  id?: string;
+  label: string;
+  aside?: string;
+  error?: string | null;
+  children: ReactNode;
+}) {
+  return (
+    <section id={id} className="flex scroll-mt-24 flex-col gap-2.5">
+      <div className="flex items-baseline justify-between gap-3 px-1">
+        <p className="text-[15px] font-semibold text-app-ink">{label}</p>
+        {aside && <p className="truncate text-app-footnote text-app-ink-3">{aside}</p>}
+      </div>
+      {children}
+      {error && (
+        <p role="alert" className="px-1 text-app-footnote font-medium text-app-danger">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
 
-type TypeRow = Awaited<ReturnType<typeof leaveTypes>>[number];
+// ── Type sheet ────────────────────────────────────────────────────────────
 
 function availabilityHint(
   x: TypeRow,
@@ -469,94 +378,78 @@ function availabilityHint(
   return p.attachment === "over-1-day" ? t("leave.form.noLimitDoc") : t("leave.form.noLimit");
 }
 
-function TypeStep({
+function TypeSheet({
+  open,
+  onOpenChange,
   types,
   value,
-  error,
   onPick,
 }: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
   types: TypeRow[] | undefined;
   value: string | null;
-  error?: string | null;
   onPick: (id: string) => void;
 }) {
   const { t } = useT();
   const f = useFmt();
-  if (!types)
-    return (
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-[148px] rounded-app-card" />
-        <Skeleton className="h-[300px] rounded-app-card" />
-      </div>
-    );
   const option = (x: TypeRow) => {
     const on = x.policy.id === value;
     return (
       <SheetOption
         key={x.policy.id}
-        icon={LEAVE_ICON[x.policy.id] ?? TreePalm}
-        tone="blue"
+        leading={<IllustratedTile name={leaveArt(x.policy.id)} size={44} />}
         title={t(`policy.${x.policy.id}`)}
         hint={availabilityHint(x, t, f.num)}
         selected={on}
-        onClick={() => {
-          haptic();
-          onPick(x.policy.id);
-        }}
+        onClick={() => onPick(x.policy.id)}
         trailing={
-          <span
-            className={cn(
-              "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2",
-              on ? "border-app-plum bg-app-plum text-white" : "border-app-line",
-            )}
-          >
-            {on && <Check size={14} strokeWidth={3} />}
-          </span>
+          on ? <Check size={22} strokeWidth={2.6} className="shrink-0 text-app-magenta" /> : null
         }
       />
     );
   };
   return (
-    <>
-      {error && (
-        <Note icon={AlertTriangle} tone="danger">
-          {error}
-        </Note>
+    <BottomSheet open={open} onOpenChange={onOpenChange} title={t("leave.form.typeTitle")}>
+      {types && (
+        <>
+          <p className="mb-1 px-1 text-[14px] font-semibold text-app-ink-2">
+            {t("leave.form.common")}
+          </p>
+          <div className="-mx-2 flex flex-col gap-0.5">
+            {types.filter((x) => COMMON.includes(x.policy.id)).map(option)}
+          </div>
+          <p className="mt-4 mb-1 px-1 text-[14px] font-semibold text-app-ink-2">
+            {t("leave.form.more")}
+          </p>
+          <div className="-mx-2 flex flex-col gap-0.5">
+            {types.filter((x) => !COMMON.includes(x.policy.id)).map(option)}
+          </div>
+        </>
       )}
-      <section>
-        <p className="mb-2 px-1 text-[14px] font-semibold text-app-ink-2">
-          {t("leave.form.common")}
-        </p>
-        <div className="flex flex-col gap-0.5 rounded-app-card bg-app-surface p-2 shadow-app-card">
-          {types.filter((x) => COMMON.includes(x.policy.id)).map(option)}
-        </div>
-      </section>
-      <section>
-        <p className="mb-2 px-1 text-[14px] font-semibold text-app-ink-2">{t("leave.form.more")}</p>
-        <div className="flex flex-col gap-0.5 rounded-app-card bg-app-surface p-2 shadow-app-card">
-          {types.filter((x) => !COMMON.includes(x.policy.id)).map(option)}
-        </div>
-      </section>
-    </>
+    </BottomSheet>
   );
 }
 
-// ── Step 2: summary pill under the calendar ───────────────────────────────
+// ── The picked dates, under the calendar ──────────────────────────────────
 
 function DatesSummary({
   policy,
   range,
   days,
-  half,
 }: {
-  policy: LeavePolicy;
+  policy: LeavePolicy | null;
   range: DateRange | null;
   days: number;
-  half: "morning" | "afternoon" | null;
 }) {
   const { t } = useT();
   const f = useFmt();
   if (!range) return null;
+  const count = !policy
+    ? null
+    : policy.countBy === "calendar"
+      ? t("leave.form.calDays", { n: days })
+      : t("leave.form.workdays", { n: f.num(days, 1) });
   return (
     <div className="flex items-center gap-3 rounded-[20px] bg-app-plum-night px-4 py-3.5 text-white">
       <div className="min-w-0 flex-1">
@@ -571,133 +464,13 @@ function DatesSummary({
             </span>
           )}
         </p>
-        {half && (
-          <p className="text-app-footnote text-white/65">
-            {t(half === "morning" ? "leave.form.morning" : "leave.form.afternoon")}
-          </p>
-        )}
       </div>
-      <span className="shrink-0 rounded-full bg-white/14 px-3 py-1.5 text-[14px] font-bold tabular-nums">
-        {policy.countBy === "calendar"
-          ? t("leave.form.calDays", { n: days })
-          : t("leave.form.workdays", { n: f.num(days, 1) })}
-      </span>
-    </div>
-  );
-}
-
-// ── Step 4: review ────────────────────────────────────────────────────────
-
-function Review({
-  policy,
-  range,
-  half,
-  block,
-  days,
-  available,
-  after,
-  used,
-  reason,
-  files,
-  delegate,
-  approvers,
-  onEdit,
-}: {
-  policy: LeavePolicy;
-  range: DateRange;
-  half: "morning" | "afternoon" | null;
-  block: boolean;
-  days: number;
-  available: number | null;
-  after: number | null;
-  used: number;
-  reason: string;
-  files: Attachment[];
-  delegate: string | null;
-  approvers: ReturnType<typeof myApprovers>;
-  onEdit: (s: Step) => void;
-}) {
-  const { t } = useT();
-  const f = useFmt();
-  const dates =
-    range.start === range.end
-      ? half
-        ? t("leave.form.halfOf", {
-            part: t(half === "morning" ? "leave.form.morning" : "leave.form.afternoon"),
-            date: f.weekdayDate(range.start),
-          })
-        : f.weekdayDate(range.start)
-      : f.range(range.start, range.end);
-  const editBtn = (s: Step) => (
-    <button
-      type="button"
-      onClick={() => onEdit(s)}
-      className="app-press -my-1 rounded-full px-2 py-1 text-[14px] font-semibold text-app-magenta"
-    >
-      {t("req.edit")}
-    </button>
-  );
-  return (
-    <>
-      <BalanceImpact policy={policy} available={available} after={after} days={days} used={used} />
-
-      <section>
-        <div className="mb-2 flex items-center justify-between px-1">
-          <p className="text-[14px] font-semibold text-app-ink-2">{t("req.summary")}</p>
-          {editBtn(2)}
-        </div>
-        <ReviewCard
-          rows={[
-            { label: t("leave.form.type"), value: t(`policy.${policy.id}`) },
-            { label: t("leave.form.dates"), value: dates },
-            {
-              label: t("leave.form.duration"),
-              value: `${f.days(days)}${block ? `, ${t("leave.blockShort")}` : ""}`,
-            },
-          ]}
-        />
-      </section>
-      <section>
-        <div className="mb-2 flex items-center justify-between px-1">
-          <p className="text-[14px] font-semibold text-app-ink-2">{t("req.details")}</p>
-          {editBtn(3)}
-        </div>
-        <ReviewCard
-          rows={[
-            { label: t("req.reason"), value: <span className="font-medium">{reason}</span> },
-            {
-              label: t("leave.form.attach"),
-              value: files.length
-                ? files.map((x) => x.name).join(", ")
-                : t("leave.form.attachNone"),
-            },
-            ...(delegate ? [{ label: t("leave.form.delegateTo"), value: delegate }] : []),
-          ]}
-        />
-      </section>
-      {approvers.length > 0 && (
-        <section>
-          <p className="mb-2 px-1 text-[14px] font-semibold text-app-ink-2">{t("req.approvers")}</p>
-          <div className="flex items-center gap-3 rounded-app-card bg-app-surface p-4 shadow-app-card">
-            <div className="flex -space-x-2.5">
-              {approvers.map((a) => (
-                <Avatar key={a.id} employee={a} size={40} className="ring-[3px] ring-app-surface" />
-              ))}
-            </div>
-            <p className="min-w-0 flex-1 text-app-subhead text-app-ink-2">
-              {approvers.length > 1 ? (
-                t("req.approversLine", {
-                  a: approvers[0]!.fullName,
-                  b: approvers[1]!.fullName,
-                })
-              ) : (
-                <span className="font-semibold text-app-ink">{approvers[0]!.fullName}</span>
-              )}
-            </p>
-          </div>
-        </section>
+      {count && (
+        <span className="shrink-0 rounded-full bg-white/14 px-3 py-1.5 text-[14px] font-bold tabular-nums">
+          {count}
+        </span>
       )}
-    </>
+    </div>
   );
 }
 

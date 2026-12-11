@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Check, FileText, Plus } from "lucide-react";
+import { BookOpen, Check, FileText, Plus, X } from "lucide-react";
 import { PageHeader, Panel, Metric, LoadingBlock, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
@@ -32,9 +32,36 @@ import {
 } from "@/components/ui/select";
 import { invalidate, useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
-import { fmtDate, fmtDateTime, fmtMonth, idr, idrShort, num } from "@/lib/format";
 import {
-  cancelReimbursement,
+  fmtDate,
+  fmtDateTime,
+  fmtMonth,
+  fmtRelative,
+  idr,
+  idrShort,
+  num,
+  plural,
+} from "@/lib/format";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { SheetActions } from "@/components/app/sheet-actions";
+import { companyColumn, companyFilter, employeeCompanyFilter } from "@/components/app/company";
+import { ApprovalSteps } from "@/components/employees/approval-steps";
+import {
+  Banner,
+  DetailBody,
+  DetailHeader,
+  Facts,
+  Section,
+  StatGrid,
+  type BannerTone,
+} from "@/components/time/detail-sheet";
+import {
   createReimbursement,
   decideReimbursementRequest,
   getBalances,
@@ -44,20 +71,9 @@ import {
   type BalanceRow,
   type ReimbursementRow,
 } from "@/lib/api/finance";
-import {
-  ApprovalChain,
-  EmployeePicker,
-  Field,
-  MoneyInput,
-  PayrollStatus,
-  entityCode,
-  withToast,
-} from "@/components/payroll/common";
-import { ConfirmDialog } from "@/components/payroll/decision-dialog";
+import { EmployeePicker, Field, MoneyInput, withToast } from "@/components/payroll/common";
 import {
   BulkDecision,
-  DetailSheet,
-  FactList,
   ReasonDialog,
   ReceiptPicker,
   RequestStatus,
@@ -66,7 +82,6 @@ import {
 import { employeeById } from "@/mocks/data/employees";
 import { jobLevels } from "@/mocks/data/company";
 import { day } from "@/mocks/dates";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/finance/reimbursement")({
   // `new=1`: open the request form for yourself (the Home shortcuts).
@@ -76,15 +91,15 @@ export const Route = createFileRoute("/_app/finance/reimbursement")({
 });
 
 const STATUSES = ["Pending", "Approved", "Paid", "Rejected", "Cancelled"] as const;
-const statusLabel = (s: string) => (s === "Pending" ? "Waiting approval" : s);
+const statusLabel = (s: string) => (s === "Pending" ? "Waiting for approval" : s);
 
-type Tab = "requests" | "balances" | "policies";
-type View = "all" | "Pending" | "Approved";
+type Tab = "requests" | "balances";
 
 function Page() {
   const scope = useScope();
   const [tab, setTab] = useState<Tab>("requests");
   const [creating, setCreating] = useState(false);
+  const [policiesOpen, setPoliciesOpen] = useState(false);
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   useEffect(() => {
@@ -100,50 +115,69 @@ function Page() {
   const pending = (rows ?? []).filter((r) => r.status === "Pending");
 
   return (
-    <>
+    <div>
       <PageHeader
         title="Reimbursement"
-        description="Approved claims are paid with the next payroll."
         actions={
-          <Button onClick={() => setCreating(true)}>
-            <Plus /> New request
-          </Button>
+          <>
+            <Button variant="outline" onClick={() => setPoliciesOpen(true)}>
+              <BookOpen /> Policies
+            </Button>
+            <Button onClick={() => setCreating(true)}>
+              <Plus /> Request reimbursement
+            </Button>
+          </>
         }
       />
       <Segmented
         value={tab}
         onChange={setTab}
-        className="mb-6"
+        className="mb-4"
         options={[
           { value: "requests", label: "Requests", count: pending.length || undefined },
           { value: "balances", label: "Balances" },
-          { value: "policies", label: "Policies" },
         ]}
       />
       {tab === "requests" ? <Requests rows={rows} loading={list.loading} /> : null}
       {tab === "balances" ? <Balances /> : null}
-      {tab === "policies" ? <Policies /> : null}
+      <Sheet open={policiesOpen} onOpenChange={setPoliciesOpen}>
+        <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-4xl">
+          <SheetHeader className="border-b px-6 py-5 text-left">
+            <SheetTitle>Reimbursement policies</SheetTitle>
+            <SheetDescription>
+              Yearly limits follow the job level. Approved claims are paid with the next payroll.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto p-6">
+            <Policies />
+          </div>
+        </SheetContent>
+      </Sheet>
       <NewRequestDialog open={creating} onOpenChange={setCreating} />
-    </>
+    </div>
   );
 }
 
 function Requests({ rows, loading }: { rows?: ReimbursementRow[]; loading: boolean }) {
+  const scope = useScope();
   const actor = useSession().employee.id;
-  const [view, setView] = useState<View>("all");
   const [viewing, setViewing] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<ReimbursementRow | null>(null);
-  const [cancelling, setCancelling] = useState<ReimbursementRow | null>(null);
   const [busy, setBusy] = useState(false);
   const current = rows?.find((r) => r.id === viewing) ?? null;
 
   const pending = (rows ?? []).filter((r) => r.status === "Pending");
   const approved = (rows ?? []).filter((r) => r.status === "Approved");
+  const year = String(new Date().getFullYear());
+  const paid = (rows ?? []).filter((r) => r.status === "Paid" && r.expenseDate.startsWith(year));
   const sum = (xs: ReimbursementRow[]) => xs.reduce((s, r) => s + r.amount, 0);
-  const shown = useMemo(
-    () => (view === "all" ? rows : rows?.filter((r) => r.status === view)),
-    [rows, view],
-  );
+  const nextMonth = approved.find((r) => r.payrollMonth)?.payrollMonth;
+
+  // Open on what needs a decision, as long as there is something to decide.
+  const [filters, setFilters] = useState<Record<string, string> | null>(null);
+  const filterValues = filters ?? (rows && !pending.length ? {} : { status: "Pending" });
+  const toggleStatus = (s: string) =>
+    setFilters({ ...filterValues, status: filterValues.status === s ? "" : s });
 
   /** After a decision, move to the next request waiting approval so review keeps flowing. */
   const advance = (from: ReimbursementRow) => {
@@ -162,82 +196,102 @@ function Requests({ rows, loading }: { rows?: ReimbursementRow[]; loading: boole
 
   const columns: Column<ReimbursementRow>[] = [
     {
-      key: "code",
-      header: "Request",
-      cell: (r) => <span className="font-medium text-foreground">{r.code}</span>,
-      sort: (r) => r.submittedAt,
-      csv: (r) => r.code,
-    },
-    {
       key: "emp",
-      header: "Employee",
-      cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
+      header: "Employee name",
+      cell: (r) => (
+        <EmployeeCell
+          employeeId={r.employeeId}
+          sub={employeeById(r.employeeId)?.employeeId}
+          link={false}
+        />
+      ),
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
+      className: "max-w-[200px]",
+    },
+    companyColumn((r) => employeeById(r.employeeId)?.entityId),
+    {
+      key: "submitted",
+      header: "Requested",
+      icon: null,
+      cell: (r) => (
+        <span className="whitespace-nowrap" title={fmtDateTime(r.submittedAt)}>
+          {fmtRelative(r.submittedAt)}
+        </span>
+      ),
+      sort: (r) => r.submittedAt,
+      csv: (r) => r.submittedAt.slice(0, 10),
+      hideOnMobile: true,
     },
     {
       key: "policy",
       header: "Benefit",
-      cell: (r) => r.policyName,
+      cell: (r) => (
+        <span className="block leading-tight">
+          <span className="whitespace-nowrap">{r.policyName}</span>
+          <span className="block text-[12px] text-muted-foreground tabular">{r.code}</span>
+        </span>
+      ),
       sort: (r) => r.policyName,
-      csv: (r) => r.policyName,
-      hideOnMobile: true,
-    },
-    {
-      key: "date",
-      header: "Submitted",
-      align: "right",
-      cell: (r) => fmtDate(r.requestDate),
-      sort: (r) => r.requestDate,
-      hideOnMobile: true,
+      csv: (r) => `${r.policyName} (${r.code})`,
     },
     {
       key: "amt",
       header: "Amount",
       align: "right",
-      cell: (r) => idr(r.amount),
+      cell: (r) => <span className="whitespace-nowrap tabular">{idr(r.amount)}</span>,
       sort: (r) => r.amount,
+      csv: (r) => r.amount,
     },
     {
       key: "status",
       header: "Status",
       cell: (r) => <RequestStatus status={r.status} />,
       sort: (r) => r.status,
-      csv: (r) => r.status,
+      csv: (r) => statusLabel(r.status),
     },
     {
       key: "act",
       header: "",
       align: "right",
-      cell: (r) =>
-        r.status === "Pending" ? (
-          <RowAction onClick={() => setViewing(r.id)}>Review</RowAction>
-        ) : null,
+      cell: (r) => (
+        <RowAction onClick={() => setViewing(r.id)}>
+          {r.status === "Pending" ? "Review" : "Details"}
+        </RowAction>
+      ),
+      className: "w-px",
     },
   ];
 
   return (
-    <>
-      <div className="mb-6 grid grid-cols-2 gap-5 lg:grid-cols-4">
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
         <Metric
-          label="Waiting approval"
+          label="Waiting for approval"
           tone={pending.length ? "warning" : undefined}
           value={num(pending.length)}
-          foot={idr(sum(pending))}
-          onClick={() => setView((v) => (v === "Pending" ? "all" : "Pending"))}
-          active={view === "Pending"}
+          foot={`${idr(sum(pending))} requested`}
+          onClick={() => toggleStatus("Pending")}
+          active={filterValues.status === "Pending"}
         />
         <Metric
           label="Approved, to pay"
           value={num(approved.length)}
-          foot={`${idr(sum(approved))} in the next payroll`}
-          onClick={() => setView((v) => (v === "Approved" ? "all" : "Approved"))}
-          active={view === "Approved"}
+          foot={`${idr(sum(approved))} in the ${nextMonth ? fmtMonth(nextMonth) : "next"} payroll`}
+          onClick={() => toggleStatus("Approved")}
+          active={filterValues.status === "Approved"}
+        />
+        <Metric
+          label={`Paid in ${year}`}
+          value={idrShort(sum(paid))}
+          foot={`${num(paid.length)} claims through payroll`}
+          onClick={() => toggleStatus("Paid")}
+          active={filterValues.status === "Paid"}
         />
       </div>
       <Panel flush>
         <DataTable
-          rows={shown}
+          rows={rows}
           loading={loading}
           columns={columns}
           rowKey={(r) => r.id}
@@ -251,8 +305,11 @@ function Requests({ rows, loading }: { rows?: ReimbursementRow[]; loading: boole
               decide={(r, d, note) => decideReimbursementRequest(r.id, actor, d, note)}
             />
           )}
-          searchText={(r) => `${r.code} ${employeeById(r.employeeId)?.fullName} ${r.description}`}
-          searchPlaceholder="Search requests"
+          searchText={(r) => {
+            const e = employeeById(r.employeeId);
+            return `${e?.fullName} ${e?.employeeId} ${r.code} ${r.description}`;
+          }}
+          searchPlaceholder="Search name or ID"
           filters={[
             {
               key: "status",
@@ -260,6 +317,7 @@ function Requests({ rows, loading }: { rows?: ReimbursementRow[]; loading: boole
               options: STATUSES.map((s) => ({ value: s, label: statusLabel(s) })),
               match: (r, v) => r.status === v,
             },
+            ...employeeCompanyFilter<ReimbursementRow>(scope.entityIds),
             {
               key: "policy",
               label: "Benefits",
@@ -267,99 +325,22 @@ function Requests({ rows, loading }: { rows?: ReimbursementRow[]; loading: boole
               match: (r, v) => r.policyId === v,
             },
           ]}
-          initialSort={{ key: "code", dir: "desc" }}
+          filterValues={filterValues}
+          onFilterValuesChange={setFilters}
+          initialSort={{ key: "submitted", dir: "desc" }}
           exportName="reimbursements"
           emptyTitle="No reimbursement requests"
         />
       </Panel>
 
-      <DetailSheet
-        open={!!current}
-        onOpenChange={(v) => !v && setViewing(null)}
-        title={current?.code}
-        status={current ? <RequestStatus status={current.status} /> : null}
-        description={
-          current ? `${current.policyName}, submitted ${fmtDateTime(current.submittedAt)}` : null
-        }
-        primary={
-          current?.status === "Pending" ? (
-            <Button onClick={() => approve(current)} disabled={busy}>
-              <Check /> {busy ? "Approving" : "Approve"}
-            </Button>
-          ) : null
-        }
-        secondary={
-          current?.status === "Pending" ? (
-            <Button variant="outline" onClick={() => setRejecting(current)} disabled={busy}>
-              Reject
-            </Button>
-          ) : null
-        }
-        menu={[
-          current?.status === "Pending" && {
-            label: "Cancel request",
-            destructive: true,
-            onSelect: () => setCancelling(current),
-          },
-        ]}
-      >
-        {current ? (
-          <>
-            <div className="flex items-center justify-between gap-4">
-              <EmployeeCell employeeId={current.employeeId} size={36} />
-              <p className="text-xl font-semibold text-foreground tabular">{idr(current.amount)}</p>
-            </div>
-            <FactList
-              items={[
-                { label: "Description", value: current.description },
-                { label: "Expense date", value: fmtDate(current.expenseDate) },
-                { label: "Merchant", value: current.receipts[0]?.merchant ?? "-" },
-                {
-                  label: "Payment",
-                  value: current.payrollMonth ? (
-                    current.status === "Paid" ? (
-                      <Link to="/payroll" className="text-plum hover:underline">
-                        {fmtMonth(current.payrollMonth)} payslip, non-taxable
-                      </Link>
-                    ) : (
-                      `${fmtMonth(current.payrollMonth)} payroll${
-                        current.payrollStatus
-                          ? `, run ${current.payrollStatus.toLowerCase()}`
-                          : ", run not started"
-                      }`
-                    )
-                  ) : current.status === "Pending" ? (
-                    "Next payroll after approval"
-                  ) : (
-                    "-"
-                  ),
-                },
-              ]}
-            />
-            <section>
-              <h3 className="mb-2 text-sm font-semibold text-foreground">Receipts</h3>
-              <ul className="divide-y rounded-lg border">
-                {current.receipts.map((rc) => (
-                  <li key={rc.path}>
-                    <a
-                      href={rc.path}
-                      className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-muted"
-                    >
-                      <FileText className="h-4 w-4 text-muted-foreground" />
-                      <span className="min-w-0 flex-1 truncate text-foreground">{rc.name}</span>
-                      <span className="text-muted-foreground tabular">{idr(rc.amount)}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-            <section>
-              <h3 className="mb-3 text-sm font-semibold text-foreground">Approval</h3>
-              <ApprovalChain steps={current.steps} roles={[]} />
-            </section>
-          </>
-        ) : null}
-      </DetailSheet>
+      <ReimbursementSheet
+        row={current}
+        rows={rows ?? []}
+        busy={busy}
+        onClose={() => setViewing(null)}
+        onApprove={() => current && approve(current)}
+        onReject={() => current && setRejecting(current)}
+      />
 
       <ReasonDialog
         open={!!rejecting}
@@ -382,31 +363,221 @@ function Requests({ rows, loading }: { rows?: ReimbursementRow[]; loading: boole
           return res.ok;
         }}
       />
-      <ConfirmDialog
-        open={!!cancelling}
-        onOpenChange={(v) => !v && setCancelling(null)}
-        title={`Cancel ${cancelling?.code ?? ""}?`}
-        description={
-          cancelling
-            ? `The ${idr(cancelling.amount)} request is withdrawn and its balance released.`
-            : ""
-        }
-        confirmLabel="Cancel request"
-        destructive
-        onConfirm={async () =>
-          (
-            await withToast(
-              cancelReimbursement(cancelling!.id).then(() => invalidate()),
-              `${cancelling!.code} cancelled`,
-            )
-          ).ok
-        }
-      />
-    </>
+    </div>
+  );
+}
+
+function ReimbursementSheet({
+  row: r,
+  rows,
+  busy,
+  onClose,
+  onApprove,
+  onReject,
+}: {
+  row: ReimbursementRow | null;
+  rows: ReimbursementRow[];
+  busy: boolean;
+  onClose: () => void;
+  onApprove: () => void;
+  onReject: () => void;
+}) {
+  const session = useSession();
+  const employeeId = r?.employeeId;
+  const balances = useApi(
+    () => (employeeId ? getBalances(employeeId) : Promise.resolve([])),
+    [employeeId],
+  );
+  const e = employeeById(r?.employeeId);
+  const policy = reimbursementPolicies.find((p) => p.id === r?.policyId);
+  const bal = balances.data?.find((b) => b.policyId === r?.policyId);
+  const capped = !!bal && bal.limit !== null && !policy?.unlimited;
+  // What is left after approved claims, and how far the ones waiting would go past it.
+  const left = capped ? bal!.limit! - bal!.used : 0;
+  const overBy = capped ? Math.max(0, bal!.pending - left) : 0;
+  const year = String(new Date().getFullYear());
+  const history = r
+    ? rows
+        .filter(
+          (x) => x.employeeId === r.employeeId && x.id !== r.id && x.submittedAt.startsWith(year),
+        )
+        .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
+    : [];
+  const waitingFor = employeeById(
+    r?.steps.find((x) => x.status === "waiting" || x.status === "pending")?.approverId,
+  );
+  const mine = waitingFor?.id === session.employee.id || session.role.key === "super-admin";
+  const rejectNote = r?.steps.find((x) => x.status === "rejected")?.note;
+  const month = r?.payrollMonth ? fmtMonth(r.payrollMonth) : null;
+  const banner: { tone: BannerTone; text: ReactNode } | null = !r
+    ? null
+    : r.status === "Pending"
+      ? mine
+        ? { tone: "action", text: "Your approval is needed." }
+        : { tone: "wait", text: `Waiting for ${waitingFor?.fullName ?? "the approver"}.` }
+      : r.status === "Approved"
+        ? {
+            tone: "done",
+            text: `Approved. Paid with the ${month ?? "next"} payroll${r.payrollStatus ? `, run ${r.payrollStatus.toLowerCase()}` : ""}.`,
+          }
+        : r.status === "Paid"
+          ? {
+              tone: "done",
+              text: (
+                <>
+                  Paid in the{" "}
+                  <Link to="/payroll" className="font-medium text-primary hover:underline">
+                    {month} payslip
+                  </Link>
+                  , {policy?.taxable ? "taxable" : "non-taxable"}.
+                </>
+              ),
+            }
+          : r.status === "Rejected"
+            ? { tone: "bad", text: `Rejected${rejectNote ? `: ${rejectNote}` : "."}` }
+            : { tone: "off", text: "Cancelled. Not paid." };
+
+  return (
+    <Sheet open={!!r} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
+        {r && e && banner ? (
+          <>
+            <DetailHeader
+              employeeId={r.employeeId}
+              badges={
+                <>
+                  <RequestStatus status={r.status} />
+                  <span className="text-[13px] text-muted-foreground">
+                    {r.policyName}, {r.code}
+                  </span>
+                </>
+              }
+            />
+            <DetailBody>
+              <Banner tone={banner.tone}>{banner.text}</Banner>
+
+              <Facts
+                items={[
+                  {
+                    label: "Amount",
+                    value: <span className="font-semibold tabular">{idr(r.amount)}</span>,
+                  },
+                  { label: "Expense date", value: fmtDate(r.expenseDate) },
+                  { label: "Merchant", value: r.receipts[0]?.merchant ?? "-" },
+                  { label: "Submitted", value: fmtDateTime(r.submittedAt) },
+                  { label: "Description", value: r.description, wide: true },
+                ]}
+              />
+
+              <Section title="Receipts" aside={plural(r.receipts.length, "file")}>
+                <ul className="divide-y rounded-lg border">
+                  {r.receipts.map((rc) => (
+                    <li key={rc.path}>
+                      <a
+                        href={rc.path}
+                        className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-muted/50"
+                      >
+                        <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <span className="min-w-0 flex-1 truncate text-primary">{rc.name}</span>
+                        <span className="text-muted-foreground tabular">{idr(rc.amount)}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+
+              <Section title={`${r.policyName} balance`} aside={`This year`}>
+                {balances.loading && !balances.data ? (
+                  <LoadingBlock className="py-4" />
+                ) : bal ? (
+                  <StatGrid
+                    columns={3}
+                    items={[
+                      {
+                        label: "Remaining",
+                        value: capped ? idrShort(Math.max(0, left)) : "No limit",
+                        foot: capped ? `of ${idrShort(bal.limit!)}` : "Checked per claim",
+                      },
+                      { label: "Used", value: idrShort(bal.used), foot: "Approved and paid" },
+                      {
+                        label: "Waiting",
+                        value: idrShort(bal.pending),
+                        foot: overBy
+                          ? `${idrShort(overBy)} over limit`
+                          : r.status === "Pending"
+                            ? "Including this one"
+                            : "Other requests",
+                        tone: overBy ? "danger" : undefined,
+                      },
+                    ]}
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">No balance for this benefit.</p>
+                )}
+              </Section>
+
+              <Section
+                title="Claim history"
+                aside={`${plural(history.length, "other claim")} this year`}
+              >
+                {history.length ? (
+                  <ul className="divide-y rounded-lg border">
+                    {history.slice(0, 5).map((x) => (
+                      <li key={x.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                        <span className="w-24 shrink-0 tabular">{fmtDate(x.expenseDate)}</span>
+                        <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                          {x.policyName}, {idr(x.amount)}
+                        </span>
+                        <RequestStatus status={x.status} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    No other claims from {e.firstName} this year.
+                  </p>
+                )}
+              </Section>
+
+              <Section title="Approval">
+                <ApprovalSteps
+                  steps={r.steps}
+                  submittedAt={r.submittedAt}
+                  submittedById={r.employeeId}
+                  me={session.employee.id}
+                />
+              </Section>
+            </DetailBody>
+            {r.status === "Pending" ? (
+              <SheetActions>
+                <Button
+                  variant="outline"
+                  className="text-danger hover:text-danger"
+                  onClick={onReject}
+                  disabled={busy}
+                >
+                  <X /> Reject
+                </Button>
+                <Button onClick={onApprove} disabled={busy}>
+                  <Check /> {busy ? "Approving" : "Approve"}
+                </Button>
+              </SheetActions>
+            ) : null}
+          </>
+        ) : null}
+      </SheetContent>
+    </Sheet>
   );
 }
 
 const SHOWN = ["rp-medical", "rp-optical", "rp-dental", "rp-transport", "rp-phone"];
+const SHORT: Record<string, string> = {
+  "rp-medical": "Medical",
+  "rp-optical": "Optical",
+  "rp-dental": "Dental",
+  "rp-transport": "Transport",
+  "rp-phone": "Phone",
+};
 
 function Balances() {
   const scope = useScope();
@@ -418,14 +589,18 @@ function Balances() {
   const columns: Column<BalanceRow>[] = [
     {
       key: "emp",
-      header: "Employee",
-      cell: (r) => <EmployeeCell employeeId={r.employeeId} />,
+      header: "Employee name",
+      cell: (r) => (
+        <EmployeeCell employeeId={r.employeeId} sub={employeeById(r.employeeId)?.employeeId} />
+      ),
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
+      className: "max-w-[200px]",
     },
+    companyColumn((r) => r.entityId),
     ...SHOWN.map((pid): Column<BalanceRow> => ({
       key: pid,
-      header: reimbursementPolicies.find((p) => p.id === pid)!.name.replace(" outpatient", ""),
+      header: SHORT[pid] ?? reimbursementPolicies.find((p) => p.id === pid)!.name,
       cell: (r) => <BalanceCell b={r.balances.find((b) => b.policyId === pid)} />,
       sort: (r) => r.balances.find((b) => b.policyId === pid)?.used ?? 0,
       csv: (r) => {
@@ -436,7 +611,8 @@ function Balances() {
     })),
     {
       key: "used",
-      header: "Used this year",
+      header: "Used",
+      hint: "Approved and paid claims this year, all benefits",
       align: "right",
       cell: (r) => idr(r.totalUsed),
       sort: (r) => r.totalUsed,
@@ -452,14 +628,9 @@ function Balances() {
         searchText={(r) =>
           `${employeeById(r.employeeId)?.fullName} ${employeeById(r.employeeId)?.employeeId}`
         }
-        searchPlaceholder="Search employee"
+        searchPlaceholder="Search name or ID"
         filters={[
-          {
-            key: "co",
-            label: "Companies",
-            options: scope.entityIds.map((id) => ({ value: id, label: entityCode(id) })),
-            match: (r, v) => r.entityId === v,
-          },
+          ...companyFilter<BalanceRow>(scope.entityIds, (r) => r.entityId),
           {
             key: "lv",
             label: "Levels",
@@ -534,7 +705,7 @@ function Policies() {
               <TableHead className="pl-5">Level</TableHead>
               {limited.map((p) => (
                 <TableHead key={p.id} className="text-right last:pr-5">
-                  {p.name.replace(" outpatient", "")}
+                  {SHORT[p.id] ?? p.name}
                 </TableHead>
               ))}
             </TableRow>
@@ -548,7 +719,7 @@ function Policies() {
                     {p.limits[l.id] === null || p.limits[l.id] === undefined ? (
                       <span className="text-muted-foreground">-</span>
                     ) : (
-                      idr(p.limits[l.id]!)
+                      idrShort(p.limits[l.id]!)
                     )}
                   </TableCell>
                 ))}

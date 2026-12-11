@@ -122,7 +122,7 @@ function Action({ icon: Icon, label, href }: { icon: LucideIcon; label: string; 
       target={href.startsWith("http") ? "_blank" : undefined}
       rel="noreferrer"
       onClick={() => haptic()}
-      className="app-press flex flex-1 flex-col items-center gap-1.5 rounded-[18px] bg-app-plum-tint py-3 text-app-plum"
+      className="app-press flex flex-1 flex-col items-center gap-1.5 rounded-[18px] bg-app-magenta-tint py-3 text-app-magenta"
     >
       <Icon size={21} strokeWidth={2.1} />
       <span className="text-[13px] font-semibold">{label}</span>

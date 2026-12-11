@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -6,10 +14,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  GripVertical,
   Search,
   SlidersHorizontal,
   X,
+  Info,
 } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Table,
   TableBody,
@@ -32,6 +43,15 @@ import {
 import { EmptyState, LoadingBlock } from "@/components/app/page";
 import { cn } from "@/lib/utils";
 import { num } from "@/lib/format";
+import { columnIcon, isIdColumn } from "@/components/app/column-icons";
+import {
+  ColumnManager,
+  HeaderMenu,
+  useColumnLayout,
+  useColumnDrag,
+  type ManagedColumn,
+} from "@/components/app/column-manager";
+import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 
 export interface Column<T> {
@@ -49,6 +69,60 @@ export interface Column<T> {
   hideOnMobile?: boolean;
   /** Caps a long text column (px); the rest is cut with an ellipsis and shown on hover. */
   maxWidth?: number;
+  /** Icon before the header; guessed from the header text when left out, `null` for none. */
+  icon?: LucideIcon | null;
+  /** A short explanation behind an (i) after the header text. */
+  hint?: string;
+  /** Can be switched on/off from "Column display"; "hidden" starts switched off. */
+  optional?: "shown" | "hidden";
+  /** Stays in view while a wide table scrolls sideways. */
+  sticky?: "left" | "right";
+}
+
+// Pinned cells need an opaque background that still follows the row state.
+const PIN_HEAD = "bg-[color-mix(in_srgb,var(--muted)_45%,var(--card))]";
+const PIN_BODY =
+  "bg-card group-hover/row:bg-[color-mix(in_srgb,var(--accent)_50%,var(--card))] group-data-[state=selected]/row:bg-[color-mix(in_srgb,var(--magenta-soft)_60%,var(--card))]";
+function pinClass(side: "left" | "right" | undefined, head: boolean, offset: boolean) {
+  if (!side) return "";
+  return cn(
+    "sticky z-[1]",
+    head ? PIN_HEAD : PIN_BODY,
+    side === "left"
+      ? cn(offset ? "left-10" : "left-0", "shadow-[inset_-1px_0_0_var(--border)]")
+      : "right-0 shadow-[inset_1px_0_0_var(--border)]",
+  );
+}
+
+function HeadLabel({
+  header,
+  icon,
+  hint,
+}: {
+  header: ReactNode;
+  icon?: LucideIcon | null;
+  hint?: string;
+}) {
+  const Icon = icon === undefined ? columnIcon(header) : icon;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {Icon ? <Icon className="h-3.5 w-3.5 shrink-0 opacity-70" /> : null}
+      {header}
+      {hint ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            {/* A span, not a button: sortable headers are buttons already. */}
+            <span aria-label={hint} className="inline-flex cursor-help opacity-70">
+              <Info className="h-3.5 w-3.5" />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="top" className="max-w-64 text-[13px] font-normal leading-snug">
+            {hint}
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
+    </span>
+  );
 }
 
 export interface Filter<T> {
@@ -79,6 +153,8 @@ export function DataTable<T>({
   onFilterValuesChange,
   className,
   dense,
+  manageColumns,
+  persistKey,
 }: {
   rows: T[] | undefined;
   columns: Column<T>[];
@@ -104,6 +180,10 @@ export function DataTable<T>({
   onFilterValuesChange?: (v: Record<string, string>) => void;
   className?: string;
   dense?: boolean;
+  /** Columns panel (show, hide, reorder, freeze). On by default when a column is optional. */
+  manageColumns?: boolean;
+  /** Remembers the column layout in this browser; defaults to exportName. */
+  persistKey?: string;
 }) {
   const [q, setQ] = useState("");
   const [ownFilters, setOwnFilters] = useState<Record<string, string>>({});
@@ -120,6 +200,70 @@ export function DataTable<T>({
   );
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const manageable = !!manageColumns || columns.some((c) => c.optional);
+  const titled = (c: Column<T>) => typeof c.header === "string" && c.header.trim() !== "";
+  const managed: ManagedColumn[] = manageable
+    ? columns.filter(titled).map((c, i) => ({
+        key: c.key,
+        label: c.header as string,
+        startsHidden: c.optional === "hidden",
+        locked: i === 0,
+      }))
+    : [];
+  const layoutApi = useColumnLayout(managed, persistKey ?? exportName);
+  const byKey = new Map(columns.map((c) => [c.key, c]));
+  const visibleColumns = manageable
+    ? [
+        ...layoutApi.shown.map((k) => byKey.get(k)).filter((c): c is Column<T> => !!c),
+        ...columns.filter((c) => !titled(c)),
+      ]
+    : columns;
+  const frozenCount = manageable ? layoutApi.frozenCount : 0;
+  const pinsLeft = frozenCount > 0 || visibleColumns.some((c) => c.sticky === "left");
+
+  // Frozen columns stack from the left, so each needs the width of those before it.
+  const selectHeadRef = useRef<HTMLTableCellElement>(null);
+  const headRefs = useRef(new Map<string, HTMLTableCellElement>());
+  const [lefts, setLefts] = useState<number[]>([]);
+  // Re-measured after every render (widths follow the content); guarded so it settles.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (!frozenCount) {
+      if (lefts.length) setLefts([]);
+      return;
+    }
+    let x = selectHeadRef.current?.offsetWidth ?? 0;
+    const next = visibleColumns.slice(0, frozenCount).map((c) => {
+      const at = x;
+      x += headRefs.current.get(c.key)?.offsetWidth ?? 0;
+      return at;
+    });
+    if (next.join() !== lefts.join()) setLefts(next);
+  });
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const managedVisible = visibleColumns.filter((c) => manageable && titled(c)).map((c) => c.key);
+  const colDrag = useColumnDrag({
+    frameRef,
+    scrollerRef: () => frameRef.current?.querySelector<HTMLElement>(".overflow-auto") ?? null,
+    heads: headRefs as RefObject<Map<string, HTMLElement>>,
+    order: managedVisible,
+    onMove: layoutApi.move,
+  });
+  const draggingKey = colDrag.state?.key ?? null;
+  const frozenStyle = (i: number) =>
+    i < frozenCount && lefts[i] !== undefined ? { left: lefts[i] } : undefined;
+  const frozenClass = (i: number, head: boolean) =>
+    i < frozenCount
+      ? cn(
+          "sticky z-[1]",
+          head ? PIN_HEAD : PIN_BODY,
+          i === frozenCount - 1 && "shadow-[inset_-1px_0_0_var(--border)]",
+          i === frozenCount - 1 &&
+            scrolled &&
+            "before:pointer-events-none before:absolute before:inset-y-0 before:left-full before:w-4 before:bg-gradient-to-r before:from-[rgba(58,18,54,0.09)] before:to-transparent",
+        )
+      : "";
 
   const filtered = useMemo(() => {
     let out = rows ?? [];
@@ -191,7 +335,7 @@ export function DataTable<T>({
       {showToolbar ? (
         <div className="flex flex-wrap items-center gap-2 border-b px-6 py-3.5">
           {searchText ? (
-            <div className="relative w-full sm:w-60">
+            <div className="relative w-full sm:w-52">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={q}
@@ -251,11 +395,12 @@ export function DataTable<T>({
               onClick={() => setFilterValues({})}
               className="text-muted-foreground"
             >
-              <X /> Clear filters
+              <X /> Clear
             </Button>
           ) : null}
           <div className="ml-auto flex items-center gap-2">
             {toolbar}
+            {manageable ? <ColumnManager columns={managed} api={layoutApi} /> : null}
             {exportName ? (
               <Button variant="outline" size="sm" className="h-9" onClick={exportCsv}>
                 <Download /> Export
@@ -291,117 +436,192 @@ export function DataTable<T>({
           }
         />
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              {selectable ? (
-                <TableHead className="w-10 pl-4">
-                  <Checkbox
-                    aria-label="Select all on this page"
-                    checked={allOnPage ? true : someOnPage ? "indeterminate" : false}
-                    onCheckedChange={(v) =>
-                      setSelected((s) => {
-                        const n = new Set(s);
-                        pageRows.forEach((r) => (v ? n.add(rowKey(r)) : n.delete(rowKey(r))));
-                        return n;
-                      })
-                    }
-                  />
-                </TableHead>
-              ) : null}
-              {columns.map((c) => (
-                <TableHead
-                  key={c.key}
-                  className={cn(
-                    c.align === "right" && "text-right",
-                    c.align === "center" && "text-center",
-                    c.hideOnMobile && "hidden md:table-cell",
-                    c.headClassName,
-                  )}
-                >
-                  {c.sort ? (
-                    <button
-                      type="button"
-                      onClick={() => toggleSort(c.key)}
-                      className={cn(
-                        "group/sort inline-flex cursor-pointer items-center gap-1 hover:text-foreground",
-                        c.align === "right" && "flex-row-reverse",
-                        sort?.key === c.key && "text-foreground",
-                      )}
-                    >
-                      {c.header}
-                      {sort?.key === c.key ? (
-                        sort.dir === "asc" ? (
-                          <ArrowUp className="h-3 w-3" />
-                        ) : (
-                          <ArrowDown className="h-3 w-3" />
-                        )
-                      ) : (
-                        <ArrowUpDown className="h-3 w-3 opacity-0 transition-opacity group-hover/sort:opacity-50" />
-                      )}
-                    </button>
-                  ) : (
-                    c.header
-                  )}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {pageRows.map((r) => {
-              const k = rowKey(r);
-              return (
-                <TableRow
-                  key={k}
-                  data-state={selected.has(k) ? "selected" : undefined}
-                  onClick={onRowClick ? () => onRowClick(r) : undefined}
-                  className={cn(onRowClick && "cursor-pointer")}
-                >
-                  {selectable ? (
-                    <TableCell className="w-10 pl-4" onClick={(e) => e.stopPropagation()}>
-                      <Checkbox
-                        aria-label="Select row"
-                        checked={selected.has(k)}
-                        onCheckedChange={(v) =>
-                          setSelected((s) => {
-                            const n = new Set(s);
-                            if (v) n.add(k);
-                            else n.delete(k);
-                            return n;
-                          })
-                        }
-                      />
-                    </TableCell>
-                  ) : null}
-                  {columns.map((c) => (
-                    <TableCell
+        <div
+          ref={frameRef}
+          className="relative"
+          onScrollCapture={(e) => {
+            const t = e.target as HTMLElement;
+            if (t.classList.contains("overflow-auto")) setScrolled(t.scrollLeft > 0);
+          }}
+        >
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/45 hover:bg-muted/45">
+                {selectable ? (
+                  <TableHead
+                    ref={selectHeadRef}
+                    className={cn("w-10 pl-4", pinsLeft && cn("sticky left-0 z-[1]", PIN_HEAD))}
+                  >
+                    <Checkbox
+                      aria-label="Select all on this page"
+                      checked={allOnPage ? true : someOnPage ? "indeterminate" : false}
+                      onCheckedChange={(v) =>
+                        setSelected((s) => {
+                          const n = new Set(s);
+                          pageRows.forEach((r) => (v ? n.add(rowKey(r)) : n.delete(rowKey(r))));
+                          return n;
+                        })
+                      }
+                    />
+                  </TableHead>
+                ) : null}
+                {visibleColumns.map((c, i) => {
+                  const isManaged = manageable && titled(c);
+                  return (
+                    <TableHead
                       key={c.key}
+                      ref={(el) => {
+                        if (el) headRefs.current.set(c.key, el);
+                        else headRefs.current.delete(c.key);
+                      }}
+                      onPointerDown={
+                        isManaged ? colDrag.start(c.key, c.header as string) : undefined
+                      }
+                      style={frozenStyle(i)}
                       className={cn(
-                        dense && "py-2",
-                        c.align === "right" && "text-right tabular",
+                        "group/head",
+                        isManaged && "cursor-grab touch-none select-none",
+                        draggingKey === c.key && "opacity-40",
+                        c.align === "right" && "text-right",
                         c.align === "center" && "text-center",
                         c.hideOnMobile && "hidden md:table-cell",
-                        c.className,
+                        pinClass(c.sticky, true, !!selectable),
+                        frozenClass(i, true),
+                        c.headClassName,
                       )}
                     >
-                      {c.maxWidth ? (
-                        <span
-                          className="block truncate"
-                          style={{ maxWidth: c.maxWidth }}
-                          title={String(c.csv?.(r) ?? c.sort?.(r) ?? "")}
-                        >
-                          {c.cell(r)}
-                        </span>
-                      ) : (
-                        c.cell(r)
-                      )}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+                      <span
+                        className={cn(
+                          "inline-flex items-center",
+                          c.align === "right" && "flex-row-reverse",
+                        )}
+                      >
+                        {c.sort ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!colDrag.suppressClick.current) toggleSort(c.key);
+                            }}
+                            className={cn(
+                              "group/sort inline-flex cursor-pointer items-center gap-1 hover:text-foreground",
+                              c.align === "right" && "flex-row-reverse",
+                              sort?.key === c.key && "text-foreground",
+                            )}
+                          >
+                            <HeadLabel header={c.header} icon={c.icon} hint={c.hint} />
+                            {sort?.key === c.key ? (
+                              sort.dir === "asc" ? (
+                                <ArrowUp className="h-3 w-3" />
+                              ) : (
+                                <ArrowDown className="h-3 w-3" />
+                              )
+                            ) : (
+                              <ArrowUpDown className="h-3 w-3 opacity-0 transition-opacity group-hover/sort:opacity-50" />
+                            )}
+                          </button>
+                        ) : (
+                          <HeadLabel header={c.header} icon={c.icon} hint={c.hint} />
+                        )}
+                        {isManaged ? (
+                          <HeaderMenu
+                            label={c.header as string}
+                            canSort={!!c.sort}
+                            sortDir={sort?.key === c.key ? sort.dir : null}
+                            onSort={(dir) => setSort(dir ? { key: c.key, dir } : null)}
+                            isFrozenEdge={i === frozenCount - 1}
+                            onFreeze={(on) => layoutApi.freeze(on ? c.key : null)}
+                            canHide={!managed.find((m) => m.key === c.key)?.locked}
+                            onHide={() => layoutApi.toggle(c.key)}
+                          />
+                        ) : null}
+                      </span>
+                    </TableHead>
+                  );
+                })}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {pageRows.map((r) => {
+                const k = rowKey(r);
+                return (
+                  <TableRow
+                    key={k}
+                    data-state={selected.has(k) ? "selected" : undefined}
+                    onClick={onRowClick ? () => onRowClick(r) : undefined}
+                    className={cn("group/row", onRowClick && "cursor-pointer")}
+                  >
+                    {selectable ? (
+                      <TableCell
+                        className={cn("w-10 pl-4", pinsLeft && cn("sticky left-0 z-[1]", PIN_BODY))}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Checkbox
+                          aria-label="Select row"
+                          checked={selected.has(k)}
+                          onCheckedChange={(v) =>
+                            setSelected((s) => {
+                              const n = new Set(s);
+                              if (v) n.add(k);
+                              else n.delete(k);
+                              return n;
+                            })
+                          }
+                        />
+                      </TableCell>
+                    ) : null}
+                    {visibleColumns.map((c, i) => (
+                      <TableCell
+                        key={c.key}
+                        style={frozenStyle(i)}
+                        className={cn(
+                          dense && "py-2",
+                          c.align === "right" && "text-right tabular",
+                          c.align === "center" && "text-center",
+                          c.hideOnMobile && "hidden md:table-cell",
+                          isIdColumn(c.header) &&
+                            "font-semibold text-primary tabular [&_*]:!font-semibold [&_*]:!text-primary",
+                          pinClass(c.sticky, false, !!selectable),
+                          frozenClass(i, false),
+                          draggingKey === c.key && "opacity-40",
+                          c.className,
+                        )}
+                      >
+                        {c.maxWidth ? (
+                          <span
+                            className="block truncate"
+                            style={{ maxWidth: c.maxWidth }}
+                            title={String(c.csv?.(r) ?? c.sort?.(r) ?? "")}
+                          >
+                            {c.cell(r)}
+                          </span>
+                        ) : (
+                          c.cell(r)
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+          {colDrag.state?.lineX != null ? (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 z-20 w-[3px] -translate-x-1/2 rounded-full bg-primary"
+              style={{ left: colDrag.state.lineX }}
+            />
+          ) : null}
+          {colDrag.state ? (
+            <div
+              aria-hidden
+              className="pointer-events-none fixed z-50 flex items-center gap-1.5 rounded-lg border bg-card px-3 py-2 text-[13px] font-medium text-foreground shadow-[0_10px_30px_rgba(58,18,54,0.18)]"
+              style={{ left: colDrag.state.x + 14, top: colDrag.state.y + 10 }}
+            >
+              <GripVertical className="h-3.5 w-3.5 text-muted-foreground" />
+              {colDrag.state.label}
+            </div>
+          ) : null}
+        </div>
       )}
 
       {filtered.length > pageSize ? (
@@ -468,8 +688,8 @@ function FilterSelect<T>({
     <Select value={value ?? "__all"} onValueChange={onChange}>
       <SelectTrigger
         className={cn(
-          "h-9 gap-2",
-          full ? "w-full" : "w-auto min-w-[8.5rem]",
+          "h-9 gap-2 [&>span]:truncate",
+          full ? "w-full" : "w-auto min-w-[8.5rem] max-w-[13rem]",
           on && "border-primary/40 bg-magenta-soft/40",
         )}
       >

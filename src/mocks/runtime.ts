@@ -12,11 +12,24 @@ import { ApiError } from "@/lib/api-error";
  * reload starts again from the seed data.
  */
 
-const MIN_DELAY_MS = 140;
-const MAX_DELAY_MS = 420;
+let MIN_DELAY_MS = 140;
+let MAX_DELAY_MS = 420;
 
 function latency(extra = 0): number {
   return MIN_DELAY_MS + Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS) + extra;
+}
+
+/**
+ * Changes the simulated network delay (the employee app uses a short one so
+ * screens open with their data). Returns a function that puts it back.
+ */
+export function setMockLatency(min: number, max: number): () => void {
+  const before = [MIN_DELAY_MS, MAX_DELAY_MS] as const;
+  MIN_DELAY_MS = min;
+  MAX_DELAY_MS = max;
+  return () => {
+    [MIN_DELAY_MS, MAX_DELAY_MS] = before;
+  };
 }
 
 function clone<T>(value: T): T {

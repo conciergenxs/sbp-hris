@@ -184,7 +184,10 @@ function Page() {
                 "Locked",
                 "Paid",
                 "Rejected",
-              ].map((s) => ({ value: s, label: s })),
+              ].map((s) => ({
+                value: s,
+                label: s === "Waiting approval" ? "Waiting for approval" : s,
+              })),
               match: (r, v) => r.status === v,
             },
           ]}
@@ -303,9 +306,9 @@ function CurrentRuns({
                     </Link>
                   </Button>
                 ) : c.runId ? (
-                  <Button size="sm" variant="ghost" asChild>
+                  <Button size="sm" variant="outline" asChild>
                     <Link to="/payroll/run/$runId" params={{ runId: c.runId }}>
-                      View
+                      Details
                     </Link>
                   </Button>
                 ) : null}

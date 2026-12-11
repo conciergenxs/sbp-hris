@@ -1,33 +1,17 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-  AlertTriangle,
-  Banknote,
-  Check,
-  CircleCheckBig,
-  HandCoins,
-  ReceiptText,
-  SearchX,
-  X,
-} from "lucide-react";
-import { cn } from "@/lib/app/cn";
+import { Banknote, CircleCheckBig, HandCoins, ReceiptText, SearchX } from "lucide-react";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
-import {
-  cancelCashAdvance,
-  getCashAdvance,
-  requestError,
-  todayYmd,
-  type CashAdvanceRow,
-} from "@/lib/api/app-requests";
-import { parseYmd } from "@/mocks/dates";
+import { cancelCashAdvance, getCashAdvance, requestError, todayYmd } from "@/lib/api/app-requests";
 import { employeeById } from "@/mocks/data/employees";
 import {
   DetailRow,
   EmptyState,
   Header,
+  IconTile,
   ListGroup,
   ListRow,
   PillButton,
@@ -39,21 +23,23 @@ import {
   appToast,
   useDocViewer,
 } from "@/components/mobile";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
 import {
   ApprovalTimeline,
-  CA_CATEGORY_ICON,
   ConfirmSheet,
   EXPENSE_ICON,
   FinanceStatusPill,
+  HistoryGroup,
+  HistoryPanel,
   LoadError,
-  Note,
   PhotoSheet,
   SummaryCard,
   inboxStatusOf,
   slug,
   type TimelineExtra,
 } from "@/components/mobile/requests";
-import { IconTile } from "@/components/mobile";
+import { DueChip } from "@/components/mobile/requests/cash-advance";
+import { caArt, daysFromToday } from "@/components/mobile/requests/cash-advance-util";
 
 export const Route = createFileRoute("/app/kasbon/$id/")({ component: CashAdvanceDetail });
 
@@ -98,9 +84,7 @@ function CashAdvanceDetail() {
     );
 
   const { advance: c, photos } = q.data;
-  const days = Math.round(
-    (parseYmd(c.dueDate).getTime() - parseYmd(todayYmd()).getTime()) / 86_400_000,
-  );
+  const days = daysFromToday(c.dueDate, todayYmd());
   const s = c.settlement;
   const extra: TimelineExtra[] =
     c.status === "Rejected" || c.status === "Cancelled"
@@ -141,11 +125,14 @@ function CashAdvanceDetail() {
     }
   };
 
+  const canSettle = c.status === "Disbursed" && c.employeeId === me.id;
+  const lines = s ? s.lines : c.lines;
+
   return (
     <Screen
       header={header}
       footer={
-        c.status === "Disbursed" && c.employeeId === me.id ? (
+        canSettle ? (
           <PillButton
             block
             icon={ReceiptText}
@@ -160,8 +147,8 @@ function CashAdvanceDetail() {
     >
       <ScreenBody>
         <SummaryCard
-          icon={CA_CATEGORY_ICON[c.category] ?? HandCoins}
-          tone="amber"
+          plum
+          art={caArt(c.category)}
           status={<FinanceStatusPill status={c.status} />}
           eyebrow={t(`ca.cat.${slug(c.category)}`)}
           title={c.purpose}
@@ -172,126 +159,117 @@ function CashAdvanceDetail() {
               : t("ca.neededOn", { date: f.weekdayDate(c.useDate) })
           }
         >
-          <Tracker c={c} />
+          {c.status === "Disbursed" && (
+            <div className="-mx-2 mt-4 flex items-center gap-3 rounded-[18px] bg-white/12 px-4 py-3">
+              <DueChip days={days} />
+              <span className="truncate text-[14px] text-white/75">
+                {t("ca.dueOn", { date: f.dayMonth(c.dueDate) })}
+              </span>
+            </div>
+          )}
+          {s && (
+            <div className="-mx-2 mt-4 rounded-[18px] bg-white/12">
+              <div className="flex">
+                <Figure label={t("ca.disbursed")} value={f.money(c.amount)} />
+                <span aria-hidden className="my-3.5 w-px shrink-0 bg-white/18" />
+                <Figure label={t("ca.spent")} value={f.money(s.actual)} />
+              </div>
+              <p className="flex items-start gap-2 border-t border-white/12 px-4 py-3 text-[13.5px] leading-[19px] text-white/80">
+                <CircleCheckBig size={16} className="mt-px shrink-0 text-white/70" />
+                {s.resolution === "Balanced"
+                  ? t("ca.res.balanced")
+                  : s.resolution === "Returned to company"
+                    ? t("ca.res.returned", { amount: f.money(s.variance) })
+                    : s.resolution === "Deduct from payroll"
+                      ? t("ca.res.deduct", {
+                          amount: f.money(s.variance),
+                          month: f.month(s.payrollMonth ?? ""),
+                        })
+                      : t("ca.res.topup", {
+                          amount: f.money(-s.variance),
+                          month: f.month(s.payrollMonth ?? ""),
+                        })}
+              </p>
+            </div>
+          )}
         </SummaryCard>
 
-        {c.status === "Disbursed" && (
-          <Note icon={AlertTriangle} tone={days < 0 ? "danger" : days <= 2 ? "warning" : "info"}>
-            {days < 0
-              ? t("ca.noteOverdue", { date: f.weekdayDate(c.dueDate), n: -days })
-              : t("ca.noteDue", { date: f.weekdayDate(c.dueDate), n: days })}
-          </Note>
-        )}
-
-        {s && (
+        <HistoryPanel noFooter={!canSettle}>
           <section>
-            <SectionTitle title={t("ca.settlement")} />
-            <div className="rounded-app-card bg-app-surface p-5 shadow-app-card">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <p className="text-app-footnote text-app-ink-2">{t("ca.disbursed")}</p>
-                  <p className="text-[17px] font-bold text-app-ink tabular-nums">
-                    {f.money(c.amount)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-app-footnote text-app-ink-2">{t("ca.spent")}</p>
-                  <p className="text-[17px] font-bold text-app-ink tabular-nums">
-                    {f.money(s.actual)}
-                  </p>
-                </div>
-              </div>
-              <div className="mt-4 flex items-center gap-3 rounded-[16px] bg-app-sunken px-4 py-3">
-                <CircleCheckBig size={20} className="shrink-0 text-app-success" />
-                <p className="text-app-subhead font-medium text-app-ink">
-                  {s.resolution === "Balanced"
-                    ? t("ca.res.balanced")
-                    : s.resolution === "Returned to company"
-                      ? t("ca.res.returned", { amount: f.money(s.variance) })
-                      : s.resolution === "Deduct from payroll"
-                        ? t("ca.res.deduct", {
-                            amount: f.money(s.variance),
-                            month: f.month(s.payrollMonth ?? ""),
-                          })
-                        : t("ca.res.topup", {
-                            amount: f.money(-s.variance),
-                            month: f.month(s.payrollMonth ?? ""),
-                          })}
-                </p>
-              </div>
-            </div>
+            <SectionTitle title={s ? t("ca.actualLines") : t("ca.lines")} count={lines.length} />
+            <HistoryGroup>
+              {lines.map((l, i) => {
+                const shots = photos[i] ?? [];
+                return (
+                  <ListRow
+                    key={i}
+                    leading={
+                      shots[0]?.type.startsWith("image/") ? (
+                        <img
+                          src={shots[0].url}
+                          alt=""
+                          className="h-10 w-10 rounded-[12px] object-cover"
+                        />
+                      ) : (
+                        <IconTile icon={EXPENSE_ICON[l.type] ?? HandCoins} tone="amber" />
+                      )
+                    }
+                    title={l.description}
+                    subtitle={t(`ca.type.${slug(l.type)}`)}
+                    value={<span className="font-semibold text-app-ink">{f.money(l.amount)}</span>}
+                    onClick={shots[0] ? () => setPhoto(shots[0]!) : undefined}
+                    chevron={false}
+                  />
+                );
+              })}
+            </HistoryGroup>
           </section>
-        )}
 
-        <ListGroup title={s ? t("ca.actualLines") : t("ca.lines")}>
-          {(s ? s.lines : c.lines).map((l, i) => {
-            const shots = photos[i] ?? [];
-            return (
+          {s && (
+            <ListGroup>
               <ListRow
-                key={i}
-                leading={
-                  shots[0]?.type.startsWith("image/") ? (
-                    <img
-                      src={shots[0].url}
-                      alt=""
-                      className="h-10 w-10 rounded-[12px] object-cover"
-                    />
-                  ) : (
-                    <IconTile icon={EXPENSE_ICON[l.type] ?? HandCoins} tone="amber" />
-                  )
-                }
-                title={l.description}
-                subtitle={t(`ca.type.${slug(l.type)}`)}
-                value={<span className="font-semibold text-app-ink">{f.money(l.amount)}</span>}
-                onClick={shots[0] ? () => setPhoto(shots[0]!) : undefined}
+                leading={<IllustratedTile name="dataChange" size={40} />}
+                title={t("ca.settlementDoc")}
+                subtitle={t("ca.settlementDocSub")}
+                onClick={() => openDoc({ path: s.receiptPath, title: t("ca.settlementDoc") })}
+              />
+            </ListGroup>
+          )}
+
+          <ListGroup>
+            <DetailRow label={t("req.code")} value={c.code} />
+            {(c.status === "Pending" || c.status === "Approved") && (
+              <DetailRow label={t("ca.dueDate")} value={f.date(c.dueDate)} />
+            )}
+            <DetailRow
+              label={t("req.sentAt")}
+              value={`${f.date(c.submittedAt)}, ${f.time(c.submittedAt)}`}
+            />
+          </ListGroup>
+
+          <section>
+            <SectionTitle title={t("req.status")} />
+            <ApprovalTimeline
+              submittedAt={c.submittedAt}
+              submitterId={c.employeeId}
+              steps={c.steps}
+              status={inboxStatusOf(c.status)}
+              extra={extra}
+            />
+          </section>
+
+          {(c.status === "Pending" || c.status === "Approved") && c.employeeId === me.id && (
+            <ListGroup>
+              <ListRow
+                icon={HandCoins}
+                destructive
+                title={t("req.cancelRequest")}
+                onClick={() => setConfirm(true)}
                 chevron={false}
               />
-            );
-          })}
-        </ListGroup>
-        {s && (
-          <ListGroup>
-            <ListRow
-              icon={ReceiptText}
-              tone="amber"
-              title={t("ca.settlementDoc")}
-              subtitle={t("ca.settlementDocSub")}
-              onClick={() => openDoc({ path: s.receiptPath, title: t("ca.settlementDoc") })}
-            />
-          </ListGroup>
-        )}
-
-        <ListGroup>
-          <DetailRow label={t("req.code")} value={c.code} />
-          <DetailRow label={t("ca.dueDate")} value={f.date(c.dueDate)} />
-          <DetailRow
-            label={t("req.sentAt")}
-            value={`${f.date(c.submittedAt)}, ${f.time(c.submittedAt)}`}
-          />
-        </ListGroup>
-
-        <section>
-          <SectionTitle title={t("req.status")} />
-          <ApprovalTimeline
-            submittedAt={c.submittedAt}
-            submitterId={c.employeeId}
-            steps={c.steps}
-            status={inboxStatusOf(c.status)}
-            extra={extra}
-          />
-        </section>
-
-        {(c.status === "Pending" || c.status === "Approved") && c.employeeId === me.id && (
-          <ListGroup>
-            <ListRow
-              icon={HandCoins}
-              destructive
-              title={t("req.cancelRequest")}
-              onClick={() => setConfirm(true)}
-              chevron={false}
-            />
-          </ListGroup>
-        )}
+            </ListGroup>
+          )}
+        </HistoryPanel>
       </ScreenBody>
       <PhotoSheet photo={photo} onOpenChange={(o) => !o && setPhoto(null)} />
       <ConfirmSheet
@@ -308,67 +286,13 @@ function CashAdvanceDetail() {
   );
 }
 
-/** Menunggu → Disetujui → Dicairkan → Selesai, as four dots on a rail. */
-function Tracker({ c }: { c: CashAdvanceRow }) {
-  const { t } = useT();
-  const stopped = c.status === "Rejected" || c.status === "Cancelled";
-  const reached = { Pending: 0, Approved: 1, Disbursed: 2, Settled: 3, Rejected: 0, Cancelled: 0 }[
-    c.status
-  ];
-  const steps = [t("ca.tr.sent"), t("ca.tr.approved"), t("ca.tr.disbursed"), t("ca.tr.settled")];
+function Figure({ label, value }: { label: string; value: string }) {
   return (
-    <div className="mt-5 border-t border-app-line pt-5">
-      <div className="relative grid grid-cols-4">
-        <span className="absolute top-[13px] right-[12.5%] left-[12.5%] h-[3px] rounded-full bg-app-sunken" />
-        <span
-          className={cn(
-            "absolute top-[13px] left-[12.5%] h-[3px] rounded-full transition-[width] duration-700 ease-app-out",
-            stopped ? "bg-app-ink-3" : "bg-app-success",
-          )}
-          style={{ width: `${(reached / 3) * 75}%` }}
-        />
-        {steps.map((label, i) => {
-          const done = i < reached || (i === reached && c.status === "Settled");
-          const current = i === reached && !done;
-          return (
-            <div key={label} className="relative flex flex-col items-center text-center">
-              <span
-                className={cn(
-                  "flex h-7 w-7 items-center justify-center rounded-full ring-4 ring-app-surface",
-                  stopped && i === reached
-                    ? "bg-app-sunken text-app-ink-2"
-                    : done
-                      ? "bg-app-success text-white"
-                      : current
-                        ? "bg-app-warning-tint text-app-warning"
-                        : "bg-app-sunken text-app-ink-3",
-                )}
-              >
-                {stopped && i === reached ? (
-                  <X size={14} strokeWidth={3} />
-                ) : done ? (
-                  <Check size={14} strokeWidth={3} />
-                ) : (
-                  <span
-                    className={cn(
-                      "h-2 w-2 rounded-full",
-                      current ? "bg-app-warning" : "bg-app-ink-3/50",
-                    )}
-                  />
-                )}
-              </span>
-              <span
-                className={cn(
-                  "mt-2 text-[13px] leading-4 font-semibold",
-                  done || current ? "text-app-ink" : "text-app-ink-3",
-                )}
-              >
-                {stopped && i === reached ? t(`status.${c.status.toLowerCase()}`) : label}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+    <div className="min-w-0 flex-1 px-4 py-3">
+      <p className="truncate text-[13px] font-semibold text-white/70">{label}</p>
+      <p className="mt-0.5 truncate text-[18px] leading-6 font-[750] tracking-[-0.02em] text-white tabular-nums">
+        {value}
+      </p>
     </div>
   );
 }

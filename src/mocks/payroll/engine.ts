@@ -21,6 +21,7 @@
  *
  * All statutory numbers come from ./statutory.ts.
  */
+import { ptkpFor } from "@/mocks/employees/ptkp";
 import { monthEnd } from "@/mocks/dates";
 import { branchById, entityById } from "@/mocks/data/company";
 import type { Employee } from "@/mocks/data/employees";
@@ -188,12 +189,16 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
   const pr = (n: number) => r(n * factor);
   const prNote = prorated ? `${daysEmployed}/${daysInMonth} days` : undefined;
 
+  // Apprentices (pemagangan) get an allowance, not a wage, and are covered
+  // by BPJS JKK and JKM only (Permenaker 6/2020): no JHT, JP or Kesehatan.
+  const apprentice = e.status === "Apprentice";
+
   // ── Fixed earnings ──
   const basicFull = salaryAt(e.id, month);
   const basic = pr(basicFull);
   earnings.push({
     code: "BASIC",
-    label: "Basic salary",
+    label: apprentice ? "Apprentice allowance (uang saku)" : "Basic salary",
     amount: basic,
     taxable: true,
     note: prorated ? `${fmt(basicFull)} × ${prNote}` : undefined,
@@ -356,14 +361,15 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
   const wage = basic + position;
   const jpBase = Math.min(wage, jpWageCap(month));
   const kesBase = Math.min(wage, BPJS_KES.wageCap);
-  const jhtEe = r((wage * BPJS_TK.jht.employee) / 100);
-  const jpEe = r((jpBase * BPJS_TK.jp.employee) / 100);
-  const kesEe = r((kesBase * BPJS_KES.employee) / 100);
-  const jhtCo = r((wage * BPJS_TK.jht.company) / 100);
-  const jpCo = r((jpBase * BPJS_TK.jp.company) / 100);
+  const full = apprentice ? 0 : 1;
+  const jhtEe = full * r((wage * BPJS_TK.jht.employee) / 100);
+  const jpEe = full * r((jpBase * BPJS_TK.jp.employee) / 100);
+  const kesEe = full * r((kesBase * BPJS_KES.employee) / 100);
+  const jhtCo = full * r((wage * BPJS_TK.jht.company) / 100);
+  const jpCo = full * r((jpBase * BPJS_TK.jp.company) / 100);
   const jkk = r((wage * entity.jkkRate) / 100);
   const jkm = r((wage * BPJS_TK.jkm.company) / 100);
-  const kesCo = r((kesBase * BPJS_KES.company) / 100);
+  const kesCo = full * r((kesBase * BPJS_KES.company) / 100);
   benefits.push(
     {
       code: "JHT_CO",
@@ -399,12 +405,14 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
   const taxableEarnings = earnings.filter((x) => x.taxable).reduce((s, x) => s + x.amount, 0);
   const taxableDeductions = deductions.filter((x) => x.taxable).reduce((s, x) => s + x.amount, 0);
   const monthlyGross = taxableEarnings - taxableDeductions + jkk + jkm + kesCo + ctx.thrTaxed;
-  const category = TER_CATEGORY[e.ptkp];
+  // The status on 1 January of the payroll year (a change made mid-year waits).
+  const ptkp = ptkpFor(e.id, Number(month.slice(0, 4))) ?? e.ptkp;
+  const category = TER_CATEGORY[ptkp];
   const rate = terRate(category, monthlyGross);
   const pensionContrib = jhtEe + jpEe;
   const tax: TaxDetail = {
     method: "TER",
-    ptkp: e.ptkp,
+    ptkp,
     category,
     monthlyGross,
     thrTaxed: ctx.thrTaxed,
@@ -422,7 +430,7 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
     );
     const employeeContrib = prior.reduce((s, p) => s + p.totals.pensionContrib, 0) + pensionContrib;
     const neto = annualGross - biayaJabatan - employeeContrib;
-    const ptkpAmount = PTKP_ANNUAL[e.ptkp];
+    const ptkpAmount = PTKP_ANNUAL[ptkp];
     const pkp = Math.max(0, Math.floor((neto - ptkpAmount) / 1000) * 1000);
     const annualTax = pasal17Tax(pkp);
     const withheldBefore = prior.reduce((s, p) => s + p.totals.pph21, 0);
@@ -481,6 +489,12 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
   }
 
   const totalEarnings = earnings.reduce((s, x) => s + x.amount, 0);
+  if (apprentice) {
+    // Programs apprentices aren't enrolled in don't appear on the payslip.
+    const skip = new Set(["JHT_EE", "JP_EE", "KES_EE", "JHT_CO", "JP_CO", "KES_CO"]);
+    for (const list of [deductions, benefits])
+      for (let i = list.length - 1; i >= 0; i--) if (skip.has(list[i]!.code)) list.splice(i, 1);
+  }
   const totalDeductions = deductions.reduce((s, x) => s + x.amount, 0);
   const totalBenefits = benefits.reduce((s, x) => s + x.amount, 0);
 
@@ -494,7 +508,7 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
     branchId: branch?.id ?? e.branchId,
     levelId: e.levelId,
     positionId: e.positionId,
-    ptkp: e.ptkp,
+    ptkp,
     npwp: e.npwp,
     bank: e.bank,
     basicSalaryFull: basicFull,

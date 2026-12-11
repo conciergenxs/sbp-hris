@@ -1,28 +1,15 @@
-import { useEffect, useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { LiveAttendancePage, type LiveTab } from "@/components/time/live";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+/** Live attendance moved into Attendance (Attendance activity / Outside location). */
 export const Route = createFileRoute("/_app/time/live-attendance")({
-  validateSearch: (s: Record<string, unknown>): { tab?: LiveTab } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: "review" | "feed" } => ({
     tab: s.tab === "review" || s.tab === "feed" ? s.tab : undefined,
   }),
-  component: Page,
+  beforeLoad: ({ search }) => {
+    throw redirect({
+      to: "/time/attendance",
+      search: { tab: search.tab === "review" ? "outside" : "activity" },
+      replace: true,
+    });
+  },
 });
-
-function Page() {
-  const search = Route.useSearch();
-  const navigate = useNavigate({ from: Route.fullPath });
-  const [tab, setTab] = useState<LiveTab>(search.tab ?? "feed");
-  useEffect(() => {
-    if (search.tab) setTab(search.tab);
-  }, [search.tab]);
-  return (
-    <LiveAttendancePage
-      tab={tab}
-      onTabChange={(t) => {
-        setTab(t);
-        void navigate({ search: { tab: t === "feed" ? undefined : t }, replace: true });
-      }}
-    />
-  );
-}

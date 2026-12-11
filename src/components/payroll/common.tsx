@@ -73,7 +73,7 @@ export function PayrollStatus({ status, className }: { status: string; className
       dot={status === "Waiting approval"}
       className={className}
     >
-      {status}
+      {status === "Waiting approval" ? "Waiting for approval" : status}
     </StatusBadge>
   );
 }
@@ -208,9 +208,10 @@ export function runProgress(r: RunLike | null): {
 }
 
 /** Run status in tables: paid runs read as plain text, anything in flight gets a badge. */
+/** A run's status as a badge, like every other value in the column. */
 export function RunStatusText({ status }: { status: string }) {
-  if (status === "Paid") return <span className="text-muted-foreground">Paid</span>;
-  if (status === "Not started") return <span className="text-muted-foreground">Not started</span>;
+  if (status === "Paid") return <StatusBadge tone="success">Paid</StatusBadge>;
+  if (status === "Not started") return <StatusBadge tone="neutral">Not started</StatusBadge>;
   return <PayrollStatus status={status} />;
 }
 
@@ -284,7 +285,8 @@ export function ApprovalChain({
   if (!steps.length)
     return <p className="text-sm text-muted-foreground">Not submitted for approval yet.</p>;
   return (
-    <ol className="space-y-3">
+    // Newest at the top, like every activity list.
+    <ol className="flex flex-col-reverse gap-3">
       {steps.map((s, i) => {
         const e = employeeById(s.approverId);
         return (
@@ -447,7 +449,12 @@ export function EmployeePicker({
         >
           {selected ? (
             <span className="flex min-w-0 items-center gap-2">
-              <PersonAvatar name={selected.fullName} hue={selected.avatarHue} size={22} />
+              <PersonAvatar
+                id={selected.id}
+                name={selected.fullName}
+                hue={selected.avatarHue}
+                size={22}
+              />
               <span className="truncate">{selected.fullName}</span>
               <span className="truncate text-xs text-muted-foreground">{selected.employeeId}</span>
             </span>
@@ -475,7 +482,7 @@ export function EmployeePicker({
                     setOpen(false);
                   }}
                 >
-                  <PersonAvatar name={e.fullName} hue={e.avatarHue} size={22} />
+                  <PersonAvatar id={e.id} name={e.fullName} hue={e.avatarHue} size={22} />
                   <span className="min-w-0 flex-1 truncate">{e.fullName}</span>
                   <span className="text-xs text-muted-foreground">{e.employeeId}</span>
                   {e.id === value ? <Check className="h-4 w-4 text-primary" /> : null}

@@ -7,6 +7,8 @@
  * arrays (and the shared `employees` objects) in place, so state persists
  * for the session.
  */
+import { applyDuePtkp, ptkpAdjustments, schedulePtkp } from "@/mocks/employees/ptkp";
+import { preJoinerIds } from "@/mocks/employees/prejoiners";
 import { createRng, type Rng } from "@/mocks/rng";
 import { applyProfilePhoto } from "@/mocks/time/photos";
 import { addDays, at, day, dayOfMonth, monthKey, parseYmd, today, ymd } from "@/mocks/dates";
@@ -43,8 +45,8 @@ export const rankOf = (e: Pick<Employee, "levelId">) => levelById(e.levelId)?.ra
 
 /** HR person who handles an employee's site. */
 export function hrFor(e: Employee): Employee {
-  if (e.branchId === "br-cikupa") return people.hrCikupa();
-  if (e.branchId === "br-cikarang") return people.hrCikarang();
+  if (e.branchId === "br-cikupa") return people.hrDadap();
+  if (e.branchId === "br-cikarang") return people.hrBtp();
   return people.hcManager();
 }
 
@@ -106,13 +108,13 @@ export function placementOf(e: Employee): Placement {
 
 export type TransferType =
   "Promotion" | "Mutation" | "Rotation" | "Demotion" | "Status change" | "Entity transfer";
+/** Talenta's transfer types. A move to another company is any of these with a new company. */
 export const TRANSFER_TYPES: TransferType[] = [
   "Promotion",
   "Mutation",
   "Rotation",
   "Demotion",
   "Status change",
-  "Entity transfer",
 ];
 
 export interface TransferRecord {
@@ -179,7 +181,8 @@ export function applyTransfer(t: TransferRecord) {
 
 // ── Reprimands (SP) ───────────────────────────────────────────────────────
 
-export type ReprimandType = "Verbal warning" | "SP1" | "SP2" | "SP3";
+/** A reprimand type name. The four below are seeded; HR can add more in Type settings. */
+export type ReprimandType = string;
 export const REPRIMAND_TYPES: { type: ReprimandType; months: number; description: string }[] = [
   { type: "Verbal warning", months: 3, description: "Recorded verbal warning (teguran lisan)" },
   { type: "SP1", months: 6, description: "First warning letter" },
@@ -437,7 +440,8 @@ export type DataChangeKind =
   | "Marital status"
   | "Phone number"
   | "Emergency contact"
-  | "Profile photo";
+  | "Profile photo"
+  | "Personal data";
 
 export interface DataChange {
   field: string;
@@ -485,13 +489,32 @@ export function applyDataChange(r: DataChangeRequest) {
         e.maritalStatus = c.to as Employee["maritalStatus"];
         break;
       case "ptkp":
-        e.ptkp = c.to as Employee["ptkp"];
+        // PTKP follows the status on 1 January: schedule it for next tax year.
+        schedulePtkp(e.id, c.to as Employee["ptkp"], people.hcManager().id);
         break;
       case "children":
         e.children = Number(c.to) || 0;
         break;
       case "phone":
         e.phone = c.to;
+        break;
+      case "firstName":
+      case "lastName":
+        e[c.field] = c.to;
+        e.fullName = `${e.firstName} ${e.lastName}`.trim();
+        break;
+      case "nik":
+      case "npwp":
+      case "birthPlace":
+      case "birthDate":
+      case "religion":
+      case "bloodType":
+      case "bpjsKesehatan":
+      case "bpjsKetenagakerjaan":
+        e[c.field] = c.to;
+        break;
+      case "gender":
+        e.gender = c.to as Employee["gender"];
         break;
       case "emergencyContact.name":
         e.emergencyContact.name = c.to;
@@ -793,11 +816,21 @@ function waitingSteps(ids: string[], approvedFirst = 0, actedDaysAgo = 1): Inbox
   );
 }
 
-function chainFor(e: Employee): string[] {
-  const mgr = managerOf(e);
+/**
+ * Transfers take one approval: the Super Admin (Human Capital Manager). Their
+ * own transfer goes to the President Director instead.
+ */
+export function transferApprovers(e: Employee): string[] {
   const hc = people.hcManager();
-  const ids = [mgr?.id, hc.id].filter((x): x is string => !!x);
-  return [...new Set(ids)].filter((id) => id !== e.id);
+  return [e.id === hc.id ? people.ceo().id : hc.id];
+}
+
+const chainFor = transferApprovers;
+
+/** HR Admin who would have keyed a transfer in: site HR for Gudang Dadap, otherwise group HR. */
+function transferCreator(employeeId: string): string {
+  const e = employeeById(employeeId);
+  return e?.branchId === "br-cikupa" ? people.hrDadap().id : people.payroll().id;
 }
 
 const active = () => employees.filter((e) => e.active && !e.resignDate);
@@ -824,7 +857,7 @@ function seedTransfers() {
       ...t,
       id: `trf-${String(n).padStart(4, "0")}`,
       number: numberAt("TRF", created.slice(0, 10), n),
-      createdById: people.hcManager().id,
+      createdById: transferCreator(t.employeeId),
       createdAt: created,
     });
   };
@@ -1009,11 +1042,11 @@ function seedTransfers() {
     const fromBranch = e.positionId === "pos-buyer" ? "br-cikarang" : "br-kalideres";
     push({
       employeeId: e.id,
-      type: "Entity transfer",
+      type: "Mutation",
       effectiveDate: eff,
       from: { ...to, entityId: branchById(fromBranch)!.entityId, branchId: fromBranch },
       to,
-      reason: "Consolidating design and sourcing team at Cikupa",
+      reason: "Consolidating design and sourcing team at Gudang Dadap",
       status: "approved",
       steps: approvedSteps(
         chainFor(e),
@@ -1071,11 +1104,11 @@ function seedTransfers() {
         positionId: "pos-prod-spv",
         levelId: "lv-5",
         basicSalary: 10_750_000,
-        managerId: people.prodManagerCikupa().id,
+        managerId: people.prodManagerDadap().id,
       },
       reason: "Replacing production supervisor for line 4 (plating) who resigned",
       status: "pending",
-      steps: waitingSteps([people.prodManagerCikupa().id, people.hcManager().id], 1, 1),
+      steps: waitingSteps([people.prodManagerDadap().id, people.hcManager().id], 1, 1),
       applied: false,
       appliedAt: null,
       createdAt: at(-2, 14, 5),
@@ -1111,21 +1144,21 @@ function seedTransfers() {
       createdAt: at(0, 8, 40),
     });
   }
-  const gaKapuk = take(
+  const gaAsemka = take(
     (x) => x.branchId === "br-kapuk" && ["pos-ga-staff", "pos-hr-staff"].includes(x.positionId),
     1,
   )[0];
-  if (gaKapuk) {
-    const from = placementOf(gaKapuk);
+  if (gaAsemka) {
+    const from = placementOf(gaAsemka);
     push({
-      employeeId: gaKapuk.id,
+      employeeId: gaAsemka.id,
       type: "Mutation",
       effectiveDate: nextMonth1,
       from,
       to: { ...from, branchId: "br-asemka" },
       reason: "Head office needs additional support during year-end closing",
       status: "pending",
-      steps: waitingSteps(chainFor(gaKapuk)),
+      steps: waitingSteps(chainFor(gaAsemka)),
       applied: false,
       appliedAt: null,
       createdAt: at(0, 9, 55),
@@ -1140,7 +1173,7 @@ function seedTransfers() {
     const mdMgr = employees.find((x) => x.positionId === "pos-md-mgr");
     push({
       employeeId: designer.id,
-      type: "Entity transfer",
+      type: "Mutation",
       effectiveDate: nextMonth1,
       from,
       to: {
@@ -1231,14 +1264,11 @@ function seedTransfers() {
       to: { ...from, positionId: "pos-ecom-mgr", levelId: "lv-4", basicSalary: 15_500_000 },
       reason: "Leading the TikTok Shop channel",
       status: "rejected",
-      steps: chain.map((approverId, i) => ({
+      steps: chain.map((approverId) => ({
         approverId,
-        status: i === 0 ? ("approved" as const) : ("rejected" as const),
-        actedAt: at(-18 + i, 11, 0),
-        note:
-          i === 0
-            ? undefined
-            : "Hold until the mid-year review; the role is not in this year's manpower plan.",
+        status: "rejected" as const,
+        actedAt: at(-18, 11, 0),
+        note: "Hold until the mid-year review; the role is not in this year's manpower plan.",
       })),
       applied: false,
       appliedAt: null,
@@ -1341,18 +1371,23 @@ function seedReprimands() {
 }
 
 function seedOnboarding() {
+  // Every stage has people in it: two January starters already set up (not
+  // started), two still to set up, joiners of the last two months in progress
+  // and the earlier ones completed.
+  const preJoiners = preJoinerIds.map((id) => employeeById(id)).filter((e): e is Employee => !!e);
+  preJoiners.forEach((e, i) => essStatus.set(e.id, i < 2 ? "Invited" : "Not invited"));
   const recent = employees
-    .filter((e) => e.active && daysSinceJoin(e) >= 0 && daysSinceJoin(e) <= 60)
+    .filter((e) => e.active && daysSinceJoin(e) >= 0 && daysSinceJoin(e) <= 90)
     .sort((a, b) => b.joinDate.localeCompare(a.joinDate));
-  // Keep the two most recent without a plan (the "not set up" list).
-  recent.slice(2).forEach((e, idx) => {
+  [...preJoiners.slice(0, 2), ...recent].forEach((e) => {
     const r = rngFor(e.id, 21);
     const tasks = onboardingTasks(e);
     const age = daysSinceJoin(e);
-    const completed = age > 35 && idx % 3 !== 0;
-    let status: OnboardingStatus = "In progress";
-    if (completed) status = "Completed";
+    const completed = age > 65;
+    const status: OnboardingStatus =
+      age < 0 ? "Not started" : completed ? "Completed" : "In progress";
     for (const t of tasks) {
+      if (status === "Not started") break;
       const due = Math.round((parseYmd(t.dueDate).getTime() - today().getTime()) / 86_400_000);
       if (completed || (due < -2 && r.chance(0.85))) {
         t.status = "Done";
@@ -1361,18 +1396,18 @@ function seedOnboarding() {
         t.status = "In progress";
       }
     }
-    if (!completed && age < 3 && idx % 2 === 0) {
-      status = "Not started";
-      tasks.forEach((t) => {
-        t.status = "To do";
-        t.doneAt = null;
-      });
+    if (status === "In progress" && tasks.every((t) => t.status === "Done")) {
+      // Keep one open item so the stage reads true: probation goals come last.
+      const last = tasks[tasks.length - 1]!;
+      last.status = "In progress";
+      last.doneAt = null;
     }
     onboardings.push({
       id: `onb-${e.id}`,
       employeeId: e.id,
       status,
-      createdAt: at(-age - 5, 10, 0),
+      // Set up a week before the start date, or last week for January starters.
+      createdAt: at(age < 0 ? -6 : -age - 7, 10, 0),
       startedAt: status === "Not started" ? null : `${e.joinDate}T01:00:00.000Z`,
       completedAt: completed ? at(-age + 21, 16, 0) : null,
       tasks,
@@ -1583,7 +1618,7 @@ function seedMpp() {
     ...new Set([P.hcManager().id, requester.entityId === "ent-sbp" ? P.ceo().id : P.dirOps().id]),
   ];
   const m = (o: number) => monthKey(o);
-  const hm = P.prodManagerCikupa();
+  const hm = P.prodManagerDadap();
   const rh = employees.find(
     (x) => x.positionId === "pos-prod-mgr" && x.branchId === "br-cikarang",
   )!;
@@ -1774,7 +1809,7 @@ function seedMpp() {
     hiringStatus: "Hiring not started",
     filled: 0,
   });
-  // Hired through the open Sewing Operator recruitment at Plant Cikarang
+  // Hired through the open Sewing Operator recruitment at Pabrik BTP
   // (rec-sew-2 in src/mocks/recruitment/seed.ts links to this id).
   req({
     id: "mpr-011",
@@ -1870,19 +1905,25 @@ function seedDataChanges() {
       at(-1, 19, 20),
       "pending",
     );
-  if (c) {
-    const kids = c.children;
+  // A newly married employee: single today, PTKP still TK/0 until 1 January.
+  const scheduled = new Set(ptkpAdjustments.flatMap((x) => x.changes.map((ch) => ch.employeeId)));
+  const wed =
+    employees.find(
+      (x) =>
+        x.active &&
+        !x.resignDate &&
+        x.maritalStatus === "Single" &&
+        x.ptkp === "TK/0" &&
+        !scheduled.has(x.id) &&
+        ![a, b, d, f, g].includes(x),
+    ) ?? c;
+  if (wed) {
     add(
-      c,
+      wed,
       "Marital status",
       [
-        {
-          field: "maritalStatus",
-          label: "Marital status",
-          from: c.maritalStatus,
-          to: c.maritalStatus === "Married" ? "Married" : "Married",
-        },
-        { field: "ptkp", label: "PTKP status", from: c.ptkp, to: `K/${Math.min(3, kids)}` },
+        { field: "maritalStatus", label: "Marital status", from: wed.maritalStatus, to: "Married" },
+        { field: "ptkp", label: "PTKP status", from: wed.ptkp, to: "K/0" },
       ],
       "Got married in November. Marriage certificate attached.",
       at(0, 10, 2),
@@ -1958,6 +1999,7 @@ ensureSeeded();
 
 /** Applies anything whose date has arrived: approved transfers, last days. */
 export function applyDue() {
+  applyDuePtkp();
   const t = day(0);
   for (const tr of transfers) {
     if (tr.status === "approved" && !tr.applied && tr.effectiveDate <= t) applyTransfer(tr);

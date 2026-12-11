@@ -85,10 +85,7 @@ export function PolicyView() {
           </div>
         </Panel>
       </div>
-      <Panel
-        title="Overtime calculator"
-        description="What an overtime order costs before you approve it."
-      >
+      <Panel title="Overtime calculator">
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label>Employee</Label>

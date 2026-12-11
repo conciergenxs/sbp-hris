@@ -9,9 +9,10 @@ export type ModuleKey =
   | "finance"
   | "recruitment"
   | "reports"
+  | "productivity"
   | "settings";
 
-export type RoleKey = "super-admin" | "hr-admin" | "payroll-admin" | "manager";
+export type RoleKey = "super-admin" | "hr-admin";
 
 export interface Role {
   key: RoleKey;
@@ -20,11 +21,18 @@ export interface Role {
   modules: ModuleKey[];
 }
 
+/**
+ * Two roles on the admin web, on purpose. HR Admin runs the day-to-day work;
+ * Super Admin sees everything, owns settings and gives the final approval.
+ * Line managers approve their team's requests from the mobile app through
+ * the approval line, so they don't need an admin role.
+ */
 export const ROLES: Role[] = [
   {
     key: "super-admin",
     name: "Super Admin",
-    description: "Full access to every module and every company in the group.",
+    description:
+      "Full access to every module and company, owns settings and access, and gives the final approval.",
     modules: [
       "home",
       "inbox",
@@ -34,26 +42,26 @@ export const ROLES: Role[] = [
       "finance",
       "recruitment",
       "reports",
+      "productivity",
       "settings",
     ],
   },
   {
-    key: "payroll-admin",
-    name: "Payroll Admin",
-    description: "Runs payroll, manages compensation, reimbursements and loans.",
-    modules: ["home", "inbox", "employees", "time", "payroll", "finance", "reports"],
-  },
-  {
     key: "hr-admin",
     name: "HR Admin",
-    description: "Manages employees, attendance and hiring for assigned companies.",
-    modules: ["home", "inbox", "employees", "time", "recruitment", "reports"],
-  },
-  {
-    key: "manager",
-    name: "Manager",
-    description: "Approves requests from direct and indirect reports and takes part in hiring.",
-    modules: ["home", "inbox", "employees", "time", "recruitment"],
+    description:
+      "Runs daily HR: employees, attendance, payroll, finance, hiring and reports for assigned companies.",
+    modules: [
+      "home",
+      "inbox",
+      "employees",
+      "time",
+      "payroll",
+      "finance",
+      "recruitment",
+      "reports",
+      "productivity",
+    ],
   },
 ];
 
@@ -84,11 +92,8 @@ function account(
 /** Accounts that can sign in to SBP People (admin web). */
 export const accounts: UserAccount[] = [
   account(people.hcManager(), "super-admin", "all", 1),
-  account(people.payroll(), "payroll-admin", "all", 5),
-  account(people.hrCikupa(), "hr-admin", ["ent-bka"], 20),
-  account(people.prodManagerCikupa(), "manager", ["ent-bka"], 48),
-  account(people.hrCikarang(), "hr-admin", ["ent-btg"], 30),
-  account(people.recruiter(), "hr-admin", "all", 3),
+  account(people.payroll(), "hr-admin", "all", 5),
+  account(people.hrDadap(), "hr-admin", ["ent-bka"], 20),
 ];
 
 export const roleByKey = (k: RoleKey) => ROLES.find((r) => r.key === k)!;

@@ -11,7 +11,8 @@ import {
   Search,
   Users,
 } from "lucide-react";
-import { EmptyState, LoadingBlock, PageHeader, Panel, Segmented } from "@/components/app/page";
+import { EmptyState, LoadingBlock, Panel, Segmented } from "@/components/app/page";
+import { DirectoryHeader, DirectoryViewToggle } from "@/components/employees/directory-nav";
 import { PersonAvatar } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -97,8 +98,7 @@ function Page() {
 
   return (
     <div>
-      <PageHeader
-        title="Organization chart"
+      <DirectoryHeader
         actions={
           <Button
             variant="outline"
@@ -122,15 +122,18 @@ function Page() {
           </Button>
         }
       />
-      <Segmented
-        className="mb-4"
-        value={view}
-        onChange={setView}
-        options={[
-          { value: "tree", label: "Reporting lines" },
-          { value: "departments", label: "Departments" },
-        ]}
-      />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <Segmented
+          variant="pill"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "tree", label: "Reporting lines" },
+            { value: "departments", label: "Departments" },
+          ]}
+        />
+        <DirectoryViewToggle value="chart" />
+      </div>
 
       {loading && !data ? (
         <Panel>
@@ -169,7 +172,7 @@ function Page() {
                           value={`${p.fullName} ${p.employeeId} ${positionName(p.positionId)}`}
                           onSelect={() => focus(p.id)}
                         >
-                          <PersonAvatar name={p.fullName} hue={p.avatarHue} size={22} />
+                          <PersonAvatar id={p.id} name={p.fullName} hue={p.avatarHue} size={22} />
                           <span className="min-w-0 flex-1 truncate">
                             {p.fullName}
                             <span className="ml-1.5 text-xs text-muted-foreground">
@@ -307,7 +310,7 @@ function DepartmentView({ people, toolbar }: { people: Employee[]; toolbar?: Rea
           <span className="hidden w-56 min-w-0 items-center gap-2 md:flex">
             {head ? (
               <>
-                <PersonAvatar name={head.fullName} hue={head.avatarHue} size={24} />
+                <PersonAvatar id={head.id} name={head.fullName} hue={head.avatarHue} size={24} />
                 <span className="truncate">{head.fullName}</span>
               </>
             ) : null}
@@ -328,7 +331,7 @@ function DepartmentView({ people, toolbar }: { people: Employee[]; toolbar?: Rea
                   params={{ employeeId: m.id }}
                   className="flex h-9 min-w-0 items-center gap-2 rounded-md px-1 text-sm hover:bg-muted/60"
                 >
-                  <PersonAvatar name={m.fullName} hue={m.avatarHue} size={22} />
+                  <PersonAvatar id={m.id} name={m.fullName} hue={m.avatarHue} size={22} />
                   <span className="max-w-[60%] shrink-0 truncate font-medium">{m.fullName}</span>
                   <span className="truncate text-muted-foreground">
                     {positionName(m.positionId)}

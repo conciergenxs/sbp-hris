@@ -34,7 +34,7 @@ export function PinDots({
                   ? "scale-110 bg-white"
                   : "bg-white/22"
                 : on
-                  ? "scale-110 bg-app-plum"
+                  ? "scale-110 bg-app-magenta"
                   : "bg-app-ink/12",
               error && (tone === "light" ? "bg-[#ff8f86]" : "bg-app-danger"),
             )}

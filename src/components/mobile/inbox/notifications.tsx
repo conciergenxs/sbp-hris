@@ -86,7 +86,7 @@ function lineOf(n: AppNotification, t: TFn, f: Fmt, lang: "id" | "en"): Line {
       const c = n.clock!;
       const r = c.result ?? "passed";
       return {
-        title: t(`notif.clock.${r}`, { time: c.time }),
+        title: t(`notif.clock.${r}`, { time: c.time, day: f.dayMonth(c.date) }),
         body:
           r === "flagged"
             ? t("notif.clock.flaggedBody")
@@ -219,7 +219,7 @@ export function NotificationFeed({
           <button
             type="button"
             onClick={onRetry}
-            className="app-press h-12 rounded-full bg-app-plum-tint px-5 text-[16px] font-semibold text-app-plum"
+            className="app-press h-12 rounded-full bg-app-magenta-tint px-5 text-[16px] font-semibold text-app-magenta"
           >
             {t("common.retry")}
           </button>
@@ -289,28 +289,15 @@ function NotificationRow({ n, timeOnly }: { n: AppNotification; timeOnly: boolea
       )}
     >
       <Leading n={n} />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-start gap-2">
-          <span
-            className={cn(
-              "flex-1 text-[15px] leading-5 tracking-[-0.01em] text-app-ink",
-              n.kind === "decided" && n.decision === "rejected" ? "line-clamp-1" : "line-clamp-2",
-              n.read ? "font-medium" : "font-bold",
-            )}
-          >
-            {line.title}
-          </span>
-          <span className="mt-px flex shrink-0 items-center gap-1.5">
-            <span
-              className={cn(
-                "text-[13px] font-medium tabular-nums",
-                n.read ? "text-app-ink-3" : "text-app-magenta",
-              )}
-            >
-              {timeOnly ? f.time(n.at) : f.dayMonth(n.at)}
-            </span>
-            {!n.read && <span className="h-2 w-2 rounded-full bg-app-magenta" />}
-          </span>
+      {/* Title, what it means, then when: nothing beside the title, so it never wraps early. */}
+      <span className="min-w-0 flex-1 pr-3">
+        <span
+          className={cn(
+            "line-clamp-2 text-[15px] leading-5 tracking-[-0.01em] text-app-ink",
+            n.read ? "font-medium" : "font-bold",
+          )}
+        >
+          {line.title}
         </span>
         <span
           className={cn(
@@ -320,7 +307,13 @@ function NotificationRow({ n, timeOnly }: { n: AppNotification; timeOnly: boolea
         >
           {line.body}
         </span>
+        <span className="mt-1 block text-[12.5px] text-app-ink-3 tabular-nums">
+          {timeOnly ? f.time(n.at) : f.dayMonth(n.at)}
+        </span>
       </span>
+      {!n.read && (
+        <span className="absolute top-[22px] right-4 h-2 w-2 rounded-full bg-app-magenta" />
+      )}
     </button>
   );
 }

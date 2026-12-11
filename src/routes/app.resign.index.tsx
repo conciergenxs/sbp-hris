@@ -252,7 +252,7 @@ function ResignForm() {
                 <a
                   href={`tel:${hr.phone}`}
                   aria-label={t("rs.call")}
-                  className="app-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-app-plum-tint text-app-plum"
+                  className="app-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-app-magenta-tint text-app-magenta"
                 >
                   <Phone size={19} />
                 </a>
@@ -310,7 +310,9 @@ function ResignForm() {
                           <span
                             className={cn(
                               "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2",
-                              on ? "border-app-plum bg-app-plum text-white" : "border-app-line",
+                              on
+                                ? "border-app-magenta bg-app-magenta text-white"
+                                : "border-app-line",
                             )}
                           >
                             {on && <Check size={14} strokeWidth={3} />}
@@ -482,14 +484,16 @@ function ResignForm() {
                       errors.agree
                         ? "border-app-danger/60"
                         : agree
-                          ? "border-app-plum"
+                          ? "border-app-magenta"
                           : "border-app-line",
                     )}
                   >
                     <span
                       className={cn(
                         "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] border-2 transition-colors",
-                        agree ? "border-app-plum bg-app-plum text-white" : "border-app-ink-3/50",
+                        agree
+                          ? "border-app-magenta bg-app-magenta text-white"
+                          : "border-app-ink-3/50",
                       )}
                     >
                       {agree && <Check size={15} strokeWidth={3} />}

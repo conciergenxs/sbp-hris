@@ -1,29 +1,24 @@
 /**
  * Home's workforce row (Talenta's Home charts): employment status, length
- * of service, job level and gender, with one site filter for all four.
+ * of service, job level and gender. Each card has its own Filter (company and
+ * department), as on Talenta.
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YAxis } from "recharts";
 import { ResponsiveContainer } from "recharts";
-import { Panel } from "@/components/app/page";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { CardFilter, HomeCard, filterNote, type FilterField } from "@/components/home/card";
 import { useApi } from "@/lib/use-api";
-import { workforceBreakdown } from "@/lib/api/employees";
-import { branches } from "@/mocks/data/company";
+import { workforceBreakdown, type WorkforceBreakdown } from "@/lib/api/employees";
+import { departments, entities } from "@/mocks/data/company";
 import { CHART, axisProps } from "@/lib/chart-colors";
 import { num } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 const STATUS_COLOR: Record<string, string> = {
   Permanent: CHART.plum,
   Contract: CHART.magenta,
   Probation: CHART.amber,
-  Internship: CHART.blue,
+  Apprentice: CHART.blue,
 };
 const GENDER_COLOR: Record<string, string> = { Female: CHART.magenta, Male: CHART.plum };
 
@@ -37,42 +32,45 @@ function pct(n: number, total: number) {
 
 export function WorkforceSection({ entityIds }: { entityIds: string[] }) {
   const entKey = entityIds.join(",");
-  const [site, setSite] = useState("all");
-  const sites = useMemo(
-    () =>
-      branches
-        .filter((b) => entityIds.includes(b.entityId))
-        .sort((a, b) => a.name.localeCompare(b.name)),
+  const fields = useMemo<FilterField[]>(
+    () => [
+      // Only worth a filter when more than one company is in view.
+      ...(entityIds.length > 1
+        ? [
+            {
+              key: "company",
+              label: "Company",
+              all: "All companies",
+              options: entities
+                .filter((c) => entityIds.includes(c.id))
+                .map((c) => ({ value: c.id, label: c.legalName })),
+            },
+          ]
+        : []),
+      {
+        key: "department",
+        label: "Department",
+        all: "All departments",
+        options: departments
+          .filter((d) => !d.parentId && d.entityIds.some((id) => entityIds.includes(id)))
+          .sort((x, y) => x.name.localeCompare(y.name))
+          .map((d) => ({ value: d.id, label: d.name })),
+      },
+    ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [entKey],
   );
-  const siteId = sites.some((b) => b.id === site) ? site : "all";
-  const data = useApi(
-    () => workforceBreakdown(entityIds, siteId === "all" ? undefined : siteId),
-    [entKey, siteId],
-  ).data;
+  const card = { entityIds, fields };
 
   return (
-    <section className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[1.0625rem] font-semibold">Workforce</h2>
-        <Select value={siteId} onValueChange={setSite}>
-          <SelectTrigger className="h-8 w-56 bg-card" aria-label="Filter by site">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent align="end">
-            <SelectItem value="all">All sites</SelectItem>
-            {sites.map((b) => (
-              <SelectItem key={b.id} value={b.id}>
-                {b.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+    <section>
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-        <Card title="Employment status">
-          {data ? (
+        <Card
+          title="Employment status"
+          info="Active employees by employment status: permanent, contract (PKWT), probation and apprenticeship."
+          {...card}
+        >
+          {(data) => (
             <>
               <div
                 className="flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full"
@@ -93,8 +91,12 @@ export function WorkforceSection({ entityIds }: { entityIds: string[] }) {
                     />
                   ))}
               </div>
-              <Rows>
-                <Row label={<span className="font-medium">Total</span>} value={data.total} />
+              <Rows divided>
+                <Row
+                  label={<span className="font-semibold">Total</span>}
+                  value={data.total}
+                  strong
+                />
                 {data.byStatus
                   .filter((s) => s.count > 0)
                   .map((s) => (
@@ -108,11 +110,15 @@ export function WorkforceSection({ entityIds }: { entityIds: string[] }) {
                   ))}
               </Rows>
             </>
-          ) : null}
+          )}
         </Card>
 
-        <Card title="Length of service">
-          {data ? (
+        <Card
+          title="Length of service"
+          info="Active employees grouped by years since they joined."
+          {...card}
+        >
+          {(data) => (
             <div className="h-[15.5rem]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.byTenure} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
@@ -140,13 +146,17 @@ export function WorkforceSection({ entityIds }: { entityIds: string[] }) {
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          ) : null}
+          )}
         </Card>
 
-        <Card title="Job level">
-          {data ? (
-            <div className="-mr-2 max-h-[15.5rem] overflow-y-auto pr-2">
-              <Rows>
+        <Card
+          title="Job level"
+          info="Active employees at each job level, from Director down."
+          {...card}
+        >
+          {(data) => (
+            <ScrollFade>
+              <Rows divided>
                 {data.byLevel.map((l) => (
                   <Row
                     key={l.id}
@@ -156,12 +166,12 @@ export function WorkforceSection({ entityIds }: { entityIds: string[] }) {
                   />
                 ))}
               </Rows>
-            </div>
-          ) : null}
+            </ScrollFade>
+          )}
         </Card>
 
-        <Card title="Gender diversity">
-          {data ? (
+        <Card title="Gender diversity" info="Active employees by gender." {...card}>
+          {(data) => (
             <>
               <div className="relative mx-auto h-36 w-36">
                 <PieChart width={144} height={144}>
@@ -202,23 +212,93 @@ export function WorkforceSection({ entityIds }: { entityIds: string[] }) {
                 ))}
               </Rows>
             </>
-          ) : null}
+          )}
         </Card>
       </div>
     </section>
   );
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+/** A chart card with its own Filter, as on Talenta's Home. */
+function Card({
+  title,
+  info,
+  entityIds,
+  fields,
+  children,
+}: {
+  title: string;
+  info: string;
+  entityIds: string[];
+  fields: FilterField[];
+  children: (data: WorkforceBreakdown) => ReactNode;
+}) {
+  const [filter, setFilter] = useState<Record<string, string>>({});
+  const pick = (k: string) => (filter[k] && filter[k] !== "all" ? filter[k] : undefined);
+  const data = useApi(
+    () =>
+      workforceBreakdown(pick("company") ? [pick("company")!] : entityIds, {
+        departmentId: pick("department"),
+      }),
+    [entityIds.join(","), filter.company, filter.department],
+  ).data;
   return (
-    <Panel title={title} className="flex h-full flex-col" bodyClassName="flex-1 px-5 pb-5 pt-5">
-      <div className="min-h-[15.5rem]">{children}</div>
-    </Panel>
+    <HomeCard
+      title={title}
+      info={info}
+      note={filterNote(fields, filter)}
+      actions={<CardFilter fields={fields} value={filter} onChange={setFilter} />}
+    >
+      <div className="min-h-[15.5rem] flex-1 px-6 pt-1 pb-6">
+        {data ? (
+          data.total ? (
+            children(data)
+          ) : (
+            <p className="pt-16 text-center text-sm text-muted-foreground">
+              No employees match this filter.
+            </p>
+          )
+        ) : null}
+      </div>
+    </HomeCard>
   );
 }
 
-function Rows({ children }: { children: ReactNode }) {
-  return <ul className="mt-3 divide-y text-sm first:mt-0">{children}</ul>;
+/** `divided`: inset rules between rows, for tables read across a wide gap. */
+/** A list cut to the other cards' height; it scrolls, with a fade while there's more below. */
+function ScrollFade({ children }: { children: ReactNode }) {
+  const [more, setMore] = useState(true);
+  return (
+    <div className="relative">
+      <div
+        className="-mr-3 max-h-[15.5rem] overflow-y-auto pr-3"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 4);
+        }}
+      >
+        {children}
+      </div>
+      {more ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-card to-transparent" />
+      ) : null}
+    </div>
+  );
+}
+
+function Rows({ children, divided }: { children: ReactNode; divided?: boolean }) {
+  return (
+    <ul
+      className={cn(
+        "mt-4 text-sm first:mt-0",
+        divided
+          ? "[&>li]:mb-0 [&>li]:h-9 [&>li]:border-b [&>li]:border-border/60 [&>li:last-child]:border-0"
+          : "space-y-0.5",
+      )}
+    >
+      {children}
+    </ul>
+  );
 }
 
 function Row({
@@ -226,16 +306,18 @@ function Row({
   value,
   share,
   color,
+  strong,
 }: {
   label: ReactNode;
   value: number;
   share?: string;
   color?: string;
+  strong?: boolean;
 }) {
   return (
-    <li className="flex h-9 items-center gap-1.5 text-[14px]">
+    <li className={cn("flex h-8 items-center gap-2 text-[14px]", strong && "mb-1")}>
       {color ? (
-        <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ background: color }} />
+        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />
       ) : null}
       <span
         className="min-w-0 flex-1 truncate"
@@ -243,7 +325,9 @@ function Row({
       >
         {label}
       </span>
-      <span className="w-8 shrink-0 text-right tabular">{num(value)}</span>
+      <span className={cn("w-9 shrink-0 text-right tabular", strong && "font-semibold")}>
+        {num(value)}
+      </span>
       <span className="w-10 shrink-0 text-right text-muted-foreground tabular">{share ?? ""}</span>
     </li>
   );

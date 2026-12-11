@@ -76,7 +76,8 @@ export function ImportDialog({
         <DialogHeader>
           <DialogTitle>Import attendance</DialogTitle>
           <DialogDescription>
-            Upload the CSV from a fingerprint or face terminal. Rows replace that day's punches.
+            Upload attendance kept outside the app, for example from the old system. Rows replace
+            that day's punches.
           </DialogDescription>
         </DialogHeader>
         {!rows ? (

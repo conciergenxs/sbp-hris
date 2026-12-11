@@ -2,6 +2,7 @@
  * Tax and BPJS compliance: monthly PPh 21 and BPJS payment records per
  * company, e-Bupot 21 export rows and the annual 1721-A1 per employee.
  */
+import { ptkpFor } from "@/mocks/employees/ptkp";
 import { dayOfMonth, monthKey, today, ymd } from "@/mocks/dates";
 import { entities, entityById } from "@/mocks/data/company";
 import { employeeById, people } from "@/mocks/data/employees";
@@ -276,7 +277,8 @@ export function computeA1(entityId: string, employeeId: string, year: number): A
   );
   const pension = sum((p) => p.totals.pensionContrib);
   const neto = gross - biayaJabatan - pension;
-  const ptkpAmount = PTKP_ANNUAL[e.ptkp];
+  const ptkp = ptkpFor(e.id, Number(year)) ?? e.ptkp;
+  const ptkpAmount = PTKP_ANNUAL[ptkp];
   const pkp = Math.max(0, Math.floor((neto - ptkpAmount) / 1000) * 1000);
   const withheld = sum((p) => p.totals.pph21);
   const last = slips[slips.length - 1]!;
@@ -296,7 +298,7 @@ export function computeA1(entityId: string, employeeId: string, year: number): A
     biayaJabatan,
     pension,
     neto,
-    ptkp: e.ptkp,
+    ptkp,
     ptkpAmount,
     pkp,
     annualTax: last.tax.annual?.annualTax ?? withheld,

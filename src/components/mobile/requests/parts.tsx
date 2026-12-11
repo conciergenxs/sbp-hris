@@ -3,13 +3,15 @@
  * card, the load-error card, confirmation sheets, filter chips, the step
  * header of guided forms, meters and the review card.
  */
-import type { ReactNode } from "react";
-import { AlertCircle, RotateCw, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AlertCircle, ChevronRight, Info, RotateCw, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
+import { AppLink } from "@/components/mobile/app-link";
 import { BottomSheet } from "@/components/mobile/bottom-sheet";
 import { PillButton } from "@/components/mobile/pill-button";
 import { IconTile, type TileTone } from "@/components/mobile/icon-tile";
+import { IllustratedTile, type IllustratedKey } from "@/components/mobile/illustrated-icons";
 import { haptic } from "@/components/mobile/haptics";
 
 // ── Detail summary card ───────────────────────────────────────────────────
@@ -20,7 +22,9 @@ import { haptic } from "@/components/mobile/haptics";
  */
 export function SummaryCard({
   icon,
+  art,
   tone,
+  plum,
   status,
   eyebrow,
   title,
@@ -29,8 +33,12 @@ export function SummaryCard({
   caption,
   children,
 }: {
-  icon: LucideIcon;
-  tone: TileTone;
+  icon?: LucideIcon;
+  /** Illustrated tile instead of the line icon. */
+  art?: IllustratedKey;
+  tone?: TileTone;
+  /** On the plum backdrop (detail screens of Cuti, Lembur, Reimburse). */
+  plum?: boolean;
   status?: ReactNode;
   eyebrow?: ReactNode;
   title: ReactNode;
@@ -39,24 +47,66 @@ export function SummaryCard({
   caption?: ReactNode;
   children?: ReactNode;
 }) {
-  return (
-    <section className="relative overflow-hidden rounded-app-card bg-app-surface p-5 shadow-app-card">
-      <div className="flex items-start justify-between gap-3">
-        <IconTile icon={icon} tone={tone} size="lg" />
+  const body = (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        {art ? (
+          <IllustratedTile name={art} size={52} />
+        ) : (
+          icon && <IconTile icon={icon} tone={tone ?? "plum"} size="lg" />
+        )}
         {status}
       </div>
-      {eyebrow && <p className="mt-4 text-app-subhead font-medium text-app-ink-2">{eyebrow}</p>}
-      <h2 className={cn("text-app-title2 text-app-ink", eyebrow ? "mt-0.5" : "mt-4")}>{title}</h2>
-      {value !== undefined && (
-        <p className="mt-3 flex items-baseline gap-1.5">
-          <span className="text-[40px] leading-[44px] font-[750] tracking-[-0.045em] text-app-ink tabular-nums">
-            {value}
-          </span>
-          {unit && <span className="text-[16px] font-semibold text-app-ink-2">{unit}</span>}
+      {eyebrow && (
+        <p
+          className={cn(
+            "mt-4 text-app-subhead font-medium",
+            plum ? "text-white/75" : "text-app-ink-2",
+          )}
+        >
+          {eyebrow}
         </p>
       )}
-      {caption && <p className="mt-1.5 text-app-subhead text-app-ink-2">{caption}</p>}
+      <h2
+        className={cn(
+          "text-app-title2",
+          plum ? "text-white" : "text-app-ink",
+          eyebrow ? "mt-0.5" : "mt-4",
+        )}
+      >
+        {title}
+      </h2>
+      {value !== undefined && (
+        <p className="mt-3 flex items-baseline gap-1.5">
+          <span
+            className={cn(
+              "text-[40px] leading-[44px] font-[750] tracking-[-0.045em] tabular-nums",
+              plum ? "text-white" : "text-app-ink",
+            )}
+          >
+            {value}
+          </span>
+          {unit && (
+            <span
+              className={cn("text-[16px] font-semibold", plum ? "text-white/75" : "text-app-ink-2")}
+            >
+              {unit}
+            </span>
+          )}
+        </p>
+      )}
+      {caption && (
+        <p className={cn("mt-1.5 text-app-subhead", plum ? "text-white/75" : "text-app-ink-2")}>
+          {caption}
+        </p>
+      )}
       {children}
+    </>
+  );
+  if (plum) return <PlumCard className="p-5">{body}</PlumCard>;
+  return (
+    <section className="relative overflow-hidden rounded-app-card bg-app-surface p-5 shadow-app-card">
+      {body}
     </section>
   );
 }
@@ -231,7 +281,7 @@ export function ChoicePills<V extends string>({
             className={cn(
               "app-press flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-[15px] font-semibold whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/20",
               on
-                ? "border-app-plum bg-app-plum-tint text-app-plum"
+                ? "border-app-magenta bg-app-magenta-tint text-app-magenta"
                 : "border-app-line bg-app-surface text-app-ink",
             )}
           >
@@ -266,7 +316,7 @@ export function StepProgress({
           <span key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-app-ink/8">
             <span
               className={cn(
-                "block h-full rounded-full bg-app-plum transition-transform duration-500 ease-app-spring",
+                "block h-full rounded-full bg-app-magenta transition-transform duration-500 ease-app-spring",
                 i < step ? "translate-x-0" : "-translate-x-full",
               )}
               style={{ transformOrigin: "left" }}
@@ -450,5 +500,134 @@ export function PhotoSheet({
           <iframe title={photo.name} src={photo.url} className="h-[60vh] w-full rounded-[20px]" />
         ))}
     </BottomSheet>
+  );
+}
+
+// ── Info tip ──────────────────────────────────────────────────────────────
+
+/**
+ * A small (i) after a label that opens a short explanation in a bubble
+ * under it; a tap anywhere else closes it.
+ */
+export function InfoTip({
+  label,
+  onDark,
+  children,
+}: {
+  label: string;
+  onDark?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+  return (
+    <span ref={ref} className="relative inline-flex align-middle">
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          "app-press -m-1.5 flex h-7 w-7 items-center justify-center rounded-full outline-none",
+          onDark ? "text-white/70" : "text-app-ink-3",
+        )}
+      >
+        <Info size={15} strokeWidth={2.2} />
+      </button>
+      {open && (
+        <span
+          role="tooltip"
+          className="absolute top-full -right-3 z-40 mt-2 w-[250px] rounded-[14px] bg-app-ink px-3.5 py-2.5 text-[13px] leading-[18px] font-medium text-white shadow-[0_10px_30px_-8px_rgb(42_13_39/0.45)]"
+        >
+          <span className="absolute -top-1 right-[17px] h-2.5 w-2.5 rotate-45 rounded-[2px] bg-app-ink" />
+          <span className="relative">{children}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+// ── Plum summary card ─────────────────────────────────────────────────────
+
+/** Same backdrop as Beranda's "Gajian berikutnya" card. */
+const PLUM_BG = [
+  "radial-gradient(90% 120% at 100% 0%, rgb(236 74 166 / 0.55) 0%, transparent 60%)",
+  "radial-gradient(80% 100% at 0% 100%, rgb(255 181 71 / 0.25) 0%, transparent 60%)",
+  "linear-gradient(135deg, #7a2f75, #4a1745)",
+].join(",");
+
+/**
+ * The summary card at the top of Cuti, Reimburse and Lembur: the plum
+ * payday backdrop with the SBP mark, white text on it.
+ */
+export function PlumCard({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <section
+      className={cn(
+        "relative isolate overflow-hidden rounded-app-card text-white shadow-[0_18px_34px_-20px_rgb(101_39_97/0.9)]",
+        className,
+      )}
+      style={{ background: PLUM_BG }}
+    >
+      <img
+        src="/brand/sbp-mark.png"
+        alt=""
+        aria-hidden
+        className="pointer-events-none absolute -top-8 -right-7 -z-10 w-[130px] rotate-[-8deg] opacity-[0.12] mix-blend-screen"
+      />
+      {children}
+    </section>
+  );
+}
+
+/** A legend dot for the meter on a plum card: solid (used) or hatched (waiting). */
+export function PlumDot({ hatched }: { hatched?: boolean }) {
+  return (
+    <span
+      className={cn(
+        "h-2 w-2 shrink-0 rounded-full",
+        hatched
+          ? "bg-[repeating-linear-gradient(135deg,rgb(255_255_255/0.8)_0_2px,rgb(255_255_255/0.3)_2px_4px)]"
+          : "bg-white",
+      )}
+    />
+  );
+}
+
+/** The way out of a plum card ("Saldo cuti lain", "Lembur ditugaskan"): a frosted row. */
+export function PlumLink({
+  to,
+  leading,
+  title,
+  subtitle,
+  badge,
+}: {
+  to: string;
+  leading: ReactNode;
+  title: ReactNode;
+  subtitle: ReactNode;
+  badge?: ReactNode;
+}) {
+  return (
+    <AppLink
+      to={to}
+      className="app-press mx-3 mb-3 flex min-h-[64px] items-center gap-3.5 rounded-[18px] bg-white/12 px-4 py-2.5 outline-none backdrop-blur-sm focus-visible:ring-2 focus-visible:ring-white/60"
+    >
+      {leading}
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] leading-5 font-semibold text-white">{title}</span>
+        <span className="block truncate text-[13.5px] text-white/70">{subtitle}</span>
+      </span>
+      {badge}
+      <ChevronRight size={20} className="shrink-0 text-white/60" />
+    </AppLink>
   );
 }

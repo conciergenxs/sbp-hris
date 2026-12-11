@@ -1,7 +1,9 @@
+import { companyColumn } from "@/components/app/company";
 import { useState } from "react";
 import {
   Banknote,
   BriefcaseBusiness,
+  AtSign,
   Calculator,
   CheckCircle2,
   Fingerprint,
@@ -13,6 +15,8 @@ import {
   RefreshCw,
   RotateCw,
   ScanFace,
+  Share2,
+  ShoppingBag,
   type LucideIcon,
 } from "lucide-react";
 import { useApi, useMutation } from "@/lib/use-api";
@@ -48,6 +52,9 @@ import { ConfirmDialog, Field, attempt } from "@/components/settings/shared";
 
 const ICONS: Record<string, LucideIcon> = {
   "int-jobstreet": BriefcaseBusiness,
+  "int-linkedin": Share2,
+  "int-threads": AtSign,
+  "int-ecommurz": ShoppingBag,
   "int-devices": ScanFace,
   "int-bca": Banknote,
   "int-erp": Calculator,
@@ -95,7 +102,9 @@ export function IntegrationsPage() {
                         {i.status === "Needs attention" ? (
                           <StatusBadge tone="warning">Needs attention</StatusBadge>
                         ) : (
-                          <span className="shrink-0 text-xs text-muted-foreground">{i.status}</span>
+                          <StatusBadge tone={i.status === "Connected" ? "success" : "neutral"}>
+                            {i.status}
+                          </StatusBadge>
                         )}
                       </div>
                       <p className="text-[14px] text-muted-foreground">{i.category}</p>
@@ -282,13 +291,7 @@ function Devices({ devices }: { devices: AttendanceDevice[] }) {
       csv: (d) => d.name,
       maxWidth: 180,
     },
-    {
-      key: "site",
-      header: "Site",
-      cell: (d) => <span className="whitespace-nowrap">{branchById(d.branchId)?.name}</span>,
-      sort: (d) => branchById(d.branchId)?.name ?? "",
-      maxWidth: 150,
-    },
+    companyColumn((d) => branchById(d.branchId)?.entityId),
     {
       key: "model",
       header: "Model",
@@ -310,8 +313,9 @@ function Devices({ devices }: { devices: AttendanceDevice[] }) {
       header: "Status",
       cell: (d) =>
         d.status === "Online" ? (
-          <span className="whitespace-nowrap">
-            Online <span className="text-muted-foreground">{fmtRelative(d.lastSyncAt)}</span>
+          <span className="flex items-center gap-2 whitespace-nowrap">
+            <StatusBadge tone="success">Online</StatusBadge>
+            <span className="text-muted-foreground">{fmtRelative(d.lastSyncAt)}</span>
           </span>
         ) : (
           <span className="flex items-center gap-2 whitespace-nowrap">
@@ -354,8 +358,7 @@ function Devices({ devices }: { devices: AttendanceDevice[] }) {
         ) : (
           <Button
             size="sm"
-            variant="ghost"
-            className="text-muted-foreground"
+            variant="outline"
             disabled={busy === d.id}
             onClick={() => run(d.id, () => sync.run(d.id), `${d.name} synced`)}
           >

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { SheetActions } from "@/components/app/sheet-actions";
 import { toast } from "sonner";
 import { ImagePlus, Loader2, MoreHorizontal, Trash2 } from "lucide-react";
 import { useApi, useMutation } from "@/lib/use-api";
@@ -32,13 +33,11 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
 import { SettingsHeader } from "@/components/settings/nav";
 import { Field, errorMessage } from "@/components/settings/shared";
-import { cn } from "@/lib/utils";
 
 export function CompanyProfilePage() {
   const { data, loading } = useApi(listCompanies, []);
@@ -454,14 +453,14 @@ function EditCompanySheet({
             </section>
           </div>
         ) : null}
-        <SheetFooter className={cn("border-t px-6 py-3")}>
+        <SheetActions>
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
           <Button onClick={submit} disabled={save.pending || !!required}>
             {save.pending ? <Loader2 className="animate-spin" /> : null} Save changes
           </Button>
-        </SheetFooter>
+        </SheetActions>
       </SheetContent>
     </Sheet>
   );

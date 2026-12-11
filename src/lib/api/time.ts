@@ -8,6 +8,7 @@ import { applyStep, type InboxStatus } from "@/mocks/inbox";
 import { attendanceNow, day, monthKey as monthKeyAt, parseYmd, today } from "@/mocks/dates";
 import { branchById, branches } from "@/mocks/data/company";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
+import { accounts } from "@/mocks/data/users";
 import {
   attendanceForDate,
   attendanceRecord,
@@ -16,8 +17,10 @@ import {
   deriveRecord,
   pendingReviews,
   employeeMonth,
+  employeeRange,
   lockedMonths,
   recapFor,
+  recapBetween,
   setAttendanceOverride,
   todaysPunches,
   type AttendanceRecord,
@@ -42,6 +45,7 @@ import {
   type LeavePolicy,
   type LeaveRequest,
 } from "@/mocks/time/leave";
+import "@/mocks/time/leave-transactions";
 import {
   calcOvertime,
   dayTypeFor,
@@ -86,6 +90,7 @@ import { overtimePay } from "@/mocks/time/overtime-source";
 import { checksFor, siteCenter, type GeoFix, type SiteChecks } from "@/mocks/time/geo";
 import { approvedOvertime, attendanceInput } from "@/mocks/time/payroll-feed";
 import { bumpInputs } from "@/mocks/payroll/period";
+import { afterOvertimeDecision, overtimeLeaveDays } from "@/mocks/time/overtime-extra";
 
 export type {
   AttendanceRecord,
@@ -102,7 +107,15 @@ export type {
   Shift,
   SchedulePattern,
 };
-export type { AttStatus, Punch, Method, CheckFlag, PunchReview } from "@/mocks/time/attendance";
+export type {
+  AttStatus,
+  AttendanceReview,
+  AttendanceReviewEntry,
+  Punch,
+  Method,
+  CheckFlag,
+  PunchReview,
+} from "@/mocks/time/attendance";
 export type { SiteChecks, GeoFix };
 export type { DayType } from "@/mocks/time/overtime";
 export { OT_LIMITS } from "@/mocks/time/overtime";
@@ -305,6 +318,24 @@ export function listAttendanceRecap(monthKey: string) {
   }, 150);
 }
 
+/** Per-employee recap for any period (a day range or a whole month). */
+export function listAttendanceRecapBetween(from: string, to: string) {
+  return mockRequest(
+    () =>
+      employees
+        .filter((e) => e.joinDate <= to && (!e.resignDate || e.resignDate > from))
+        .map((e) => recapBetween(e.id, from, to)),
+    150,
+  );
+}
+
+export function getEmployeeRange(employeeId: string, from: string, to: string) {
+  return mockRequest(() => ({
+    days: employeeRange(employeeId, from, to),
+    recap: recapBetween(employeeId, from, to),
+  }));
+}
+
 export function getEmployeeMonth(employeeId: string, monthKey: string) {
   return mockRequest(() => ({
     days: employeeMonth(employeeId, monthKey),
@@ -367,7 +398,14 @@ export function createCorrection(
       steps: approvalLine(e.id).map((approverId) => ({ approverId, status: "waiting" as const })),
       filedBy: by,
     };
-    correctionRequests.unshift(req);
+    // Talenta: an admin's request on the employee's behalf is approved at once;
+    // the employee's own request goes through their approval line.
+    if (by !== e.id && accounts.some((a) => a.employeeId === by)) {
+      approveAllSteps(req.steps, by, "Filed by HR on the employee's behalf");
+      req.status = "approved";
+      correctionRequests.unshift(req);
+      applyCorrection(req, by);
+    } else correctionRequests.unshift(req);
     bumpVersion();
     return req;
   });
@@ -379,6 +417,9 @@ export function decideCorrection(id: string, by: string, decision: Decision, not
       correctionRequests.find((x) => x.id === id),
       "Request",
     );
+    const turn = r.steps.find((s) => s.status === "waiting")?.approverId;
+    if (turn !== by && !accounts.some((a) => a.employeeId === by && a.role === "super-admin"))
+      fail("Only the approver whose turn it is, or a Super Admin, can decide on this request.");
     adminDecide(r, by, decision, note);
     if (r.status === "approved") applyCorrection(r, by);
     bumpVersion();
@@ -434,7 +475,7 @@ export function liveAttendance() {
     return {
       events,
       records,
-      /** Flagged clock-ins waiting for HR, oldest first. */
+      /** Days with a punch outside the area waiting for HR, oldest first. */
       queue: pendingReviews(),
       sites: siteAreas(),
       /** The attendance clock the feed was built at. */
@@ -453,7 +494,22 @@ export function siteChecks(branchId: string) {
   return mockRequest(() => checksFor(branchId));
 }
 
-/** HR decision on a flagged clock-in. Rejecting needs a reason the employee sees. */
+/** Who decides on a flagged clock-in: the employee's approval line, or a Super Admin. */
+export function clockInApprovers(employeeId: string): string[] {
+  return approvalLine(employeeId);
+}
+
+export function canReviewClockIn(employeeId: string, by: string): boolean {
+  return (
+    accounts.some((a) => a.employeeId === by && a.role === "super-admin") ||
+    approvalLine(employeeId).includes(by)
+  );
+}
+
+/**
+ * Decision on a day whose clock-in or clock-out was outside the area. It
+ * covers the whole attendance; rejecting needs a reason the employee sees.
+ */
 export function reviewClockIn(
   employeeId: string,
   date: string,
@@ -464,10 +520,13 @@ export function reviewClockIn(
   return mockRequest(() => {
     const e = must(employeeById(employeeId), "Employee");
     const rec = deriveRecord(e, date);
-    const p = rec.clockIn ?? rec.rejectedIn;
-    if (!p || p.check !== "flagged") fail("This clock-in doesn't need a review.");
-    if (p.review?.status !== "pending") fail("This clock-in has already been reviewed.");
+    if (!rec.review) fail("This attendance doesn't need a review.");
+    if (rec.review.status !== "pending") fail("This attendance has already been reviewed.");
     if (decision === "rejected" && !note.trim()) fail("Add a reason so the employee knows why.");
+    // Talenta's live attendance request: the employee's approval line decides;
+    // a Super Admin can decide on their behalf.
+    if (!canReviewClockIn(e.id, by))
+      fail("Only the employee's approvers or a Super Admin can decide on this attendance.");
     decideReview(e.id, date, decision, note.trim() || null, by);
     return deriveRecord(e, date);
   });
@@ -597,6 +656,8 @@ export function createShiftChange(
     swapWithId: string | null;
   },
   by: string,
+  /** HR changing someone's shift on their behalf: approved at once (Talenta). */
+  opts?: { approveNow?: boolean },
 ) {
   return mockRequest(() => {
     const e = must(employeeById(input.employeeId), "Employee");
@@ -617,7 +678,13 @@ export function createShiftChange(
       steps: approvalLine(e.id).map((approverId) => ({ approverId, status: "waiting" as const })),
       filedBy: by,
     };
+    if (opts?.approveNow) {
+      const now = new Date().toISOString();
+      req.status = "approved";
+      req.steps = [{ approverId: by, status: "approved", actedAt: now, note: "Changed by HR" }];
+    }
     shiftChangeRequests.unshift(req);
+    if (req.status === "approved") applyShiftChange(req, by);
     bumpVersion();
     return req;
   });
@@ -646,7 +713,9 @@ export function listOvertime() {
   return mockRequest(() =>
     overtimeRequests.map((r): OvertimeRow => {
       const c = calcOvertime(employeeById(r.employeeId)!, r.date, r.minutes, r.dayType);
-      return { ...r, amount: c.total, hourlyRate: c.hourlyRate };
+      // Overtime taken as leave isn't paid.
+      const amount = r.compensation === "Overtime leave" ? 0 : c.total;
+      return { ...r, amount, hourlyRate: c.hourlyRate };
     }),
   );
 }
@@ -662,8 +731,52 @@ export function getOvertime(id: string) {
       request: r,
       calc: calcOvertime(e, r.date, r.minutes, r.dayType),
       limits: limitCheck(e, r.date, r.minutes, r.dayType, r.id),
+      history: overtimeHistoryOf(e.id, r.id),
     };
   });
+}
+
+export interface OvertimeHistory {
+  /** First day counted (the start of the month two months back). */
+  since: string;
+  submitted: number;
+  approved: number;
+  rejected: number;
+  approvedMinutes: number;
+  /** Approved overtime paid out (overtime taken as leave isn't paid). */
+  approvedPay: number;
+  thisMonthMinutes: number;
+  recent: (OvertimeRequest & { amount: number })[];
+}
+
+/**
+ * The employee's other overtime requests, for the approver: how often they
+ * ask, how much was approved and paid, and the latest few.
+ */
+function overtimeHistoryOf(employeeId: string, excludeId: string): OvertimeHistory {
+  const e = employeeById(employeeId)!;
+  const since = `${monthKeyAt(-2)}-01`;
+  const thisMonth = monthKeyAt(0);
+  const amountOf = (x: OvertimeRequest) =>
+    x.compensation === "Overtime leave" ? 0 : calcOvertime(e, x.date, x.minutes, x.dayType).total;
+  const mine = overtimeRequests.filter((x) => x.employeeId === employeeId && x.id !== excludeId);
+  const inPeriod = mine.filter((x) => x.date >= since);
+  const approved = inPeriod.filter((x) => x.status === "approved");
+  return {
+    since,
+    submitted: inPeriod.length,
+    approved: approved.length,
+    rejected: inPeriod.filter((x) => x.status === "rejected").length,
+    approvedMinutes: approved.reduce((t, x) => t + x.minutes, 0),
+    approvedPay: approved.reduce((t, x) => t + amountOf(x), 0),
+    thisMonthMinutes: approved
+      .filter((x) => x.date.startsWith(thisMonth))
+      .reduce((t, x) => t + x.minutes, 0),
+    recent: [...mine]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 5)
+      .map((x) => ({ ...x, amount: amountOf(x) })),
+  };
 }
 
 /** Synchronous calculation preview for the request form. */
@@ -698,21 +811,39 @@ export interface OvertimeInput {
   breakMinutes: number;
   reason: string;
   approveNow: boolean;
+  /**
+   * Talenta's admin form books overtime before and/or after the shift, so the
+   * worked minutes aren't simply end minus start. Set it to override.
+   */
+  minutes?: number;
+  compensation?: OvertimeRequest["compensation"];
+  attachmentName?: string | null;
 }
 
 export function createOvertime(input: OvertimeInput, by: string) {
   return mockRequest(() => {
-    const p = previewOvertime(
+    const base = previewOvertime(
       input.employeeId,
       input.date,
       input.startTime,
       input.endTime,
       input.breakMinutes,
     );
-    if (!p) fail("Fill in the employee, date and times.");
+    if (!base) fail("Fill in the employee, date and times.");
+    const emp = employeeById(input.employeeId)!;
+    const p =
+      input.minutes === undefined
+        ? base
+        : {
+            ...base,
+            minutes: input.minutes,
+            calc: calcOvertime(emp, input.date, input.minutes, base.dayType),
+            limits: limitCheck(emp, input.date, input.minutes, base.dayType),
+          };
+    const compensation = input.compensation ?? "Paid overtime";
+    if (compensation === "Overtime leave" && overtimeLeaveDays(p.minutes) === 0)
+      fail("Overtime leave needs at least 4 hours; every 4 hours becomes half a day of leave.");
     if (p.minutes < 30) fail("Overtime must be at least 30 minutes.");
-    if (!p.limits.dailyOk) fail("This exceeds the 4-hour daily overtime limit (PP 35/2021).");
-    if (!p.limits.weeklyOk) fail("This exceeds the 18-hour weekly overtime limit (PP 35/2021).");
     if (p.dayType !== "Workday" && p.minutes > 11 * 60)
       fail("Rest-day overtime is capped at 11 hours.");
     if (!input.reason.trim()) fail("Add the reason for the overtime.");
@@ -741,8 +872,8 @@ export function createOvertime(input: OvertimeInput, by: string) {
       breakMinutes: input.breakMinutes,
       minutes: p.minutes,
       reason: input.reason.trim(),
-      compensation: "Paid overtime",
-      attachmentName: null,
+      compensation,
+      attachmentName: input.attachmentName ?? null,
       planId: null,
       submittedAt: new Date().toISOString(),
       status: "pending",
@@ -754,6 +885,7 @@ export function createOvertime(input: OvertimeInput, by: string) {
       req.status = "approved";
     }
     overtimeRequests.unshift(req);
+    afterOvertimeDecision(req, by);
     bumpVersion();
     if (req.status === "approved") bumpInputs(employeeById(req.employeeId)!.entityId);
     return req;
@@ -767,6 +899,7 @@ export function decideOvertime(id: string, by: string, decision: Decision, note?
       "Overtime request",
     );
     adminDecide(r, by, decision, note);
+    afterOvertimeDecision(r, by);
     bumpVersion();
     if (r.status === "approved") bumpInputs(employeeById(r.employeeId)!.entityId);
   });
@@ -797,24 +930,23 @@ export function createPlan(
     minutes: number;
     employeeIds: string[];
     reason: string;
+    /** Per-employee planned minutes (Talenta plans each row); falls back to `minutes`. */
+    minutesByEmployee?: Record<string, number>;
+    /** Up to 5 people told about the plan. */
+    notifyIds?: string[];
   },
   by: string,
 ) {
   return mockRequest(() => {
+    const planned = (id: string) => input.minutesByEmployee?.[id] ?? input.minutes;
     if (!input.name.trim()) fail("Name the plan.");
     if (input.date < day(0)) fail("Plans are for today or later.");
     if (!input.employeeIds.length) fail("Add at least one employee.");
-    if (input.minutes < 30 || input.minutes > 240)
-      fail("Planned overtime must be between 30 minutes and 4 hours.");
+    if (input.employeeIds.length > 500) fail("A plan can have at most 500 employees.");
+    if ((input.notifyIds?.length ?? 0) > 5) fail("Send the plan to at most 5 people.");
+    if (input.employeeIds.some((id) => planned(id) < 30 || planned(id) > 240))
+      fail("Planned overtime must be between 30 minutes and 4 hours for each employee.");
     if (!validTime(input.startTime)) fail("Use the 24-hour format, for example 15:30.");
-    const over = input.employeeIds.filter((id) => {
-      const e = employeeById(id);
-      return e && !limitCheck(e, input.date, input.minutes, dayTypeFor(e, input.date)).weeklyOk;
-    });
-    if (over.length)
-      fail(
-        `${over.length} employee${over.length > 1 ? "s" : ""} would pass the 18-hour weekly limit.`,
-      );
     const plan: OvertimePlan = {
       id: newId("otp"),
       name: input.name.trim(),
@@ -829,6 +961,8 @@ export function createPlan(
       status: "pending",
       steps: approvalLine(by).map((approverId) => ({ approverId, status: "waiting" as const })),
       claims: Object.fromEntries(input.employeeIds.map((id) => [id, "Not yet claimed" as const])),
+      minutesByEmployee: input.minutesByEmployee,
+      notifyIds: input.notifyIds,
     };
     overtimePlans.unshift(plan);
     bumpVersion();
@@ -853,8 +987,9 @@ export function cancelPlanAssignment(planId: string, employeeId: string) {
       overtimePlans.find((x) => x.id === planId),
       "Overtime plan",
     );
+    // Talenta: only assignments not yet claimed, or whose claim was rejected.
     const claim = p.claims[employeeId];
-    if (claim && claim !== "Not yet claimed")
+    if (claim && claim !== "Not yet claimed" && claim !== "Rejected")
       fail("Claimed overtime can't be cancelled from the plan.");
     p.employeeIds = p.employeeIds.filter((x) => x !== employeeId);
     delete p.claims[employeeId];
@@ -901,7 +1036,8 @@ function overtimeMonth(monthKey: string): OvertimeMonthRow[] {
       row.weeks.set(wk, (row.weeks.get(wk) ?? 0) + h);
     } else if (r.dayType === "Rest day") row.restDayHours += h;
     else row.holidayHours += h;
-    row.amount += calcOvertime(e, r.date, r.minutes, r.dayType).total;
+    if (r.compensation !== "Overtime leave")
+      row.amount += calcOvertime(e, r.date, r.minutes, r.dayType).total;
     map.set(r.employeeId, row);
   }
   return [...map.values()].map(({ weeks, ...row }) => ({
@@ -947,6 +1083,8 @@ export interface BalanceRow {
   carryExpired: number;
   adjustments: number;
   taken: number;
+  /** Cuti bersama days included in `taken`. */
+  collective: number;
   pending: number;
   remaining: number;
   carryForwardNext: number;
@@ -969,6 +1107,7 @@ export function listBalances() {
             carryExpired: b.carryExpired,
             adjustments: b.adjustments,
             taken: b.taken,
+            collective: b.collective,
             pending: b.pending,
             remaining: b.remaining,
             carryForwardNext: b.carryForwardNext,
@@ -1121,8 +1260,10 @@ export function adjustBalance(
     if (!input.days || Math.abs(input.days) > 30 || Math.round(input.days * 2) !== input.days * 2)
       fail("Enter a whole or half number of days between -30 and 30.");
     if (!input.reason.trim()) fail("Add a reason; it shows in the balance history.");
+    const batchId = newId("trx");
     for (const id of input.employeeIds) {
       balanceAdjustments.push({
+        batchId,
         id: newId("adj"),
         employeeId: id,
         policyId: "lp-annual",
@@ -1209,6 +1350,10 @@ export function createEvent(
     kind: CalendarEvent["kind"];
     branchIds: string[] | null;
     note: string;
+    /** Collective leave (cuti bersama): deducts annual leave. Defaults to true. */
+    deductsLeave?: boolean;
+    /** Company events only: "09:00–11:00". */
+    time?: string;
   },
   by: string,
 ) {
@@ -1227,6 +1372,8 @@ export function createEvent(
       branchIds: input.branchIds?.length ? input.branchIds : null,
       note: input.note.trim() || undefined,
       createdBy: by,
+      ...(input.kind === "collective" ? { deductsLeave: input.deductsLeave ?? true } : {}),
+      ...(input.kind === "event" && input.time ? { time: input.time } : {}),
     };
     calendarEvents.push(ev);
     calendarEvents.sort((a, b) => a.date.localeCompare(b.date));

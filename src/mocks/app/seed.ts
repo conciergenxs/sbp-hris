@@ -14,15 +14,17 @@
  * API modules call it too, and every call after the first is a no-op.
  */
 import "@/mocks/inbox-sources";
-import { addDays, day, parseYmd, today, ymd } from "@/mocks/dates";
+import { addDays, day, monthKey, parseYmd, today, ymd } from "@/mocks/dates";
 import { employeeById, people } from "@/mocks/data/employees";
 import { countLeaveDays, leaveRequests, policyById, type LeaveRequest } from "@/mocks/time/leave";
 import { overtimeRequests, type OvertimeRequest } from "@/mocks/time/overtime";
 import { approvalLine, bumpVersion } from "@/mocks/time/util";
-import { createReimbursement } from "@/mocks/finance/store";
+import { createReimbursement, loans, type Loan } from "@/mocks/finance/store";
+import { loanPolicyById } from "@/mocks/finance/policies";
 import { previewOvertime } from "@/lib/api/time";
 import { seedRequestsState } from "@/mocks/app/requests";
 import { seedInboxState } from "@/mocks/app/seed-inbox";
+import { seedAttendanceState } from "@/mocks/app/seed-attendance";
 
 let done = false;
 
@@ -145,13 +147,110 @@ function reimburse(
   row.requestDate = ymd(parseYmd(row.submittedAt.slice(0, 10)));
 }
 
+/**
+ * A settled claim for the history: approved (paid with that month's salary,
+ * or still waiting for this month's payroll) or rejected with a note.
+ */
+function pastReimburse(
+  employeeId: string,
+  policyId: string,
+  daysAgo: number,
+  amount: number,
+  merchant: string,
+  description: string,
+  outcome: "paid" | "approved" | "rejected",
+  note?: string,
+) {
+  const row = createReimbursement({
+    employeeId,
+    policyId,
+    expenseDate: day(-daysAgo),
+    amount,
+    description,
+    merchant,
+    receiptCount: 1,
+  });
+  const sent = day(-daysAgo + 1);
+  const decided = day(-daysAgo + 3);
+  row.id = `rmb-app-${employeeId}-${policyId}-${daysAgo}`;
+  row.requestDate = sent;
+  row.submittedAt = `${sent}T09:20:00+07:00`;
+  row.decidedAt = `${decided}T10:05:00+07:00`;
+  row.steps = row.steps.map((st, i) =>
+    outcome === "rejected" && i > 0
+      ? st
+      : {
+          ...st,
+          status: outcome === "rejected" ? ("rejected" as const) : ("approved" as const),
+          actedAt: `${decided}T${String(9 + i).padStart(2, "0")}:05:00+07:00`,
+          ...(outcome === "rejected" ? { note } : {}),
+        },
+  );
+  row.status = outcome === "rejected" ? "Rejected" : "Approved";
+  row.payrollMonth = outcome === "rejected" ? null : decided.slice(0, 7);
+}
+
+/**
+ * A loan as the store keeps it: approved by manager, HC and Finance (all, or
+ * up to `approvedSteps` while it waits), repaid from `startMonth` on.
+ */
+function loan(
+  employeeId: string,
+  policyId: string,
+  principal: number,
+  tenor: number,
+  purpose: string,
+  o: {
+    status: Loan["status"];
+    startMonth: string | null;
+    submitted: string;
+    approvedSteps?: number;
+    note?: string;
+  },
+) {
+  const e = employeeById(employeeId);
+  const p = loanPolicyById(policyId);
+  if (!e || !p || loans.some((l) => l.employeeId === e.id && l.purpose === purpose)) return;
+  const ids = [e.managerId, people.hcManager().id, people.financeManager().id].filter(
+    (x, i, a): x is string => !!x && x !== e.id && a.indexOf(x) === i,
+  );
+  const done = o.status === "Pending" ? (o.approvedSteps ?? 0) : ids.length;
+  const steps = ids.map((approverId, i) => {
+    // A day per step, mid-morning Jakarta time.
+    const actedAt = `${ymd(addDays(parseYmd(o.submitted), i + 1))}T0${2 + i}:15:00.000Z`;
+    if (o.status === "Rejected" && i === ids.length - 1)
+      return { approverId, status: "rejected" as const, actedAt, note: o.note };
+    return i < done
+      ? { approverId, status: "approved" as const, actedAt }
+      : { approverId, status: "waiting" as const };
+  });
+  const n = loans.length + 1;
+  loans.unshift({
+    id: `ln-app-${n}`,
+    code: `LN/${o.submitted.slice(2, 4)}${o.submitted.slice(5, 7)}/${String(n).padStart(3, "0")}`,
+    employeeId: e.id,
+    policyId: p.id,
+    principal,
+    tenor,
+    annualRate: p.annualRate,
+    interestType: p.interestType,
+    purpose,
+    startMonth: o.startMonth,
+    status: o.status,
+    steps,
+    submittedAt: `${o.submitted}T02:40:00.000Z`,
+    closedFrom: null,
+    closedNote: null,
+  });
+}
+
 export function seedAppState() {
   if (done) return;
   done = true;
   const yesterday = lastWorkday();
-  const hendra = people.prodManagerCikupa().id;
+  const hendra = people.prodManagerDadap().id;
 
-  // Dewi Nugroho, operator at Factory Cikupa.
+  // Dewi Nugroho, operator at Gudang Dadap.
   leave(
     "emp-161",
     "lp-annual",
@@ -162,9 +261,27 @@ export function seedAppState() {
   );
   overtime("emp-161", yesterday, "15:30", "18:00", "Kejar target order gelang batch 12", 15);
 
-  // Doni Pratama, picker at Kapuk.
+  // Doni Pratama, picker at Gudang Asemka.
   overtime("emp-076", yesterday, "15:30", "17:30", "Picking pesanan marketplace 12.12", 14);
-  reimburse("emp-076", "rp-medical", 3, 385_000, "Klinik Pratama Kapuk", "Berobat demam", 50);
+  reimburse("emp-076", "rp-medical", 3, 385_000, "Klinik Pratama Glodok", "Berobat demam", 50);
+
+  // Wulan's loans: one being repaid, one waiting on HC, one paid off.
+  loan("emp-007", "lp-employee", 9_000_000, 12, "Biaya masuk sekolah anak", {
+    status: "Active",
+    startMonth: monthKey(-5),
+    submitted: `${monthKey(-6)}-10`,
+  });
+  loan("emp-007", "lp-emergency", 2_500_000, 5, "Biaya rawat inap ibu di rumah sakit", {
+    status: "Pending",
+    startMonth: null,
+    submitted: day(-1),
+    approvedSteps: 1,
+  });
+  loan("emp-007", "lp-emergency", 2_000_000, 4, "Perbaikan atap rumah setelah banjir", {
+    status: "Active",
+    startMonth: monthKey(-16),
+    submitted: `${monthKey(-17)}-14`,
+  });
 
   // Wulan Santoso, head office.
   leave(
@@ -184,6 +301,37 @@ export function seedAppState() {
     "Antar dokumen ke kantor pajak dan bank",
     28,
   );
+  // …and a year of settled claims, so the history reads like real use.
+  pastReimburse("emp-007", "rp-phone", 9, 150_000, "Telkomsel", "Paket data November", "approved");
+  pastReimburse(
+    "emp-007",
+    "rp-transport",
+    24,
+    180_000,
+    "Pertamina",
+    "BBM ke Gudang Dadap",
+    "rejected",
+    "Struk tidak terbaca, tolong foto ulang lalu ajukan lagi.",
+  );
+  pastReimburse(
+    "emp-007",
+    "rp-medical",
+    41,
+    285_000,
+    "Klinik Kimia Farma",
+    "Periksa batuk dan obat",
+    "paid",
+  );
+  pastReimburse(
+    "emp-007",
+    "rp-optical",
+    72,
+    1_150_000,
+    "Optik Tunggal",
+    "Ganti lensa minus",
+    "paid",
+  );
+  pastReimburse("emp-007", "rp-dental", 98, 450_000, "Audy Dental", "Scaling gigi", "paid");
 
   // Hendra Saputra's direct reports, waiting on him.
   const reports = ["emp-119", "emp-121", "emp-250", "emp-229", "emp-233"].filter(
@@ -208,6 +356,7 @@ export function seedAppState() {
 
   bumpVersion();
 
+  seedAttendanceState();
   seedRequestsState();
   seedInboxState();
 }

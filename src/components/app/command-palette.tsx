@@ -65,7 +65,7 @@ export function CommandPalette({
               value={`${e.fullName} ${e.employeeId} ${positionById(e.positionId)?.name}`}
               onSelect={() => go("/employees/$employeeId", { employeeId: e.id })}
             >
-              <PersonAvatar name={e.fullName} hue={e.avatarHue} size={26} />
+              <PersonAvatar id={e.id} name={e.fullName} hue={e.avatarHue} size={26} />
               <span className="flex-1 truncate">
                 {e.fullName}
                 <span className="ml-2 text-xs text-muted-foreground">

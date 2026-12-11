@@ -25,6 +25,7 @@ import {
   submitIntake,
 } from "@/mocks/recruitment/store";
 import type {
+  Source,
   Candidate,
   IntakeAnswer,
   IntakeQuestion,
@@ -89,7 +90,7 @@ export interface IntakeForm extends Header {
   /** Set once the assessment link has been sent after submitting. */
   assessmentToken: string | null;
   /** Where the candidate came from, for the greeting. */
-  source: "jobstreet" | "database" | "import";
+  source: Source;
 }
 
 export function getIntakeForm(token: string): Promise<IntakeForm> {

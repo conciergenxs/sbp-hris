@@ -131,7 +131,7 @@ const NEWS = [
     tone: "orange" as TileTone,
     tag: "K3",
     title: "APD lengkap wajib di area plating",
-    from: "K3 Factory Cikupa",
+    from: "K3 Gudang Dadap",
     when: "4 hari lalu",
     photo: "/attendance/places/production-2.jpg",
   },

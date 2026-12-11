@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Check, Loader2 } from "lucide-react";
+import { Check, Loader2, MapPin } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
 import { useMe } from "@/lib/app/session";
@@ -44,7 +44,7 @@ function Submit() {
   const started = useRef(false);
 
   useEffect(() => {
-    if (!flow?.selfie) {
+    if (!flow) {
       navigate({ to: "/app/kehadiran/lokasi", replace: true });
       return;
     }
@@ -59,9 +59,10 @@ function Submit() {
       employeeId: me.id,
       kind: flow.kind,
       location: flow.location,
-      selfie: flow.selfie.blob,
+      selfie: flow.selfie?.blob ?? null,
       note: flow.note,
-      dark: flow.selfie.dark,
+      dark: flow.selfie?.dark ?? false,
+      overtime: flow.overtime ?? undefined,
     })
       .then((result) => {
         updateFlow({ result });
@@ -91,10 +92,10 @@ function Submit() {
     return () => window.clearTimeout(id);
   }, [done, step, navigate]);
 
-  if (!flow?.selfie) return <div className="app-night-surface absolute inset-0" />;
+  if (!flow) return <div className="app-night-surface absolute inset-0" />;
 
   const steps = [
-    t("submit.face"),
+    ...(flow.selfie ? [t("submit.face")] : []),
     flow.location.inside ? t("submit.place", { site: flow.site.name }) : t("submit.placeOut"),
     t("submit.time", {
       kind: t(flow.kind === "in" ? "today.clockIn" : "today.clockOut").toLowerCase(),
@@ -104,11 +105,21 @@ function Submit() {
   return (
     <div className="app-night-surface absolute inset-0 flex flex-col items-center overflow-hidden px-8 pt-[calc(var(--app-sat)+72px)] text-white">
       <div className="relative h-[296px] w-[228px] animate-app-scale-in">
-        <img
-          src={flow.selfie.url}
-          alt=""
-          className="h-full w-full rounded-[44px] object-cover shadow-[0_30px_60px_-24px_rgb(0_0_0/0.8)]"
-        />
+        {flow.selfie ? (
+          <img
+            src={flow.selfie.url}
+            alt=""
+            className="h-full w-full rounded-[44px] object-cover shadow-[0_30px_60px_-24px_rgb(0_0_0/0.8)]"
+          />
+        ) : (
+          // No selfie (optional): the place stands in for the photo.
+          <div className="flex h-full w-full flex-col items-center justify-center gap-3 rounded-[44px] bg-white/[0.06] px-6 text-center shadow-[0_30px_60px_-24px_rgb(0_0_0/0.8)]">
+            <MapPin size={56} strokeWidth={1.6} className="text-white/85" />
+            <span className="text-[15px] leading-5 font-semibold text-white/85">
+              {flow.location.inside ? flow.site.name : t("loc.outside")}
+            </span>
+          </div>
+        )}
         <span className="absolute inset-0 rounded-[44px] ring-1 ring-white/15 ring-inset" />
         {/* Scan sweep over the photo */}
         {step < 3 && (
@@ -120,23 +131,25 @@ function Submit() {
           </span>
         )}
         {/* Face brackets */}
-        <span aria-hidden className="absolute inset-x-12 top-16 bottom-24">
-          {[
-            "top-0 left-0 border-t-[3px] border-l-[3px] rounded-tl-[14px]",
-            "top-0 right-0 border-t-[3px] border-r-[3px] rounded-tr-[14px]",
-            "bottom-0 left-0 border-b-[3px] border-l-[3px] rounded-bl-[14px]",
-            "right-0 bottom-0 border-r-[3px] border-b-[3px] rounded-br-[14px]",
-          ].map((c) => (
-            <span
-              key={c}
-              className={cn(
-                "absolute h-6 w-6 transition-colors duration-500",
-                step >= 1 ? "border-[#5fe0a8]" : "border-white/80",
-                c,
-              )}
-            />
-          ))}
-        </span>
+        {flow.selfie ? (
+          <span aria-hidden className="absolute inset-x-12 top-16 bottom-24">
+            {[
+              "top-0 left-0 border-t-[3px] border-l-[3px] rounded-tl-[14px]",
+              "top-0 right-0 border-t-[3px] border-r-[3px] rounded-tr-[14px]",
+              "bottom-0 left-0 border-b-[3px] border-l-[3px] rounded-bl-[14px]",
+              "right-0 bottom-0 border-r-[3px] border-b-[3px] rounded-br-[14px]",
+            ].map((c) => (
+              <span
+                key={c}
+                className={cn(
+                  "absolute h-6 w-6 transition-colors duration-500",
+                  step >= 1 ? "border-[#5fe0a8]" : "border-white/80",
+                  c,
+                )}
+              />
+            ))}
+          </span>
+        ) : null}
         {step >= 3 && (
           <span className="absolute -right-3 -bottom-3 flex h-14 w-14 animate-app-scale-in items-center justify-center rounded-full bg-[linear-gradient(150deg,#c4007a_0%,#652761_100%)] ring-4 ring-[#2a0d27]">
             <Check size={28} strokeWidth={3} />
@@ -186,7 +199,10 @@ function Submit() {
         }}
         onRetry={() => {
           setError(null);
-          navigate({ to: "/app/kehadiran/selfie", replace: true });
+          navigate({
+            to: flow.selfie ? "/app/kehadiran/selfie" : "/app/kehadiran/lokasi",
+            replace: true,
+          });
         }}
       />
     </div>

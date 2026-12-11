@@ -1077,7 +1077,7 @@ function History() {
       header: "Result",
       cell: (r) =>
         r.result === "Success" ? (
-          <span className="text-muted-foreground">Success</span>
+          <StatusBadge tone="success">Success</StatusBadge>
         ) : (
           <StatusBadge tone={r.result === "Failed" ? "warning" : "danger"}>{r.result}</StatusBadge>
         ),

@@ -266,7 +266,7 @@ function JoinerTaskScreen({ task }: { task: JoinerTask }) {
                 <span
                   className={cn(
                     "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] transition-colors",
-                    agree ? "bg-app-plum text-white" : "border-2 border-app-line",
+                    agree ? "bg-app-magenta text-white" : "border-2 border-app-line",
                   )}
                 >
                   {agree && <Check size={15} strokeWidth={3} />}

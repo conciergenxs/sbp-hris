@@ -1,14 +1,28 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { UserX } from "lucide-react";
-import { EmptyState, LoadingBlock, PageHeader, Segmented } from "@/components/app/page";
+import { ChevronRight, UserX } from "lucide-react";
+import {
+  EmptyState,
+  InsetDividers,
+  LoadingBlock,
+  PageHeader,
+  Segmented,
+} from "@/components/app/page";
 import { Button } from "@/components/ui/button";
-import { ProfileHeader, type HeaderAction } from "@/components/employees/profile-header";
+import {
+  ProfileAttention,
+  ProfileHeader,
+  type HeaderAction,
+} from "@/components/employees/profile-header";
 import { employeeProfileTabs, type ProfileTabContext } from "@/components/employees/profile-tabs";
 import { PersonalSheet } from "@/components/employees/tab-personal";
 import { TransferDialog } from "@/components/employees/transfer-dialog";
 import { ResignDialog } from "@/components/employees/resign-dialog";
-import { ReprimandDialog } from "@/components/employees/action-dialogs";
+import {
+  ContractActionDialog,
+  RehireDialog,
+  ReprimandDialog,
+} from "@/components/employees/action-dialogs";
 import { getEmployeeProfile } from "@/lib/api/employees";
 import { useApi } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
@@ -42,6 +56,13 @@ function Page() {
   );
   const tabs = ctx ? employeeProfileTabs.filter((t) => !t.visible || t.visible(ctx)) : [];
   const active = tabs.find((t) => t.key === tab) ?? tabs[0];
+  const go = (key: string) =>
+    navigate({
+      to: "/employees/$employeeId",
+      params: { employeeId },
+      search: { tab: key },
+      replace: true,
+    });
 
   const raw = employeeById(employeeId);
   const outOfScope = raw && !isSelf && !scope.visibleEmployee(raw);
@@ -51,7 +72,7 @@ function Page() {
       <div>
         <PageHeader
           title="Employee profile"
-          breadcrumb={[{ label: "Employees", to: "/employees" }, { label: "Profile" }]}
+          breadcrumb={[{ label: "Employee list", to: "/employees" }, { label: "Profile" }]}
         />
         <EmptyState
           icon={UserX}
@@ -75,29 +96,25 @@ function Page() {
 
   return (
     <div>
-      <nav className="mb-3 flex items-center gap-1 text-xs text-muted-foreground">
+      <nav className="mb-5 flex items-center gap-1.5 text-xs text-muted-foreground">
         <Link to="/employees" className="hover:text-foreground">
-          Employees
+          Employee list
         </Link>
-        <span>/</span>
+        <ChevronRight className="h-3 w-3" />
         <span className="truncate text-foreground">{data.employee.fullName}</span>
       </nav>
-      <ProfileHeader profile={data} canEdit={canEdit} onAction={setAction} />
 
+      <ProfileHeader profile={data} canEdit={canEdit} onAction={setAction} />
+      <ProfileAttention profile={data} canEdit={canEdit} onAction={setAction} />
       <Segmented
-        className="mb-6"
+        className="mb-5"
         value={active.key}
-        onChange={(v) =>
-          navigate({
-            to: "/employees/$employeeId",
-            params: { employeeId },
-            search: { tab: v },
-            replace: true,
-          })
-        }
-        options={tabs.map((t) => ({ value: t.key, label: t.label }))}
+        onChange={go}
+        options={tabs.map((t) => ({ value: t.key, label: t.short ?? t.label }))}
       />
-      <div key={active.key}>{active.render(ctx)}</div>
+      <InsetDividers>
+        <div key={active.key}>{active.render(ctx)}</div>
+      </InsetDividers>
 
       <PersonalSheet
         open={action === "edit"}
@@ -116,6 +133,17 @@ function Page() {
       />
       <ReprimandDialog
         open={action === "reprimand"}
+        onOpenChange={(v) => !v && setAction(null)}
+        employeeId={employeeId}
+      />
+      <ContractActionDialog
+        open={action === "renew" || action === "permanent"}
+        onOpenChange={(v) => !v && setAction(null)}
+        employeeId={employeeId}
+        action={action === "renew" ? "renew" : "permanent"}
+      />
+      <RehireDialog
+        open={action === "rehire"}
         onOpenChange={(v) => !v && setAction(null)}
         employeeId={employeeId}
       />

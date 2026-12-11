@@ -2,9 +2,10 @@
  * SBP Group's organisation: legal entities, work locations, departments,
  * job levels and positions. Every other module hangs off these ids.
  *
- * Entity and site names other than PT Sumber Bintang Perkasa are
- * placeholders until SBP confirms its subsidiaries — rename them here and
- * everything else follows.
+ * The four companies and five sites are SBP Group's real ones (karir.sbpgroup.id,
+ * sbpgroup.id). The ids are older keys kept so seeded data stays the same:
+ * ent-bka is BHJ, ent-bdn is MAI, ent-btg is BTP; br-kapuk is Gudang Asemka,
+ * br-cikupa is Gudang Dadap, br-kalideres is Gudang PIK, br-cikarang is Pabrik BTP.
  */
 
 export interface Entity {
@@ -61,13 +62,13 @@ export interface JobPosition {
   levelId: string;
 }
 
-export type EmploymentStatus = "Permanent" | "Contract" | "Probation" | "Internship";
+export type EmploymentStatus = "Permanent" | "Contract" | "Probation" | "Apprentice";
 
 export const EMPLOYMENT_STATUSES: EmploymentStatus[] = [
   "Permanent",
   "Contract",
   "Probation",
-  "Internship",
+  "Apprentice",
 ];
 
 export const entities: Entity[] = [
@@ -76,7 +77,7 @@ export const entities: Entity[] = [
     code: "SBP",
     legalName: "PT Sumber Bintang Perkasa",
     shortName: "Sumber Bintang Perkasa",
-    description: "Holding, head office, sales and distribution",
+    description: "Parent company: head office, sales and distribution",
     npwp: "01.234.567.8-031.000",
     address: "Jl. Asemka No. 21, Pinangsia, Taman Sari, Jakarta Barat 11110",
     npp: "11023456",
@@ -86,42 +87,42 @@ export const entities: Entity[] = [
   },
   {
     id: "ent-bka",
-    code: "BKA",
-    legalName: "PT Bintang Kreasi Aksesori",
-    shortName: "Bintang Kreasi Aksesori",
-    description: "Manufacturing of hair ornaments and gold-plated jewelry",
+    code: "BHJ",
+    legalName: "PT Bintang Hartono Jaya",
+    shortName: "Bintang Hartono Jaya",
+    description: "Wholesale and B2B, with accessories made at Gudang Dadap",
     npwp: "02.345.678.9-415.000",
-    address: "Jl. Raya Serang Km. 18, Cikupa, Kabupaten Tangerang 15710",
+    address: "Kawasan Pergudangan Dadap, Kosambi, Kabupaten Tangerang 15211",
     npp: "11034567",
     jkkRate: 0.89,
     payrollDate: 25,
-    employeeIdPrefix: "BKA",
+    employeeIdPrefix: "BHJ",
   },
   {
     id: "ent-bdn",
-    code: "BDN",
-    legalName: "PT Bintang Display Nusantara",
-    shortName: "Bintang Display Nusantara",
-    description: "Fashion display and home living products",
+    code: "MAI",
+    legalName: "PT Mitra Aksesoris Indonesia",
+    shortName: "Mitra Aksesoris Indonesia",
+    description: "Online retail on marketplaces, shipped from Gudang PIK",
     npwp: "03.456.789.0-034.000",
-    address: "Jl. Peta Selatan No. 8, Kalideres, Jakarta Barat 11840",
+    address: "Kawasan Pantai Indah Kapuk, Penjaringan, Jakarta Utara 14470",
     npp: "11045678",
     jkkRate: 0.89,
     payrollDate: 25,
-    employeeIdPrefix: "BDN",
+    employeeIdPrefix: "MAI",
   },
   {
     id: "ent-btg",
-    code: "BTG",
-    legalName: "PT Bintang Tekstil Garmindo",
-    shortName: "Bintang Tekstil Garmindo",
-    description: "Textile and garment accessories",
-    npwp: "04.567.890.1-413.000",
-    address: "Kawasan Industri Jababeka II Blok C-12, Cikarang, Bekasi 17530",
+    code: "BTP",
+    legalName: "PT Bintang Terang Perkasa",
+    shortName: "Bintang Terang Perkasa",
+    description: "Textile manufacturing",
+    npwp: "04.567.890.1-415.000",
+    address: "Laksana Business Park, Kabupaten Tangerang 15570",
     npp: "11056789",
     jkkRate: 0.89,
     payrollDate: 25,
-    employeeIdPrefix: "BTG",
+    employeeIdPrefix: "BTP",
   },
 ];
 
@@ -131,7 +132,7 @@ export const branches: Branch[] = [
     entityId: "ent-sbp",
     name: "Head Office Asemka",
     kind: "office",
-    address: "Jl. Asemka No. 21, Jakarta Barat",
+    address: "Jl. Asemka No. 21, Pinangsia, Taman Sari, Jakarta Barat",
     city: "Jakarta Barat",
     lat: -6.1376,
     lng: 106.8133,
@@ -140,46 +141,46 @@ export const branches: Branch[] = [
   {
     id: "br-kapuk",
     entityId: "ent-sbp",
-    name: "Distribution Center Kapuk",
+    name: "Gudang Asemka",
     kind: "warehouse",
-    address: "Jl. Kapuk Kamal Raya No. 45, Jakarta Utara",
-    city: "Jakarta Utara",
-    lat: -6.1162,
-    lng: 106.7433,
+    address: "Kawasan Asemka, Pinangsia, Taman Sari, Jakarta Barat",
+    city: "Jakarta Barat",
+    lat: -6.1349,
+    lng: 106.8097,
     umk: 5_729_876,
   },
   {
     id: "br-cikupa",
     entityId: "ent-bka",
-    name: "Factory Cikupa",
+    name: "Gudang Dadap",
     kind: "factory",
-    address: "Jl. Raya Serang Km. 18, Cikupa, Tangerang",
+    address: "Kawasan Pergudangan Dadap, Kosambi, Tangerang",
     city: "Kabupaten Tangerang",
-    lat: -6.2215,
-    lng: 106.5096,
+    lat: -6.0892,
+    lng: 106.7121,
     umk: 5_522_384,
   },
   {
     id: "br-kalideres",
     entityId: "ent-bdn",
-    name: "Workshop Kalideres",
+    name: "Gudang PIK",
     kind: "workshop",
-    address: "Jl. Peta Selatan No. 8, Kalideres, Jakarta Barat",
-    city: "Jakarta Barat",
-    lat: -6.1414,
-    lng: 106.7006,
+    address: "Kawasan Pantai Indah Kapuk, Penjaringan, Jakarta Utara",
+    city: "Jakarta Utara",
+    lat: -6.1104,
+    lng: 106.7406,
     umk: 5_729_876,
   },
   {
     id: "br-cikarang",
     entityId: "ent-btg",
-    name: "Plant Cikarang",
+    name: "Pabrik BTP",
     kind: "factory",
-    address: "Kawasan Industri Jababeka II, Cikarang, Bekasi",
-    city: "Kabupaten Bekasi",
-    lat: -6.2997,
-    lng: 107.1525,
-    umk: 5_938_885,
+    address: "Laksana Business Park, Kabupaten Tangerang",
+    city: "Kabupaten Tangerang",
+    lat: -6.0716,
+    lng: 106.6563,
+    umk: 5_522_384,
   },
 ];
 

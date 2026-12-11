@@ -26,7 +26,6 @@ import { day, parseYmd, ymd } from "@/mocks/dates";
 import {
   Avatar,
   BottomSheet,
-  IconButton,
   IconTile,
   ListGroup,
   ListRow,
@@ -35,23 +34,27 @@ import {
   Screen,
   ScreenBody,
   Header,
-  Skeleton,
+  SkeletonList,
   appToast,
   haptic,
   pillButtonClass,
   AppLink,
 } from "@/components/mobile";
+import { IllustratedTile, type IllustratedKey } from "@/components/mobile/illustrated-icons";
+import { HistoryGroup, HistoryPanel, PlumCard } from "@/components/mobile/requests";
 
 export const Route = createFileRoute("/app/kalender")({
   component: CalendarScreen,
 });
 
+/** Dot colours, light enough to read on the plum card. */
 const DOT = {
-  holiday: "bg-[#12805c]",
-  event: "bg-app-plum",
-  mine: "bg-[#2a5db0]",
-  team: "bg-[#0c7472]",
-  birthday: "bg-app-magenta",
+  holiday: "bg-[#7ee0b5]",
+  event: "bg-[#ffd27a]",
+  mine: "bg-[#9cc2ff]",
+  // Quiet: a long team leave dots every day of the month.
+  team: "bg-white/55",
+  birthday: "bg-[#ff9fd6]",
 } as const;
 type DotKey = keyof typeof DOT;
 
@@ -85,6 +88,12 @@ function dotsOf(a: DayAgenda): DotKey[] {
   return out.slice(0, 3);
 }
 
+function shiftDays(d: string, n: number) {
+  const x = parseYmd(d);
+  x.setDate(x.getDate() + n);
+  return ymd(x);
+}
+
 function shiftMonth(m: string, n: number) {
   const d = parseYmd(`${m}-01`);
   d.setMonth(d.getMonth() + n);
@@ -111,14 +120,31 @@ function CalendarScreen() {
     return out;
   }, [month]);
 
-  const upcoming = useMemo(() => {
-    if (!data) return [];
-    const from = month === todayStr.slice(0, 7) ? todayStr : `${month}-01`;
-    return cells
-      .filter((d): d is string => !!d && d >= from)
-      .map((d) => ({ d, a: agendaFor(data, d) }))
-      .filter(({ a }) => dotsOf(a).length > 0);
-  }, [data, cells, month, todayStr]);
+  const isThisMonth = month === todayStr.slice(0, 7);
+  const entries = useMemo(
+    () => (data ? entriesOf(data, isThisMonth ? todayStr : `${month}-01`) : []),
+    [data, isThisMonth, todayStr, month],
+  );
+  // This month: what is on now, this week, next week, then the rest.
+  // Another month is one list.
+  const groups = useMemo((): [string, Entry[]][] => {
+    if (!isThisMonth) return [["", entries]];
+    const t0 = parseYmd(todayStr);
+    const sunday = ymd(
+      new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + ((7 - t0.getDay()) % 7)),
+    );
+    const nextSunday = shiftDays(sunday, 7);
+    const out: [string, Entry[]][] = [
+      [t("cal.g.now"), entries.filter((e) => e.start < todayStr)],
+      [t("cal.g.week"), entries.filter((e) => e.start >= todayStr && e.on <= sunday)],
+      [
+        t("cal.g.next"),
+        entries.filter((e) => e.start >= todayStr && e.on > sunday && e.on <= nextSunday),
+      ],
+      [t("cal.g.later"), entries.filter((e) => e.start >= todayStr && e.on > nextSunday)],
+    ];
+    return out.filter(([, rows]) => rows.length);
+  }, [entries, isThisMonth, todayStr, t]);
 
   const go = (n: number) => {
     haptic();
@@ -134,7 +160,7 @@ function CalendarScreen() {
           large
           backTo="/app"
           action={
-            month !== todayStr.slice(0, 7) ? (
+            !isThisMonth ? (
               <button
                 type="button"
                 onClick={() => setMonth(todayStr.slice(0, 7))}
@@ -147,31 +173,35 @@ function CalendarScreen() {
         />
       }
     >
-      <ScreenBody className="pt-0">
-        <section className="rounded-app-card bg-app-surface px-3 pt-4 pb-3 shadow-app-card">
-          <div className="mb-3 flex items-center justify-between px-1">
-            <IconButton
-              icon={ChevronLeft}
-              label={t("fields.prevMonth")}
-              tone="plain"
+      <ScreenBody>
+        <PlumCard className="px-3 pt-4 pb-3">
+          <div className="mx-1 flex h-11 items-center justify-between rounded-full bg-white/14 px-1">
+            <button
+              type="button"
+              aria-label={t("fields.prevMonth")}
               onClick={() => go(-1)}
-            />
-            <p className="text-app-headline text-app-ink">{f.month(month)}</p>
-            <IconButton
-              icon={ChevronRight}
-              label={t("fields.nextMonth")}
-              tone="plain"
+              className="app-press flex h-9 w-9 items-center justify-center rounded-full text-white outline-none"
+            >
+              <ChevronLeft size={20} strokeWidth={2.4} />
+            </button>
+            <p className="text-[16px] font-bold text-white">{f.month(month)}</p>
+            <button
+              type="button"
+              aria-label={t("fields.nextMonth")}
               onClick={() => go(1)}
-            />
+              className="app-press flex h-9 w-9 items-center justify-center rounded-full text-white outline-none"
+            >
+              <ChevronRight size={20} strokeWidth={2.4} />
+            </button>
           </div>
-          <div className="grid grid-cols-7 text-center">
+          <div className="mt-3 grid grid-cols-7 text-center">
             {[1, 2, 3, 4, 5, 6, 0].map((i) => (
-              <span key={i} className="pb-2 text-[13px] font-semibold text-app-ink-3">
+              <span key={i} className="pb-1.5 text-[13px] font-semibold text-white/55">
                 {f.daysShort[i]}
               </span>
             ))}
             {cells.map((d, i) => {
-              if (!d) return <span key={`e${i}`} className="h-[52px]" />;
+              if (!d) return <span key={`e${i}`} className="h-[50px]" />;
               const a = data ? agendaFor(data, d) : null;
               const dots = a ? dotsOf(a) : [];
               const holiday = !!a?.holidays.length;
@@ -186,20 +216,20 @@ function CalendarScreen() {
                     haptic();
                     setOpen(d);
                   }}
-                  className="app-press flex h-[52px] flex-col items-center justify-start rounded-[14px] pt-1 outline-none focus-visible:bg-app-sunken"
+                  className="app-press flex h-[50px] flex-col items-center justify-start rounded-[14px] pt-1 outline-none focus-visible:bg-white/10"
                 >
                   <span
                     className={cn(
                       "flex h-9 w-9 items-center justify-center rounded-full text-[16px] font-semibold tabular-nums",
                       isToday
-                        ? "bg-app-magenta text-white shadow-[0_6px_14px_-6px_rgb(196_0_122/0.7)]"
+                        ? "bg-white font-bold text-app-plum shadow-[0_6px_14px_-6px_rgb(0_0_0/0.5)]"
                         : mineLeave
-                          ? "bg-[#e6eefc] text-[#2a5db0]"
+                          ? "bg-white/20 text-white"
                           : holiday
-                            ? "text-[#12805c]"
+                            ? "text-[#7ee0b5]"
                             : weekend
-                              ? "text-app-ink-3"
-                              : "text-app-ink",
+                              ? "text-white/50"
+                              : "text-white",
                     )}
                   >
                     {parseYmd(d).getDate()}
@@ -213,39 +243,40 @@ function CalendarScreen() {
               );
             })}
           </div>
-          <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1.5 border-t border-app-line px-2 pt-3">
+          <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1.5 rounded-[16px] bg-white/10 px-3 py-2.5">
             {(Object.keys(DOT) as DotKey[]).map((k) => (
               <span
                 key={k}
-                className="flex items-center gap-1.5 text-[13px] font-medium text-app-ink-2"
+                className="flex items-center gap-1.5 text-[13px] font-medium text-white/80"
               >
                 <span className={cn("h-2 w-2 rounded-full", DOT[k])} />
                 {t(`cal.legend.${k}`)}
               </span>
             ))}
           </div>
-        </section>
+        </PlumCard>
 
-        <section>
-          <h2 className="mb-3 px-1 text-app-title3 text-app-ink">
-            {month === todayStr.slice(0, 7)
-              ? t("cal.ahead")
-              : t("cal.thisMonth", { month: f.month(month) })}
-          </h2>
+        <HistoryPanel noFooter>
+          <p className="text-[16px] font-bold text-app-ink">
+            {isThisMonth ? t("cal.ahead") : t("cal.thisMonth", { month: f.month(month) })}
+            {entries.length > 0 && (
+              <span className="font-semibold text-app-ink-3"> · {entries.length}</span>
+            )}
+          </p>
           {!data ? (
-            <Skeleton className="h-[180px] rounded-app-card" />
-          ) : !upcoming.length ? (
-            <div className="rounded-app-card bg-app-surface px-6 py-8 text-center shadow-app-card">
-              <p className="text-app-callout text-app-ink-2">{t("cal.nothing")}</p>
-            </div>
+            <SkeletonList rows={4} />
+          ) : !entries.length ? (
+            <p className="py-6 text-center text-app-callout text-app-ink-2">{t("cal.nothing")}</p>
           ) : (
-            <ListGroup>
-              {upcoming.slice(0, 12).map(({ d, a }) => (
-                <AgendaSummaryRow key={d} d={d} a={a} onOpen={() => setOpen(d)} />
-              ))}
-            </ListGroup>
+            groups.map(([title, rows]) => (
+              <HistoryGroup key={title || "all"} title={title || undefined}>
+                {rows.map((e) => (
+                  <AgendaRow key={e.key} e={e} onOpen={() => setOpen(e.on)} />
+                ))}
+              </HistoryGroup>
+            ))
           )}
-        </section>
+        </HistoryPanel>
       </ScreenBody>
 
       <DaySheet date={open} data={data} onClose={() => setOpen(null)} />
@@ -253,36 +284,101 @@ function CalendarScreen() {
   );
 }
 
-function AgendaSummaryRow({ d, a, onOpen }: { d: string; a: DayAgenda; onOpen: () => void }) {
+// ── Agenda ────────────────────────────────────────────────────────────────
+
+/**
+ * One thing on the agenda, listed once however many days it covers (a
+ * three-month maternity leave is one row, not thirty "1 rekan cuti" days).
+ */
+interface EntryBase {
+  key: string;
+  start: string;
+  end: string;
+  /** The day its sheet opens on: the start, or the first day still ahead. */
+  on: string;
+}
+type Entry =
+  | (EntryBase & { kind: "holiday" | "event"; ev: CalendarEvent })
+  | (EntryBase & { kind: "mine" | "team"; leave: LeaveMark })
+  | (EntryBase & { kind: "birthday"; employeeId: string });
+type NewEntry = Entry extends infer E ? (E extends Entry ? Omit<E, "on"> : never) : never;
+
+function entriesOf(data: CalendarMonth, from: string): Entry[] {
+  const out: Entry[] = [];
+  const add = (e: NewEntry) => {
+    if (e.end >= from) out.push({ ...e, on: e.start < from ? from : e.start } as Entry);
+  };
+  for (const ev of data.holidays)
+    add({ key: ev.id, kind: "holiday", ev, start: ev.date, end: ev.endDate });
+  for (const ev of data.events)
+    add({ key: ev.id, kind: "event", ev, start: ev.date, end: ev.endDate });
+  for (const l of data.myLeave)
+    add({ key: l.requestId, kind: "mine", leave: l, start: l.startDate, end: l.endDate });
+  for (const l of data.teamLeave)
+    add({ key: l.requestId, kind: "team", leave: l, start: l.startDate, end: l.endDate });
+  for (const b of data.birthdays)
+    add({
+      key: `b-${b.employeeId}`,
+      kind: "birthday",
+      employeeId: b.employeeId,
+      start: b.date,
+      end: b.date,
+    });
+  return out.sort((a, b) => a.on.localeCompare(b.on) || a.start.localeCompare(b.start));
+}
+
+const HOLIDAY_ART: Record<CalendarEvent["kind"], IllustratedKey> = {
+  national: "calendar",
+  collective: "leave",
+  "company-holiday": "team",
+  event: "teamCalendar",
+};
+
+function AgendaRow({ e, onOpen }: { e: Entry; onOpen: () => void }) {
   const { t } = useT();
   const f = useFmt();
-  const date = parseYmd(d);
-  const parts: string[] = [];
-  for (const h of a.holidays) parts.push(holidayName(h.name, t));
-  for (const l of a.mine) parts.push(t(`policy.${l.policyId}`));
-  for (const e of a.events) parts.push(holidayName(e.name, t));
-  if (a.team.length) parts.push(t("cal.teamOff", { n: a.team.length }));
-  if (a.birthdays.length)
-    parts.push(t("cal.birthdayOf", { name: employeeById(a.birthdays[0])?.firstName ?? "" }));
-  const tone = a.holidays.length
-    ? "text-[#12805c]"
-    : a.mine.length
-      ? "text-[#2a5db0]"
-      : "text-app-ink";
+  const when =
+    e.start === e.end
+      ? `${f.weekdayShort(e.start)}, ${f.dayMonth(e.start)}`
+      : f.range(e.start, e.end);
+  if (e.kind === "holiday" || e.kind === "event")
+    return (
+      <ListRow
+        leading={<IllustratedTile name={HOLIDAY_ART[e.ev.kind]} size={40} />}
+        title={holidayName(e.ev.name, t)}
+        subtitle={`${when} · ${
+          e.kind === "event"
+            ? t("cal.sec.event")
+            : e.ev.kind === "collective"
+              ? t("cal.collectiveShort")
+              : e.ev.kind === "company-holiday"
+                ? t("cal.companyHoliday")
+                : t("cal.national")
+        }`}
+        onClick={onOpen}
+      />
+    );
+  if (e.kind === "mine")
+    return (
+      <ListRow
+        leading={<IllustratedTile name="leave" size={40} />}
+        title={t(`policy.${e.leave.policyId}`)}
+        subtitle={when}
+        meta={<RequestStatusPill status={e.leave.status} />}
+        to={`/app/cuti/${e.leave.requestId}`}
+      />
+    );
+  const p = employeeById(
+    e.kind === "birthday" ? e.employeeId : "leave" in e ? e.leave.employeeId : undefined,
+  );
+  if (!p) return null;
   return (
     <ListRow
-      leading={
-        <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-[14px] bg-app-sunken">
-          <span className="text-[11px] leading-3 font-bold text-app-ink-3">
-            {f.weekdayShort(d)}
-          </span>
-          <span className={cn("text-[18px] leading-5 font-[750] tabular-nums", tone)}>
-            {date.getDate()}
-          </span>
-        </span>
-      }
-      title={parts[0]}
-      subtitle={parts.slice(1).join(", ") || f.weekdayDate(d)}
+      leading={<Avatar employee={p} size={40} />}
+      title={p.fullName}
+      subtitle={`${when} · ${
+        e.kind === "team" ? t(`policy.${e.leave.policyId}`) : t("cal.sec.birthday")
+      }`}
       onClick={onOpen}
     />
   );

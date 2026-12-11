@@ -48,5 +48,6 @@ export function putLivePunch(
 
 /** Whether a live day holds a flagged clock-in (for the HR review queue). */
 export function liveFlagged(employeeId: string, date: string): boolean {
-  return !!liveDays.get(`${employeeId}|${date}`)?.in?.flags.length;
+  const d = liveDays.get(`${employeeId}|${date}`);
+  return !!d?.in?.flags.length || !!d?.out?.flags.length;
 }

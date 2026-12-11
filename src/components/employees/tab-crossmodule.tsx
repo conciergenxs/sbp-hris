@@ -2,11 +2,12 @@
  * Profile tabs that read other modules: Time (attendance and leave) and
  * Payslips (payroll).
  */
+import { TEXT_LINK, TextLinkChevron } from "@/components/home/card";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { FileText } from "lucide-react";
 import type { ProfileTabContext } from "@/components/employees/profile-shared";
-import { Panel, EmptyState, LoadingBlock, Segmented } from "@/components/app/page";
+import { Panel, EmptyState, LoadingBlock, SubTabs } from "@/components/app/page";
 import { StatStrip } from "@/components/employees/ui";
 import { StatusBadge } from "@/components/app/status-badge";
 import {
@@ -53,14 +54,14 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented
-          variant="pill"
+        <SubTabs
           value={month}
           onChange={setMonth}
           options={months.map((m) => ({ value: m, label: fmtMonth(m) }))}
         />
-        <Link to="/time/attendance" className="text-sm font-medium text-primary hover:underline">
+        <Link to="/time/attendance" className={TEXT_LINK}>
           Open attendance
+          <TextLinkChevron />
         </Link>
       </div>
 
@@ -117,7 +118,9 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
                     </TableCell>
                     <TableCell>
                       {QUIET.has(d.status) ? (
-                        <span className="text-muted-foreground">{d.status}</span>
+                        <StatusBadge tone={d.status === "On time" ? "success" : "neutral"}>
+                          {d.status}
+                        </StatusBadge>
                       ) : (
                         <StatusBadge tone={ATT_TONE[d.status] ?? "neutral"}>
                           {d.status === "Late" && d.lateMinutes
@@ -264,7 +267,7 @@ export function EmployeePayslipsTab({ profile }: ProfileTabContext) {
                   <TableCell className="text-right font-semibold tabular">{idr(p.net)}</TableCell>
                   <TableCell>
                     {p.status === "Paid" ? (
-                      <span className="text-muted-foreground">Paid</span>
+                      <StatusBadge tone="success">Paid</StatusBadge>
                     ) : (
                       <StatusBadge>{p.status}</StatusBadge>
                     )}

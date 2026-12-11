@@ -227,6 +227,7 @@ export default defineDict({
 - Use a single column, big type, big numbers and generous space. Let the canvas breathe between cards.
 - Use sheets for choices, confirmations and short forms; use a full-screen celebration on success.
 - Make every tap go somewhere: a route, a sheet or a toast that names what happened.
+- On Beranda, use the full-colour icons in `illustrated-icons.tsx` (quick tools on tinted circles, Ringkasan cards). Everywhere else keeps the Lucide line icons on `IconTile`. No badges on the quick tools.
 - Give every list an empty state and skeletons; keep pull to refresh on overview screens.
 - Show who a request is waiting on, by name, on the detail screen. In lists the status is just "Menunggu".
 - Put a row's status or value on the right (`ListRow` does this), so rows are at most two lines. Use `metaBelow` only when the title would be cut.
@@ -237,7 +238,7 @@ export default defineDict({
 - Use web-dashboard patterns: tables, data grids, breadcrumbs, hover-only affordances, dropdown menus, tooltips, pagination, or toolbars of small buttons.
 - Use text under 13px (except tab labels and badges at 12), or more than 3 lines in a row.
 - Put cards inside cards, give every element the same radius, or use grey flat shadows or borders on cards.
-- Use colour for decoration: status colours only for status, magenta only for actions, gradients only on the hero.
+- Use colour for decoration: status colours only for status, magenta only for actions, gradients only on the hero. Exception: Beranda's payday card (plum, like OVO Cash) is the one gradient card on the white sheet.
 - Add side-by-side columns (except bento pairs and stat strips) or horizontal scrolling for anything but carousels and chip rows.
 - Use native `alert`, `confirm` or `<select>`, or the dashboard's shadcn `Dialog`, `Sheet` or `DropdownMenu`. Use the kit.
 - Use sonner's `toast` directly, the `@/lib/utils` `cn`, or `new Date()` for "now" (use `appNow()`).

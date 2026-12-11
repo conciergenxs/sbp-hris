@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
-  Bell,
   Building2,
   Check,
   ChevronDown,
@@ -17,9 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { NAV, groupForPath, type NavGroup } from "@/lib/nav";
-import { useAuth, useScope, useSession } from "@/lib/session";
-import { useApi } from "@/lib/use-api";
-import { listInbox } from "@/lib/api/inbox";
+import { useAuth, useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { PersonAvatar } from "@/components/app/person";
 import {
@@ -36,18 +33,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CommandPalette } from "@/components/app/command-palette";
+import { NotificationBell } from "@/components/app/notifications";
 import { accounts, roleByKey } from "@/mocks/data/users";
 import { employeeById } from "@/mocks/data/employees";
 import { positionById } from "@/mocks/data/company";
-
-function usePendingCount() {
-  const scope = useScope();
-  const { data } = useApi(listInbox, []);
-  return useMemo(
-    () => (data ?? []).filter((i) => i.status === "pending" && scope.byEmployee([i]).length).length,
-    [data, scope],
-  );
-}
 
 const SIDEBAR_KEY = "sbp.sidebar.collapsed";
 const W_OPEN = 248;
@@ -73,14 +62,20 @@ function useSidebarCollapsed(): [boolean, (v: boolean) => void] {
   return [collapsed, set];
 }
 
-function isChildActive(pathname: string, to: string) {
+function isChildActive(pathname: string, to: string, also?: string[]) {
   return (
     pathname === to ||
+    !!also?.some(
+      (p) =>
+        pathname === p ||
+        pathname.startsWith(p + "/") ||
+        (p.endsWith("-") && pathname.startsWith(p)),
+    ) ||
     (to !== "/payroll" &&
       to !== "/recruitment" &&
       to !== "/employees" &&
+      to !== "/time/time-off" &&
       pathname.startsWith(to + "/")) ||
-    (to === "/employees" && /^\/employees\/(emp-|new)/.test(pathname)) ||
     (to === "/payroll" && /^\/payroll\/run/.test(pathname)) ||
     (to === "/recruitment" && /^\/recruitment\/jobs/.test(pathname))
   );
@@ -89,19 +84,6 @@ function isChildActive(pathname: string, to: string) {
 const itemBase =
   "group flex h-9 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium transition-colors duration-200";
 
-function Badge({ n, dot }: { n: number; dot?: boolean }) {
-  if (!n) return null;
-  if (dot)
-    return (
-      <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-primary ring-2 ring-sidebar" />
-    );
-  return (
-    <span className="rounded-full bg-primary px-1.5 py-px text-[12px] font-semibold text-white tabular">
-      {n > 99 ? "99+" : n}
-    </span>
-  );
-}
-
 /** Expanded sidebar row: a link, or a group that opens as an accordion. */
 function SidebarGroup({
   group,
@@ -109,14 +91,12 @@ function SidebarGroup({
   open,
   onToggle,
   onNavigate,
-  badge,
 }: {
   group: NavGroup;
   pathname: string;
   open: boolean;
   onToggle: () => void;
   onNavigate: () => void;
-  badge?: number;
 }) {
   const active = groupForPath(pathname)?.key === group.key;
   const Icon = group.icon;
@@ -131,7 +111,6 @@ function SidebarGroup({
       >
         <Icon className="h-[18px] w-[18px] shrink-0" />
         <span className="flex-1 truncate">{group.label}</span>
-        <Badge n={badge ?? 0} />
       </Link>
     );
   }
@@ -163,7 +142,7 @@ function SidebarGroup({
         <div className="overflow-hidden">
           <div className="mb-1 ml-[1.15rem] mt-0.5 border-l border-sidebar-border pl-3">
             {group.children!.map((c) => {
-              const on = isChildActive(pathname, c.to);
+              const on = isChildActive(pathname, c.to, c.also);
               return (
                 <Link
                   key={c.to}
@@ -192,15 +171,7 @@ function SidebarGroup({
 }
 
 /** Icon-only row. Links show a tooltip; groups open their pages to the right. */
-function CollapsedItem({
-  group,
-  pathname,
-  badge,
-}: {
-  group: NavGroup;
-  pathname: string;
-  badge?: number;
-}) {
+function CollapsedItem({ group, pathname }: { group: NavGroup; pathname: string }) {
   const active = groupForPath(pathname)?.key === group.key;
   const Icon = group.icon;
   const cls = cn(
@@ -215,13 +186,9 @@ function CollapsedItem({
         <TooltipTrigger asChild>
           <Link to={group.to} className={cls} aria-label={group.label}>
             <Icon className="h-[18px] w-[18px]" />
-            <Badge n={badge ?? 0} dot />
           </Link>
         </TooltipTrigger>
-        <TooltipContent side="right">
-          {group.label}
-          {badge ? ` (${badge})` : ""}
-        </TooltipContent>
+        <TooltipContent side="right">{group.label}</TooltipContent>
       </Tooltip>
     );
   }
@@ -240,7 +207,7 @@ function CollapsedItem({
           <DropdownMenuItem key={c.to} asChild>
             <Link
               to={c.to}
-              className={cn(isChildActive(pathname, c.to) && "font-semibold text-primary")}
+              className={cn(isChildActive(pathname, c.to, c.also) && "font-semibold text-primary")}
             >
               {c.label}
             </Link>
@@ -264,10 +231,11 @@ function Sidebar({
 }) {
   const session = useSession();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const pending = usePendingCount();
-  const groups = NAV.filter((g) => session.can(g.key));
-  const main = groups.filter((g) => g.key !== "settings");
-  const settings = groups.find((g) => g.key === "settings");
+  const groups = NAV.filter((g) => !g.headerOnly && session.can(g.key));
+  // Settings sits at the foot of the sidebar.
+  const PINNED = ["settings"];
+  const main = groups.filter((g) => !PINNED.includes(g.key));
+  const pinned = groups.filter((g) => PINNED.includes(g.key));
 
   // Accordion: one nested group open at a time; follows the current page.
   const activeKey = groupForPath(pathname)?.key ?? null;
@@ -348,7 +316,6 @@ function Sidebar({
               open={openKey === g.key}
               onToggle={() => setOpenKey((k) => (k === g.key ? null : g.key))}
               onNavigate={onClose}
-              badge={g.key === "inbox" ? pending : undefined}
             />
           ))}
         </nav>
@@ -357,33 +324,32 @@ function Sidebar({
         {slim ? (
           <nav className="hidden flex-1 flex-col gap-1 overflow-y-auto py-3 lg:flex">
             {main.map((g) => (
-              <CollapsedItem
-                key={g.key}
-                group={g}
-                pathname={pathname}
-                badge={g.key === "inbox" ? pending : undefined}
-              />
+              <CollapsedItem key={g.key} group={g} pathname={pathname} />
             ))}
           </nav>
         ) : null}
 
         {/* Settings sits alone at the bottom. */}
-        {settings ? (
-          <div className="shrink-0 border-t border-sidebar-border px-3 py-3">
-            <div className={cn(slim && "lg:hidden")}>
-              <SidebarGroup
-                group={settings}
-                pathname={pathname}
-                open={false}
-                onToggle={() => undefined}
-                onNavigate={onClose}
-              />
-            </div>
-            {slim ? (
-              <div className="hidden lg:block">
-                <CollapsedItem group={settings} pathname={pathname} />
+        {pinned.length ? (
+          <div className="shrink-0 space-y-0.5 border-t border-sidebar-border px-3 py-3">
+            {pinned.map((g) => (
+              <div key={g.key}>
+                <div className={cn(slim && "lg:hidden")}>
+                  <SidebarGroup
+                    group={g}
+                    pathname={pathname}
+                    open={false}
+                    onToggle={() => undefined}
+                    onNavigate={onClose}
+                  />
+                </div>
+                {slim ? (
+                  <div className="hidden lg:block">
+                    <CollapsedItem group={g} pathname={pathname} />
+                  </div>
+                ) : null}
               </div>
-            ) : null}
+            ))}
           </div>
         ) : null}
       </aside>
@@ -464,7 +430,6 @@ function QuickActions() {
   const items: { label: string; to: string; module: Parameters<typeof s.can>[0] }[] = [
     { label: "Add employee", to: "/employees/new", module: "employees" },
     { label: "Record time off", to: "/time/time-off", module: "time" },
-    { label: "Plan overtime", to: "/time/overtime", module: "time" },
     { label: "Run payroll", to: "/payroll", module: "payroll" },
     { label: "Submit reimbursement", to: "/finance/reimbursement", module: "finance" },
     { label: "Open a job", to: "/recruitment", module: "recruitment" },
@@ -500,7 +465,12 @@ function ProfileMenu() {
           className="flex cursor-pointer items-center gap-2 rounded-full py-1 pl-1 pr-1 hover:bg-accent md:pr-2"
           aria-label={`${s.employee.fullName}, ${s.role.name}`}
         >
-          <PersonAvatar name={s.employee.fullName} hue={s.employee.avatarHue} size={30} />
+          <PersonAvatar
+            id={s.employee.id}
+            name={s.employee.fullName}
+            hue={s.employee.avatarHue}
+            size={30}
+          />
           <span className="hidden text-sm font-medium md:inline">{s.employee.firstName}</span>
           <ChevronDown className="hidden h-4 w-4 text-muted-foreground md:block" />
         </button>
@@ -535,7 +505,7 @@ function ProfileMenu() {
                   }}
                   className="flex items-center gap-2 py-2"
                 >
-                  <PersonAvatar name={e.fullName} hue={e.avatarHue} size={28} />
+                  <PersonAvatar id={e.id} name={e.fullName} hue={e.avatarHue} size={28} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">{e.fullName}</div>
                     <div className="truncate text-xs text-muted-foreground">
@@ -571,8 +541,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [navOpen, setNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [collapsed, setCollapsed] = useSidebarCollapsed();
-  const pending = usePendingCount();
-  const navigate = useNavigate();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -625,16 +593,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Search className="h-5 w-5" />
               </button>
               <QuickActions />
-              <button
-                onClick={() => navigate({ to: "/inbox" })}
-                className="relative cursor-pointer rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden"
-                aria-label={`Inbox, ${pending} pending`}
-              >
-                <Bell className="h-5 w-5" />
-                {pending ? (
-                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary ring-2 ring-card" />
-                ) : null}
-              </button>
+              <NotificationBell />
               <ProfileMenu />
             </div>
           </div>

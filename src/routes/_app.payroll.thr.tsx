@@ -2,6 +2,7 @@ import { useMemo, useState, useEffect } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Calculator, Check, CheckCircle2, Download, Send } from "lucide-react";
 import { PageHeader, Panel, Metric, LoadingBlock, EmptyState } from "@/components/app/page";
+import { StatusBadge } from "@/components/app/status-badge";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
@@ -145,7 +146,7 @@ function Page() {
       header: "Status",
       cell: (r) =>
         r.status === "Draft" ? (
-          <span className="text-muted-foreground">Not calculated</span>
+          <StatusBadge tone="neutral">Not calculated</StatusBadge>
         ) : (
           <RunStatusText status={r.status} />
         ),

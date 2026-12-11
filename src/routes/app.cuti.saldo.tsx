@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { ChevronDown, Minus, Plus, TreePalm } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
@@ -8,25 +8,39 @@ import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
 import { leaveOverview, type PolicyUse } from "@/lib/api/app-requests";
 import type { AnnualBalance } from "@/lib/api/time";
+import { parseYmd } from "@/mocks/dates";
 import {
   AppLink,
   Header,
-  IconTile,
   Screen,
   ScreenBody,
-  SectionTitle,
+  SegmentedPills,
   Skeleton,
   SkeletonList,
   pillButtonClass,
 } from "@/components/mobile";
-import { LEAVE_ICON, LoadError, Meter, policyFigure } from "@/components/mobile/requests";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
+import {
+  HistoryGroup,
+  HistoryPanel,
+  LoadError,
+  Meter,
+  PlumCard,
+  CARRY_MAX,
+  annualFigures,
+  leaveArt,
+  policyFigure,
+} from "@/components/mobile/requests";
 
 export const Route = createFileRoute("/app/cuti/saldo")({ component: Balances });
+
+type Tab = "types" | "ledger";
 
 function Balances() {
   const me = useMe();
   const { t } = useT();
   const q = useApi(() => leaveOverview(me.id), [me.id]);
+  const [tab, setTab] = useState<Tab>("types");
   return (
     <Screen
       header={<Header large title={t("screen.cuti.saldo")} backTo="/app/cuti" />}
@@ -40,20 +54,33 @@ function Balances() {
           <LoadError onRetry={q.reload} />
         ) : !q.data ? (
           <>
-            <Skeleton className="h-[300px] rounded-app-card" />
+            <Skeleton className="h-[260px] rounded-app-card" />
+            <Skeleton className="h-12 rounded-full" />
             <SkeletonList rows={5} />
           </>
         ) : (
           <>
             <Annual annual={q.data.annual} />
-            <section>
-              <SectionTitle title={t("leave.saldo.others")} />
-              <div className="flex flex-col gap-3">
-                {q.data.others.map((u) => (
-                  <PolicyCard key={u.policy.id} u={u} />
-                ))}
-              </div>
-            </section>
+            <HistoryPanel noFooter>
+              <SegmentedPills
+                tone="surface"
+                value={tab}
+                onChange={setTab}
+                options={[
+                  { value: "types", label: t("leave.saldo.tabTypes") },
+                  { value: "ledger", label: t("leave.saldo.ledger") },
+                ]}
+              />
+              {tab === "types" ? (
+                <div className="flex flex-col gap-3">
+                  {q.data.others.map((u) => (
+                    <PolicyCard key={u.policy.id} u={u} />
+                  ))}
+                </div>
+              ) : (
+                <Ledger annual={q.data.annual} employeeId={me.id} />
+              )}
+            </HistoryPanel>
           </>
         )}
       </ScreenBody>
@@ -61,112 +88,180 @@ function Balances() {
   );
 }
 
+/** The annual balance: what's left, the split, and when it runs out. */
 function Annual({ annual }: { annual: AnnualBalance }) {
   const { t } = useT();
   const f = useFmt();
-  const [all, setAll] = useState(false);
-  const total = Math.max(annual.entitlement + annual.adjustments, annual.taken + annual.remaining);
-  const ledger = [...annual.ledger].reverse();
-  const shown = all ? ledger : ledger.slice(0, 5);
-  const label = (src: string) =>
-    t(`leave.saldo.src.${src}`, {
-      year: src === "Carry forward" ? annual.year - 1 : annual.year,
-    });
+  const fig = annualFigures(annual);
+  const facts: [string, string, boolean?][] = [
+    [t("leave.saldo.validUntil"), f.date(annual.expiresOn)],
+    [
+      t("leave.saldo.carryTo", { year: annual.year + 1 }),
+      t("leave.saldo.carryMax", { n: CARRY_MAX }),
+    ],
+    ...(fig.expiring > 0
+      ? ([
+          [
+            t("leave.saldo.expiring", { date: f.dayMonth(annual.expiresOn) }),
+            f.days(fig.expiring),
+            true,
+          ],
+        ] as [string, string, boolean][])
+      : []),
+  ];
   return (
-    <>
-      <section className="rounded-app-card bg-app-surface p-5 shadow-app-card">
-        <div className="flex items-center gap-3">
-          <IconTile icon={TreePalm} tone="blue" size="lg" />
+    <PlumCard>
+      <div className="px-5 pt-5 pb-4">
+        <div className="flex items-center gap-3.5">
+          <IllustratedTile name="leave" size={50} />
           <div className="min-w-0 flex-1">
-            <p className="text-app-headline text-app-ink">{t("leave.saldo.annual")}</p>
-            <p className="text-app-subhead text-app-ink-2">{annual.year}</p>
+            <p className="text-[14px] leading-[18px] font-semibold text-white/75">
+              {t("leave.annualYear", { year: annual.year })}
+            </p>
+            <p className="flex items-baseline gap-1.5 leading-8">
+              <span
+                className={cn(
+                  "text-[28px] font-[750] tracking-[-0.04em] tabular-nums",
+                  fig.available < 0 ? "text-[#ffc2cf]" : "text-white",
+                )}
+              >
+                {f.days(fig.available)}
+              </span>
+              <span className="text-[15px] font-semibold text-white/75">{t("leave.canTake")}</span>
+            </p>
           </div>
         </div>
-        <p className="mt-5 flex items-baseline gap-2">
-          <span className="text-app-display tracking-[-0.045em] text-app-ink tabular-nums">
-            {f.num(annual.remaining, 1)}
-          </span>
-          <span className="text-[16px] font-semibold text-app-ink-2">{t("leave.saldo.left")}</span>
-        </p>
         <Meter
+          onDark
           className="mt-4"
           used={annual.taken}
           pending={annual.pending}
-          total={total}
-          tone="blue"
+          total={fig.total}
         />
-        <dl className="mt-5 grid grid-cols-3 gap-x-3 gap-y-3.5">
+        <dl className="mt-4 grid grid-cols-3 gap-x-3">
           {[
             [t("leave.saldo.limit"), annual.entitlement + annual.adjustments],
             [t("leave.saldo.used"), annual.taken],
             [t("leave.saldo.pending"), annual.pending],
           ].map(([k, v]) => (
             <div key={k as string}>
-              <dt className="text-app-footnote text-app-ink-2">{k}</dt>
-              <dd className="text-[17px] font-bold text-app-ink tabular-nums">
+              <dt className="text-app-footnote text-white/70">{k}</dt>
+              <dd className="text-[17px] font-bold text-white tabular-nums">
                 {f.days(v as number)}
               </dd>
             </div>
           ))}
         </dl>
-        {annual.carriedOver > 0 && (
-          <p className="mt-4 rounded-[14px] bg-app-sunken px-3.5 py-2.5 text-app-footnote text-app-ink-2">
-            {t("leave.saldo.carriedLine", {
-              n: annual.carriedOver,
-              used: annual.carryUsed,
-              year: annual.year - 1,
-            })}
-          </p>
-        )}
-      </section>
+      </div>
+      <dl className="mx-3 mb-3 rounded-[18px] bg-white/12 px-4 py-2">
+        {facts.map(([k, v, warn]) => (
+          <div key={k} className="flex items-center justify-between gap-4 py-1.5">
+            <dt className={cn("text-app-subhead", warn ? "text-[#ffd98a]" : "text-white/75")}>
+              {k}
+            </dt>
+            <dd
+              className={cn(
+                "text-app-subhead font-semibold tabular-nums",
+                warn ? "text-[#ffd98a]" : "text-white",
+              )}
+            >
+              {v}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </PlumCard>
+  );
+}
 
-      {ledger.length > 0 && (
-        <section>
-          <SectionTitle
-            title={t("leave.saldo.ledger")}
-            action={ledger.length > 5 ? (all ? undefined : t("common.seeAll")) : undefined}
-            onAction={() => setAll(true)}
-          />
-          <ol className="overflow-hidden rounded-app-card bg-app-surface shadow-app-card [&>li+li]:border-t [&>li+li]:border-app-line">
-            {shown.map((l, i) => (
-              <li
-                key={`${l.date}-${i}`}
-                className="flex min-h-[60px] items-center gap-3.5 px-4 py-2.5"
-              >
-                <span
-                  className={cn(
-                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
-                    l.days >= 0
-                      ? "bg-app-success-tint text-app-success"
-                      : "bg-app-sunken text-app-ink-2",
-                  )}
-                >
-                  {l.days >= 0 ? (
-                    <Plus size={17} strokeWidth={2.4} />
-                  ) : (
-                    <Minus size={17} strokeWidth={2.4} />
-                  )}
+/**
+ * Every change to the annual balance this year, newest first, grouped by
+ * month. Each row says what happened and what the balance became; leave
+ * taken opens its detail.
+ */
+function Ledger({ annual, employeeId }: { annual: AnnualBalance; employeeId: string }) {
+  const { t } = useT();
+  const f = useFmt();
+  // Running balance in date order (stable for same-day entries), then newest first.
+  let bal = 0;
+  const rows = annual.ledger
+    .map((l, i) => ({ l, i }))
+    .sort((a, b) => a.l.date.localeCompare(b.l.date) || a.i - b.i)
+    .map(({ l }) => ({ ...l, after: (bal += l.days) }))
+    .reverse();
+  if (rows.length === 0)
+    return (
+      <p className="px-1 py-8 text-center text-app-callout text-app-ink-2">
+        {t("leave.saldo.ledgerEmpty")}
+      </p>
+    );
+  const groups = new Map<string, typeof rows>();
+  for (const r of rows) {
+    const k = r.date.slice(0, 7);
+    groups.set(k, [...(groups.get(k) ?? []), r]);
+  }
+  const label = (src: string) =>
+    t(`leave.saldo.src.${src}`, {
+      year: src === "Carry forward" ? annual.year - 1 : annual.year,
+    });
+
+  return (
+    <>
+      {[...groups].map(([month, list]) => (
+        <HistoryGroup key={month} title={f.month(month)}>
+          {list.map((l, i) => {
+            const to =
+              l.source === "Time off request" && l.days < 0
+                ? `/app/cuti/${l.ref ?? `archived-${employeeId}-${l.date}`}`
+                : undefined;
+            const d = parseYmd(l.date);
+            const body = (
+              <>
+                <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-[12px] bg-app-sunken leading-none">
+                  <span className="text-[16px] font-bold text-app-ink tabular-nums">
+                    {d.getDate()}
+                  </span>
+                  <span className="mt-0.5 text-[11px] font-semibold text-app-ink-2 uppercase">
+                    {f.monthsShort[d.getMonth()]}
+                  </span>
                 </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[15px] font-semibold text-app-ink">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15.5px] leading-[22px] font-semibold text-app-ink">
                     {label(l.source)}
-                  </p>
-                  <p className="text-app-footnote text-app-ink-2">{f.date(l.date)}</p>
-                </div>
+                  </span>
+                  <span className="block text-app-subhead text-app-ink-2 tabular-nums">
+                    {t("leave.saldo.after", { n: f.days(l.after) })}
+                  </span>
+                </span>
                 <span
                   className={cn(
-                    "text-[16px] font-bold tabular-nums",
-                    l.days >= 0 ? "text-app-success" : "text-app-ink",
+                    "shrink-0 text-[16px] font-bold tabular-nums",
+                    l.days > 0 ? "text-app-success" : "text-app-ink",
                   )}
                 >
                   {l.days > 0 ? "+" : l.days < 0 ? "−" : ""}
                   {f.num(Math.abs(l.days), 1)}
                 </span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
+                {/* Same width with or without the chevron, so the amounts line up. */}
+                <span className="-mr-1 flex w-[18px] shrink-0 justify-center">
+                  {to && <ChevronRight size={18} strokeWidth={2.2} className="text-app-ink-3" />}
+                </span>
+              </>
+            );
+            const cls =
+              "relative flex min-h-[64px] w-full items-center gap-3.5 px-4 py-2.5 text-left outline-none";
+            return to ? (
+              <AppLink key={`${l.date}-${i}`} to={to} className={cn(cls, "app-press-row")}>
+                {body}
+              </AppLink>
+            ) : (
+              <div key={`${l.date}-${i}`} className={cls}>
+                {body}
+              </div>
+            );
+          })}
+        </HistoryGroup>
+      ))}
     </>
   );
 }
@@ -222,7 +317,7 @@ function PolicyCard({ u }: { u: PolicyUse }) {
         aria-expanded={open}
         className="app-press-row flex min-h-[72px] w-full items-center gap-3.5 px-4 py-3 text-left outline-none"
       >
-        <IconTile icon={LEAVE_ICON[p.id] ?? TreePalm} tone="blue" />
+        <IllustratedTile name={leaveArt(p.id)} size={42} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[16px] font-semibold text-app-ink">
             {t(`policy.${p.id}`)}

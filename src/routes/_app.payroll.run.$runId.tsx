@@ -24,6 +24,7 @@ import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import { invalidate, useApi, useMutation } from "@/lib/use-api";
+import { listLockedMonths, setMonthLock } from "@/lib/api/time";
 import { useSession } from "@/lib/session";
 import {
   fmtDate,
@@ -61,7 +62,7 @@ import {
 import { PayslipSheet } from "@/components/payroll/payslip-sheet";
 import { AdjustmentDialog } from "@/components/payroll/adjustment-dialog";
 import { ConfirmDialog, DecisionDialog } from "@/components/payroll/decision-dialog";
-import { branches, departmentById, departments, entityById } from "@/mocks/data/company";
+import { departmentById, departments, entityById } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
 
 export const Route = createFileRoute("/_app/payroll/run/$runId")({
@@ -76,6 +77,8 @@ function Page() {
   const s = useSession();
   const actor = s.employee.id;
   const run = useApi(() => getRun(runId), [runId]);
+  const { data: lockedMonths } = useApi(listLockedMonths, []);
+  const isSuper = s.role.key === "super-admin";
   const [sheet, setSheet] = useState<PayslipRow | null>(null);
   const [adjOpen, setAdjOpen] = useState<{ open: boolean; employeeId?: string }>({ open: false });
   const [decision, setDecision] = useState<"approved" | "rejected" | null>(null);
@@ -293,6 +296,7 @@ function Page() {
   })();
 
   const lockedOrPaid = r.status === "Locked" || r.status === "Paid";
+  const attendanceLocked = (lockedMonths ?? []).includes(r.month);
   const menu = (
     <RowMenu
       variant="outline"
@@ -316,6 +320,21 @@ function Page() {
             label: "Download bank file",
             onSelect: downloadBank,
             disabled: bank.pending,
+          },
+        r.status === "Paid" &&
+          isSuper && {
+            label: attendanceLocked
+              ? `Unlock ${fmtMonth(r.month)} attendance`
+              : `Lock ${fmtMonth(r.month)} attendance`,
+            onSelect: () =>
+              setMonthLock(r.month, !attendanceLocked).then(() => {
+                invalidate();
+                toast.success(
+                  attendanceLocked
+                    ? `${fmtMonth(r.month)} attendance unlocked. Corrections are open again.`
+                    : `${fmtMonth(r.month)} attendance locked`,
+                );
+              }),
           },
         { label: "Export salary register", onSelect: exportRegister },
       ]}
@@ -488,14 +507,6 @@ function Page() {
                   .filter((d) => rows?.some((p) => p.departmentId === d.id))
                   .map((d) => ({ value: d.id, label: d.name })),
                 match: (p, v) => p.departmentId === v,
-              },
-              {
-                key: "branch",
-                label: "Sites",
-                options: branches
-                  .filter((b) => b.entityId === r.entityId)
-                  .map((b) => ({ value: b.id, label: b.name })),
-                match: (p, v) => p.branchId === v,
               },
               {
                 key: "flag",

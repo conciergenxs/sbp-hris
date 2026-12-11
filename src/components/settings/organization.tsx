@@ -255,7 +255,7 @@ function DepartmentTree({
         <div className="hidden min-w-0 items-center gap-2 md:flex">
           {head ? (
             <>
-              <PersonAvatar name={head.fullName} hue={head.avatarHue} size={24} />
+              <PersonAvatar id={head.id} name={head.fullName} hue={head.avatarHue} size={24} />
               <span className="truncate text-sm">{head.fullName}</span>
             </>
           ) : (
@@ -1207,7 +1207,7 @@ function StatusDialog({
                         ? "Contract"
                         : v === "Probation"
                           ? "Probation"
-                          : "Internship",
+                          : "Apprentice",
                   hasEndDate: v !== "PKWTT",
                 }))
               }
@@ -1219,7 +1219,7 @@ function StatusDialog({
                 <SelectItem value="PKWTT">PKWTT, permanent</SelectItem>
                 <SelectItem value="PKWT">PKWT, fixed-term contract</SelectItem>
                 <SelectItem value="Probation">Probation</SelectItem>
-                <SelectItem value="Internship">Internship</SelectItem>
+                <SelectItem value="Apprentice">Apprenticeship (magang)</SelectItem>
               </SelectContent>
             </Select>
           </Field>

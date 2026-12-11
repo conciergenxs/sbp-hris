@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 /**
  * Data hook for the API modules in src/lib/api. Loads on mount and whenever
@@ -9,8 +9,28 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 const listeners = new Set<() => void>();
 
+/**
+ * Opt-in last-result cache (the employee app turns it on per screen): a
+ * screen opened again shows what it had at once and refreshes quietly,
+ * instead of flashing its skeleton on every visit. `scope` is the screen's
+ * path, so the key is the screen, the fetcher and its deps.
+ */
+const screenCache = new Map<string, unknown>();
+export const ApiCacheContext = createContext<{ scope: string } | null>(null);
+
+function cacheKey(scope: string, fetcher: () => unknown, deps: unknown[]) {
+  try {
+    return `${scope}|${fetcher.toString()}|${JSON.stringify(deps)}`;
+  } catch {
+    return null;
+  }
+}
+
 /** Call after a mutation so every mounted `useApi` refetches. */
 export function invalidate() {
+  // Anything cached may be stale now: mounted screens refetch below, the
+  // rest load fresh next time they open.
+  screenCache.clear();
   listeners.forEach((l) => l());
 }
 
@@ -22,8 +42,13 @@ export interface ApiState<T> {
 }
 
 export function useApi<T>(fetcher: () => Promise<T>, deps: unknown[] = []): ApiState<T> {
-  const [data, setData] = useState<T | undefined>(undefined);
-  const [loading, setLoading] = useState(true);
+  const cache = useContext(ApiCacheContext);
+  const key = cache ? cacheKey(cache.scope, fetcher, deps) : null;
+  const keyRef = useRef(key);
+  keyRef.current = key;
+  const cached = key !== null ? (screenCache.get(key) as T | undefined) : undefined;
+  const [data, setData] = useState<T | undefined>(cached);
+  const [loading, setLoading] = useState(cached === undefined);
   const [error, setError] = useState<Error | null>(null);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
@@ -36,6 +61,7 @@ export function useApi<T>(fetcher: () => Promise<T>, deps: unknown[] = []): ApiS
       .current()
       .then((d) => {
         if (id !== seq.current) return;
+        if (keyRef.current !== null) screenCache.set(keyRef.current, d);
         setData(d);
         setError(null);
       })
@@ -49,7 +75,10 @@ export function useApi<T>(fetcher: () => Promise<T>, deps: unknown[] = []): ApiS
   }, []);
 
   useEffect(() => {
-    load(false);
+    // Seen before: show it now and refresh without a loading state.
+    const hit = keyRef.current !== null ? screenCache.get(keyRef.current) : undefined;
+    if (hit !== undefined) setData(hit as T);
+    load(hit !== undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 

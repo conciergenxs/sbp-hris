@@ -46,11 +46,11 @@ export const entityProfiles: Record<string, EntityProfile> = {
     logoHue: 318,
   },
   "ent-bka": {
-    phone: "(021) 5940 2211",
-    email: "hr.cikupa@sbpgroup.co.id",
+    phone: "(021) 5591 2211",
+    email: "hr.bhj@sbpgroup.co.id",
     website: "sbpgroup.co.id",
-    industry: "Manufacture of imitation jewelry and hair accessories",
-    klu: "32120",
+    industry: "Wholesale of fashion accessories and household goods",
+    klu: "46419",
     nib: "9120108833472",
     bpjsKesehatanCode: "01060934",
     taxPersonName: finMgr.fullName,
@@ -62,11 +62,11 @@ export const entityProfiles: Record<string, EntityProfile> = {
     logoHue: 285,
   },
   "ent-bdn": {
-    phone: "(021) 5431 7720",
-    email: "hr.kalideres@sbpgroup.co.id",
+    phone: "(021) 2967 7720",
+    email: "hr.mai@sbpgroup.co.id",
     website: "sbpgroup.co.id",
-    industry: "Manufacture of display fixtures and home living products",
-    klu: "31009",
+    industry: "Retail sale through marketplaces and online stores",
+    klu: "47912",
     nib: "9120203347715",
     bpjsKesehatanCode: "01061177",
     taxPersonName: finMgr.fullName,
@@ -78,10 +78,10 @@ export const entityProfiles: Record<string, EntityProfile> = {
     logoHue: 340,
   },
   "ent-btg": {
-    phone: "(021) 8983 4410",
-    email: "hr.cikarang@sbpgroup.co.id",
+    phone: "(021) 5937 4410",
+    email: "hr.btp@sbpgroup.co.id",
     website: "sbpgroup.co.id",
-    industry: "Manufacture of textile and garment accessories",
+    industry: "Textile manufacturing",
     klu: "13999",
     nib: "9120307719902",
     bpjsKesehatanCode: "01061298",
@@ -98,8 +98,8 @@ export const entityProfiles: Record<string, EntityProfile> = {
 export interface BranchMeta {
   code: string;
   phone: string;
-  /** How people clock in at the site. */
-  attendance: "GPS and selfie" | "GPS and selfie or face terminal" | "Face terminal only";
+  /** How people clock in at the site: always the SBP People app (GPS). */
+  attendance: "SBP People app";
   active: boolean;
 }
 
@@ -107,31 +107,31 @@ export const branchMeta: Record<string, BranchMeta> = {
   "br-asemka": {
     code: "HO-ASM",
     phone: "(021) 690 1188",
-    attendance: "GPS and selfie or face terminal",
+    attendance: "SBP People app",
     active: true,
   },
   "br-kapuk": {
-    code: "DC-KPK",
-    phone: "(021) 5596 3301",
-    attendance: "GPS and selfie or face terminal",
+    code: "GD-ASM",
+    phone: "(021) 690 1190",
+    attendance: "SBP People app",
     active: true,
   },
   "br-cikupa": {
-    code: "FC-CKP",
-    phone: "(021) 5940 2211",
-    attendance: "GPS and selfie or face terminal",
+    code: "GD-DDP",
+    phone: "(021) 5591 2211",
+    attendance: "SBP People app",
     active: true,
   },
   "br-kalideres": {
-    code: "WS-KLD",
-    phone: "(021) 5431 7720",
-    attendance: "GPS and selfie or face terminal",
+    code: "GD-PIK",
+    phone: "(021) 2967 7720",
+    attendance: "SBP People app",
     active: true,
   },
   "br-cikarang": {
-    code: "PL-CKR",
-    phone: "(021) 8983 4410",
-    attendance: "GPS and selfie or face terminal",
+    code: "PB-BTP",
+    phone: "(021) 5937 4410",
+    attendance: "SBP People app",
     active: true,
   },
 };
@@ -165,7 +165,7 @@ export interface EmploymentStatusSetting {
   name: string;
   /** Maps to the employee record's status. */
   base: EmploymentStatus;
-  agreement: "PKWTT" | "PKWT" | "Probation" | "Internship";
+  agreement: "PKWTT" | "PKWT" | "Probation" | "Apprentice";
   hasEndDate: boolean;
   /** Default length when the status has an end date. */
   defaultMonths: number | null;
@@ -227,10 +227,10 @@ export const employmentStatuses: EmploymentStatusSetting[] = [
     active: true,
   },
   {
-    id: "es-internship",
-    name: "Internship (magang)",
-    base: "Internship",
-    agreement: "Internship",
+    id: "es-apprentice",
+    name: "Apprentice (magang)",
+    base: "Apprentice",
+    agreement: "Apprentice",
     hasEndDate: true,
     defaultMonths: 6,
     probationMonths: null,

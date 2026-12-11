@@ -6,6 +6,7 @@
  */
 import { SCHEDULES, type Employee, type ScheduleId } from "@/mocks/data/employees";
 import { holidayOn } from "@/mocks/time/holidays";
+import { scheduleOn } from "@/mocks/time/schedule-history";
 import { bumpVersion, dow, toMin } from "@/mocks/time/util";
 import { day } from "@/mocks/dates";
 
@@ -95,7 +96,7 @@ export const shifts: Shift[] = [
   ),
   W(
     "FD",
-    "Factory day",
+    "Morning shift",
     "07:30",
     "15:30",
     ["11:30", "12:30"],
@@ -105,7 +106,7 @@ export const shifts: Shift[] = [
   ),
   W(
     "FDS",
-    "Factory Saturday",
+    "Morning half day",
     "07:30",
     "12:30",
     null,
@@ -231,7 +232,8 @@ export function patternById(id: string): SchedulePattern | undefined {
 /** Shift code from the employee's pattern, before roster overrides and holidays. */
 export function patternShift(e: Employee, date: string): string {
   const wd = dow(date); // 0 = Sunday
-  switch (e.scheduleId) {
+  // A future schedule (Scheduler › Index) takes over from its effective date.
+  switch (scheduleOn(e.id, e.scheduleId, date)) {
     case "sch-office":
       return wd === 0 || wd === 6 ? "OFF" : wd === 5 ? "OFCF" : "OFC";
     case "sch-office-sat":

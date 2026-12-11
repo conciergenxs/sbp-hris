@@ -703,7 +703,8 @@ function buildNotifications(me: string): AppNotification[] {
 
   // My requests: one notification for the latest decision on each.
   for (const item of items) {
-    if (item.employeeId !== me || item.status === "cancelled") continue;
+    if (item.employeeId !== me || item.status === "cancelled" || item.category === "Cash advance")
+      continue;
     const acted = item.steps
       .map((s, i) => ({ s, i }))
       .filter(({ s }) => (s.status === "approved" || s.status === "rejected") && s.actedAt)
@@ -751,20 +752,22 @@ function buildNotifications(me: string): AppNotification[] {
   for (const offset of [0, -1]) {
     const date = day(offset);
     const rec = attendanceRecord(me, date);
-    const p = rec?.clockIn ?? rec?.rejectedIn;
+    const p = rec?.clockIn ?? rec?.clockOut;
     if (!rec || !p) continue;
-    if (offset === -1 && p.check !== "flagged" && !rec.rejectedIn) continue;
-    const result = rec.rejectedIn
-      ? "rejected"
-      : p.check === "flagged"
-        ? p.review?.status === "accepted"
+    // A day outside the area: HR reviews the whole attendance.
+    const review = rec.review;
+    if (offset === -1 && !review) continue;
+    const result = review
+      ? review.status === "rejected"
+        ? "rejected"
+        : review.status === "accepted"
           ? "accepted"
           : "flagged"
-        : p.check === "passed"
-          ? "passed"
-          : null;
+      : p.check === "passed"
+        ? "passed"
+        : null;
     if (!result) continue;
-    const reviewAt = p.review?.at;
+    const reviewAt = review?.at;
     out.push({
       id: `in~${date}~${result}`,
       kind: "clockIn",
@@ -827,7 +830,7 @@ function buildNotifications(me: string): AppNotification[] {
       id: `sched~${ymd(nextMon)}`,
       kind: "schedule",
       at: pub.toISOString(),
-      to: "/app/jadwal",
+      to: "/app/kalender",
       schedule: { from: ymd(nextMon), to: ymd(addDays(nextMon, 6)) },
     });
 

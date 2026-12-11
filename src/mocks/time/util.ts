@@ -87,8 +87,8 @@ export function employedOn(e: Employee, date: string): boolean {
 export function hrApproverFor(e: Employee): Employee {
   const hc = people.hcManager();
   let hr: Employee = hc;
-  if (e.branchId === "br-cikupa") hr = people.hrCikupa();
-  else if (e.branchId === "br-cikarang") hr = people.hrCikarang();
+  if (e.branchId === "br-cikupa") hr = people.hrDadap();
+  else if (e.branchId === "br-cikarang") hr = people.hrBtp();
   if (hr.id === e.id) hr = hc;
   return hr;
 }

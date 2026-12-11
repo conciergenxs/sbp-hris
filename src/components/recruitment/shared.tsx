@@ -11,6 +11,7 @@ import {
   SOURCE_LABEL,
   type Candidate,
   type JobStreetAd,
+  type SocialPost,
   type Source,
   type Stage,
 } from "@/lib/api/recruitment";
@@ -40,9 +41,57 @@ export function JobStreetMark({ className }: { className?: string }) {
   );
 }
 
+export function LinkedInMark({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] bg-[#0a66c2] text-[9px] font-black lowercase leading-none text-white",
+        className,
+      )}
+      aria-hidden
+    >
+      in
+    </span>
+  );
+}
+
+export function ThreadsMark({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] bg-foreground text-[10px] font-bold leading-none text-background",
+        className,
+      )}
+      aria-hidden
+    >
+      @
+    </span>
+  );
+}
+
+export function EcommurzMark({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border border-foreground/30 bg-muted text-[9px] font-black leading-none text-foreground",
+        className,
+      )}
+      aria-hidden
+    >
+      e
+    </span>
+  );
+}
+
 export function SourceIcon({ source, className }: { source: Source; className?: string }) {
+  if (source === "threads")
+    return <ThreadsMark className={cn("h-3.5 w-3.5 text-[8px]", className)} />;
+  if (source === "ecommurz")
+    return <EcommurzMark className={cn("h-3.5 w-3.5 text-[8px]", className)} />;
   if (source === "jobstreet")
     return <JobStreetMark className={cn("h-3.5 w-3.5 text-[8px]", className)} />;
+  if (source === "linkedin")
+    return <LinkedInMark className={cn("h-3.5 w-3.5 text-[7px]", className)} />;
   if (source === "database")
     return <Database className={cn("h-3.5 w-3.5 shrink-0 text-plum", className)} aria-hidden />;
   return <FileUp className={cn("h-3.5 w-3.5 shrink-0 text-plum", className)} aria-hidden />;
@@ -208,19 +257,17 @@ export function Note({
   );
 }
 
-// ── JobStreet ad status ────────────────────────────────────────────────────
+// ── JobStreet ad and LinkedIn post status ──────────────────────────────────
 const AD_LABEL: Record<JobStreetAd["status"], string> = {
-  generating: "JobStreet ad generating",
-  "awaiting-approval": "JobStreet ad awaiting approval",
+  draft: "JobStreet ad draft ready",
   submitting: "JobStreet ad submitting",
-  "in-review": "JobStreet ad in SEEK review",
+  "in-review": "JobStreet ad in review",
   live: "JobStreet ad live",
   expired: "JobStreet ad expired",
   deleted: "JobStreet ad deleted",
 };
 const AD_TONE: Record<JobStreetAd["status"], Tone> = {
-  generating: "neutral",
-  "awaiting-approval": "warning",
+  draft: "warning",
   submitting: "info",
   "in-review": "info",
   live: "success",
@@ -228,22 +275,49 @@ const AD_TONE: Record<JobStreetAd["status"], Tone> = {
   deleted: "danger",
 };
 
+function BusyBadge({ children, muted }: { children: ReactNode; muted?: boolean }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-4",
+        muted ? "bg-muted text-muted-foreground" : "bg-info-soft text-info",
+      )}
+    >
+      <Loader2 className="h-3 w-3 animate-spin" />
+      {children}
+    </span>
+  );
+}
+
 export function AdStatusBadge({ ad }: { ad: Pick<JobStreetAd, "status"> }) {
-  const spin =
-    ad.status === "generating" || ad.status === "submitting" || ad.status === "in-review";
-  if (spin)
-    return (
-      <span
-        className={cn(
-          "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-4",
-          ad.status === "generating" ? "bg-muted text-muted-foreground" : "bg-info-soft text-info",
-        )}
-      >
-        <Loader2 className="h-3 w-3 animate-spin" />
-        {AD_LABEL[ad.status]}
-      </span>
-    );
+  if (ad.status === "submitting" || ad.status === "in-review")
+    return <BusyBadge>{AD_LABEL[ad.status]}</BusyBadge>;
   return <StatusBadge tone={AD_TONE[ad.status]}>{AD_LABEL[ad.status]}</StatusBadge>;
+}
+
+const POST_STATE: Record<SocialPost["status"], string> = {
+  generating: "generating",
+  "awaiting-approval": "awaiting approval",
+  live: "live",
+  deleted: "deleted",
+};
+const POST_TONE: Record<SocialPost["status"], Tone> = {
+  generating: "neutral",
+  "awaiting-approval": "warning",
+  live: "success",
+  deleted: "danger",
+};
+
+export function PostStatusBadge({
+  post,
+  platform,
+}: {
+  post: Pick<SocialPost, "status">;
+  platform: "linkedin" | "threads";
+}) {
+  const text = `${platform === "linkedin" ? "LinkedIn" : "Threads"} post ${POST_STATE[post.status]}`;
+  if (post.status === "generating") return <BusyBadge muted>{text}</BusyBadge>;
+  return <StatusBadge tone={POST_TONE[post.status]}>{text}</StatusBadge>;
 }
 
 // ── Card status line ───────────────────────────────────────────────────────

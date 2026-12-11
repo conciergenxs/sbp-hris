@@ -4,11 +4,19 @@
  * rest by month. Each row opens the request detail with its timeline.
  */
 import { useMemo, useState } from "react";
-import { ChevronDown, ClipboardList, LayoutGrid, Plus } from "lucide-react";
+import {
+  ChevronDown,
+  ClipboardList,
+  LayoutGrid,
+  ListFilter,
+  Plus,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { CATEGORY_META } from "@/lib/app/requests";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
 import type { InboxCategory, InboxItem, InboxStatus } from "@/mocks/inbox";
 import {
   BottomSheet,
@@ -44,7 +52,7 @@ export function MyRequests({
   const f = useFmt();
   const [type, setType] = useState<InboxCategory | "all">("all");
   const [status, setStatus] = useState<StatusFilter>("all");
-  const [picker, setPicker] = useState(false);
+  const [picker, setPicker] = useState<"type" | "status" | null>(null);
 
   const types = useMemo(() => {
     const m = new Map<InboxCategory, number>();
@@ -108,49 +116,26 @@ export function MyRequests({
 
   return (
     <div className="flex flex-col gap-7">
-      <div className="app-no-scrollbar -mx-5 -mb-2 flex gap-2 overflow-x-auto px-5">
-        <button
-          type="button"
+      {/* Two dropdowns side by side: type and status, each opening a short sheet. */}
+      <div className="-mb-2 grid grid-cols-2 gap-2">
+        <FilterButton
+          icon={TypeIcon}
+          active={type !== "all"}
+          label={type === "all" ? t("mine.filter.type") : t(CATEGORY_META[type].labelKey)}
           onClick={() => {
             haptic();
-            setPicker(true);
+            setPicker("type");
           }}
-          className={cn(
-            "app-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full pr-3 pl-3 text-[14px] font-semibold whitespace-nowrap",
-            type === "all"
-              ? "bg-app-surface text-app-ink shadow-app-card"
-              : "bg-app-plum text-white",
-          )}
-        >
-          <TypeIcon size={15} strokeWidth={2.3} />
-          {type === "all" ? t("mine.filter.type") : t(CATEGORY_META[type].labelKey)}
-          <ChevronDown size={15} strokeWidth={2.4} className="opacity-70" />
-        </button>
-        <span aria-hidden className="my-2 w-px shrink-0 bg-app-line" />
-        {statuses.map((s) => {
-          const active = status === s;
-          const n = s === "all" ? byType.length : count(s);
-          return (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={active}
-              onClick={() => {
-                haptic();
-                setStatus(s);
-              }}
-              className={cn(
-                "app-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-semibold whitespace-nowrap transition-colors",
-                active ? "bg-app-ink text-white" : "bg-app-surface text-app-ink shadow-app-card",
-              )}
-            >
-              {t(`mine.filter.${s}`)}
-              <span className={cn("tabular-nums", active ? "text-white/60" : "text-app-ink-3")}>
-                {n}
-              </span>
-            </button>
-          );
-        })}
+        />
+        <FilterButton
+          icon={ListFilter}
+          active={status !== "all"}
+          label={status === "all" ? t("mine.filter.status") : t(`mine.filter.${status}`)}
+          onClick={() => {
+            haptic();
+            setPicker("status");
+          }}
+        />
       </div>
 
       {groups.length === 0 ? (
@@ -182,11 +167,39 @@ export function MyRequests({
         ))
       )}
 
-      <BottomSheet open={picker} onOpenChange={setPicker} title={t("mine.filter.sheet")}>
+      <BottomSheet
+        open={picker === "status"}
+        onOpenChange={(o) => !o && setPicker(null)}
+        title={t("mine.filter.statusSheet")}
+      >
+        <div className="-mx-2 flex flex-col gap-1">
+          {statuses.map((s) => (
+            <SheetOption
+              key={s}
+              title={s === "all" ? t("mine.filter.allStatus") : t(`mine.filter.${s}`)}
+              selected={status === s}
+              trailing={
+                <span className="text-[15px] text-app-ink-3 tabular-nums">
+                  {s === "all" ? byType.length : count(s)}
+                </span>
+              }
+              onClick={() => {
+                setStatus(s);
+                setPicker(null);
+              }}
+            />
+          ))}
+        </div>
+      </BottomSheet>
+
+      <BottomSheet
+        open={picker === "type"}
+        onOpenChange={(o) => !o && setPicker(null)}
+        title={t("mine.filter.sheet")}
+      >
         <div className="-mx-2 flex flex-col gap-1">
           <SheetOption
-            icon={LayoutGrid}
-            tone="slate"
+            leading={<IllustratedTile name="all" size={40} />}
             title={t("mine.filter.allTypes")}
             selected={type === "all"}
             trailing={
@@ -194,7 +207,7 @@ export function MyRequests({
             }
             onClick={() => {
               setType("all");
-              setPicker(false);
+              setPicker(null);
             }}
           />
           {types.map(([cat, n]) => {
@@ -202,14 +215,13 @@ export function MyRequests({
             return (
               <SheetOption
                 key={cat}
-                icon={m.icon}
-                tone={m.tone}
+                leading={<IllustratedTile name={m.art} size={40} />}
                 title={t(m.labelKey)}
                 selected={type === cat}
                 trailing={<span className="text-[15px] text-app-ink-3 tabular-nums">{n}</span>}
                 onClick={() => {
                   setType(cat);
-                  setPicker(false);
+                  setPicker(null);
                 }}
               />
             );
@@ -226,10 +238,9 @@ function MyRequestRow({ item }: { item: InboxItem }) {
   const m = CATEGORY_META[item.category];
   const line = describeItem(item, t, f);
   const decidedAt = [...item.steps].reverse().find((s) => s.actedAt)?.actedAt;
+  // "Sedang diproses" already says it is waiting; decided rows say how it ended.
   const meta =
-    item.status === "pending" ? (
-      <LiveStatus>{t("status.pending")}</LiveStatus>
-    ) : item.status === "rejected" ? (
+    item.status === "pending" ? undefined : item.status === "rejected" ? (
       <LiveStatus tone="danger">
         {t("status.rejected")}
         {decidedAt ? `, ${f.dayMonth(decidedAt)}` : ""}
@@ -244,12 +255,39 @@ function MyRequestRow({ item }: { item: InboxItem }) {
     );
   return (
     <ListRow
-      icon={m.icon}
-      tone={m.tone}
+      leading={<IllustratedTile name={m.art} size={40} />}
       title={line.title}
       subtitle={line.subtitle}
       meta={meta}
+      chevron={false}
       to={requestPath(item)}
     />
+  );
+}
+
+export function FilterButton({
+  icon: Icon,
+  label,
+  active,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "app-press flex h-11 min-w-0 items-center gap-2 rounded-full px-4 text-[14.5px] font-semibold outline-none transition-colors",
+        active ? "bg-app-magenta text-white" : "bg-app-surface text-app-ink shadow-app-card",
+      )}
+    >
+      <Icon size={16} strokeWidth={2.3} className="shrink-0" />
+      <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+      <ChevronDown size={16} strokeWidth={2.4} className="shrink-0 opacity-70" />
+    </button>
   );
 }

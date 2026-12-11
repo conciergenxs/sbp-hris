@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { SheetActions } from "@/components/app/sheet-actions";
 import {
   ArrowDown,
   ArrowUp,
@@ -34,7 +35,7 @@ import {
   type RequestType,
 } from "@/lib/api/settings-workflow";
 import { fmtDate, idr, num } from "@/lib/format";
-import { entities, positionById, branchById } from "@/mocks/data/company";
+import { entities, entityById, positionById } from "@/mocks/data/company";
 import { employeeById, employees } from "@/mocks/data/employees";
 import { LoadingBlock, Panel } from "@/components/app/page";
 import { StatusBadge } from "@/components/app/status-badge";
@@ -53,7 +54,6 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -615,7 +615,7 @@ function RuleSheet({
                 <p className="mb-2 text-xs text-muted-foreground">
                   Preview for {sampleRequester(form.requestType).fullName},{" "}
                   {positionById(sampleRequester(form.requestType).positionId)?.name} at{" "}
-                  {branchById(sampleRequester(form.requestType).branchId)?.name}
+                  {entityById(sampleRequester(form.requestType).entityId)?.legalName}
                 </p>
                 <ChainPreview steps={form.steps} type={form.requestType} />
               </div>
@@ -717,7 +717,7 @@ function RuleSheet({
             </label>
           </div>
         </div>
-        <SheetFooter className="border-t px-6 py-3">
+        <SheetActions>
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
@@ -738,7 +738,7 @@ function RuleSheet({
             {save.pending ? <Loader2 className="animate-spin" /> : null}{" "}
             {target === "new" ? "Add rule" : "Save rule"}
           </Button>
-        </SheetFooter>
+        </SheetActions>
       </SheetContent>
     </Sheet>
   );

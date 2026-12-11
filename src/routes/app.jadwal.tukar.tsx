@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { Check, Repeat2 } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ArrowRight, Check, Repeat2 } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
@@ -15,32 +15,29 @@ import {
   eligibleShifts,
   mySchedule,
   submitShiftChange,
-  swapCandidates,
+  type ScheduleDay,
 } from "@/lib/api/app-attendance";
 import type { ShiftChangeRequest } from "@/lib/api/time";
 import {
-  Avatar,
-  BottomSheet,
   DateField,
-  Field,
   Header,
-  IconTile,
   PillButton,
   Screen,
   ScreenBody,
-  SheetOption,
-  Skeleton,
   SuccessScreen,
   TextAreaField,
   appToast,
   haptic,
 } from "@/components/mobile";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
+import { PlumCard, ReviewCard } from "@/components/mobile/requests";
 import { shiftName } from "@/components/mobile/attendance/status";
 
 /**
- * S3 Tukar shift: pick a date, the shift you want instead, optionally a
- * colleague to swap with, and a reason. Goes to the Inbox as a change-shift
- * request (direct manager first).
+ * S3 Tukar shift, a page laid out like Ajukan lembur: the date (with the
+ * shift it has now shown as the disabled option), the shift wanted
+ * instead, a reason, and the change summed up on the plum card. Goes to
+ * the Inbox as a change-shift request (direct manager first).
  */
 export const Route = createFileRoute("/app/jadwal/tukar")({
   validateSearch: (s: Record<string, unknown>): { tanggal?: string } => ({
@@ -52,6 +49,8 @@ export const Route = createFileRoute("/app/jadwal/tukar")({
   component: ChangeShift,
 });
 
+type Key = "date" | "target" | "reason";
+
 function ChangeShift() {
   const me = useMe();
   const { t } = useT();
@@ -60,10 +59,8 @@ function ChangeShift() {
   const { tanggal } = Route.useSearch();
   const [date, setDate] = useState<string | null>(tanggal && tanggal >= day(0) ? tanggal : null);
   const [target, setTarget] = useState<string | null>(null);
-  const [swapWith, setSwapWith] = useState<string | null>(null);
-  const [swapOpen, setSwapOpen] = useState(false);
   const [reason, setReason] = useState("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Partial<Record<Key, string>>>({});
   const [sent, setSent] = useState<ShiftChangeRequest | null>(null);
   const send = useMutation(submitShiftChange);
 
@@ -72,7 +69,6 @@ function ChangeShift() {
     [me.id, date],
   );
   const current = cur.data && cur.data.date === date ? cur.data : null;
-  const mates = useApi(() => swapCandidates(me.id), [me.id]);
   const choices = useMemo(() => eligibleShifts(me).map((c) => shiftByCode(c)!), [me]);
 
   useEffect(() => {
@@ -80,19 +76,25 @@ function ChangeShift() {
   }, [current, target]);
 
   const approver = employeeById(approvalLine(me.id)[0]);
-  const partner = swapWith ? employeeById(swapWith) : null;
   const to = target ? shiftByCode(target) : null;
+  const clear = (k: Key) => errors[k] && setErrors((x) => ({ ...x, [k]: undefined }));
 
   const submit = async () => {
-    const e: Record<string, string> = {};
+    const e: Partial<Record<Key, string>> = {};
     if (!date) e.date = t("swap.errDate");
     if (!target) e.target = t("swap.errTarget");
     if (!reason.trim()) e.reason = t("swap.errReason");
     setErrors(e);
-    if (Object.keys(e).length) return;
+    const first = (["date", "target", "reason"] as const).find((k) => e[k]);
+    if (first) {
+      document
+        .getElementById(`swap-${first}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     try {
       const r = await send.run(
-        { employeeId: me.id, date: date!, toShift: target!, reason, swapWithId: swapWith },
+        { employeeId: me.id, date: date!, toShift: target!, reason, swapWithId: null },
         me.id,
       );
       setSent(r);
@@ -101,58 +103,77 @@ function ChangeShift() {
     }
   };
 
+  if (sent)
+    return (
+      <SuccessScreen
+        title={t("swap.sent")}
+        message={approver ? t("swap.sentLine", { name: approver.fullName }) : undefined}
+        primary={{
+          label: t("common.done"),
+          onClick: () => navigate({ to: "/app/jadwal/pengajuan", replace: true }),
+        }}
+        secondary={{
+          label: t("swap.view"),
+          onClick: () =>
+            navigate({ to: "/app/jadwal/pengajuan/$id", params: { id: sent.id }, replace: true }),
+        }}
+      >
+        <ReviewCard
+          rows={[
+            { label: t("swap.date"), value: f.weekdayDate(sent.date) },
+            {
+              label: t("swap.target"),
+              value: t("swap.summary", {
+                from: shiftName(t, sent.fromShift, shiftByCode(sent.fromShift)?.name),
+                to: shiftName(t, sent.toShift, shiftByCode(sent.toShift)?.name),
+              }),
+            },
+          ]}
+        />
+      </SuccessScreen>
+    );
+
   return (
     <Screen
-      header={<Header title={t("screen.jadwal.tukar")} backTo="/app/jadwal" />}
+      header={<Header title={t("screen.jadwal.tukar")} backTo="/app/jadwal/pengajuan" />}
       footer={
-        <PillButton block loading={send.pending} onClick={submit}>
+        <PillButton block icon={Repeat2} loading={send.pending} onClick={submit}>
           {t("swap.submit")}
         </PillButton>
       }
     >
       <ScreenBody className="gap-6">
-        <DateField
-          label={t("swap.date")}
-          value={date}
-          onChange={(v) => {
-            setDate(v);
-            setErrors((x) => ({ ...x, date: "" }));
-          }}
-          min={day(0)}
-          max={ymd(addDays(today(), 60))}
-          error={errors.date || null}
-        />
-
-        <Field label={t("swap.current")}>
+        {/* 1. The day; its shift shows as the disabled option below */}
+        <Section id="swap-date" label={t("swap.date")}>
+          <DateField
+            value={date}
+            onChange={(v) => {
+              setDate(v);
+              clear("date");
+            }}
+            min={day(0)}
+            max={ymd(addDays(today(), 60))}
+            error={errors.date}
+          />
           {!date ? (
-            <p className="rounded-app-field bg-app-sunken px-4 py-4 text-app-callout text-app-ink-2">
-              {t("swap.pickDateFirst")}
-            </p>
-          ) : !current ? (
-            <Skeleton className="h-14 rounded-app-field" />
+            <p className="px-1 text-app-footnote text-app-ink-2">{t("swap.pickDateFirst")}</p>
           ) : (
-            <div className="flex min-h-14 items-center gap-3 rounded-app-field bg-app-sunken px-4">
-              <span
-                className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{
-                  background: current.kind === "work" ? current.color : "var(--color-app-ink-3)",
-                }}
-              />
-              <span className="min-w-0 flex-1 truncate text-[16px] font-semibold text-app-ink">
-                {current.kind === "holiday" && current.holiday
-                  ? holidayName(current.holiday, t)
-                  : shiftName(t, current.code, current.name)}
-              </span>
-              {current.kind === "work" && (
-                <span className="text-[15px] font-medium text-app-ink-2 tabular-nums">
-                  {current.start}–{current.end}
-                </span>
-              )}
-            </div>
+            current?.pending && (
+              <p className="px-1 text-app-footnote font-semibold text-app-warning">
+                {t("sch.pendingTo", {
+                  code: shiftName(
+                    t,
+                    current.pending.toShift,
+                    shiftByCode(current.pending.toShift)?.name,
+                  ),
+                })}
+              </p>
+            )
           )}
-        </Field>
+        </Section>
 
-        <Field label={t("swap.target")} error={errors.target || null}>
+        {/* 2. The shift wanted instead */}
+        <Section id="swap-target" label={t("swap.target")} error={errors.target}>
           <div role="radiogroup" className="flex flex-col gap-2">
             {choices.map((s) => {
               const same = current?.code === s.code;
@@ -167,12 +188,12 @@ function ChangeShift() {
                   onClick={() => {
                     haptic();
                     setTarget(s.code);
-                    setErrors((x) => ({ ...x, target: "" }));
+                    clear("target");
                   }}
                   className={cn(
                     "app-press flex min-h-[64px] items-center gap-3.5 rounded-app-field border bg-app-surface px-4 py-3 text-left outline-none disabled:opacity-45",
                     on
-                      ? "border-app-plum bg-app-plum-tint ring-4 ring-app-plum/10"
+                      ? "border-app-magenta bg-app-magenta-tint ring-4 ring-app-magenta/10"
                       : "border-app-line",
                   )}
                 >
@@ -184,7 +205,7 @@ function ChangeShift() {
                     <span className="block text-[16px] leading-[22px] font-semibold text-app-ink">
                       {shiftName(t, s.code, s.name)}
                     </span>
-                    <span className="block text-app-subhead text-app-ink-2">
+                    <span className="block text-app-subhead text-app-ink-2 tabular-nums">
                       {same
                         ? t("swap.sameShift")
                         : s.kind === "work"
@@ -195,7 +216,7 @@ function ChangeShift() {
                   <span
                     className={cn(
                       "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2",
-                      on ? "border-app-plum bg-app-plum text-white" : "border-app-line",
+                      on ? "border-app-magenta bg-app-magenta text-white" : "border-app-line",
                     )}
                   >
                     {on && <Check size={14} strokeWidth={3} />}
@@ -204,118 +225,118 @@ function ChangeShift() {
               );
             })}
           </div>
-        </Field>
+        </Section>
 
-        <Field label={t("swap.with")} optional hint={partner ? t("swap.withHint") : undefined}>
-          <button
-            type="button"
-            onClick={() => setSwapOpen(true)}
-            className="app-press flex min-h-14 w-full items-center gap-3 rounded-app-field border border-app-line bg-app-surface px-4 text-left outline-none"
-          >
-            {partner ? (
-              <>
-                <Avatar employee={partner} size={32} />
-                <span className="min-w-0 flex-1 truncate text-[16px] font-medium text-app-ink">
-                  {partner.fullName}
-                </span>
-              </>
-            ) : (
-              <span className="flex-1 text-[16px] text-app-ink-3">{t("swap.withPlaceholder")}</span>
-            )}
-          </button>
-        </Field>
+        {/* 3. Reason */}
+        <div id="swap-reason" className="scroll-mt-24">
+          <TextAreaField
+            label={t("swap.reason")}
+            value={reason}
+            onChange={(e) => {
+              setReason(e.target.value);
+              clear("reason");
+            }}
+            placeholder={t("swap.reasonPlaceholder")}
+            maxLength={200}
+            error={errors.reason}
+          />
+        </div>
 
-        <TextAreaField
-          label={t("swap.reason")}
-          value={reason}
-          onChange={(e) => {
-            setReason(e.target.value);
-            setErrors((x) => ({ ...x, reason: "" }));
-          }}
-          placeholder={t("swap.reasonPlaceholder")}
-          maxLength={200}
-          error={errors.reason || null}
-        />
-
-        {/* Live summary */}
+        {/* 4. The change, summed up */}
         {date && current && to && (
-          <div className="flex items-center gap-3.5 rounded-app-card bg-app-surface p-4 shadow-app-card">
-            <IconTile icon={Repeat2} tone="teal" size="md" />
-            <div className="min-w-0 flex-1">
-              <p className="text-app-headline text-app-ink">
-                {f.weekday(date)}, {f.dayMonth(date)}
-              </p>
-              <p className="text-app-subhead text-app-ink-2">
-                {t("swap.summary", {
-                  from: shiftName(t, current.code, current.name),
-                  to: shiftName(t, to.code, to.name),
-                })}
-              </p>
-              {approver && (
-                <p className="mt-0.5 text-app-footnote text-app-ink-3">
-                  {t("swap.approver", { name: approver.fullName })}
-                </p>
-              )}
-            </div>
-          </div>
+          <Section label={t("req.summary")}>
+            <PlumCard>
+              <div className="flex items-center gap-3.5 px-5 pt-5 pb-3">
+                <IllustratedTile name="shift" size={44} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[17px] leading-[22px] font-bold text-white">
+                    {f.weekdayDate(date)}
+                  </p>
+                  {approver && (
+                    <p className="truncate text-[13.5px] leading-[18px] text-white/70">
+                      {t("swap.approver", { name: approver.fullName })}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="mx-3 mb-3 flex items-center rounded-[18px] bg-white/12">
+                <ShiftCell label={t("swap.from")} d={current} />
+                <ArrowRight size={18} className="shrink-0 text-white/60" />
+                <ShiftCell label={t("swap.to")} code={to.code} strong />
+              </div>
+            </PlumCard>
+          </Section>
         )}
       </ScreenBody>
-
-      <BottomSheet open={swapOpen} onOpenChange={setSwapOpen} title={t("swap.with")}>
-        <div className="-mx-2 flex flex-col gap-0.5">
-          <SheetOption
-            title={t("swap.withNone")}
-            selected={!swapWith}
-            onClick={() => {
-              setSwapWith(null);
-              setSwapOpen(false);
-            }}
-            leading={
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-app-sunken text-app-ink-3">
-                –
-              </span>
-            }
-          />
-          {(mates.data ?? []).slice(0, 40).map((e) => (
-            <SheetOption
-              key={e.id}
-              title={e.fullName}
-              selected={swapWith === e.id}
-              leading={<Avatar employee={e} size={40} />}
-              onClick={() => {
-                haptic();
-                setSwapWith(e.id);
-                setSwapOpen(false);
-              }}
-              trailing={
-                swapWith === e.id ? (
-                  <Check size={22} strokeWidth={2.6} className="shrink-0 text-app-plum" />
-                ) : null
-              }
-            />
-          ))}
-        </div>
-      </BottomSheet>
-
-      {sent && (
-        <SuccessScreen
-          title={t("swap.sent")}
-          message={approver ? t("swap.sentLine", { name: approver.fullName }) : undefined}
-          primary={{
-            label: t("common.done"),
-            onClick: () => navigate({ to: "/app/jadwal", replace: true }),
-          }}
-          secondary={{
-            label: t("swap.view"),
-            onClick: () =>
-              navigate({
-                to: "/app/jadwal/pengajuan/$id",
-                params: { id: sent.id },
-                replace: true,
-              }),
-          }}
-        />
-      )}
     </Screen>
+  );
+}
+
+function ShiftCell({
+  label,
+  d,
+  code,
+  strong,
+}: {
+  label: string;
+  d?: ScheduleDay;
+  code?: string;
+  strong?: boolean;
+}) {
+  const { t } = useT();
+  const s = code ? shiftByCode(code) : undefined;
+  const name = d
+    ? d.kind === "holiday" && d.holiday
+      ? holidayName(d.holiday, t)
+      : shiftName(t, d.code, d.name)
+    : shiftName(t, code ?? "", s?.name);
+  const work = d ? d.kind === "work" : s?.kind === "work";
+  const hours = d ? `${d.start}–${d.end}` : s ? `${s.start}–${s.end}` : "";
+  return (
+    <div className="min-w-0 flex-1 px-4 py-3">
+      <p className="truncate text-[12.5px] font-semibold text-white/65">{label}</p>
+      <p
+        className={cn(
+          "mt-0.5 truncate text-[17px] leading-6",
+          strong ? "font-[750] text-white" : "font-semibold text-white/75",
+        )}
+      >
+        {name}
+      </p>
+      <p className="truncate text-[13px] leading-[18px] text-white/60 tabular-nums">
+        {work ? hours : t("swap.offHint")}
+      </p>
+    </div>
+  );
+}
+
+/** A labelled block of the form; the id is where a failed submit scrolls to. */
+function Section({
+  id,
+  label,
+  optional,
+  error,
+  children,
+}: {
+  id?: string;
+  label: string;
+  optional?: boolean;
+  error?: string | null;
+  children: ReactNode;
+}) {
+  const { t } = useT();
+  return (
+    <section id={id} className="flex scroll-mt-24 flex-col gap-2.5">
+      <p className="px-1 text-[15px] font-semibold text-app-ink">
+        {label}
+        {optional && <span className="font-medium text-app-ink-3"> ({t("common.optional")})</span>}
+      </p>
+      {children}
+      {error && (
+        <p role="alert" className="px-1 text-app-footnote font-medium text-app-danger">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }

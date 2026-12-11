@@ -66,9 +66,10 @@ export function addDays(d: Date, days: number): Date {
  * Two clocks keep the demo presentable at any hour.
  *
  * `demoNow()` is the app's clock (status bar, greetings, the Today card) and
- * the clock of the presenter's own punches: between 10:30 and 15:00 it is
- * the real time; outside that window it starts at 10:30 when the page loads
- * and ticks from there.
+ * the clock of the presenter's own punches. It starts at 06:50, before the
+ * morning shifts, whenever the page loads and ticks from there. After a
+ * clock-in the app moves it past the end of the shift (`jumpDemoClock`), so
+ * the presenter can clock out, with overtime, straight away.
  *
  * `attendanceNow()` is the point the rest of today's attendance is shown at:
  * the end of the day, so every record is complete (clock-in and clock-out,
@@ -77,17 +78,16 @@ export function addDays(d: Date, days: number): Date {
  * `demoNow()`, so the presenter can clock in for real.
  *
  * The presenter can pin another start time (long-press the time in the app's
- * status bar, or add `?jam=07:22` to any URL; `?jam=auto` goes back). The
+ * status bar, or add `?jam=10:30` to any URL; `?jam=auto` goes back). The
  * choice lasts for the browser tab.
  */
-export const ATTENDANCE_MORNING = { hour: 10, minute: 30 };
-const REAL_UNTIL = { hour: 15, minute: 0 };
 const DEMO_KEY = "sbp.demo.time";
 
-/** The presenter's preset start times. */
-export const DEMO_TIMES = ["07:22", "10:30", "15:32"] as const;
+/** Where the demo clock starts unless the presenter picks another time. */
+export const DEMO_START = "06:50";
 
-const loadedAt = Date.now();
+/** The presenter's preset start times. */
+export const DEMO_TIMES = ["06:50", "10:30", "15:32"] as const;
 
 function atToday(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
@@ -110,36 +110,41 @@ function readDemoTime(): string | null {
 
 const pinned = readDemoTime();
 
-/** The pinned start time ("07:22"), or null for automatic. */
-export function demoTime(): string | null {
-  return pinned;
+/** The demo clock's start time ("06:50"). */
+export function demoTime(): string {
+  return pinned ?? DEMO_START;
 }
 
-/** Pins the demo start time (null: automatic) and reloads the page. */
-export function setDemoTime(hhmm: string | null) {
+/** Pins the demo start time and reloads the page. */
+export function setDemoTime(hhmm: string) {
   if (typeof window === "undefined") return;
-  if (hhmm) window.sessionStorage.setItem(DEMO_KEY, hhmm);
-  else window.sessionStorage.removeItem(DEMO_KEY);
+  if (hhmm === DEMO_START) window.sessionStorage.removeItem(DEMO_KEY);
+  else window.sessionStorage.setItem(DEMO_KEY, hhmm);
   const url = new URL(window.location.href);
   url.searchParams.delete("jam");
   window.location.replace(url.toString());
 }
 
-/** Where the clock started at load: null when it follows the real time. */
-const startAt: number | null = (() => {
-  if (pinned) return atToday(pinned);
-  const morning = atToday(`${ATTENDANCE_MORNING.hour}:${ATTENDANCE_MORNING.minute}`);
-  const until = atToday(`${REAL_UNTIL.hour}:${REAL_UNTIL.minute}`);
-  return loadedAt >= morning && loadedAt < until ? null : morning;
-})();
+/** The demo time at `realAt` (real epoch ms): it ticks with the real clock from there. */
+let demoAt = atToday(demoTime());
+let realAt = Date.now();
 
 export function demoNow(): Date {
-  if (startAt === null) return new Date();
-  return new Date(startAt + (Date.now() - loadedAt));
+  return new Date(demoAt + (Date.now() - realAt));
 }
 
 export function demoNowMs(): number {
   return demoNow().getTime();
+}
+
+/**
+ * Moves the demo clock forward to `ms` (never back) and keeps it ticking from
+ * there. In memory only, like the punches: a reload starts the day again.
+ */
+export function jumpDemoClock(ms: number) {
+  if (ms <= demoNowMs()) return;
+  demoAt = ms;
+  realAt = Date.now();
 }
 
 /** Today's attendance is shown as of 23:00: the whole day is on record. */

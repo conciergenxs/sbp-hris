@@ -9,14 +9,15 @@ import {
   SectionCard,
   mask,
   type ProfileTabContext,
+  SECTION_GROUP,
 } from "@/components/employees/profile-shared";
 import { updatePayroll } from "@/lib/api/employees";
+import { prorateLabel, prorateOf } from "@/mocks/employees/prorate";
 import { useMutation } from "@/lib/use-api";
 import { branchById, departmentById, entityById, levelById } from "@/mocks/data/company";
 import type { Employee } from "@/mocks/data/employees";
 import { fmtDate, idr } from "@/lib/format";
 
-const PTKP = ["TK/0", "TK/1", "TK/2", "TK/3", "K/0", "K/1", "K/2", "K/3"];
 const BANKS = ["BCA", "Mandiri", "BRI", "BNI", "CIMB Niaga", "Permata", "BTN"];
 
 export function PayrollTab({ profile, canSeePayroll, canEditPayroll }: ProfileTabContext) {
@@ -36,12 +37,13 @@ export function PayrollTab({ profile, canSeePayroll, canEditPayroll }: ProfileTa
           Salary, bank account and BPJS numbers are visible to payroll admins and Super Admins only.
         </div>
       ) : null}
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className={SECTION_GROUP}>
         <SectionCard
           title="Salary"
           onEdit={canEditPayroll && e.active ? () => setOpen(true) : undefined}
         >
           <DetailList
+            columns={3}
             items={[
               {
                 label: "Basic salary",
@@ -57,7 +59,7 @@ export function PayrollTab({ profile, canSeePayroll, canEditPayroll }: ProfileTa
                     : (level?.grade ?? "-"),
               },
               { label: "Payment schedule", value: `Monthly, on the ${ent?.payrollDate ?? 25}th` },
-              { label: "Prorate", value: "Based on working days" },
+              { label: "Prorate", value: prorateLabel(prorateOf(e)) },
               {
                 label: "Overtime",
                 value: overtime ? "Eligible (Kepmen 102/2004 formula)" : "Not eligible",
@@ -71,6 +73,7 @@ export function PayrollTab({ profile, canSeePayroll, canEditPayroll }: ProfileTa
         </SectionCard>
         <SectionCard title="Bank account">
           <DetailList
+            columns={3}
             items={[
               { label: "Bank", value: e.bank.name },
               {
@@ -88,6 +91,7 @@ export function PayrollTab({ profile, canSeePayroll, canEditPayroll }: ProfileTa
         </SectionCard>
         <SectionCard title="Tax configuration">
           <DetailList
+            columns={3}
             items={[
               { label: "NPWP", value: <span className="tabular">{e.npwp || "-"}</span> },
               { label: "NIK (NPWP 16 digit)", value: <span className="tabular">{e.nik}</span> },
@@ -106,6 +110,7 @@ export function PayrollTab({ profile, canSeePayroll, canEditPayroll }: ProfileTa
         </SectionCard>
         <SectionCard title="BPJS">
           <DetailList
+            columns={3}
             items={[
               {
                 label: "BPJS Ketenagakerjaan",
@@ -183,7 +188,6 @@ function PayrollSheet({
     try {
       await run(e.id, {
         basicSalary: f.basicSalary as number,
-        ptkp: f.ptkp as Employee["ptkp"],
         bank: {
           name: f.bankName,
           accountNumber: f.accountNumber,
@@ -215,12 +219,11 @@ function PayrollSheet({
             invalid={!!errors.salary}
           />
         </Field>
-        <Field label="PTKP status" required>
-          <SelectField
-            value={f.ptkp}
-            onChange={(v) => setF({ ...f, ptkp: v })}
-            options={PTKP.map((x) => ({ value: x, label: x }))}
-          />
+        <Field
+          label="PTKP status"
+          hint="Changes apply from 1 January. Record them in PTKP status adjustment."
+        >
+          <Input value={f.ptkp} disabled />
         </Field>
         <Field label="Bank" required>
           <SelectField

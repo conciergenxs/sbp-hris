@@ -28,7 +28,7 @@ export interface CorrectionRequest {
   category:
     | "Forgot to clock out"
     | "Forgot to clock in"
-    | "Clock-in rejected"
+    | "Attendance rejected"
     | "Machine offline"
     | "Wrong time recorded";
   attachmentName: string | null;
@@ -77,16 +77,17 @@ function seedCorrections(): CorrectionRequest[] {
     let category: CorrectionRequest["category"];
     let clockIn: string | null = hhmm(rec.clockIn?.at);
     let clockOut: string | null = hhmm(rec.clockOut?.at);
-    if (rec.status === "No clock out" && !rec.rejectedIn) {
+    const rejectedDay = rec.status === "Rejected";
+    if (rec.status === "No clock out" && !rejectedDay) {
       category = "Forgot to clock out";
       clockOut = s.end;
-    } else if (rec.status === "Absent" && !rec.rejectedIn) {
+    } else if (rec.status === "Absent" && !rejectedDay) {
       category = rng.pick(["Machine offline", "Forgot to clock in"] as const);
       clockIn = s.start;
       clockOut = s.end;
-    } else if (rec.rejectedIn) {
-      category = "Clock-in rejected";
-      clockIn = hhmm(rec.rejectedIn.at);
+    } else if (rejectedDay) {
+      category = "Attendance rejected";
+      clockIn = hhmm(rec.clockIn?.at) ?? s.start;
       clockOut = clockOut ?? s.end;
     } else if (rec.status === "Late" && rec.lateMinutes < 40 && rng.chance(0.5)) {
       category = "Wrong time recorded";
@@ -102,13 +103,13 @@ function seedCorrections(): CorrectionRequest[] {
         "Came in through the loading dock and forgot to clock in.",
         "Was called straight to the line by my supervisor.",
       ],
-      "Clock-in rejected": [
+      "Attendance rejected": [
         "I was at the gate; the selfie came out dark before sunrise.",
         "Scanned at the dock because the gate queue was long. My supervisor can confirm.",
         "Was sent to the supplier in Glodok first and came to site after.",
       ],
       "Machine offline": [
-        "Face terminal at the gate was offline in the morning.",
+        "My phone battery died before I could clock in.",
         "Power outage, the terminal did not record.",
       ],
       "Wrong time recorded": [
@@ -162,7 +163,7 @@ function seedCorrections(): CorrectionRequest[] {
       reason: rng.pick(reasons[category]),
       category,
       attachmentName:
-        category === "Clock-in rejected" || rng.chance(0.3)
+        category === "Attendance rejected" || rng.chance(0.3)
           ? rng.pick(["surat-jalan.jpg", "screenshot-app.png", "memo-supervisor.pdf"])
           : null,
       submittedAt,
@@ -267,6 +268,8 @@ function seedShiftChanges(): ShiftChangeRequest[] {
     for (const st of steps)
       if (st.actedAt && new Date(st.actedAt).getTime() > Date.now())
         st.actedAt = minutesAgo(rng.int(5, 60));
+    // `swap` is still drawn above so the rest of the seed stays the same.
+    void swap;
     const req: ShiftChangeRequest = {
       id: `scr-${String(out.length + 1).padStart(3, "0")}`,
       employeeId: e.id,
@@ -274,7 +277,8 @@ function seedShiftChanges(): ShiftChangeRequest[] {
       fromShift: from,
       toShift: to,
       reason,
-      swapWithId: swap?.id ?? null,
+      // The app has no swap partner; a change is for the employee alone.
+      swapWithId: null,
       submittedAt:
         status === "pending" && rng.chance(0.5)
           ? minutesAgo(rng.int(40, 600))

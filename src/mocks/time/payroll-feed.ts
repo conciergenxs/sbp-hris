@@ -40,6 +40,8 @@ export function approvedOvertime(month: string): Map<string, OvertimeEntry[]> {
   const out = new Map<string, OvertimeEntry[]>();
   for (const r of overtimeRequests) {
     if (r.status !== "approved" || !r.date.startsWith(month)) continue;
+    // Overtime taken as leave goes to the leave balance, not the payslip.
+    if (r.compensation === "Overtime leave") continue;
     const list = out.get(r.employeeId) ?? [];
     list.push({
       date: r.date,

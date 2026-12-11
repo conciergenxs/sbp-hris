@@ -1,6 +1,6 @@
 /**
  * Role knowledge the AI works from: what each SBP role does, what it needs,
- * the JobStreet ad it drafts, the intake questions, the assessment
+ * the JobStreet ad and LinkedIn post it drafts, the intake questions, the assessment
  * questions, and the text it writes at each step (CV match, assessment
  * summary, interview review, messages).
  */
@@ -23,6 +23,7 @@ import type {
   JobStreetAd,
   OnboardingQuestion,
   Recruitment,
+  ScreeningQuestion,
 } from "./types";
 
 export type RoleKind = "production" | "warehouse" | "office";
@@ -81,7 +82,7 @@ const SPECIFIC: Record<string, Omit<RoleProfile, "kind">> = {
   },
   "pos-picker": {
     intro:
-      "Pick and pack orders for SBP Group's stores and marketplace customers at our Kapuk distribution center.",
+      "Pick and pack orders for SBP Group's stores and marketplace customers at Gudang Asemka.",
     duties: [
       "Pick orders accurately with a handheld scanner",
       "Pack and label parcels for stores and marketplace couriers",
@@ -318,94 +319,294 @@ function benefitsFor(rec: Pick<Recruitment, "positionId" | "branchId">, kind: Ro
   return out;
 }
 
+const PROVINCE: Record<string, string> = {
+  "Jakarta Barat": "Jakarta Raya",
+  "Jakarta Utara": "Jakarta Raya",
+  "Kabupaten Tangerang": "Banten",
+  "Kabupaten Bekasi": "Jawa Barat",
+};
+
+/** JobStreet classification and sub-classification for a role. */
+const CLASSIFICATION: Record<string, [string, string]> = {
+  "pos-sewing": ["Manufacturing, Transport & Logistics", "Machine Operators"],
+  "pos-qc": ["Manufacturing, Transport & Logistics", "Quality Assurance & Control"],
+  "pos-picker": ["Manufacturing, Transport & Logistics", "Pickers & Packers"],
+  "pos-ecom-spec": ["Marketing & Communications", "Digital & Search Marketing"],
+  "pos-ar": ["Accounting", "Accounts Receivable/Credit Control"],
+  "pos-merch": ["Retail & Consumer Products", "Merchandisers"],
+};
+const CLASSIFICATION_BY_KIND: Record<RoleKind, [string, string]> = {
+  production: ["Manufacturing, Transport & Logistics", "Production, Planning & Scheduling"],
+  warehouse: ["Manufacturing, Transport & Logistics", "Warehousing, Storage & Distribution"],
+  office: ["Administration & Office Support", "Administrative Assistants"],
+};
+
+/** Classifications HR can pick on the JobStreet form. */
+export const JOBSTREET_CLASSIFICATIONS: Record<string, string[]> = {
+  Accounting: [
+    "Accounts Receivable/Credit Control",
+    "Accounts Payable",
+    "Taxation",
+    "Bookkeeping & Small Practice Accounting",
+  ],
+  "Administration & Office Support": [
+    "Administrative Assistants",
+    "Data Entry & Word Processing",
+    "Receptionists",
+  ],
+  "Design & Architecture": ["Graphic Design", "Fashion & Textile Design"],
+  "Manufacturing, Transport & Logistics": [
+    "Machine Operators",
+    "Pickers & Packers",
+    "Production, Planning & Scheduling",
+    "Quality Assurance & Control",
+    "Warehousing, Storage & Distribution",
+  ],
+  "Marketing & Communications": ["Digital & Search Marketing", "Marketing Communications"],
+  "Retail & Consumer Products": ["Merchandisers", "Buying", "Retail Assistants"],
+};
+
+export function jobStreetLocation(branchId: string): string {
+  const br = branchById(branchId);
+  if (!br) return "Jakarta Raya";
+  return `${br.city.replace("Kabupaten ", "")}, ${PROVINCE[br.city] ?? "Jakarta Raya"}`;
+}
+
+/**
+ * The JobStreet ad AI fills in from the role when a recruitment opens, in
+ * JobStreet's own fields. HR checks it and posts.
+ */
 export function draftAd(
   rec: Pick<Recruitment, "positionId" | "branchId" | "entityId" | "role">,
-  revision: number,
-  feedback: string | null,
 ): Omit<
   JobStreetAd,
-  | "status"
-  | "lastFeedback"
-  | "revision"
-  | "jobStreetId"
-  | "url"
-  | "submittedAt"
-  | "liveAt"
-  | "expiresAt"
-  | "stats"
+  "status" | "editedAt" | "jobStreetId" | "url" | "submittedAt" | "liveAt" | "expiresAt" | "stats"
 > {
   const profile = roleProfile(rec.positionId);
   const br = branchById(rec.branchId);
   const ent = entityById(rec.entityId);
   const band = salaryBand(rec.positionId, rec.branchId);
   const terms = employmentTerms(rec.positionId);
+  const benefits = benefitsFor(rec, profile.kind);
+  const [classification, subClassification] =
+    CLASSIFICATION[rec.positionId] ?? CLASSIFICATION_BY_KIND[profile.kind];
+  const bullets = (items: string[]) => items.map((i) => `• ${i}`).join("\n");
+  const description = [
+    `${ent?.legalName ?? "SBP Group"} is hiring a ${rec.role} at ${br?.name ?? "our site"}. ${profile.intro}`,
+    "",
+    "What you'll do",
+    bullets(profile.duties),
+    "",
+    "What we're looking for",
+    bullets(profile.requirements),
+    "",
+    "What we offer",
+    bullets(benefits),
+  ].join("\n");
+  const questions: ScreeningQuestion[] = [
+    {
+      question: `How many years of experience do you have as a ${rec.role}?`,
+      options: ["None", "Less than 1 year", "1 to 2 years", "3 years or more"],
+      preferred: profile.kind === "office" ? "1 to 2 years" : "Less than 1 year",
+    },
+    {
+      question: `Can you start work at ${br?.name ?? "our site"} within a month?`,
+      options: ["Yes", "No"],
+      preferred: "Yes",
+    },
+  ];
+  if (profile.kind !== "office")
+    questions.push({
+      question: "Are you willing to work in shifts, including Saturdays?",
+      options: ["Yes", "No"],
+      preferred: "Yes",
+    });
+  return {
+    title: rec.role,
+    location: jobStreetLocation(rec.branchId),
+    classification,
+    subClassification,
+    workType: terms.employmentType === "Permanent" ? "Full time" : "Contract/Temp",
+    workArrangement: "On-site",
+    payMin: band.min,
+    payMax: band.max,
+    showPay: true,
+    payDescription:
+      profile.kind === "office"
+        ? "Plus meal and transport allowance"
+        : "Plus shift allowance and paid overtime",
+    adType: profile.kind === "office" ? "branded" : "basic",
+    summary: `${profile.intro.split(".")[0]}. ${terms.employmentType === "Permanent" ? "Permanent role" : "PKWT 12 months"} at ${br?.name ?? "SBP Group"}.`,
+    description,
+    sellingPoints: [
+      "BPJS Kesehatan and Ketenagakerjaan from day one",
+      profile.kind === "office" ? "Meal and transport allowance" : "Shuttle from nearby areas",
+      terms.employmentType === "Permanent"
+        ? "Permanent after probation"
+        : "Chance of a permanent role",
+    ],
+    questions,
+  };
+}
+
+/** The AI-drafted LinkedIn post, with the application link at the end. */
+export function draftLinkedInPost(
+  rec: Pick<Recruitment, "positionId" | "branchId" | "entityId" | "role">,
+  revision: number,
+  feedback: string | null,
+  applyUrl: string,
+): string {
+  const profile = roleProfile(rec.positionId);
+  const br = branchById(rec.branchId);
+  const ent = entityById(rec.entityId);
+  const terms = employmentTerms(rec.positionId);
   const fb = (feedback ?? "").toLowerCase();
   const shorter = /short|concise|ringkas|too long/.test(fb);
   const bahasa = /bahasa|indonesian|indonesia/.test(fb);
-  const showSalary = !/hide salary|no salary|without salary/.test(fb);
-  const location = `${br?.name ?? "SBP Group"}, ${br?.city ?? "Jakarta"}`;
-  const salaryLabel = showSalary ? `${idr(band.min)} to ${idr(band.max)} a month` : "Competitive";
-  const benefits = benefitsFor(rec, profile.kind);
-  const duties = shorter ? profile.duties.slice(0, 3) : profile.duties;
-  const reqs = shorter ? profile.requirements.slice(0, 3) : profile.requirements;
-  const intros = [
-    profile.intro,
-    `${ent?.legalName ?? "SBP Group"} is hiring a ${rec.role} at ${br?.name ?? "our site"}. ${profile.intro}`,
-    `Looking for your next step as a ${rec.role}? ${profile.intro}`,
+  const duties = profile.duties.slice(0, shorter ? 2 : 3);
+  const reqs = profile.requirements.slice(0, shorter ? 2 : 3);
+  const where = `${br?.name ?? "SBP Group"}, ${br?.city.replace("Kabupaten ", "") ?? "Jakarta"}`;
+  const openers = [
+    `We're hiring: ${rec.role} at ${where}`,
+    `Join ${ent?.legalName ?? "SBP Group"} as our next ${rec.role}`,
+    `Looking for your next step as a ${rec.role}? We're hiring at ${where}.`,
   ];
-  const intro = intros[revision % intros.length]!;
   const bullets = (items: string[]) => items.map((i) => `• ${i}`).join("\n");
-
-  let content: string;
-  if (bahasa) {
+  let content = bahasa
+    ? [
+        `${ent?.legalName ?? "SBP Group"} membuka lowongan ${rec.role} di ${where}.`,
+        "",
+        "Tanggung jawab",
+        bullets(duties),
+        "",
+        "Kualifikasi",
+        bullets(reqs),
+        "",
+        `${terms.employmentType === "Permanent" ? "Karyawan tetap" : "PKWT 12 bulan"}, BPJS sejak hari pertama.`,
+        "",
+        `Lamar lewat link ini: ${applyUrl}`,
+        "",
+        "#lowongankerja #SBPGroup",
+      ]
+    : [
+        openers[revision % openers.length]!,
+        "",
+        profile.intro,
+        "",
+        "What you'll do",
+        bullets(duties),
+        "",
+        "What we're looking for",
+        bullets(reqs),
+        "",
+        `${terms.employmentType === "Permanent" ? "Permanent role" : "PKWT 12 months"}, BPJS from your first day.`,
+        "",
+        `Apply here: ${applyUrl}`,
+        "",
+        "#hiring #lowongankerja #SBPGroup",
+      ];
+  if (feedback && !shorter && !bahasa) {
+    const i = content.indexOf("");
     content = [
-      `${ent?.legalName ?? "SBP Group"} membuka lowongan ${rec.role} di ${location}.`,
+      ...content.slice(0, i + 1),
+      feedback.replace(/\.$/, "") + ".",
       "",
-      "Tanggung jawab",
-      bullets(duties),
-      "",
-      "Kualifikasi",
-      bullets(reqs),
-      "",
-      "Yang kami tawarkan",
-      bullets(benefits),
-      showSalary ? `• Gaji ${idr(band.min)} sampai ${idr(band.max)} per bulan` : "",
-      "",
-      "Lamar lewat JobStreet. Kandidat terpilih akan menerima formulir data diri dan asesmen video singkat lewat email.",
-    ].join("\n");
-  } else {
-    content = [
-      intro,
-      "",
-      "What you'll do",
-      bullets(duties),
-      "",
-      "What we're looking for",
-      bullets(reqs),
-      "",
-      "What we offer",
-      bullets(benefits),
-      showSalary ? `• Salary ${idr(band.min)} to ${idr(band.max)} a month` : "",
-      "",
-      "Apply on JobStreet. Shortlisted applicants get a short intake form and a video assessment by email.",
-    ].join("\n");
+      ...content.slice(i + 1),
+    ];
   }
-  if (feedback && !shorter && !bahasa && showSalary) {
-    content += `\n\nNote for applicants: ${feedback.replace(/\.$/, "")}.`;
-  }
-  return {
-    title: rec.role,
-    location,
-    workType: terms.employmentType === "Permanent" ? "Full time" : "Contract/Temp",
-    salaryLabel,
-    highlights: [
-      benefits[0]!.replace(" from your first day", ""),
-      profile.kind === "office" ? "Hybrid-friendly team" : "Shuttle from nearby areas",
-      terms.employmentType === "Permanent" ? "Permanent role" : "PKWT 12 months",
-    ],
-    content: content.replace(/\n{3,}/g, "\n\n"),
-  };
+  return content.join("\n");
 }
+
+const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Wraps text into lines of at most `max` characters. */
+function wrap(text: string, max: number): string[] {
+  const out: string[] = [];
+  let line = "";
+  for (const w of text.split(" ")) {
+    if ((line + " " + w).trim().length > max) {
+      out.push(line.trim());
+      line = w;
+    } else line += " " + w;
+  }
+  if (line.trim()) out.push(line.trim());
+  return out;
+}
+
+/** The post's images: a hiring card and a what-we-offer card, in SBP colours. */
+export function linkedInPosters(
+  rec: Pick<Recruitment, "positionId" | "branchId" | "entityId" | "role">,
+): string[] {
+  const br = branchById(rec.branchId);
+  const ent = entityById(rec.entityId);
+  const profile = roleProfile(rec.positionId);
+  const benefits = benefitsFor(rec, profile.kind).slice(0, 4);
+  const defs = `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#652761"/><stop offset="0.65" stop-color="#8a1f6e"/><stop offset="1" stop-color="#EC008B"/></linearGradient></defs>`;
+  const font = `font-family="Helvetica, Arial, sans-serif"`;
+  const role = wrap(rec.role, 18)
+    .map(
+      (l, i) =>
+        `<text x="72" y="${330 + i * 78}" font-size="68" font-weight="700" fill="#fff">${esc(l)}</text>`,
+    )
+    .join("");
+  const hiring = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080" ${font}>${defs}<rect width="1080" height="1080" fill="url(#g)"/><circle cx="980" cy="90" r="240" fill="#F3B719" opacity="0.18"/><circle cx="90" cy="1010" r="170" fill="#EC008B" opacity="0.35"/><text x="72" y="120" font-size="34" font-weight="700" fill="#fff">SBP Group</text><rect x="72" y="190" width="250" height="56" rx="28" fill="#F3B719"/><text x="197" y="228" font-size="28" font-weight="700" fill="#3b1238" text-anchor="middle">We're hiring</text>${role}<text x="72" y="${430 + Math.max(0, wrap(rec.role, 18).length - 1) * 78}" font-size="32" fill="#fff" opacity="0.85">${esc(ent?.legalName ?? "SBP Group")}</text><text x="72" y="${480 + Math.max(0, wrap(rec.role, 18).length - 1) * 78}" font-size="32" fill="#fff" opacity="0.85">${esc(br?.name ?? "")}, ${esc(br?.city.replace("Kabupaten ", "") ?? "")}</text><text x="72" y="980" font-size="30" fill="#fff" opacity="0.9">Apply at ${CAREERS_HOST}</text></svg>`;
+  const items = benefits
+    .map(
+      (b, i) =>
+        wrap(b, 34)
+          .map(
+            (l, j) =>
+              `<text x="${j ? 140 : 140}" y="${330 + i * 150 + j * 44}" font-size="36" fill="#fff">${esc(l)}</text>`,
+          )
+          .join("") + `<circle cx="100" cy="${318 + i * 150}" r="12" fill="#F3B719"/>`,
+    )
+    .join("");
+  const offer = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080" ${font}>${defs}<rect width="1080" height="1080" fill="url(#g)"/><circle cx="1000" cy="1000" r="220" fill="#F3B719" opacity="0.16"/><text x="72" y="120" font-size="34" font-weight="700" fill="#fff">SBP Group</text><text x="72" y="230" font-size="60" font-weight="700" fill="#fff">What we offer</text>${items}<text x="72" y="980" font-size="30" fill="#fff" opacity="0.9">${esc(rec.role)}, apply at ${CAREERS_HOST}</text></svg>`;
+  return [hiring, offer].map(
+    (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+  );
+}
+
+/** The short, casual Threads post, with the application link. */
+export function draftThreadsPost(
+  rec: Pick<Recruitment, "positionId" | "branchId" | "role">,
+  revision: number,
+  feedback: string | null,
+  applyUrl: string,
+): string {
+  const br = branchById(rec.branchId);
+  const terms = employmentTerms(rec.positionId);
+  const where = br?.name ?? "SBP Group";
+  const fb = (feedback ?? "").toLowerCase();
+  const english = /english|inggris/.test(fb);
+  const openers = english
+    ? [
+        `We're hiring a ${rec.role} at ${where}!`,
+        `Looking for work near ${br?.city.replace("Kabupaten ", "") ?? "Jakarta"}? We're hiring a ${rec.role}.`,
+      ]
+    : [
+        `Lagi buka lowongan ${rec.role} di ${where} nih!`,
+        `Cari kerja di sekitar ${br?.city.replace("Kabupaten ", "") ?? "Jakarta"}? SBP Group lagi butuh ${rec.role}.`,
+      ];
+  const perks = english
+    ? `${terms.employmentType === "Permanent" ? "Permanent role" : "PKWT 12 months"}, BPJS from day one.`
+    : `${terms.employmentType === "Permanent" ? "Karyawan tetap" : "Kontrak 12 bulan"}, BPJS dari hari pertama.`;
+  const lines = [
+    openers[revision % openers.length]!,
+    perks,
+    feedback && !english ? feedback.replace(/\.$/, "") + "." : null,
+    "",
+    english ? `Apply here: ${applyUrl}` : `Daftar di sini: ${applyUrl}`,
+  ].filter((l) => l !== null);
+  return lines.join("\n");
+}
+
+/** The public application link in a run's Threads post. */
+export const threadsApplyUrl = (recId: string) => `${CAREERS_HOST}/jobs/${recId}?via=threads`;
+
+/** The public application link in a run's LinkedIn post. */
+export const linkedInApplyUrl = (recId: string) => `${CAREERS_HOST}/jobs/${recId}`;
 
 // ── Intake form ────────────────────────────────────────────────────────────
 export function intakeQuestions(positionId: string): IntakeQuestion[] {
@@ -713,7 +914,20 @@ Please apply with your own application link. Once you submit it, we'll email you
 
 SBP Group Talent Acquisition`;
   }
-  const via = c.source === "import" ? "" : " through JobStreet";
+  if (c.source === "ecommurz")
+    return `Hi ${first}, hope you're well. We're hiring a ${c.appliedFor} at ${entityName} and your profile caught our attention, so I wanted to share the opening in case it interests you.
+
+If it does, you can apply here. It takes about five minutes: ${CAREERS_HOST}/apply/${token}
+
+SBP Group Talent Acquisition`;
+  const via =
+    c.source === "threads"
+      ? " through Threads"
+      : c.source === "linkedin"
+        ? " through LinkedIn"
+        : c.source === "jobstreet"
+          ? " through JobStreet"
+          : "";
   return `Hi ${first}, thank you for applying for ${c.appliedFor} at ${entityName}${via}. Your profile is a strong match and we'd like to get to know you better.
 
 Please fill in this short intake form. Once you submit it, we'll email you a link to a short video assessment: ${CAREERS_HOST}/apply/${token}

@@ -188,7 +188,7 @@ export function CandidateDialog({
                           ? `Opens when the candidate reaches ${t.label.toLowerCase()}`
                           : undefined
                       }
-                      className="flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[14px] font-medium text-muted-foreground hover:bg-card/60 hover:text-foreground focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+                      className="flex min-w-0 items-center justify-center gap-1.5 h-9 rounded-lg px-2 text-[14px] font-medium text-muted-foreground hover:bg-card/60 hover:text-foreground focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-[0_1px_2px_rgba(58,18,54,0.12)]"
                     >
                       {done ? (
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />
@@ -330,6 +330,16 @@ function PersonalTab({
                 <span className="inline-flex items-center gap-1.5">
                   <SourceIcon source={c.source} />
                   {SOURCE_LABEL[c.source]}
+                  {c.linkedinUrl ? (
+                    <a
+                      href={c.linkedinUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-primary hover:underline"
+                    >
+                      Profile <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ) : null}
                 </span>
               ),
             },
@@ -367,7 +377,25 @@ function PersonalTab({
         />
       ) : null}
 
-      {c.stage === "sourced" && !c.cv && !c.excluded ? (
+      {c.stage === "sourced" && c.source === "ecommurz" && !c.excluded ? (
+        <Note icon={<MessageCircle />}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p>
+              Found on Ecommurz with a name, city and LinkedIn profile only. No CV, email or phone
+              yet, so there's no CV match.
+            </p>
+            {c.linkedinUrl ? (
+              <Button asChild size="sm" variant="outline" className="bg-card">
+                <a href={c.linkedinUrl} target="_blank" rel="noreferrer">
+                  LinkedIn profile <ExternalLink />
+                </a>
+              </Button>
+            ) : null}
+          </div>
+        </Note>
+      ) : null}
+
+      {c.stage === "sourced" && !c.cv && !c.excluded && c.source !== "ecommurz" ? (
         <Note icon={<MessageCircle />}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p>No CV on file. AI sent a first-contact email asking for one.</p>
@@ -405,9 +433,11 @@ function PersonalTab({
         ) : (
           <ActionBar
             prompt={
-              c.cvMatch
-                ? `Scored ${c.cvMatch.score}, under the ${SHORTLIST_THRESHOLD} auto-shortlist bar. Approve to ${c.source === "database" ? "send an invitation to apply" : "send the intake form"}.`
-                : `Approve to shortlist and ${c.source === "database" ? "send an invitation to apply" : "send the intake form"}.`
+              c.source === "ecommurz"
+                ? "Review the LinkedIn profile. Shortlist to get a first-contact message to send by LinkedIn DM."
+                : c.cvMatch
+                  ? `Scored ${c.cvMatch.score}, under the ${SHORTLIST_THRESHOLD} auto-shortlist bar. Approve to ${c.source === "database" ? "send an invitation to apply" : "send the intake form"}.`
+                  : `Approve to shortlist and ${c.source === "database" ? "send an invitation to apply" : "send the intake form"}.`
             }
           >
             <RejectButton onClick={() => setRejectOpen(true)} />
@@ -419,9 +449,11 @@ function PersonalTab({
                   () =>
                     toast.success(`${c.name} shortlisted`, {
                       description:
-                        c.source === "database"
-                          ? "Invitation to apply sent with their own application link."
-                          : "AI is sending the welcome message and intake form.",
+                        c.source === "ecommurz"
+                          ? "Copy the first-contact message and send it by LinkedIn DM."
+                          : c.source === "database"
+                            ? "Invitation to apply sent with their own application link."
+                            : "AI is sending the welcome message and intake form.",
                     }),
                 )
               }
@@ -631,9 +663,25 @@ function IntakeFormCard({ c }: { c: Candidate }) {
   };
   return (
     <Block
-      title={c.source === "database" ? "Invitation to apply" : "Candidate intake form"}
+      title={
+        c.source === "ecommurz"
+          ? "First-contact message"
+          : c.source === "database"
+            ? "Invitation to apply"
+            : "Candidate intake form"
+      }
       actions={
         <div className="flex items-center gap-3">
+          {c.source === "ecommurz" && c.linkedinUrl && intake.status !== "submitted" ? (
+            <a
+              href={c.linkedinUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+            >
+              LinkedIn profile <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          ) : null}
           {intake.status !== "submitted" ? (
             <OpenAsCandidate to="apply" token={intake.token} />
           ) : null}
@@ -644,8 +692,18 @@ function IntakeFormCard({ c }: { c: Candidate }) {
       }
     >
       <p className="text-sm text-muted-foreground">
-        Sent by email and WhatsApp{intake.sentAt ? ` on ${fmtDateTime(intake.sentAt)}` : ""}. When
-        the candidate submits it, AI sends the assessment.
+        {c.source === "ecommurz" ? (
+          <>
+            No email or phone on file, so AI can't send this. Copy it and send it to{" "}
+            {c.name.split(" ")[0]} by LinkedIn DM. Once they submit the form, AI scores their CV and
+            sends the assessment.
+          </>
+        ) : (
+          <>
+            Sent by email and WhatsApp{intake.sentAt ? ` on ${fmtDateTime(intake.sentAt)}` : ""}.
+            When the candidate submits it, AI sends the assessment.
+          </>
+        )}
       </p>
       <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg bg-muted/50 px-3 py-2.5 font-sans text-[14px] leading-relaxed">
         {intake.message}

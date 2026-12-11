@@ -262,7 +262,7 @@ function approvedClaim(employeeId: string) {
     expenseDate: workdayBack(3),
     amount: 275_000,
     description: "Periksa dan obat radang tenggorokan",
-    merchant: "Klinik Medika Cikupa",
+    merchant: "Klinik Medika Kosambi",
     receiptCount: 1,
   });
   row.id = `rmb-app-${employeeId}-medical`;
@@ -322,7 +322,7 @@ function approvedLeave(
 export function seedInboxState() {
   if (done) return;
   done = true;
-  const hendra = people.prodManagerCikupa().id;
+  const hendra = people.prodManagerDadap().id;
   const mine = (id: string) => (employeeById(id)?.managerId === hendra ? id : null);
 
   const hadi = mine("emp-248");

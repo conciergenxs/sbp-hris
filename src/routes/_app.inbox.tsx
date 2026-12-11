@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { SheetActions } from "@/components/app/sheet-actions";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Check,
@@ -170,6 +171,14 @@ function InboxPage() {
   const flat = useMemo(() => groups.flatMap((g) => g.shown), [groups]);
   const selectable = view === "pending";
   const selectedRows = rows.filter((r) => selected.has(r.id));
+  // Super Admin gives the final word; anyone else only acts on their own turn.
+  const isSuper = session.role.key === "super-admin";
+  const canDecide = (it: InboxItem) =>
+    it.status === "pending" &&
+    (isSuper ||
+      it.steps.find((x) => x.status === "waiting" || x.status === "pending")?.approverId ===
+        session.employee.id);
+  const decidable = selectedRows.filter(canDecide);
 
   // Drop selections that left the list (approved, filtered out).
   useEffect(() => {
@@ -210,6 +219,10 @@ function InboxPage() {
     });
 
   const doApprove = async (item: InboxItem) => {
+    if (!canDecide(item)) {
+      toast.error("Only Super Admin or the approver whose turn it is can approve this.");
+      return;
+    }
     const idx = flat.findIndex((r) => r.id === item.id);
     const next = view === "pending" ? (flat[idx + 1] ?? flat[idx - 1]) : null;
     try {
@@ -229,7 +242,7 @@ function InboxPage() {
   };
 
   const doBulkApprove = async () => {
-    const ids = selectedRows.map((r) => r.id);
+    const ids = decidable.map((r) => r.id);
     try {
       const n = await bulk.run(ids, session.employee.id);
       toast.success(n === 1 ? "Request approved" : `${num(n)} requests approved`);
@@ -269,8 +282,28 @@ function InboxPage() {
   };
 
   // Keyboard: J/K or arrows move, Enter opens, X selects, A/R decide in the sheet.
-  const keyState = useRef({ step, doApprove, openRow, toggle, flat, focusId, open, rejecting });
-  keyState.current = { step, doApprove, openRow, toggle, flat, focusId, open, rejecting };
+  const keyState = useRef({
+    step,
+    doApprove,
+    openRow,
+    toggle,
+    flat,
+    focusId,
+    open,
+    rejecting,
+    canDecide,
+  });
+  keyState.current = {
+    step,
+    doApprove,
+    openRow,
+    toggle,
+    flat,
+    focusId,
+    open,
+    rejecting,
+    canDecide,
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const k = keyState.current;
@@ -298,7 +331,7 @@ function InboxPage() {
       } else if (k.open?.status === "pending" && key === "a") {
         e.preventDefault();
         k.doApprove(k.open);
-      } else if (k.open?.status === "pending" && key === "r") {
+      } else if (k.open && k.canDecide(k.open) && key === "r") {
         e.preventDefault();
         setRejecting([k.open]);
       }
@@ -509,14 +542,22 @@ function InboxPage() {
             <span className="mr-2 text-sm font-medium tabular">
               {num(selectedRows.length)} selected
             </span>
-            <Button variant="outline" size="sm" onClick={() => setRejecting(selectedRows)}>
-              Reject
-            </Button>
-            <Button size="sm" onClick={doBulkApprove} disabled={bulk.pending}>
-              {bulk.pending ? <Loader2 className="animate-spin" /> : <Check />}
-              Approve{" "}
-              {selectedRows.length === 1 ? "1 request" : `${num(selectedRows.length)} requests`}
-            </Button>
+            {decidable.length ? (
+              <>
+                <Button variant="outline" size="sm" onClick={() => setRejecting(decidable)}>
+                  Reject
+                </Button>
+                <Button size="sm" onClick={doBulkApprove} disabled={bulk.pending}>
+                  {bulk.pending ? <Loader2 className="animate-spin" /> : <Check />}
+                  Approve{" "}
+                  {decidable.length === 1 ? "1 request" : `${num(decidable.length)} requests`}
+                </Button>
+              </>
+            ) : (
+              <span className="px-1 text-sm text-muted-foreground">
+                Waiting for Super Admin or the approver
+              </span>
+            )}
             <Button
               variant="ghost"
               size="icon"
@@ -539,6 +580,7 @@ function InboxPage() {
               position={openIndex >= 0 ? { index: openIndex, total: flat.length } : null}
               onPrev={() => step(-1)}
               onNext={() => step(1)}
+              canDecide={canDecide(open)}
               onApprove={() => doApprove(open)}
               onReject={() => setRejecting([open])}
               busy={approve.pending}
@@ -659,7 +701,7 @@ function RequestRow({
         </span>
       ) : null}
       <span className="flex w-32 shrink-0 items-center gap-2.5 sm:w-40">
-        {e ? <PersonAvatar name={e.fullName} hue={e.avatarHue} size={24} /> : null}
+        {e ? <PersonAvatar id={e.id} name={e.fullName} hue={e.avatarHue} size={24} /> : null}
         <span className="truncate font-medium">{e?.fullName ?? "-"}</span>
       </span>
       <span className="min-w-0 flex-1 truncate md:max-w-[15rem] md:flex-none md:basis-[13rem] xl:basis-[15rem]">
@@ -676,7 +718,7 @@ function RequestRow({
       {showStatus ? (
         <span className="hidden w-24 shrink-0 text-right sm:block">
           {item.status === "approved" ? (
-            <span className="text-muted-foreground">Approved</span>
+            <StatusBadge tone="success">Approved</StatusBadge>
           ) : (
             <StatusBadge>{STATUS_LABEL[item.status] ?? item.status}</StatusBadge>
           )}
@@ -698,7 +740,9 @@ function RequestDetail({
   onApprove,
   onReject,
   busy,
+  canDecide,
 }: {
+  canDecide: boolean;
   item: InboxItem;
   me: string;
   position: { index: number; total: number } | null;
@@ -758,7 +802,7 @@ function RequestDetail({
       <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
         {e ? (
           <div className="flex items-center gap-3">
-            <PersonAvatar name={e.fullName} hue={e.avatarHue} size={36} />
+            <PersonAvatar id={e.id} name={e.fullName} hue={e.avatarHue} size={36} />
             <div className="min-w-0 flex-1 leading-tight">
               <Link
                 to="/employees/$employeeId"
@@ -862,18 +906,29 @@ function RequestDetail({
         ) : null}
       </div>
 
-      {item.status === "pending" ? (
-        <div className="flex items-center gap-2 border-t px-6 py-4">
-          <span className="mr-auto hidden text-xs text-muted-foreground sm:inline">
-            <Kbd>A</Kbd> approve <Kbd>R</Kbd> reject
+      {item.status === "pending" && !canDecide ? (
+        <div className="border-t px-6 py-4 text-sm text-muted-foreground">
+          Waiting for{" "}
+          <span className="font-medium text-foreground">
+            {employeeById(item.steps[current]?.approverId)?.fullName ?? "the approver"}
           </span>
-          <Button variant="outline" onClick={onReject}>
-            Reject
+          . Only Super Admin or the approver whose turn it is can approve or reject.
+        </div>
+      ) : item.status === "pending" ? (
+        <SheetActions
+          note={
+            <p className="hidden text-xs text-muted-foreground sm:block">
+              <Kbd>A</Kbd> approve <Kbd>R</Kbd> reject
+            </p>
+          }
+        >
+          <Button variant="outline" className="text-danger hover:text-danger" onClick={onReject}>
+            <X /> Reject
           </Button>
           <Button onClick={onApprove} disabled={busy}>
             {busy ? <Loader2 className="animate-spin" /> : <Check />} Approve
           </Button>
-        </div>
+        </SheetActions>
       ) : null}
     </>
   );

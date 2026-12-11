@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarClock, ExternalLink, FileText, Info } from "lucide-react";
+import { ExternalLink, FileText, Info } from "lucide-react";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
@@ -8,15 +8,23 @@ import { myTaxSlips, type TaxSlip } from "@/lib/api/app-account";
 import {
   EmptyState,
   Header,
-  IconTile,
-  PillButton,
+  ListRow,
   Screen,
   ScreenBody,
-  SkeletonCard,
+  Skeleton,
+  SkeletonList,
 } from "@/components/mobile";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
 import { PayslipGate } from "@/components/mobile/account/payslip-lock";
 import { useDocViewer } from "@/components/mobile/doc-context";
-import { LoadError, Note } from "@/components/mobile/account/bits";
+import { AmountLine } from "@/components/mobile/account/bits";
+import {
+  HistoryGroup,
+  HistoryPanel,
+  LoadError,
+  Note,
+  PlumCard,
+} from "@/components/mobile/requests";
 
 export const Route = createFileRoute("/app/slip-gaji/pajak")({
   component: () => (
@@ -26,10 +34,18 @@ export const Route = createFileRoute("/app/slip-gaji/pajak")({
   ),
 });
 
+/**
+ * Bukti potong 1721-A1: the latest issued year on the plum card, its
+ * figures and the other years on the panel, then where to file the SPT.
+ */
 function TaxSlips() {
   const me = useMe();
   const { t } = useT();
   const q = useApi(() => myTaxSlips(me.id), [me.id]);
+  const slips = q.data ?? [];
+  const latest = slips.find((s) => s.issued);
+  // The card shows the latest issued year, or the running year when none is.
+  const others = latest ? slips.filter((s) => s !== latest) : slips.slice(1);
   return (
     <Screen
       header={
@@ -41,15 +57,15 @@ function TaxSlips() {
         />
       }
     >
-      <ScreenBody className="gap-4 pt-0">
-        {q.error ? (
+      <ScreenBody>
+        {q.error && !q.data ? (
           <LoadError onRetry={q.reload} />
         ) : !q.data ? (
           <>
-            <SkeletonCard className="h-[220px]" />
-            <SkeletonCard className="h-[120px]" />
+            <Skeleton className="h-[260px] rounded-app-card" />
+            <SkeletonList rows={3} />
           </>
-        ) : !q.data.length ? (
+        ) : !slips.length ? (
           <EmptyState
             icon={FileText}
             tone="magenta"
@@ -58,21 +74,29 @@ function TaxSlips() {
           />
         ) : (
           <>
-            {q.data.map((s) =>
-              s.issued ? <Issued key={s.year} s={s} /> : <Upcoming key={s.year} s={s} />,
-            )}
-            <Note icon={Info} className="mt-3">
-              {t("tax.spt")}
-              <a
-                href="https://djponline.pajak.go.id"
-                target="_blank"
-                rel="noreferrer"
-                className="mt-1 flex items-center gap-1 font-semibold text-app-magenta"
-              >
-                djponline.pajak.go.id
-                <ExternalLink size={14} />
-              </a>
-            </Note>
+            {latest ? <IssuedCard s={latest} /> : <UpcomingCard s={slips[0]!} />}
+            <HistoryPanel noFooter>
+              {latest && <Figures s={latest} />}
+              {others.length > 0 && (
+                <HistoryGroup title={t("tax.otherYears")}>
+                  {others.map((s) => (
+                    <YearRow key={s.year} s={s} />
+                  ))}
+                </HistoryGroup>
+              )}
+              <Note icon={Info}>
+                {t("tax.spt")}
+                <a
+                  href="https://djponline.pajak.go.id"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 flex items-center gap-1 font-semibold text-app-magenta"
+                >
+                  djponline.pajak.go.id
+                  <ExternalLink size={14} />
+                </a>
+              </Note>
+            </HistoryPanel>
           </>
         )}
       </ScreenBody>
@@ -80,91 +104,110 @@ function TaxSlips() {
   );
 }
 
-function Issued({ s }: { s: TaxSlip }) {
+function useOpenA1() {
+  const { t } = useT();
+  const open = useDocViewer();
+  return (s: TaxSlip) =>
+    open({
+      path: s.pdfPath!,
+      title: t("tax.pdfTitle", { year: s.year }),
+      meta: s.companyName,
+      fileName: `1721-A1-${s.year}.pdf`,
+    });
+}
+
+function IssuedCard({ s }: { s: TaxSlip }) {
   const { t } = useT();
   const f = useFmt();
-  const open = useDocViewer();
+  const openA1 = useOpenA1();
+  const a = s.a1!;
+  const month = (ymd: string) => f.monthsShort[Number(ymd.slice(5, 7)) - 1];
+  return (
+    <PlumCard>
+      <div className="px-5 pt-5">
+        <IllustratedTile name="tax" size={52} />
+        <p className="mt-4 text-app-subhead font-medium text-white/75">
+          {t("tax.withheldIn", { year: s.year })}
+        </p>
+        <p className="mt-0.5 truncate text-[38px] leading-[44px] font-[750] tracking-[-0.045em] text-white tabular-nums">
+          {f.money(a.withheld)}
+        </p>
+        <p className="mt-1.5 truncate text-app-subhead text-white/75">
+          {`${month(a.periodFrom)}–${month(a.periodTo)} ${s.year}, ${s.companyName}`}
+        </p>
+      </div>
+      <div className="mx-3 mt-4 flex items-center justify-between gap-3 rounded-[18px] bg-white/12 px-4 py-3">
+        <span className="text-[14px] font-semibold text-white/80">{t("tax.gross")}</span>
+        <span className="text-[17px] font-[750] tracking-[-0.02em] text-white tabular-nums">
+          {f.money(a.gross)}
+        </span>
+      </div>
+      <div className="m-3">
+        <button
+          type="button"
+          onClick={() => openA1(s)}
+          className="app-press flex h-12 w-full items-center justify-center gap-2 rounded-[16px] bg-white text-[15px] font-semibold text-app-plum outline-none"
+        >
+          <FileText size={18} strokeWidth={2.2} />
+          {t("tax.open")}
+        </button>
+      </div>
+    </PlumCard>
+  );
+}
+
+/** No 1721-A1 yet: the year is still running. */
+function UpcomingCard({ s }: { s: TaxSlip }) {
+  const { t } = useT();
+  return (
+    <PlumCard className="p-5">
+      <IllustratedTile name="tax" size={52} />
+      <p className="mt-4 text-app-title2 text-white">{t("tax.year", { year: s.year })}</p>
+      <p className="mt-1.5 text-app-subhead text-white/75">
+        {t("tax.upcoming", { next: s.year + 1 })}
+      </p>
+    </PlumCard>
+  );
+}
+
+/** How the withheld tax squares with the tax due for the year. */
+function Figures({ s }: { s: TaxSlip }) {
+  const { t } = useT();
+  const f = useFmt();
   const a = s.a1!;
   const refund = a.withheld - a.annualTax;
   return (
-    <section className="rounded-app-card bg-app-surface p-5 shadow-app-card">
-      <div className="flex items-start gap-3.5">
-        <IconTile icon={FileText} tone="magenta" size="lg" />
-        <div className="min-w-0 flex-1 pt-0.5">
-          <p className="text-app-headline text-app-ink">{t("tax.year", { year: s.year })}</p>
-          <p className="mt-0.5 truncate text-app-subhead text-app-ink-2">{s.companyName}</p>
-        </div>
-      </div>
-      <div className="mt-5 grid grid-cols-2 gap-3">
-        <Figure label={t("tax.gross")} value={f.money(a.gross)} />
-        <Figure label={t("tax.withheld")} value={f.money(a.withheld)} />
-      </div>
-      <div className="mt-4 flex flex-col gap-2 border-t border-app-line pt-4 text-[15px]">
-        <Line
-          label={t("tax.period")}
-          value={`${f.monthsShort[Number(a.periodFrom.slice(5, 7)) - 1]}–${f.monthsShort[Number(a.periodTo.slice(5, 7)) - 1]} ${s.year}`}
-        />
-        <Line label={t("tax.ptkp")} value={a.ptkp} />
-        <Line label={t("tax.annual")} value={f.money(a.annualTax)} />
+    <div>
+      <p className="mb-2 text-[16px] font-bold text-app-ink">{t("tax.detail", { year: s.year })}</p>
+      <div className="rounded-[16px] bg-app-sunken px-4 py-1.5">
+        <AmountLine label={t("tax.ptkp")} amount={a.ptkp} />
+        <AmountLine label={t("tax.annual")} amount={f.money(a.annualTax)} />
         {refund !== 0 && (
-          <Line
+          <AmountLine
             label={refund > 0 ? t("tax.over") : t("tax.under")}
-            value={f.money(Math.abs(refund))}
+            amount={f.money(Math.abs(refund))}
+            strong
           />
         )}
       </div>
-      <PillButton
-        block
-        size="md"
-        variant="secondary"
-        icon={FileText}
-        className="mt-5"
-        onClick={() =>
-          open({
-            path: s.pdfPath!,
-            title: t("tax.pdfTitle", { year: s.year }),
-            meta: s.companyName,
-            fileName: `1721-A1-${s.year}.pdf`,
-          })
-        }
-      >
-        {t("tax.open")}
-      </PillButton>
-    </section>
+    </div>
   );
 }
 
-function Upcoming({ s }: { s: TaxSlip }) {
+function YearRow({ s }: { s: TaxSlip }) {
   const { t } = useT();
+  const f = useFmt();
+  const openA1 = useOpenA1();
   return (
-    <section className="flex items-start gap-3.5 rounded-app-card bg-app-surface p-5 shadow-app-card">
-      <IconTile icon={CalendarClock} tone="slate" size="lg" />
-      <div className="min-w-0 flex-1 pt-0.5">
-        <p className="text-app-headline text-app-ink">{t("tax.year", { year: s.year })}</p>
-        <p className="mt-1 text-app-subhead text-app-ink-2">
-          {t("tax.upcoming", { next: s.year + 1 })}
-        </p>
-      </div>
-    </section>
-  );
-}
-
-function Figure({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-[18px] bg-app-sunken px-3.5 py-3">
-      <p className="text-[13px] font-semibold text-app-ink-2">{label}</p>
-      <p className="mt-1 truncate text-[17px] font-[750] tracking-[-0.02em] text-app-ink tabular-nums">
-        {value}
-      </p>
-    </div>
-  );
-}
-
-function Line({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4">
-      <span className="text-app-ink-2">{label}</span>
-      <span className="font-semibold text-app-ink tabular-nums">{value}</span>
-    </div>
+    <ListRow
+      leading={<IllustratedTile name="tax" size={40} />}
+      title={t("tax.year", { year: s.year })}
+      subtitle={
+        s.issued
+          ? t("tax.withheldShort", { amount: f.money(s.a1!.withheld) })
+          : t("tax.upcomingShort", { next: s.year + 1 })
+      }
+      onClick={s.issued ? () => openA1(s) : undefined}
+    />
   );
 }
