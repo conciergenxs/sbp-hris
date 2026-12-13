@@ -15,9 +15,14 @@ function AppLayout() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
+  // Demo: the public link (the root) opens the employee app straight away;
+  // the dashboard is reached through /sign-in. While the router moves on to
+  // /app this layout is still mounted for a moment, so leave that alone.
   useEffect(() => {
-    if (ready && !session) navigate({ to: "/sign-in", replace: true });
-  }, [ready, session, navigate]);
+    if (!ready || session) return;
+    if (pathname === "/app" || pathname.startsWith("/app/")) return;
+    navigate({ to: pathname === "/" ? "/app" : "/sign-in", replace: true });
+  }, [ready, session, navigate, pathname]);
 
   if (!ready || !session) return <div className="min-h-screen bg-canvas" />;
 
