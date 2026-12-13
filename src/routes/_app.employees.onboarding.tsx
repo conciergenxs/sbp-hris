@@ -11,6 +11,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   BellRing,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
   Eye,
   FileSignature,
@@ -24,8 +25,8 @@ import {
   UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader, Panel, Segmented } from "@/components/app/page";
-import { DataTable, type Column, type Filter } from "@/components/app/data-table";
+import { PageHeader, Segmented } from "@/components/app/page";
+import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
@@ -39,7 +40,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Sheet,
   SheetContent,
@@ -48,7 +55,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Checklist } from "@/components/employees/checklist";
-import { InlineProgress, RowActions, RowMenu } from "@/components/employees/ui";
+import { InlineProgress, RowActions } from "@/components/employees/ui";
 import { EmployeePicker, errorMessage, Field } from "@/components/employees/fields";
 import {
   addOnboardingTask,
@@ -62,6 +69,7 @@ import {
   addOnboardingItem,
   defaultPics,
   getOnboardingDetail,
+  getOnboardingFormAnswers,
   markOnboardingDocumentSigned,
   ONBOARDING_TEMPLATES,
   onboardingCatalog,
@@ -103,22 +111,18 @@ const ago = (iso: string) => {
 };
 const daysTo = (d: string) => Math.round((new Date(d).getTime() - today().getTime()) / 86_400_000);
 
-/** "Starts 4 Jan, in 25 days" / "Joined 12 Nov, 4 weeks ago". */
+/** The join date on one line; upcoming starts also say how soon ("Starts in 25 days"). */
 function JoinCell({ date }: { date?: string }) {
   if (!date) return <span className="text-muted-foreground">-</span>;
   const n = daysTo(date);
   return (
-    <span className="block whitespace-nowrap leading-tight">
+    <span className="inline-flex items-baseline gap-2 whitespace-nowrap">
       <span className="tabular">{fmtDate(date)}</span>
-      <span className="block text-[13px] text-muted-foreground">
-        {n > 1
-          ? `Starts in ${n} days`
-          : n === 1
-            ? "Starts tomorrow"
-            : n === 0
-              ? "Starts today"
-              : `${-n} days in`}
-      </span>
+      {n >= 0 ? (
+        <span className="text-[12.5px] text-muted-foreground">
+          {n > 1 ? `Starts in ${n} days` : n === 1 ? "Starts tomorrow" : "Starts today"}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -166,26 +170,27 @@ function Page() {
   const open = (id?: string) => go({ open: id });
 
   const joiner = (id: string) => employeeById(id);
-  const positionFilter = (rows: { positionId: string }[]): Filter<never>["options"] =>
-    [...new Set(rows.map((r) => r.positionId))]
-      .map((id) => ({ value: id, label: positionName(id) }))
-      .sort((a, b) => a.label.localeCompare(b.label));
 
   const planCols: Column<OnboardingRow>[] = [
     {
       key: "employee",
       header: "New joiner",
-      cell: (p) => (
-        <EmployeeCell
-          employeeId={p.employeeId}
-          sub={positionName(joiner(p.employeeId)?.positionId)}
-        />
-      ),
+      cell: (p) => <EmployeeCell employeeId={p.employeeId} />,
       sort: (p) => joiner(p.employeeId)?.fullName,
       csv: (p) => joiner(p.employeeId)?.fullName,
-      className: "min-w-[220px]",
     },
     companyColumn((p) => joiner(p.employeeId)?.entityId),
+    {
+      key: "position",
+      header: "Position",
+      cell: (p) => (
+        <span className="block max-w-[150px] truncate">
+          {positionName(joiner(p.employeeId)?.positionId)}
+        </span>
+      ),
+      sort: (p) => positionName(joiner(p.employeeId)?.positionId),
+      csv: (p) => positionName(joiner(p.employeeId)?.positionId),
+    },
     {
       key: "join",
       header: "Join date",
@@ -214,37 +219,39 @@ function Page() {
       align: "right",
       className: "w-px",
       cell: (p) =>
-        canEdit ? (
+        canEdit && p.status !== "Completed" ? (
           <RowActions>
-            {p.status === "Not started" ? (
-              <Button size="sm" variant="outline" className="h-8" onClick={() => setStarting(p)}>
-                <Play /> Start
-              </Button>
-            ) : null}
-            <RowMenu label={`Actions for ${joiner(p.employeeId)?.fullName}`}>
-              <DropdownMenuItem onClick={() => open(p.id)}>
-                <Eye /> View details
-              </DropdownMenuItem>
-              {p.status === "Not started" ? (
-                <DropdownMenuItem onClick={() => setStarting(p)}>
-                  <Play /> Start onboarding
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" className="h-8 gap-1">
+                  Action <ChevronDown className="-mr-0.5 opacity-80" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {p.status === "Not started" ? (
+                  <DropdownMenuItem onClick={() => setStarting(p)}>
+                    <Play /> Start onboarding
+                  </DropdownMenuItem>
+                ) : null}
+                {p.status === "In progress" ? (
+                  <>
+                    <DropdownMenuItem onClick={() => setReminding(p)}>
+                      <BellRing /> Set reminder
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={p.tasks.some((t) => t.status !== "Done")}
+                      onClick={() => setCompleting(p)}
+                    >
+                      <CheckCircle2 /> Complete onboarding
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => open(p.id)}>
+                  <Eye /> View details
                 </DropdownMenuItem>
-              ) : null}
-              {p.status === "In progress" ? (
-                <>
-                  <DropdownMenuItem onClick={() => setReminding(p)}>
-                    <BellRing /> Set reminder
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    disabled={p.tasks.some((t) => t.status !== "Done")}
-                    onClick={() => setCompleting(p)}
-                  >
-                    <CheckCircle2 /> Complete onboarding
-                  </DropdownMenuItem>
-                </>
-              ) : null}
-            </RowMenu>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </RowActions>
         ) : null,
     },
@@ -254,12 +261,20 @@ function Page() {
     {
       key: "employee",
       header: "New joiner",
-      cell: (e) => <EmployeeCell employee={e} sub={positionName(e.positionId)} />,
+      cell: (e) => <EmployeeCell employee={e} />,
       sort: (e) => e.fullName,
       csv: (e) => e.fullName,
-      className: "min-w-[220px]",
     },
     companyColumn((e) => e.entityId),
+    {
+      key: "position",
+      header: "Position",
+      cell: (e) => (
+        <span className="block max-w-[150px] truncate">{positionName(e.positionId)}</span>
+      ),
+      sort: (e) => positionName(e.positionId),
+      csv: (e) => positionName(e.positionId),
+    },
     {
       key: "join",
       header: "Join date",
@@ -271,11 +286,11 @@ function Page() {
       key: "status",
       header: "Employment status",
       cell: (e) => (
-        <span className="flex flex-col items-start gap-0.5 whitespace-nowrap">
+        <span className="inline-flex items-center gap-2 whitespace-nowrap">
           <EmploymentStatus status={e.status} />
           {e.contractEnd || e.probationEnd ? (
-            <span className="text-[12px] text-muted-foreground">
-              Until {fmtDate(e.contractEnd ?? e.probationEnd)}
+            <span className="text-[13px] text-muted-foreground">
+              until {fmtDate(e.contractEnd ?? e.probationEnd)}
             </span>
           ) : null}
         </span>
@@ -283,34 +298,23 @@ function Page() {
       sort: (e) => e.status,
       hideOnMobile: true,
     },
-    {
-      key: "act",
-      header: "",
-      align: "right",
-      className: "w-px",
-      cell: (e) =>
-        canEdit ? (
-          <RowActions>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8"
-              onClick={() => setSettingUp({ ids: [e.id] })}
-            >
-              <ClipboardList /> Set up onboarding
-            </Button>
-          </RowActions>
-        ) : null,
-    },
   ];
 
   const shown = plans?.filter((p) => p.status === view);
+
+  // The view tabs sit in the table toolbar, with search and Filter on the right.
+  const tabs = (
+    <Segmented
+      value={view}
+      onChange={(v) => go({ view: v })}
+      options={VIEWS.map((v) => ({ value: v, label: v, count: count(v) }))}
+    />
+  );
 
   return (
     <div>
       <PageHeader
         title="Onboarding"
-        description="Prepare each new joiner's first weeks: to-do list, forms, documents and work location."
         actions={
           canEdit ? (
             <Button variant="outline" asChild>
@@ -321,44 +325,37 @@ function Page() {
           ) : null
         }
       />
-      <Segmented
-        variant="pill"
-        className="mb-4"
-        value={view}
-        onChange={(v) => go({ view: v })}
-        options={VIEWS.map((v) => ({ value: v, label: v, count: count(v) }))}
-      />
-      <Panel flush>
+      <div>
         {view === "Not set up" ? (
           <DataTable
             key="ns"
+            layout="detached"
+            toolbarStart={tabs}
             rows={notSetUp}
             loading={loading}
             columns={nsCols}
             rowKey={(e) => e.id}
             searchText={(e) => `${e.fullName} ${e.employeeId} ${positionName(e.positionId)}`}
             searchPlaceholder="Search new joiners"
-            filters={[
-              {
-                key: "position",
-                label: "Job positions",
-                options: positionFilter(notSetUp ?? []),
-                match: (e, v) => e.positionId === v,
-              },
-            ]}
             selectable={canEdit}
             bulkActions={(sel, clear) => (
               <Button size="sm" onClick={() => setSettingUp({ ids: sel.map((e) => e.id), clear })}>
-                <ClipboardList /> Set up onboarding for {sel.length}
+                <ClipboardList /> Set up onboarding
+                {sel.length > 1 ? ` for ${sel.length}` : ""}
               </Button>
             )}
+            onRowClick={(e) =>
+              navigate({ to: "/employees/$employeeId", params: { employeeId: e.id } })
+            }
             initialSort={{ key: "join", dir: "asc" }}
             emptyTitle="Every new joiner has an onboarding plan"
-            emptyDescription="People added in Employee list or hired in Recruitment show up here."
+            emptyDescription="People added in Employee directory or hired in Recruitment show up here."
           />
         ) : (
           <DataTable
             key={view}
+            layout="detached"
+            toolbarStart={tabs}
             rows={shown}
             loading={loading}
             columns={planCols}
@@ -367,18 +364,7 @@ function Page() {
               `${joiner(p.employeeId)?.fullName} ${joiner(p.employeeId)?.employeeId} ${positionName(joiner(p.employeeId)?.positionId)}`
             }
             searchPlaceholder="Search new joiners"
-            filters={[
-              {
-                key: "position",
-                label: "Job positions",
-                options: positionFilter(
-                  (shown ?? []).map((p) => joiner(p.employeeId)).filter((e): e is Employee => !!e),
-                ),
-                match: (p, v) => joiner(p.employeeId)?.positionId === v,
-              },
-            ]}
             onRowClick={(p) => open(p.id)}
-            exportName={`onboarding-${view.toLowerCase().replace(" ", "-")}`}
             initialSort={{ key: "join", dir: view === "Completed" ? "desc" : "asc" }}
             emptyTitle={
               view === "Completed"
@@ -389,7 +375,7 @@ function Page() {
             }
           />
         )}
-      </Panel>
+      </div>
 
       <OnboardingSheet
         plan={selected}
@@ -811,6 +797,7 @@ function OnboardingSheet({
   const detail = useApi(() => (p ? getOnboardingDetail(p.id) : Promise.resolve(null)), [p?.id]);
   const catalog = useMemo(() => onboardingCatalog(), []);
   const [adding, setAdding] = useState<"form" | "document" | null>(null);
+  const [answersOf, setAnswersOf] = useState<{ formId: string; at: string | null } | null>(null);
   useEffect(() => setSection("tasks"), [p?.id]);
 
   const e = employeeById(p?.employeeId);
@@ -926,19 +913,20 @@ function OnboardingSheet({
                           : "neutral",
                     meta:
                       f.status === "Submitted"
-                        ? "Answers are in Forms & letters"
+                        ? `Answered ${ago(f.at!)}`
                         : f.status === "Sent"
                           ? `Sent ${ago(f.at!)}, waiting for answers`
-                          : "Sent when onboarding starts",
-                    action: (
-                      <Link
-                        to="/forms/$formId"
-                        params={{ formId: f.formId }}
-                        className="text-[13px] font-medium text-primary hover:underline"
-                      >
-                        {f.status === "Submitted" ? "View answers" : "Open form"}
-                      </Link>
-                    ),
+                          : "Sent to the app when onboarding starts",
+                    action:
+                      f.status === "Submitted" ? (
+                        <button
+                          type="button"
+                          onClick={() => setAnswersOf({ formId: f.formId, at: f.at })}
+                          className="cursor-pointer text-[13px] font-medium text-primary hover:underline"
+                        >
+                          View answers
+                        </button>
+                      ) : null,
                   }))}
                   onRemove={
                     removable
@@ -1103,10 +1091,58 @@ function OnboardingSheet({
                 toast.success(`${adding === "form" ? formName(id) : docName(id)} added`);
               }}
             />
+            <FormAnswersDialog
+              formId={answersOf?.formId ?? null}
+              answeredAt={answersOf?.at ?? null}
+              employeeId={p.employeeId}
+              onClose={() => setAnswersOf(null)}
+            />
           </>
         ) : null}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** A new joiner's answers to one onboarding form, question by question. */
+function FormAnswersDialog({
+  formId,
+  answeredAt,
+  employeeId,
+  onClose,
+}: {
+  formId: string | null;
+  /** The date onboarding shows for this form, so both places agree. */
+  answeredAt: string | null;
+  employeeId: string;
+  onClose: () => void;
+}) {
+  const { data } = useApi(
+    () => (formId ? getOnboardingFormAnswers(formId, employeeId) : Promise.resolve(null)),
+    [formId, employeeId],
+  );
+  return (
+    <Dialog open={!!formId} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{data?.name ?? "Answers"}</DialogTitle>
+          <DialogDescription>
+            {employeeById(employeeId)?.fullName}
+            {answeredAt ? `, answered ${ago(answeredAt)}` : ""}
+          </DialogDescription>
+        </DialogHeader>
+        {data ? (
+          <dl className="max-h-[60vh] divide-y overflow-y-auto rounded-lg border">
+            {data.answers.map((a) => (
+              <div key={a.id} className="px-4 py-3">
+                <dt className="text-[13px] text-muted-foreground">{a.question}</dt>
+                <dd className="mt-0.5 text-sm">{a.answer}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1201,8 +1237,8 @@ function AddItemDialog({
           <DialogTitle>{kind === "form" ? "Add form" : "Add document"}</DialogTitle>
           <DialogDescription>
             {kind === "form"
-              ? "From Forms & letters. New forms are made in Forms & surveys."
-              : "From Document templates. The letter is generated with the new joiner's details."}
+              ? "The new joiner fills it in the app when onboarding starts."
+              : "The letter is generated with the new joiner's details."}
           </DialogDescription>
         </DialogHeader>
         {options.length ? (

@@ -2,14 +2,17 @@ import { useEffect, useMemo, useState } from "react";
 import { SheetActions } from "@/components/app/sheet-actions";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
+  ArrowDownUp,
   ArrowRight,
   Ban,
   Building2,
   CalendarClock,
-  MoreHorizontal,
   Check,
+  ChevronDown,
   Download,
+  Eye,
   FileText,
+  MoreHorizontal,
   Paperclip,
   Plus,
   Tag,
@@ -18,7 +21,6 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Panel, Segmented } from "@/components/app/page";
 import { DirectoryHeader } from "@/components/employees/directory-nav";
 import { DataTable, type Column, type Filter } from "@/components/app/data-table";
 import { EmployeeCell, PersonAvatar } from "@/components/app/person";
@@ -27,6 +29,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -110,6 +114,12 @@ const DATE_RANGES: { value: string; label: string; match: (d: string) => boolean
     match: (d) => d.startsWith(String(today().getFullYear() - 1)),
   },
 ];
+
+const REACH_LABEL = {
+  all: "All transfers",
+  within: "Within a company",
+  between: "Between companies",
+} as const;
 
 function Page() {
   const search = Route.useSearch();
@@ -197,16 +207,7 @@ function Page() {
       key: "employee",
       header: "Employee name",
       icon: UserRound,
-      cell: (t) => (
-        <EmployeeCell
-          employeeId={t.employeeId}
-          sub={
-            t.previousEmployeeId
-              ? `${t.previousEmployeeId} → ${employeeById(t.employeeId)?.employeeId}`
-              : employeeById(t.employeeId)?.employeeId
-          }
-        />
-      ),
+      cell: (t) => <EmployeeCell employeeId={t.employeeId} />,
       sort: (t) => employeeById(t.employeeId)?.fullName,
       csv: (t) => employeeById(t.employeeId)?.fullName,
       className: "max-w-[176px]",
@@ -215,29 +216,21 @@ function Page() {
       key: "employeeId",
       header: "Employee ID",
       cell: (t) => (
-        <span className="whitespace-nowrap text-muted-foreground tabular">
+        <span className="whitespace-nowrap tabular">
+          {t.previousEmployeeId ? (
+            <span className="text-muted-foreground">{t.previousEmployeeId} → </span>
+          ) : null}
           {employeeById(t.employeeId)?.employeeId}
         </span>
       ),
       sort: (t) => employeeById(t.employeeId)?.employeeId,
       csv: (t) => employeeById(t.employeeId)?.employeeId,
-      optional: "hidden",
     },
     {
       key: "type",
       header: "Transfer type",
       icon: Tag,
-      cell: (t) => (
-        <span className="block whitespace-nowrap leading-tight">
-          {t.type}
-          {between(t) ? (
-            <span className="mt-0.5 flex items-center gap-1 text-[12px] text-plum">
-              <Building2 className="h-3 w-3" />
-              {entityById(t.from.entityId)?.code} → {entityById(t.to.entityId)?.code}
-            </span>
-          ) : null}
-        </span>
-      ),
+      cell: (t) => <span className="whitespace-nowrap">{t.type}</span>,
       sort: (t) => t.type,
     },
     {
@@ -302,6 +295,8 @@ function Page() {
         ),
       csv: (t) => (t.status === "approved" ? "SK letter" : ""),
       hideOnMobile: true,
+      // The SK letter is also in the transfer drawer; one click away in Columns here.
+      optional: "hidden",
     },
     {
       key: "createdBy",
@@ -311,25 +306,6 @@ function Page() {
       ),
       sort: (t) => employeeById(t.createdById)?.fullName,
       optional: "hidden",
-    },
-    {
-      key: "action",
-      header: "",
-      align: "right",
-      cell: (t) => (
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-8"
-          onClick={(e) => {
-            e.stopPropagation();
-            setOpen(t.id);
-          }}
-        >
-          {canReview(t) ? "Review" : "Details"}
-        </Button>
-      ),
-      className: "w-px",
     },
   ];
 
@@ -372,46 +348,69 @@ function Page() {
       <DirectoryHeader
         actions={
           <>
-            <Button variant="outline" onClick={exportRows} disabled={!rows}>
-              <Download /> Export
-            </Button>
             {canEdit ? (
-              <>
-                <Button variant="outline" asChild>
-                  <Link to="/employees/transfers/import">
-                    <Upload /> Import
-                  </Link>
-                </Button>
-                <Button onClick={() => setCreating(true)}>
-                  <Plus /> Create transfer
-                </Button>
-              </>
+              <Button onClick={() => setCreating(true)}>
+                <Plus /> Create transfer
+              </Button>
             ) : null}
           </>
         }
       />
-      <Segmented
-        variant="pill"
-        className="mb-4"
-        value={reach}
-        onChange={setReach}
-        options={[
-          { value: "all", label: "All", count: scoped?.length },
-          {
-            value: "within",
-            label: "Within a company",
-            count: scoped?.filter((t) => !between(t)).length,
-          },
-          {
-            value: "between",
-            label: "Between companies",
-            count: scoped?.filter(between).length,
-          },
-        ]}
-      />
-      <Panel flush>
+      <div>
         <DataTable
           key={reach}
+          layout="detached"
+          toolbar={
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-9 gap-1.5">
+                  <Building2 /> {REACH_LABEL[reach]}
+                  <ChevronDown className="-mr-0.5 opacity-60" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuRadioGroup
+                  value={reach}
+                  onValueChange={(v) => setReach(v as typeof reach)}
+                >
+                  {(["all", "within", "between"] as const).map((r) => (
+                    <DropdownMenuRadioItem key={r} value={r}>
+                      <span className="flex-1">{REACH_LABEL[r]}</span>
+                      <span className="ml-3 text-xs text-muted-foreground tabular">
+                        {r === "all"
+                          ? scoped?.length
+                          : r === "between"
+                            ? scoped?.filter(between).length
+                            : scoped?.filter((t) => !between(t)).length}
+                      </span>
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          }
+          toolbarEnd={
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-9 gap-1.5">
+                  <ArrowDownUp /> Import / export
+                  <ChevronDown className="-mr-0.5 opacity-60" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                {canEdit ? (
+                  <DropdownMenuItem asChild>
+                    <Link to="/employees/transfers/import">
+                      <Upload /> Import transfers
+                    </Link>
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem onClick={exportRows} disabled={!rows}>
+                  <Download /> Export to CSV
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          }
           rows={rows}
           loading={loading}
           columns={columns}
@@ -426,29 +425,44 @@ function Page() {
           onRowClick={(t) => setOpen(t.id)}
           selectable={canEdit}
           bulkActions={(sel, clear) => {
+            const one = sel.length === 1 ? sel[0] : null;
             const n = sel.filter(cancellable).length;
-            if (!n)
-              return (
-                <span className="text-muted-foreground">
-                  Only transfers waiting for approval or scheduled can be cancelled.
-                </span>
-              );
             return (
-              <Button
-                size="sm"
-                variant="outline"
-                className="text-danger hover:text-danger"
-                onClick={() => setBulkCancel({ rows: sel.filter(cancellable), clear })}
-              >
-                <Ban /> Cancel {n} {n === 1 ? "transfer" : "transfers"}
-              </Button>
+              <>
+                {one ? (
+                  <Button size="sm" variant="outline" onClick={() => setOpen(one.id)}>
+                    <Eye /> {canReview(one) ? "Review" : "View details"}
+                  </Button>
+                ) : null}
+                {one ? (
+                  <Button size="sm" variant="outline" asChild>
+                    <Link to="/employees/$employeeId" params={{ employeeId: one.employeeId }}>
+                      <UserRound /> Open profile
+                    </Link>
+                  </Button>
+                ) : null}
+                {n ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-danger hover:text-danger"
+                    onClick={() => setBulkCancel({ rows: sel.filter(cancellable), clear })}
+                  >
+                    <Ban /> Cancel {n} {n === 1 ? "transfer" : "transfers"}
+                  </Button>
+                ) : !one ? (
+                  <span className="text-muted-foreground">
+                    Only transfers waiting for approval or scheduled can be cancelled.
+                  </span>
+                ) : null}
+              </>
             );
           }}
           initialSort={{ key: "number", dir: "desc" }}
           emptyTitle="No transfers yet"
           emptyDescription="Create a transfer for a promotion, mutation or status change."
         />
-      </Panel>
+      </div>
 
       <TransferDetail transfer={selected} onClose={() => setOpen(undefined)} />
       <TransferDialog

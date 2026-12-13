@@ -328,10 +328,10 @@ export function submitAd(rec: Recruitment) {
         daily: Array.from({ length: 14 }, () => 0),
         updatedAt: nowIso(),
       };
-      log("Published JobStreet ad", rec.role, rec.id, null);
+      log("JobStreet post live", rec.role, rec.id, null);
       emit({
-        title: `JobStreet ad is live for ${rec.role}`,
-        description: "SEEK approved the ad. Applicants can apply now.",
+        title: `JobStreet post is live for ${rec.role}`,
+        description: "JobStreet approved the post. Applicants can apply now.",
         recruitmentId: rec.id,
       });
     });
@@ -768,36 +768,15 @@ export function signOffer(c: Candidate, signature: { name: string; imageUrl: str
 }
 
 // ── Onboarding ─────────────────────────────────────────────────────────────
-export function maybeSendWelcome(c: Candidate) {
-  const ob = c.onboarding;
-  if (!ob || !ob.profileCreated || !ob.assetsDone || ob.welcomeSent) return;
-  later(TIMING.welcomeAll, () => {
-    const x = c.onboarding;
-    if (!x || x.welcomeSent) return;
-    x.welcomeSent = true;
-    x.completedAt = nowIso();
-    log(
-      "Onboarding complete",
-      `${label(c)}, welcome message sent to all staff`,
-      c.recruitmentId,
-      c.id,
-    );
-    emit({
-      title: `Hiring complete for ${c.name}`,
-      description: "Welcome message sent to all staff.",
-      candidateId: c.id,
-      recruitmentId: c.recruitmentId,
-    });
-  });
-}
-
 // ── Derived state ──────────────────────────────────────────────────────────
-/** Closed when HR closed it, or once every candidate is rejected or fully onboarded. */
+/** Closed when HR closed it, or once every candidate is rejected or hired (profile created). */
 export function isClosed(rec: Recruitment): boolean {
   if (rec.status === "closed") return true;
   const cs = candidates.filter((c) => c.recruitmentId === rec.id);
   if (!cs.length) return false;
-  return cs.every((c) => c.excluded || (c.stage === "onboarding" && !!c.onboarding?.welcomeSent));
+  return cs.every(
+    (c) => c.excluded || (c.stage === "onboarding" && !!c.onboarding?.profileCreated),
+  );
 }
 
 // ── Generated files ────────────────────────────────────────────────────────

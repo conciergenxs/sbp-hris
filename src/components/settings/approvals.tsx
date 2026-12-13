@@ -64,7 +64,7 @@ import { titleCase, titleNode } from "@/lib/title-case";
 
 const GROUPS: { label: string; types: RequestType[] }[] = [
   { label: "Time", types: ["Time off", "Overtime", "Attendance correction", "Change shift"] },
-  { label: "Finance", types: ["Reimbursement", "Cash advance", "Loan"] },
+  { label: "Finance", types: ["Reimbursement", "Loan"] },
   {
     label: "Employee",
     types: ["Employee data change", "Transfer", "Resignation", "Manpower planning"],

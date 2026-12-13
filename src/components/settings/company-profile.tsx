@@ -172,7 +172,11 @@ function CompanyCard({ company: c, onEdit }: { company: CompanyProfile; onEdit: 
               value: <span className="tabular">{c.profile.bpjsKesehatanCode}</span>,
             },
             { label: "JKK risk rate", value: `${c.jkkRate.toFixed(2)}%` },
-            { label: "Payroll date", value: `${c.payrollDate}th of each month` },
+            {
+              label: "Payroll date",
+              value: `${c.payrollDate}th of each month, earlier on weekends and holidays`,
+            },
+            { label: "Payroll period", value: "1st to the last day of the month" },
             { label: "KLU", value: c.profile.klu },
             { label: "Tax signatory", value: c.profile.taxPersonName },
             { label: "Address", value: c.address },
@@ -417,7 +421,10 @@ function EditCompanySheet({
                     </SelectContent>
                   </Select>
                 </Field>
-                <Field label="Payroll date" hint="Day of the month salaries are credited">
+                <Field
+                  label="Payroll date"
+                  hint="Day of the month salaries are credited. Applies to runs not yet created."
+                >
                   <Select
                     value={String(form.payrollDate)}
                     onValueChange={(v) => set("payrollDate", Number(v))}

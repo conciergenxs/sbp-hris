@@ -49,7 +49,6 @@ export function PersonalTab({ profile, canEdit }: ProfileTabContext) {
           <DetailList
             columns={3}
             items={[
-              { label: "Full name", value: e.fullName },
               { label: "Gender", value: e.gender },
               {
                 label: "Place and date of birth",
@@ -91,7 +90,6 @@ export function PersonalTab({ profile, canEdit }: ProfileTabContext) {
             items={[
               { label: "NIK (KTP)", value: <span className="tabular">{e.nik}</span> },
               { label: "NPWP", value: <span className="tabular">{e.npwp || "-"}</span> },
-              { label: "PTKP status", value: e.ptkp },
               { label: "Citizenship", value: "Indonesian" },
               { label: "Residential address", value: e.address },
               { label: "City", value: e.city },

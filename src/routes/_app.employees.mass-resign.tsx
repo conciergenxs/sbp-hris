@@ -15,7 +15,6 @@ import {
   Loader2,
   Minus,
   Search,
-  Upload,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -38,13 +37,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -57,7 +49,6 @@ import {
 import { DateField } from "@/components/time/shared";
 import { Field, SelectField, errorMessage } from "@/components/employees/fields";
 import { EmployeeMultiPicker } from "@/components/employees/employee-multi-picker";
-import { ImportFlow, type ImportColumn } from "@/components/employees/import-flow";
 import { TERMINATION_REASONS } from "@/lib/api/employees-severance";
 import {
   estimatedLeaveBalance,
@@ -72,7 +63,6 @@ import { positionName } from "@/mocks/employees/labels";
 import { day } from "@/mocks/dates";
 import { fmtDate, idr, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { titleNode } from "@/lib/title-case";
 
 export const Route = createFileRoute("/_app/employees/mass-resign")({
   // `ids`: employees selected on the employee list (comma separated), loaded into the batch.
@@ -139,7 +129,6 @@ function Page() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
   const [picking, setPicking] = useState(false);
-  const [importing, setImporting] = useState(false);
   const [batch, setBatch] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -196,11 +185,6 @@ function Page() {
     );
     setSelected((s) => new Set([...s].filter((id) => ids.includes(id))));
   };
-  const addDrafts = (items: Draft[]) =>
-    setDrafts((cur) => [
-      ...cur.filter((d) => !items.some((x) => x.employeeId === d.employeeId)),
-      ...items,
-    ]);
   // Editing a ticked row edits every ticked row, like a spreadsheet selection.
   const patch = (id: string, p: Partial<Draft>) =>
     setDrafts((cur) =>
@@ -300,9 +284,6 @@ function Page() {
               <Button variant="outline" onClick={() => setPicking(true)}>
                 <UserPlus /> Select employee
               </Button>
-              <Button variant="outline" onClick={() => setImporting(true)}>
-                <Upload /> Import
-              </Button>
               <div className="ml-auto flex flex-wrap items-center gap-2">
                 <Button variant="outline" disabled={!drafts.length} onClick={() => setBatch(true)}>
                   <ListChecks /> Batch fill
@@ -358,12 +339,12 @@ function Page() {
                   <th className={th}>Join Date</th>
                   <th className={th}>Resign Date</th>
                   <th className={th}>Resign Reason</th>
-                  <th className={cn(th, "text-right")}>Merit Pay</th>
-                  <th className={cn(th, "text-right")}>Severance</th>
-                  <th className={cn(th, "text-right")}>Compensation Pay</th>
+                  <th className={th}>Merit Pay</th>
+                  <th className={th}>Severance</th>
+                  <th className={th}>Compensation Pay</th>
                   <th className={th}>Time Off Balance</th>
-                  <th className={cn(th, "text-right")}>Amount per Day</th>
-                  <th className={cn(th, "text-right")}>Time Off Compensation</th>
+                  <th className={th}>Amount per Day</th>
+                  <th className={th}>Time Off Compensation</th>
                   <th className={th}>Pay Period</th>
                   <th className={th}>Offboarding</th>
                   <th className={th}>Notes</th>
@@ -455,13 +436,13 @@ function Page() {
                           </p>
                         ) : null}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 pt-6 text-right tabular">
+                      <td className="whitespace-nowrap px-3 py-4 pt-6 tabular">
                         {money(line("upmk"))}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 pt-6 text-right tabular">
+                      <td className="whitespace-nowrap px-3 py-4 pt-6 tabular">
                         {money(line("up,separation"))}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 pt-6 text-right tabular">
+                      <td className="whitespace-nowrap px-3 py-4 pt-6 tabular">
                         {money(line("pkwt"))}
                       </td>
                       <td className="w-[128px] px-3 py-4">
@@ -484,12 +465,8 @@ function Page() {
                           </span>
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 pt-6 text-right tabular">
-                        {money(perDay)}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-4 pt-6 text-right tabular">
-                        {money(uph)}
-                      </td>
+                      <td className="whitespace-nowrap px-3 py-4 pt-6 tabular">{money(perDay)}</td>
+                      <td className="whitespace-nowrap px-3 py-4 pt-6 tabular">{money(uph)}</td>
                       <td className="w-[150px] px-3 py-4">
                         <SelectField
                           value={d.payPeriod}
@@ -603,26 +580,6 @@ function Page() {
         title="Select employees to resign"
         description="People who already have a resignation in process aren't listed."
       />
-
-      <Sheet open={importing} onOpenChange={setImporting}>
-        <SheetContent className="w-full overflow-y-auto bg-canvas sm:max-w-[880px]">
-          <SheetHeader className="mb-5">
-            <SheetTitle>Import employees to resign</SheetTitle>
-            <SheetDescription>
-              Rows that pass the check are added to the list on the page, where you can still change
-              them before submitting.
-            </SheetDescription>
-          </SheetHeader>
-          <ImportMethod
-            eligible={eligible}
-            taken={new Set(drafts.map((d) => d.employeeId))}
-            onAdd={(items) => {
-              addDrafts(items);
-              setImporting(false);
-            }}
-          />
-        </SheetContent>
-      </Sheet>
 
       <BatchFill
         open={batch}
@@ -788,133 +745,6 @@ function BatchFill({
   );
 }
 
-const IMPORT_COLUMNS: ImportColumn[] = [
-  { key: "id", label: "Employee ID", required: true },
-  { key: "lastDay", label: "Last working day", required: true, hint: "YYYY-MM-DD" },
-  { key: "reason", label: "Resign reason", required: true, hint: "a reason from the list" },
-  { key: "leave", label: "Leave balance", hint: "days, blank to use the system balance" },
-  { key: "period", label: "Pay period", hint: "This period or Next period" },
-  { key: "offboard", label: "Set offboarding", hint: "Yes or No" },
-  { key: "note", label: "Notes" },
-];
-
-function ImportMethod({
-  eligible,
-  taken,
-  onAdd,
-}: {
-  eligible: (e: Employee) => boolean;
-  /** Already in the list on the page. */
-  taken: Set<string>;
-  onAdd: (items: Draft[]) => void;
-}) {
-  const scope = useScope();
-  const sample = useMemo(() => {
-    const ending = employees
-      .filter(
-        (e) =>
-          eligible(e) &&
-          scope.visibleEmployee(e) &&
-          e.status === "Contract" &&
-          !!e.contractEnd &&
-          e.contractEnd >= day(0),
-      )
-      .sort((a, b) => a.contractEnd!.localeCompare(b.contractEnd!))
-      .slice(0, 4);
-    const rows = ending.map((e) => [
-      e.employeeId,
-      e.contractEnd!,
-      "End of fixed-term contract (PKWT)",
-      "",
-      "This period",
-      "Yes",
-      "End of PKWT batch",
-    ]);
-    if (rows[2])
-      rows[2] = [rows[2][0]!, rows[2][1]!, "Contract ended", "", "This period", "Yes", ""];
-    const idPrefix = ending[0]?.employeeId.split("-")[0] ?? "SBP";
-    rows.push([`${idPrefix}-9921`, day(20), "Voluntary resignation", "3", "Next period", "No", ""]);
-    return rows;
-  }, [eligible, scope]);
-
-  return (
-    <ImportFlow<Draft>
-      templateName="mass-resign-template"
-      columns={IMPORT_COLUMNS}
-      sampleRows={sample}
-      templateNote={
-        <details className="mt-3 text-sm">
-          <summary className="cursor-pointer font-medium text-primary">
-            Valid resign reasons ({TERMINATION_REASONS.length})
-          </summary>
-          <ul className="mt-2 grid gap-x-6 gap-y-1 text-muted-foreground sm:grid-cols-2">
-            {TERMINATION_REASONS.map((r) => (
-              <li key={r.key}>{titleNode(r.label)}</li>
-            ))}
-          </ul>
-        </details>
-      }
-      noun={["employee", "employees"]}
-      successMessage={(n) => `${n} ${n === 1 ? "employee" : "employees"} added to the list`}
-      previewColumns={[
-        { key: "id", label: "Employee ID" },
-        { key: "lastDay", label: "Last working day" },
-        { key: "reason", label: "Resign reason" },
-        { key: "period", label: "Pay period" },
-        { key: "offboard", label: "Offboarding" },
-      ]}
-      check={(v, all) => {
-        const errors: string[] = [];
-        const e = employees.find((x) => x.employeeId === v.id);
-        if (!v.id) errors.push("Employee ID is empty.");
-        else if (!e || !scope.visibleEmployee(e)) errors.push("No employee has this ID.");
-        else if (!e.active) errors.push(`${e.fullName} has already left.`);
-        else if (!eligible(e)) errors.push(`${e.fullName} already has a resignation in process.`);
-        else if (taken.has(e.id)) errors.push(`${e.fullName} is already in the list.`);
-        if (v.id && all.filter((x) => x.id === v.id).length > 1)
-          errors.push("This employee is in the file more than once.");
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(v.lastDay) || Number.isNaN(Date.parse(v.lastDay)))
-          errors.push("Last working day must be a date like 2027-01-31.");
-        else if (e && v.lastDay < e.joinDate)
-          errors.push(`Last working day is before the join date, ${fmtDate(e.joinDate)}.`);
-        const reason = TERMINATION_REASONS.find(
-          (r) =>
-            r.label.toLowerCase() === v.reason.toLowerCase() || r.key === v.reason.toLowerCase(),
-        );
-        if (!v.reason) errors.push("Resign reason is empty.");
-        else if (!reason) errors.push(`"${v.reason}" isn't a resign reason from the list.`);
-        else if (e && reasonMismatch(e, reason.key)) errors.push(reasonMismatch(e, reason.key)!);
-        if (v.period && !/^(this|next) period$/i.test(v.period))
-          errors.push("Pay period must be This period or Next period.");
-        if (v.offboard && !/^(yes|no)$/i.test(v.offboard))
-          errors.push("Set offboarding must be Yes or No.");
-        if (v.leave && !(Number(v.leave) >= 0)) errors.push("Leave balance must be a number.");
-        return {
-          errors,
-          parsed:
-            e && reason
-              ? {
-                  employeeId: e.id,
-                  lastDay: v.lastDay,
-                  reasonKey: reason.key,
-                  leave: v.leave ? Number(v.leave) : estimatedLeaveBalance(e.id),
-                  payPeriod: /^next/i.test(v.period) ? "Next period" : "This period",
-                  offboard: !/^no$/i.test(v.offboard),
-                  note: v.note,
-                }
-              : undefined,
-        };
-      }}
-      submitLabel={(n) => `Add ${num(n)} to the list`}
-      onSubmit={async (items) => {
-        onAdd(items);
-        return items.length;
-      }}
-      renderDone={() => null}
-    />
-  );
-}
-
 function Done({ outcome, onRestart }: { outcome: Outcome; onRestart: () => void }) {
   return (
     <Panel>
@@ -926,8 +756,8 @@ function Done({ outcome, onRestart }: { outcome: Outcome; onRestart: () => void 
           {num(outcome.done.length)} {outcome.done.length === 1 ? "employee" : "employees"} resigned
         </p>
         <p className="mt-1 max-w-md text-sm text-muted-foreground">
-          They show as leaving in the employee list until their last day. Offboarding checklists are
-          ready to start.
+          They show as leaving in the employee directory until their last day. Offboarding
+          checklists are ready to start.
         </p>
       </div>
       <div className="mx-auto mt-6 max-w-xl divide-y rounded-lg border">
@@ -961,7 +791,7 @@ function Done({ outcome, onRestart }: { outcome: Outcome; onRestart: () => void 
           Resign more
         </Button>
         <Button variant="outline" asChild>
-          <Link to="/employees">Back to employee list</Link>
+          <Link to="/employees">Back to employee directory</Link>
         </Button>
         <Button asChild>
           <Link to="/employees/offboarding">Open offboarding</Link>

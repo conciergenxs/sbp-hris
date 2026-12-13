@@ -12,9 +12,9 @@ import {
   StatGrid,
   type BannerTone,
 } from "@/components/time/detail-sheet";
-import { Ban, Check, Paperclip, SlidersHorizontal, X } from "lucide-react";
+import { Ban, Check, Eye, Paperclip, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
-import { Panel, Metric, DetailList, LoadingBlock } from "@/components/app/page";
+import { Panel, Metric, DetailList, LoadingBlock, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
@@ -35,7 +35,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { DecisionDialog, RequestBadge, ReviewButton } from "@/components/time/shared";
+import { DecisionDialog, RequestBadge } from "@/components/time/shared";
 import { AdjustBalanceDialog } from "@/components/time/time-off/dialogs";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtDateDay, fmtDayMonth, fmtRelative, num } from "@/lib/format";
@@ -62,6 +62,13 @@ import { titleNode } from "@/lib/title-case";
 const policyOf = (id: string) => leavePolicies.find((p) => p.id === id);
 
 const dayCount = (n: number) => `${num(n, 1)} ${n === 1 ? "day" : "days"}`;
+
+const REQUEST_STATUS = {
+  pending: "Waiting for approval",
+  approved: "Approved",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+} as const;
 
 export function PolicyLabel({ policyId }: { policyId: string }) {
   const p = policyOf(policyId);
@@ -92,15 +99,18 @@ export function LeaveRequestsView({ focusId }: { focusId?: string }) {
     if (focusId) setOpenId(focusId);
   }, [focusId]);
   const all = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
-  const pending = all.filter((r) => r.status === "pending").length;
-  // Talenta: Period and Status filters; the list opens on what awaits approval.
-  const [filterValues, setFilterValues] = useState<Record<string, string>>({});
-  const effectiveFilters = useMemo(
-    () =>
-      filterValues.status === undefined && data
-        ? { ...filterValues, status: pending ? "pending" : "__all" }
-        : filterValues,
-    [filterValues, pending, data],
+  // Status is a tab, opening on what awaits approval.
+  const [status, setStatus] = useState<keyof typeof REQUEST_STATUS>("pending");
+  const statusTabs = (
+    <Segmented
+      value={status}
+      onChange={setStatus}
+      options={(Object.keys(REQUEST_STATUS) as (keyof typeof REQUEST_STATUS)[]).map((k) => ({
+        value: k,
+        label: REQUEST_STATUS[k],
+        count: all.filter((r) => r.status === k).length,
+      }))}
+    />
   );
   const isSuper = session.role.key === "super-admin";
   const canDecide = (r: LeaveRequest) =>
@@ -116,13 +126,13 @@ export function LeaveRequestsView({ focusId }: { focusId?: string }) {
       header: "Employee",
       cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[13rem]",
+      csv: (r) => employeeById(r.employeeId)?.fullName,
     },
     {
       key: "policy",
       header: "Policy",
       cell: (r) => (
-        <span className="block max-w-[176px] truncate" title={policyOf(r.policyId)?.name}>
+        <span className="block max-w-[260px] truncate" title={policyOf(r.policyId)?.name}>
           <PolicyLabel policyId={r.policyId} />
         </span>
       ),
@@ -150,12 +160,10 @@ export function LeaveRequestsView({ focusId }: { focusId?: string }) {
         </span>
       ),
       sort: (r) => (r.halfDay ? 1 : 0),
-      optional: "hidden",
     },
     {
       key: "days",
       header: "Days",
-      align: "right",
       cell: (r) => (r.halfDay ? "0.5" : num(r.days)),
       sort: (r) => r.days,
     },
@@ -167,30 +175,16 @@ export function LeaveRequestsView({ focusId }: { focusId?: string }) {
       hideOnMobile: true,
       className: "whitespace-nowrap",
     },
-    {
-      key: "status",
-      header: "Status",
-      cell: (r) => <RequestBadge status={r.status} steps={r.steps} />,
-      sort: (r) => r.status,
-      csv: (r) => r.status,
-    },
-    {
-      key: "actions",
-      header: "",
-      align: "right",
-      cell: (r) => (
-        <ReviewButton label={canDecide(r) ? "Review" : "Details"} onClick={() => setOpenId(r.id)} />
-      ),
-    },
   ];
 
   return (
     <div className="space-y-4">
-      <Panel flush>
+      <div>
         <DataTable
-          rows={data ? all : undefined}
-          filterValues={effectiveFilters}
-          onFilterValuesChange={setFilterValues}
+          layout="detached"
+          key={status}
+          toolbarStart={statusTabs}
+          rows={data ? all.filter((r) => r.status === status) : undefined}
           loading={loading}
           columns={columns}
           rowKey={(r) => r.id}
@@ -200,17 +194,6 @@ export function LeaveRequestsView({ focusId }: { focusId?: string }) {
           }}
           searchPlaceholder="Search employees"
           filters={[
-            {
-              key: "status",
-              label: "Statuses",
-              options: [
-                { value: "pending", label: "Waiting for approval" },
-                { value: "approved", label: "Approved" },
-                { value: "rejected", label: "Rejected" },
-                { value: "cancelled", label: "Cancelled" },
-              ],
-              match: (r, v) => r.status === v,
-            },
             {
               key: "period",
               label: "Periods",
@@ -229,35 +212,47 @@ export function LeaveRequestsView({ focusId }: { focusId?: string }) {
           selectable
           bulkActions={(sel, clear) => {
             const pend = sel.filter(canDecide);
+            // One row: open it (review or read). The row click does the same.
+            const open1 =
+              sel.length === 1 ? (
+                <Button size="sm" variant="outline" onClick={() => setOpenId(sel[0]!.id)}>
+                  <Eye /> {canDecide(sel[0]!) ? "Review" : "View details"}
+                </Button>
+              ) : null;
             if (!pend.length)
               return (
-                <span className="text-muted-foreground">
-                  Only Super Admin or the approver whose turn it is can approve these.
-                </span>
+                <>
+                  {open1}
+                  <span className="text-muted-foreground">
+                    Only Super Admin or the approver whose turn it is can approve these.
+                  </span>
+                </>
               );
             return (
-              <Button
-                size="sm"
-                disabled={!pend.length}
-                onClick={() => {
-                  setDecision({ ids: pend.map((r) => r.id), d: "approved" });
-                  clear();
-                }}
-              >
-                <Check /> Approve {pend.length ? num(pend.length) : ""}{" "}
-                {pend.length === 1 ? "request" : "requests"}
-              </Button>
+              <>
+                {open1}
+                <Button
+                  size="sm"
+                  disabled={!pend.length}
+                  onClick={() => {
+                    setDecision({ ids: pend.map((r) => r.id), d: "approved" });
+                    clear();
+                  }}
+                >
+                  <Check /> Approve {pend.length ? num(pend.length) : ""}{" "}
+                  {pend.length === 1 ? "request" : "requests"}
+                </Button>
+              </>
             );
           }}
-          exportName="time-off-requests"
           initialSort={{ key: "submitted", dir: "desc" }}
           emptyTitle={
-            effectiveFilters.status === "pending"
+            status === "pending"
               ? "No time off waiting for approval"
-              : "No time off requests"
+              : `No ${REQUEST_STATUS[status].toLowerCase()} requests`
           }
         />
-      </Panel>
+      </div>
       <LeaveSheet
         id={openId}
         canDecide={canDecide}
@@ -580,16 +575,10 @@ export function BalancesView() {
     {
       key: "employee",
       header: "Employee",
-      cell: (r) => (
-        <EmployeeCell
-          employeeId={r.employeeId}
-          sub={employeeById(r.employeeId)?.employeeId}
-          link={false}
-        />
-      ),
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[10rem] max-w-[11rem]",
+      className: "max-w-[10rem]",
     },
     companyColumn((r) => employeeById(r.employeeId)?.entityId),
     hiddenCsv("empid", "Employee ID", (r) => employeeById(r.employeeId)?.employeeId ?? ""),
@@ -599,16 +588,15 @@ export function BalancesView() {
       cell: (r) => positionName(employeeById(r.employeeId)?.positionId ?? ""),
       sort: (r) => positionName(employeeById(r.employeeId)?.positionId ?? ""),
       csv: (r) => positionName(employeeById(r.employeeId)?.positionId ?? ""),
-      maxWidth: 88,
+      maxWidth: 120,
+      // Not about the balance; one click away in Columns.
+      optional: "hidden",
     },
     {
       key: "beginning",
-      header: "Beginning balance",
+      header: "Beginning",
       icon: null,
       hint: `Entitlement for ${year} plus the days carried over from ${year - 1}.`,
-      headClassName: "whitespace-normal leading-tight min-w-[4.5rem] px-3",
-      className: "px-3",
-      align: "right",
       cell: (r) =>
         r.eligible || r.carriedOver
           ? num(r.entitlement + r.carriedOver, 1)
@@ -618,22 +606,16 @@ export function BalancesView() {
     },
     {
       key: "taken",
-      header: "Time off taken",
+      header: "Taken",
       icon: null,
-      headClassName: "whitespace-normal leading-tight min-w-[4.5rem] px-3",
-      className: "px-3",
-      align: "right",
       cell: (r) => (r.taken ? num(r.taken, 1) : dash),
       sort: (r) => r.taken,
       csv: (r) => r.taken,
     },
     {
       key: "adj",
-      header: "Adjustment",
+      header: "Adjusted",
       icon: null,
-      headClassName: "whitespace-normal leading-tight min-w-[4.5rem] px-3",
-      className: "px-3",
-      align: "right",
       cell: (r) => signed(r.adjustments),
       sort: (r) => r.adjustments,
       csv: (r) => r.adjustments,
@@ -642,9 +624,6 @@ export function BalancesView() {
       key: "expired",
       header: "Expired",
       icon: null,
-      headClassName: "whitespace-normal leading-tight min-w-[4.5rem] px-3",
-      className: "px-3",
-      align: "right",
       cell: (r) => (r.carryExpired ? num(r.carryExpired, 1) : dash),
       sort: (r) => r.carryExpired,
       csv: (r) => r.carryExpired,
@@ -653,9 +632,6 @@ export function BalancesView() {
       key: "cf",
       header: "Carry forward",
       icon: null,
-      headClassName: "whitespace-normal leading-tight min-w-[4.5rem] px-3",
-      className: "px-3",
-      align: "right",
       cell: (r) => (r.carryForwardNext ? num(r.carryForwardNext, 1) : dash),
       sort: (r) => r.carryForwardNext,
       csv: (r) => r.carryForwardNext,
@@ -664,9 +640,6 @@ export function BalancesView() {
       key: "remaining",
       header: "Remaining",
       icon: null,
-      headClassName: "whitespace-normal leading-tight min-w-[4.5rem] px-3",
-      className: "px-3",
-      align: "right",
       cell: (r) => (
         <span className={cn("font-medium", r.remaining < 0 && "text-danger")}>
           {num(r.remaining, 1)}
@@ -715,8 +688,9 @@ export function BalancesView() {
           onClick={() => setFlag(flag === "ineligible" ? null : "ineligible")}
         />
       </div>
-      <Panel flush>
+      <div>
         <DataTable
+          layout="detached"
           rows={data ? rows : undefined}
           loading={loading}
           columns={columns}
@@ -739,7 +713,7 @@ export function BalancesView() {
           exportName={`leave-balances-${year}`}
           initialSort={{ key: "remaining", dir: "desc" }}
         />
-      </Panel>
+      </div>
       <BalanceSheet employeeId={openId} onClose={() => setOpenId(null)} />
     </div>
   );
@@ -752,116 +726,128 @@ function BalanceSheet({ employeeId, onClose }: { employeeId: string | null; onCl
   );
   const [adjust, setAdjust] = useState(false);
   const e = employeeById(employeeId);
+  const year = Number(day(0).slice(0, 4));
+  const per: Record<string, string> = {
+    year: "a year",
+    month: "a month",
+    event: "each time",
+    employment: "once",
+  };
   let running = 0;
   return (
     <Sheet open={!!employeeId} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
-        <SheetHeader>
-          <SheetTitle>Time off balances</SheetTitle>
-          <SheetDescription>{new Date().getFullYear()}</SheetDescription>
-        </SheetHeader>
-        {e ? (
-          <EmployeeCell
-            employee={e}
-            sub={`${e.employeeId}, joined ${fmtDate(e.joinDate)}`}
-            size={40}
-            className="mb-4"
-          />
-        ) : null}
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
+        {e ? <DetailHeader employeeId={e.id} /> : null}
         {loading || !data ? (
-          <LoadingBlock />
+          <DetailBody>
+            <LoadingBlock />
+          </DetailBody>
         ) : (
-          <div className="space-y-5">
-            <DetailList
-              columns={3}
-              className="grid-cols-3 sm:grid-cols-3"
-              items={[
-                {
-                  label: "Annual leave remaining",
-                  value: (
-                    <span className={cn(data.annual.remaining < 0 && "text-danger")}>
-                      {num(data.annual.remaining, 1)} days
-                    </span>
-                  ),
-                },
-                { label: "Taken", value: `${num(data.annual.taken, 1)} days` },
-                {
-                  label: `Expires ${fmtDayMonth(data.annual.expiresOn)}`,
-                  value: `${num(data.annual.carryForwardNext, 1)} days carry over`,
-                },
-              ]}
-            />
+          <DetailBody>
             {!data.annual.eligible ? (
-              <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">
+              <Banner tone="info">
                 Annual leave starts on {fmtDate(data.annual.eligibleFrom)}, after 12 months of
                 service.
-              </p>
+              </Banner>
+            ) : data.annual.remaining < 0 ? (
+              <Banner tone="bad">
+                {num(Math.abs(data.annual.remaining), 1)} days over the annual leave balance.
+              </Banner>
             ) : null}
-            <div>
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-sm font-semibold">Annual Leave History</p>
-                <Button size="sm" variant="outline" onClick={() => setAdjust(true)}>
-                  <SlidersHorizontal /> Adjust balance
-                </Button>
-              </div>
+
+            <Section title="Annual leave" aside={String(year)}>
+              <StatGrid
+                columns={3}
+                items={[
+                  {
+                    label: "Remaining",
+                    value: dayCount(data.annual.remaining),
+                    tone: data.annual.remaining < 0 ? "danger" : undefined,
+                  },
+                  {
+                    label: "Taken",
+                    value: dayCount(data.annual.taken),
+                    foot: data.annual.collective
+                      ? `${num(data.annual.collective, 1)} cuti bersama`
+                      : undefined,
+                  },
+                  {
+                    label: "Carries over",
+                    value: dayCount(data.annual.carryForwardNext),
+                    foot: `Into ${year + 1}`,
+                  },
+                ]}
+              />
+            </Section>
+
+            <Section title="Balance history" aside={`${data.annual.ledger.length} entries`}>
               {data.annual.ledger.length ? (
-                <table className="w-full table-fixed text-sm">
-                  <thead className="text-xs text-muted-foreground">
-                    <tr className="border-b">
-                      <th className="w-28 py-2 text-left font-medium">Date</th>
-                      <th className="py-2 text-left font-medium">Entry</th>
-                      <th className="w-16 py-2 text-right font-medium">Days</th>
-                      <th className="w-20 py-2 text-right font-medium">Balance</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <div className="rounded-lg border">
+                  <div className="flex items-center gap-3 border-b px-4 py-2 text-[12px] text-muted-foreground">
+                    <span className="w-24 shrink-0">Date</span>
+                    <span className="min-w-0 flex-1">Entry</span>
+                    <span className="w-12 shrink-0">Days</span>
+                    <span className="w-14 shrink-0">Balance</span>
+                  </div>
+                  <ul className="divide-y">
                     {data.annual.ledger.map((l, i) => {
                       running += l.days;
                       return (
-                        <tr key={i} className="border-b last:border-b-0">
-                          <td className="whitespace-nowrap py-2 pr-2 tabular">{fmtDate(l.date)}</td>
-                          <td className="truncate py-2 pr-2" title={l.source}>
+                        <li key={i} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                          <span className="w-24 shrink-0 whitespace-nowrap text-muted-foreground tabular">
+                            {fmtDate(l.date)}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate" title={l.label}>
                             {titleNode(l.label)}
-                          </td>
-                          <td className="py-2 text-right tabular">
+                          </span>
+                          <span
+                            className={cn(
+                              "w-12 shrink-0 tabular",
+                              l.days > 0 ? "text-success" : "text-danger",
+                            )}
+                          >
                             {l.days > 0 ? "+" : ""}
                             {num(l.days, 1)}
-                          </td>
-                          <td className="py-2 text-right font-medium tabular">{num(running, 1)}</td>
-                        </tr>
+                          </span>
+                          <span className="w-14 shrink-0 font-medium tabular">
+                            {num(running, 1)}
+                          </span>
+                        </li>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </ul>
+                </div>
               ) : (
                 <p className="text-sm text-muted-foreground">No entries this year.</p>
               )}
-            </div>
-            <div>
-              <p className="mb-2 text-sm font-semibold">Other Policies</p>
-              <ul className="divide-y border-y">
+            </Section>
+
+            <Section title="Other leave" aside={String(year)}>
+              <ul className="divide-y rounded-lg border">
                 {data.others.map((o) => (
-                  <li
-                    key={o.policy.id}
-                    className="flex items-center justify-between gap-3 py-2 text-sm"
-                  >
-                    <PolicyLabel policyId={o.policy.id} />
-                    <span className="text-right text-xs text-muted-foreground">
-                      {o.used ? (
-                        <span className="text-foreground">{num(o.used)} used</span>
-                      ) : (
-                        "Not used"
-                      )}
+                  <li key={o.policy.id} className="flex items-center gap-4 px-4 py-2.5 text-sm">
+                    <span className="flex min-w-0 flex-1 [&>span]:min-w-0">
+                      <PolicyLabel policyId={o.policy.id} />
+                    </span>
+                    <span className={cn("w-20 shrink-0", !o.used && "text-muted-foreground")}>
+                      {o.used ? `${num(o.used)} used` : "-"}
+                    </span>
+                    <span className="w-32 shrink-0 text-muted-foreground">
                       {o.policy.entitlement !== null
-                        ? `, ${o.policy.entitlement} days per ${o.policy.period === "employment" ? "employment" : o.policy.period}`
-                        : ""}
+                        ? `${o.policy.entitlement} ${o.policy.entitlement === 1 ? "day" : "days"} ${per[o.policy.period] ?? ""}`
+                        : "No fixed limit"}
                     </span>
                   </li>
                 ))}
               </ul>
-            </div>
-          </div>
+            </Section>
+          </DetailBody>
         )}
+        <SheetActions>
+          <Button onClick={() => setAdjust(true)} disabled={!data}>
+            <SlidersHorizontal /> Adjust balance
+          </Button>
+        </SheetActions>
         <AdjustBalanceDialog
           open={adjust}
           onOpenChange={setAdjust}
@@ -954,7 +940,6 @@ export function PoliciesView() {
           searchText={(p) => `${p.name} ${p.code}`}
           searchPlaceholder="Search policies"
           onRowClick={(p) => setOpen(p)}
-          exportName="time-off-policies"
           pageSize={50}
         />
       </Panel>

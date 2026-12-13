@@ -15,7 +15,13 @@ import { useT, type TFn } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
 import { useApi } from "@/lib/use-api";
-import { getPayslipDetail, type PayslipDetail, type PayslipLine } from "@/lib/api/app-account";
+import {
+  getPayslipDetail,
+  myThrSlips,
+  type PayslipDetail,
+  type PayslipLine,
+  type ThrSlip,
+} from "@/lib/api/app-account";
 import { employeePayslips, type EmployeePayslip } from "@/lib/api/payroll";
 import {
   BottomSheet,
@@ -42,12 +48,27 @@ import { HistoryGroup, HistoryPanel, LoadError, PlumCard } from "@/components/mo
 
 const DOTS = "Rp ••••••";
 
-/** Payslip component label, by payroll component code. */
+/**
+ * Payslip component label, by payroll component code. Custom components and
+ * one-off adjustments keep the name HR gave them.
+ */
 function lineLabel(l: PayslipLine, t: TFn) {
   // An apprentice's BASIC line is their allowance (uang saku), not a wage.
   if (l.code === "BASIC" && l.label.startsWith("Apprentice"))
     return tOr(t, "payslip.code.BASIC_APPRENTICE", l.label);
+  if (l.code === "ADJ") return l.label || t("payslip.code.ADJ");
+  if (l.code === "CA")
+    return t(l.label === "Cash advance overspend" ? "payslip.code.CA_IN" : "payslip.code.CA_OUT");
   return tOr(t, `payslip.code.${l.code}`, l.label);
+}
+
+/** Which claim, loan or adjustment a line is, when there can be several of a kind. */
+function lineHint(l: PayslipLine, t: TFn): string | undefined {
+  if (l.code === "REIMB") return l.label.replace(/^Reimbursement:\s*/, "");
+  if (l.code === "LOAN") return l.label.replace(/^Loan installment:\s*/, "");
+  if (l.code === "ADJ") return t("payslip.adjHint");
+  if (l.code === "BONUS" && l.label && l.label !== "Bonus") return l.label;
+  return undefined;
 }
 
 /** `runId` opens a given month (a notification link); otherwise the latest. */
@@ -57,6 +78,7 @@ export function PayslipScreen({ runId }: { runId?: string }) {
   const f = useFmt();
   const open = useDocViewer();
   const list = useApi(() => employeePayslips(me.id), [me.id]);
+  const thr = useApi(() => myThrSlips(me.id), [me.id]);
   const slips = useMemo(() => (list.data ?? []).filter((s) => s.published), [list.data]);
   const [picked, setPicked] = useState(runId);
   const current = picked ?? slips[0]?.runId;
@@ -74,6 +96,7 @@ export function PayslipScreen({ runId }: { runId?: string }) {
       header={<Header title={t("screen.slip-gaji")} large backTo="/app" />}
       onRefresh={async () => {
         list.reload();
+        thr.reload();
         q.reload();
       }}
       footer={
@@ -128,7 +151,21 @@ export function PayslipScreen({ runId }: { runId?: string }) {
               }}
             />
             <HistoryPanel className={cn("transition-opacity", !p && "opacity-60")}>
-              <Breakdown key={shown.runId} p={shown} hidden={hidden} />
+              <Breakdown
+                key={shown.runId}
+                p={shown}
+                hidden={hidden}
+                thr={
+                  thr.data && thr.data.length > 0 ? (
+                    <ThrGroup
+                      slips={thr.data}
+                      month={shown.month}
+                      hidden={hidden}
+                      onOpenSlip={(id) => setPicked(id)}
+                    />
+                  ) : null
+                }
+              />
             </HistoryPanel>
           </>
         )}
@@ -327,13 +364,24 @@ function MonthSheet({
  * Earnings and deductions; then what the
  * company paid on top and the month's attendance, which do not change it.
  */
-function Breakdown({ p, hidden }: { p: PayslipDetail; hidden: boolean }) {
+function Breakdown({
+  p,
+  hidden,
+  thr,
+}: {
+  p: PayslipDetail;
+  hidden: boolean;
+  /** THR slips: paid on their own, so listed between this pay and its extras. */
+  thr?: ReactNode;
+}) {
   const { t } = useT();
   const f = useFmt();
   const m = (n: number) => (hidden ? DOTS : f.money(n));
   const neg = (n: number) => (hidden ? DOTS : `−${f.money(n)}`);
   const otherDed = p.deductions.reduce((s, l) => s + l.amount, 0);
-  const totalDed = p.totals.bpjs + p.tax.pph21 + otherDed;
+  // A December refund (negative PPh 21) is paid as an earning, not a deduction,
+  // so earnings minus deductions is always the take-home pay.
+  const refund = p.tax.pph21 < 0;
   const a = p.attendance;
   return (
     <>
@@ -347,9 +395,15 @@ function Breakdown({ p, hidden }: { p: PayslipDetail; hidden: boolean }) {
             value={m(p.totals.earnings)}
             defaultOpen
           >
-            {p.earnings.map((l) => (
-              <AmountLine key={l.code} label={lineLabel(l, t)} amount={m(l.amount)} />
+            {p.earnings.map((l, i) => (
+              <AmountLine
+                key={`${l.code}-${i}`}
+                label={lineLabel(l, t)}
+                hint={lineHint(l, t)}
+                amount={m(l.amount)}
+              />
             ))}
+            {refund && <Foot>{t("payslip.refundNote")}</Foot>}
             {p.proration && (
               <Foot>
                 {t("payslip.prorated", {
@@ -363,30 +417,52 @@ function Breakdown({ p, hidden }: { p: PayslipDetail; hidden: boolean }) {
             art="unpaid"
             title={t("payslip.deductions")}
             subtitle={t(otherDed ? "payslip.deductionsHintOther" : "payslip.deductionsHint")}
-            value={neg(totalDed)}
+            value={neg(p.totals.deductions)}
           >
-            {p.bpjs.map((l) => (
-              <AmountLine key={l.code} label={lineLabel(l, t)} amount={neg(l.amount)} negative />
+            {p.bpjs.map((l, i) => (
+              <AmountLine
+                key={`${l.code}-${i}`}
+                label={lineLabel(l, t)}
+                amount={neg(l.amount)}
+                negative
+              />
             ))}
-            <AmountLine
-              label={t("payslip.tax")}
-              hint={`${
-                p.tax.method === "TER"
-                  ? t("payslip.taxTer", { cat: p.tax.category, rate: f.num(p.tax.terRate, 2) })
-                  : t("payslip.taxAnnual")
-              }, PTKP ${p.ptkp}`}
-              amount={neg(p.tax.pph21)}
-              negative
-            />
-            {p.deductions.map((l) => (
-              <AmountLine key={l.code} label={lineLabel(l, t)} amount={neg(l.amount)} negative />
+            {!refund && (
+              <AmountLine
+                label={t("payslip.tax")}
+                hint={`${
+                  p.tax.method === "TER"
+                    ? t("payslip.taxTer", { cat: p.tax.category, rate: f.num(p.tax.terRate, 2) })
+                    : t("payslip.taxAnnual")
+                }, PTKP ${p.ptkp}`}
+                amount={neg(p.tax.pph21)}
+                negative
+              />
+            )}
+            {p.deductions.map((l, i) => (
+              <AmountLine
+                key={`${l.code}-${i}`}
+                label={lineLabel(l, t)}
+                hint={lineHint(l, t)}
+                amount={neg(l.amount)}
+                negative
+              />
             ))}
             <Foot>
-              {p.tax.method === "TER" ? t("payslip.taxTerNote") : t("payslip.taxAnnualNote")}
+              {refund
+                ? t("payslip.refundDedNote")
+                : p.tax.method === "TER"
+                  ? t("payslip.taxTerNote")
+                  : t("payslip.taxAnnualNote")}
+              {p.tax.thrTaxed > 0 && (
+                <> {t("payslip.thrTaxNote", { amount: hidden ? DOTS : f.money(p.tax.thrTaxed) })}</>
+              )}
             </Foot>
           </Fold>
         </HistoryGroup>
       </div>
+
+      {thr}
 
       <HistoryGroup
         title={t("payslip.moreInfo")}
@@ -402,8 +478,8 @@ function Breakdown({ p, hidden }: { p: PayslipDetail; hidden: boolean }) {
           subtitle={t("payslip.benefitsHint")}
           value={m(p.totals.benefits)}
         >
-          {p.benefits.map((l) => (
-            <AmountLine key={l.code} label={lineLabel(l, t)} amount={m(l.amount)} />
+          {p.benefits.map((l, i) => (
+            <AmountLine key={`${l.code}-${i}`} label={lineLabel(l, t)} amount={m(l.amount)} />
           ))}
           <Foot>{t("payslip.benefitsNote")}</Foot>
         </Fold>
@@ -435,6 +511,74 @@ function Breakdown({ p, hidden }: { p: PayslipDetail; hidden: boolean }) {
         </Fold>
       </HistoryGroup>
     </>
+  );
+}
+
+// ── THR ───────────────────────────────────────────────────────────────────
+
+/**
+ * THR is paid on its own transfer before Idul Fitri, so it isn't part of the
+ * month's take-home pay; its tax is, and the row says which slip that is.
+ */
+function ThrGroup({
+  slips,
+  month,
+  hidden,
+  onOpenSlip,
+}: {
+  slips: ThrSlip[];
+  /** The payslip month on screen; its THR opens by itself. */
+  month: string;
+  hidden: boolean;
+  onOpenSlip: (runId: string) => void;
+}) {
+  const { t } = useT();
+  const f = useFmt();
+  const m = (n: number) => (hidden ? DOTS : f.money(n));
+  return (
+    <HistoryGroup title={t("payslip.thr.title")}>
+      {slips.map((s) => (
+        <Fold
+          key={s.runId}
+          art="celebrate"
+          title={s.name}
+          subtitle={t("payslip.thr.paidOn", { date: f.date(s.paymentDate) })}
+          value={m(s.amount)}
+          defaultOpen={s.taxedInMonth === month}
+        >
+          <AmountLine label={t("payslip.thr.wage")} amount={m(s.wage)} />
+          <AmountLine
+            label={t("payslip.thr.service")}
+            amount={t("payslip.thr.serviceValue", { n: s.serviceMonths })}
+          />
+          <AmountLine
+            label={t("payslip.thr.factor")}
+            amount={
+              s.factor >= 1
+                ? t("payslip.thr.full")
+                : t("payslip.thr.prorated", { n: Math.round(s.factor * 12) })
+            }
+          />
+          <AmountLine label={t("payslip.thr.amount")} amount={m(s.amount)} strong />
+          <AmountLine
+            label={t("payslip.thr.transferTo")}
+            amount={`${s.bank.name} ${maskTail(s.bank.accountNumber)}`}
+          />
+          <Foot>
+            {t("payslip.thr.taxNote", { month: f.month(s.taxedInMonth) })}
+            {s.taxedInRunId && s.taxedInMonth !== month && (
+              <button
+                type="button"
+                onClick={() => onOpenSlip(s.taxedInRunId!)}
+                className="app-press mt-1.5 block font-semibold text-app-magenta outline-none"
+              >
+                {t("payslip.thr.openSlip", { month: f.month(s.taxedInMonth) })}
+              </button>
+            )}
+          </Foot>
+        </Fold>
+      ))}
+    </HistoryGroup>
   );
 }
 

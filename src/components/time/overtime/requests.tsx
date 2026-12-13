@@ -16,9 +16,9 @@ import {
   type BannerTone,
 } from "@/components/time/detail-sheet";
 import { useEffect, useMemo, useState } from "react";
-import { Check, Loader2, Paperclip, X } from "lucide-react";
+import { Check, Eye, Loader2, Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
-import { Panel, LoadingBlock } from "@/components/app/page";
+import { LoadingBlock, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
@@ -46,7 +46,6 @@ import {
   DecisionDialog,
   EmployeePicker,
   RequestBadge,
-  ReviewButton,
   ShiftChip,
   useVisibleEmployees,
 } from "@/components/time/shared";
@@ -65,12 +64,12 @@ import {
 import { employeeById } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
 
-const STATUS_LABEL: Record<string, string> = {
+const STATUS_LABEL = {
   pending: "Waiting for approval",
   approved: "Approved",
   rejected: "Rejected",
   cancelled: "Cancelled",
-};
+} as const;
 
 const days = (d: number) => (d === 0.5 ? "half a day" : `${num(d, 1)} ${d === 1 ? "day" : "days"}`);
 
@@ -79,17 +78,14 @@ export function CompensationCell({
 }: {
   r: Pick<OvertimeRow, "compensation" | "amount" | "minutes">;
 }) {
+  // One line: the amount for paid overtime, the leave for overtime leave.
   return r.compensation === "Overtime leave" ? (
-    <span className="block leading-tight">
-      <span className="whitespace-nowrap">Overtime leave</span>
-      <span className="block text-[12px] text-muted-foreground">
-        {days(overtimeLeaveDays(r.minutes))} of leave
-      </span>
+    <span className="whitespace-nowrap first-letter:uppercase" title="Overtime leave">
+      {days(overtimeLeaveDays(r.minutes))} of leave
     </span>
   ) : (
-    <span className="block leading-tight">
-      <span className="whitespace-nowrap">Paid overtime</span>
-      <span className="block text-[12px] text-muted-foreground tabular">{idr(r.amount)}</span>
+    <span className="whitespace-nowrap tabular" title="Paid overtime">
+      {idr(r.amount)}
     </span>
   );
 }
@@ -115,22 +111,25 @@ export function OvertimeRequestsView({
     if (focusId) setOpenId(focusId);
   }, [focusId]);
   const all = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
-  const pending = all.filter((r) => r.status === "pending");
-  // Open on what needs a decision, as long as there is something to decide.
-  const [filters, setFilters] = useState<Record<string, string> | null>(null);
-  const filterValues = filters ?? (data && !pending.length ? {} : { status: "pending" });
+  // Status is a tab, opening on what needs a decision.
+  const [status, setStatus] = useState<keyof typeof STATUS_LABEL>("pending");
+  const statusTabs = (
+    <Segmented
+      value={status}
+      onChange={setStatus}
+      options={(Object.keys(STATUS_LABEL) as (keyof typeof STATUS_LABEL)[]).map((k) => ({
+        value: k,
+        label: STATUS_LABEL[k],
+        count: all.filter((r) => r.status === k).length,
+      }))}
+    />
+  );
 
   const columns: Column<OvertimeRow>[] = [
     {
       key: "employee",
       header: "Employee name",
-      cell: (r) => (
-        <EmployeeCell
-          employeeId={r.employeeId}
-          sub={employeeById(r.employeeId)?.employeeId}
-          link={false}
-        />
-      ),
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
       className: "max-w-[200px]",
@@ -154,29 +153,31 @@ export function OvertimeRequestsView({
       header: "Overtime date",
       icon: null,
       cell: (r) => (
-        <span className="block leading-tight">
-          <span className="whitespace-nowrap">{fmtDate(r.date)}</span>
-          <span className="block text-[12px] text-muted-foreground">
-            {r.dayType}
-            {r.attachmentName ? (
-              <Paperclip className="ml-1 inline h-3 w-3 align-[-2px]" aria-label="Attachment" />
-            ) : null}
-          </span>
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          {fmtDate(r.date)}
+          {r.attachmentName ? (
+            <Paperclip className="h-3.5 w-3.5 text-muted-foreground" aria-label="Attachment" />
+          ) : null}
         </span>
       ),
       sort: (r) => r.date,
       csv: (r) => r.date,
     },
     {
+      key: "daytype",
+      header: "Day type",
+      icon: null,
+      cell: (r) => <span className="whitespace-nowrap">{r.dayType}</span>,
+      sort: (r) => r.dayType,
+      csv: (r) => r.dayType,
+    },
+    {
       key: "duration",
       header: "Duration",
       icon: null,
       cell: (r) => (
-        <span className="block leading-tight">
-          <span className="whitespace-nowrap">{fmtDuration(r.minutes)}</span>
-          <span className="block text-[12px] text-muted-foreground tabular">
-            {r.startTime}–{r.endTime}
-          </span>
+        <span className="whitespace-nowrap tabular" title={`${r.startTime}–${r.endTime}`}>
+          {fmtDuration(r.minutes)}
         </span>
       ),
       sort: (r) => r.minutes,
@@ -204,32 +205,16 @@ export function OvertimeRequestsView({
       csv: (r) => r.reason,
       optional: "hidden",
     },
-    {
-      key: "status",
-      header: "Status",
-      cell: (r) => <RequestBadge status={r.status} steps={r.steps} />,
-      sort: (r) => r.status,
-      csv: (r) => STATUS_LABEL[r.status] ?? r.status,
-    },
-    {
-      key: "actions",
-      header: "",
-      align: "right",
-      cell: (r) =>
-        r.status === "pending" ? (
-          <ReviewButton onClick={() => setOpenId(r.id)} />
-        ) : (
-          <ReviewButton label="Details" onClick={() => setOpenId(r.id)} />
-        ),
-      className: "w-px",
-    },
   ];
 
   return (
     <div className="space-y-4">
-      <Panel flush>
+      <div>
         <DataTable
-          rows={data ? all : undefined}
+          layout="detached"
+          key={status}
+          toolbarStart={statusTabs}
+          rows={data ? all.filter((r) => r.status === status) : undefined}
           loading={loading}
           columns={columns}
           rowKey={(r) => r.id}
@@ -239,12 +224,6 @@ export function OvertimeRequestsView({
           }}
           searchPlaceholder="Search name or ID"
           filters={[
-            {
-              key: "status",
-              label: "Statuses",
-              options: Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label })),
-              match: (r, v) => r.status === v,
-            },
             ...employeeCompanyFilter(scope.entityIds),
             {
               key: "compensation",
@@ -262,20 +241,29 @@ export function OvertimeRequestsView({
               match: (r, v) => r.dayType === v,
             },
           ]}
-          filterValues={filterValues}
-          onFilterValuesChange={setFilters}
           onRowClick={(r) => setOpenId(r.id)}
           selectable
           bulkActions={(sel, clear) => {
             const pend = sel.filter((r) => r.status === "pending");
+            // One row: open it, as the row click does.
+            const open1 =
+              sel.length === 1 ? (
+                <Button size="sm" variant="outline" onClick={() => setOpenId(sel[0]!.id)}>
+                  <Eye /> {sel[0]!.status === "pending" ? "Review" : "View details"}
+                </Button>
+              ) : null;
             if (!pend.length)
               return (
-                <span className="text-muted-foreground">
-                  Only requests awaiting approval can be approved or rejected.
-                </span>
+                <>
+                  {open1}
+                  <span className="text-muted-foreground">
+                    Only requests awaiting approval can be approved or rejected.
+                  </span>
+                </>
               );
             return (
               <>
+                {open1}
                 <Button
                   size="sm"
                   onClick={() => {
@@ -299,12 +287,11 @@ export function OvertimeRequestsView({
               </>
             );
           }}
-          exportName="overtime-requests"
           initialSort={{ key: "submitted", dir: "desc" }}
           emptyTitle="No overtime requests"
           emptyDescription="Requests from the app and the ones you record show up here."
         />
-      </Panel>
+      </div>
       <OvertimeSheet
         id={openId}
         onClose={() => setOpenId(null)}

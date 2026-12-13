@@ -104,16 +104,19 @@ export const WORK_TYPES: WorkType[] = [
 export type WorkArrangement = "On-site" | "Hybrid" | "Remote";
 export const WORK_ARRANGEMENTS: WorkArrangement[] = ["On-site", "Hybrid", "Remote"];
 
-/** JobStreet ad products. Basic is free; the others rank higher and add branding. */
-export type AdType = "basic" | "branded" | "premium" | "premium-plus";
+/**
+ * JobStreet posting tiers in Indonesia. Lite is free; Basic and Advanced are paid
+ * upgrades that add branding and reach. With the real SEEK API the list and prices
+ * come from SEEK (advertisementProducts), not from here.
+ */
+export type AdType = "lite" | "basic" | "advanced";
 export const AD_TYPES: { id: AdType; label: string; detail: string }[] = [
-  { id: "basic", label: "Basic", detail: "Free. Standard placement in search." },
-  { id: "branded", label: "Branded", detail: "Logo, cover image and key selling points." },
-  { id: "premium", label: "Premium", detail: "Branded, plus priority in search and job alerts." },
+  { id: "lite", label: "Lite", detail: "Free. Listed in search, for roles with many candidates." },
+  { id: "basic", label: "Basic", detail: "Paid. Adds the logo and key selling points." },
   {
-    id: "premium-plus",
-    label: "Premium Plus",
-    detail: "Premium, plus top of candidate matches.",
+    id: "advanced",
+    label: "Advanced",
+    detail: "Paid. Basic, plus more search visibility and recommendations.",
   },
 ];
 

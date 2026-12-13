@@ -1,12 +1,9 @@
-/**
- * Roster leave and block leave (Talenta: Time › Time off › Roster leave, and
- * Balance history › Block leave).
- */
+/** Roster leave (Talenta: Time › Time off › Roster leave). */
 import { fail, mockRequest } from "@/mocks/runtime";
 import { day } from "@/mocks/dates";
 import { employeeById, employees } from "@/mocks/data/employees";
 import { attendanceRecord } from "@/mocks/time/attendance";
-import { annualBalance, leaveOn, leaveRequests } from "@/mocks/time/leave";
+import { leaveOn } from "@/mocks/time/leave";
 import { dateRange } from "@/mocks/time/util";
 import {
   addDays,
@@ -145,63 +142,5 @@ export function convertRosterBalance(
       items,
     });
     return { employees: items.length, days: items.reduce((s, i) => s + i.days, 0), skipped };
-  });
-}
-
-// ── Block leave ───────────────────────────────────────────────────────────
-
-/** Annual leave taken as one stretch of at least this many working days. */
-export const BLOCK_LEAVE_MIN_DAYS = 5;
-
-export interface BlockLeaveTaken {
-  requestId: string;
-  employeeId: string;
-  startDate: string;
-  endDate: string;
-  days: number;
-  approvedAt: string;
-}
-
-export interface BlockLeaveDue {
-  employeeId: string;
-  remaining: number;
-}
-
-export interface BlockLeaveSummary {
-  year: number;
-  taken: BlockLeaveTaken[];
-  due: BlockLeaveDue[];
-  nonEligible: string[];
-}
-
-export function getBlockLeave(): Promise<BlockLeaveSummary> {
-  return mockRequest(() => {
-    const year = Number(day(0).slice(0, 4));
-    const taken: BlockLeaveTaken[] = leaveRequests
-      .filter(
-        (r) =>
-          r.policyId === "lp-annual" &&
-          r.status === "approved" &&
-          r.days >= BLOCK_LEAVE_MIN_DAYS &&
-          r.startDate.startsWith(String(year)),
-      )
-      .map((r) => ({
-        requestId: r.id,
-        employeeId: r.employeeId,
-        startDate: r.startDate,
-        endDate: r.endDate,
-        days: r.days,
-        approvedAt: [...r.steps].reverse().find((s) => s.actedAt)?.actedAt ?? r.submittedAt,
-      }));
-    const tookIt = new Set(taken.map((t) => t.employeeId));
-    const due: BlockLeaveDue[] = [];
-    const nonEligible: string[] = [];
-    for (const e of employees) {
-      if (!e.active || tookIt.has(e.id)) continue;
-      const b = annualBalance(e.id);
-      if (!b.eligible) nonEligible.push(e.id);
-      else due.push({ employeeId: e.id, remaining: b.remaining });
-    }
-    return { year, taken, due, nonEligible };
   });
 }

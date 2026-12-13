@@ -7,7 +7,7 @@
  */
 import { fail, mockRequest, must, newId, sizeLabel } from "@/mocks/runtime";
 import "@/mocks/inbox-sources";
-import { addDays, day, monthEnd, parseYmd, today, ymd } from "@/mocks/dates";
+import { day, monthEnd, parseYmd, today } from "@/mocks/dates";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import {
   branchById,
@@ -33,6 +33,7 @@ import {
 import { ensureSnapshot, runById, runs } from "@/mocks/payroll/store";
 import type { PayLine, TaxDetail } from "@/mocks/payroll/engine";
 import { a1Employees, computeA1, type A1 } from "@/mocks/payroll/compliance";
+import { thrRuns } from "@/mocks/payroll/thr";
 import { a1Path, payslipPath } from "@/mocks/payroll/docs";
 import { leaveRequests } from "@/mocks/time/leave";
 import { eventsBetween, type CalendarEvent } from "@/mocks/time/holidays";
@@ -89,7 +90,8 @@ export interface PayslipDetail {
   bpjs: PayslipLine[];
   /** Paid by the company on top of pay; not part of take-home pay. */
   benefits: PayslipLine[];
-  tax: Pick<TaxDetail, "method" | "category" | "terRate" | "monthlyGross" | "pph21">;
+  /** `thrTaxed`: THR paid this month, taxed together with this salary. */
+  tax: Pick<TaxDetail, "method" | "category" | "terRate" | "monthlyGross" | "pph21" | "thrTaxed">;
   totals: { earnings: number; deductions: number; net: number; bpjs: number; benefits: number };
   attendance: {
     scheduledDays: number;
@@ -144,6 +146,7 @@ export function getPayslipDetail(runId: string, employeeId: string): Promise<Pay
         terRate: p.tax.terRate,
         monthlyGross: p.tax.monthlyGross,
         pph21: p.tax.pph21,
+        thrTaxed: p.tax.thrTaxed ?? 0,
       },
       totals: {
         earnings: p.totals.earnings,
@@ -166,6 +169,69 @@ export function getPayslipDetail(runId: string, employeeId: string): Promise<Pay
       pdfPath: payslipPath(run, employeeId),
     };
   });
+}
+
+// ── THR ───────────────────────────────────────────────────────────────────
+
+export interface ThrSlip {
+  runId: string;
+  name: string;
+  holiday: string;
+  paymentDate: string;
+  amount: number;
+  /** Monthly wage THR is based on (basic plus fixed allowance). */
+  wage: number;
+  serviceMonths: number;
+  /** 1 for 12+ months of service, months/12 below that. */
+  factor: number;
+  bank: { name: string; accountNumber: string; accountHolder: string };
+  /** The salary month whose PPh 21 includes this THR. */
+  taxedInMonth: string;
+  /** That month's payslip once it is published, to open from the THR slip. */
+  taxedInRunId: string | null;
+}
+
+/** My THR, one per paid THR run, newest first. Shown once the run is paid. */
+export function myThrSlips(employeeId: string): Promise<ThrSlip[]> {
+  return mockRequest(() => {
+    const e = me(employeeId);
+    return thrRuns
+      .filter((r) => r.entityId === e.entityId && r.status === "Paid" && r.lines)
+      .flatMap((r) => {
+        const l = r.lines!.find((x) => x.employeeId === employeeId);
+        if (!l || l.amount <= 0) return [];
+        const month = r.paymentDate.slice(0, 7);
+        const salary = runs.find(
+          (x) => x.entityId === r.entityId && x.month === month && x.publishedAt,
+        );
+        return [
+          {
+            runId: r.id,
+            name: r.name,
+            holiday: r.holiday,
+            paymentDate: r.paymentDate,
+            amount: l.amount,
+            wage: l.wage,
+            serviceMonths: l.serviceMonths,
+            factor: l.factor,
+            bank: e.bank,
+            taxedInMonth: month,
+            taxedInRunId: salary?.id ?? null,
+          },
+        ];
+      })
+      .sort((a, b) => b.paymentDate.localeCompare(a.paymentDate));
+  }, 200);
+}
+
+/** Published payslips by payroll month, so a request can point at the slip it was paid in. */
+export function mySlipMonths(employeeId: string): Promise<Record<string, string>> {
+  return mockRequest(() => {
+    const e = me(employeeId);
+    const out: Record<string, string> = {};
+    for (const r of runs) if (r.entityId === e.entityId && r.publishedAt) out[r.month] = r.id;
+    return out;
+  }, 120);
 }
 
 export interface TaxSlip {

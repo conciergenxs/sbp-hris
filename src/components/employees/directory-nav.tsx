@@ -1,6 +1,6 @@
 /**
  * Talenta's Employee directory pages (employee list with its org chart view,
- * transfers, multi company transfers, mass resignation, prorate and PTKP
+ * transfers, multi company transfers, mass resignation and tax status
  * adjustments). Each is its own item in the Employees menu, except mass
  * resignation, which opens from the employee list (select people, Resign);
  * this header gives them the page title.
@@ -11,11 +11,10 @@ import { Network, Table2 } from "lucide-react";
 import { PageHeader, TAB_LIST, tabItem } from "@/components/app/page";
 
 const PAGES = [
-  { label: "Employee list", to: "/employees", also: ["/employees/org-chart"] },
+  { label: "Employee directory", to: "/employees", also: ["/employees/org-chart"] },
   { label: "Employee transfer", to: "/employees/transfers" },
   { label: "Mass resignation", to: "/employees/mass-resign" },
-  { label: "Import/export prorate", to: "/employees/prorate" },
-  { label: "PTKP status adjustment", to: "/employees/ptkp-adjustment" },
+  { label: "Tax status adjustment", to: "/employees/ptkp-adjustment" },
 ] as const;
 
 export function DirectoryHeader({

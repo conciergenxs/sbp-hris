@@ -31,6 +31,7 @@ import {
   Refetching,
   ReportToolbar,
   TooltipCard,
+  stackSegment,
 } from "@/components/reports/chart-kit";
 import {
   BAR_CURSOR,
@@ -312,7 +313,7 @@ function MovesChart({ rows }: { rows: WorkforceMonth[] }) {
             name="Joiners"
             fill={JOINERS}
             maxBarSize={12}
-            radius={[4, 4, 0, 0]}
+            radius={4}
             isAnimationActive={false}
           />
           <Bar
@@ -320,7 +321,7 @@ function MovesChart({ rows }: { rows: WorkforceMonth[] }) {
             name="Leavers"
             fill={VOLUNTARY}
             maxBarSize={12}
-            radius={[4, 4, 0, 0]}
+            radius={4}
             isAnimationActive={false}
           />
         </BarChart>
@@ -381,6 +382,7 @@ function TurnoverChart({ rows }: { rows: WorkforceMonth[] }) {
             maxBarSize={BAR_MAX}
             stroke="#fff"
             strokeWidth={2}
+            shape={stackSegment([], ["involuntaryRate"])}
             isAnimationActive={false}
           />
           <Bar
@@ -390,7 +392,7 @@ function TurnoverChart({ rows }: { rows: WorkforceMonth[] }) {
             maxBarSize={BAR_MAX}
             stroke="#fff"
             strokeWidth={2}
-            radius={[4, 4, 0, 0]}
+            shape={stackSegment(["voluntaryRate"], [])}
             isAnimationActive={false}
           />
         </BarChart>

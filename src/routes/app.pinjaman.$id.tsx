@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { Banknote, Check, ChevronDown, SearchX, Wallet } from "lucide-react";
 import { cn } from "@/lib/app/cn";
@@ -21,6 +21,7 @@ import {
   useDocViewer,
 } from "@/components/mobile";
 import { IllustratedTile } from "@/components/mobile/illustrated-icons";
+import { useSlipMonths } from "@/components/mobile/account/slip-link";
 import {
   ApprovalTimeline,
   FinanceStatusPill,
@@ -154,6 +155,7 @@ function Schedule({ l, plan }: { l: Loan; plan?: boolean }) {
   const { t } = useT();
   const f = useFmt();
   const [all, setAll] = useState(false);
+  const slips = useSlipMonths();
   if (!l.schedule.length) return null;
   const done = l.schedule.filter((s) => s.status === "Deducted");
   const rest = l.schedule.filter((s) => s.status !== "Deducted");
@@ -177,7 +179,12 @@ function Schedule({ l, plan }: { l: Loan; plan?: boolean }) {
           />
         )}
         {(all ? l.schedule : shownRest).map((s) => (
-          <InstallmentRow key={s.no} s={s} next={s.no === nextNo} />
+          <InstallmentRow
+            key={s.no}
+            s={s}
+            next={s.no === nextNo}
+            slipRunId={s.status === "Deducted" ? slips[s.month] : undefined}
+          />
         ))}
       </div>
       {(rest.length > 4 || done.length > 0) && (
@@ -197,13 +204,22 @@ function Schedule({ l, plan }: { l: Loan; plan?: boolean }) {
   );
 }
 
-function InstallmentRow({ s, next }: { s: Installment; next: boolean }) {
+/** A deducted installment opens the payslip it was taken from. */
+function InstallmentRow({
+  s,
+  next,
+  slipRunId,
+}: {
+  s: Installment;
+  next: boolean;
+  slipRunId?: string;
+}) {
   const { t } = useT();
   const f = useFmt();
   const paid = s.status === "Deducted" || s.status === "Settled early";
   const now = s.status === "In current run" || next;
   const off = s.status === "Cancelled";
-  return (
+  const row = (
     <Row
       lead={
         <span
@@ -222,7 +238,9 @@ function InstallmentRow({ s, next }: { s: Installment; next: boolean }) {
       title={<span className={cn(off && "text-app-ink-3 line-through")}>{f.month(s.month)}</span>}
       sub={
         (s.status === "Deducted"
-          ? t("ln.st.deducted")
+          ? slipRunId
+            ? t("ln.st.deductedIn", { month: f.month(s.month) })
+            : t("ln.st.deducted")
           : s.status === "Settled early"
             ? t("ln.st.early")
             : off
@@ -235,6 +253,17 @@ function InstallmentRow({ s, next }: { s: Installment; next: boolean }) {
       amount={f.money(s.total)}
       muted={paid}
     />
+  );
+  return slipRunId ? (
+    <Link
+      to="/app/slip-gaji/$runId"
+      params={{ runId: slipRunId }}
+      className="app-press-row relative block outline-none"
+    >
+      {row}
+    </Link>
+  ) : (
+    row
   );
 }
 

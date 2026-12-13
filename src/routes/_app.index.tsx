@@ -11,7 +11,6 @@ import {
   YAxis,
 } from "recharts";
 import { CardLink, HomeCard } from "@/components/home/card";
-import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,8 +21,8 @@ import { RequestTimeOffDialog } from "@/components/time/time-off/dialogs";
 import { RequestOvertimeDialog } from "@/components/time/overtime/requests";
 import { ActionPanel } from "@/components/home/action-panel";
 import { ComingUpPanel, TodayPanel } from "@/components/home/today";
-import { UpdatesPanel, type UpdatesTab } from "@/components/home/updates";
-import { QuickLinksPanel, WhosOffPanel } from "@/components/home/side";
+import { AnnouncementsPanel } from "@/components/home/updates";
+import { WhosOffPanel } from "@/components/home/side";
 import { WorkforceSection } from "@/components/home/workforce";
 import { useApi } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
@@ -37,6 +36,7 @@ import { entities } from "@/mocks/data/company";
 import { CHART, axisProps } from "@/lib/chart-colors";
 import { fmtDateDay, fmtDayMonth, idr, idrShort, num } from "@/lib/format";
 import { titleNode } from "@/lib/title-case";
+import { metricIcon } from "@/components/app/metric-icon";
 
 export const Route = createFileRoute("/_app/")({
   component: HomePage,
@@ -65,7 +65,6 @@ function HomePage() {
   const entKey = ents.join(",");
   const navigate = useNavigate();
   const [requesting, setRequesting] = useState<"time-off" | "overtime" | null>(null);
-  const [updatesTab, setUpdatesTab] = useState<{ tab: UpdatesTab; at: number }>();
 
   // The cards read the same sources as the lists below, so the numbers match.
   const inbox = useApi(listInbox, []).data;
@@ -104,14 +103,12 @@ function HomePage() {
   });
   const openContracts = (contracts ?? []).filter((c) => !c.actionTaken);
   const thisWeek = openContracts.filter((c) => c.daysLeft <= 7);
-  const payrollReady = payroll && ["Approved", "Locked", "Paid"].includes(payroll.stage);
 
   const tiles: (HeroTileProps | null)[] = [
     {
       label: "Approvals",
       value: inbox ? num(pending.length) : "-",
       foot: pending[0] ? `Oldest waiting ${waitedFor(pending[0].submittedAt)}` : "All caught up",
-      tone: pending.length ? "brand" : undefined,
       onClick: () => navigate({ to: "/inbox" }),
     },
     s.can("time")
@@ -119,7 +116,6 @@ function HomePage() {
           label: "Clock-in review",
           value: live ? num(reviews.length) : "-",
           foot: reviews.length ? "Clocked in outside their site" : "Nothing to review",
-          tone: reviews.length ? "brand" : undefined,
           onClick: () => navigate({ to: "/time/attendance", search: { tab: "review" } }),
         }
       : null,
@@ -128,21 +124,22 @@ function HomePage() {
           label: "Contracts ending",
           value: contracts ? num(thisWeek.length) : "-",
           foot: `This week, ${num(openContracts.length)} within 30 days`,
-          tone: thisWeek.length ? "warning" : undefined,
-          onClick: () => {
-            setUpdatesTab({ tab: "contracts", at: Date.now() });
-            document.getElementById("home-updates")?.scrollIntoView({ behavior: "smooth" });
-          },
+          onClick: () => navigate({ to: "/employees", search: { view: "ending" } }),
         }
       : null,
     s.can("payroll")
       ? {
           label: "Payroll",
-          value: payroll ? payroll.stage : "-",
+          value: payroll
+            ? payroll.stage === "Waiting approval"
+              ? "Waiting for Approval"
+              : payroll.stage === "Not started"
+                ? "Not Started"
+                : payroll.stage
+            : "-",
           foot: payroll
             ? `${payroll.label.split(" ")[0]} payday, ${fmtDayMonth(payroll.paymentDate)}`
             : undefined,
-          tone: payroll && !payrollReady && payroll.daysToPayday <= 14 ? "warning" : undefined,
           onClick: () => navigate({ to: "/payroll" }),
         }
       : null,
@@ -151,9 +148,15 @@ function HomePage() {
   return (
     <div className="space-y-7">
       <section
-        className="rounded-2xl px-5 py-6 text-white shadow-[0_24px_48px_-28px_rgba(42,13,39,0.7)] sm:px-8 sm:py-7"
+        className="relative isolate overflow-hidden rounded-2xl px-5 py-6 text-white shadow-[0_24px_48px_-28px_rgba(42,13,39,0.7)] sm:px-8 sm:py-7"
         style={{ background: HERO_SURFACE }}
       >
+        <img
+          src="/brand/sbp-mark.png"
+          alt=""
+          aria-hidden
+          className="pointer-events-none absolute -top-14 -right-10 -z-10 w-[260px] rotate-[-8deg] opacity-[0.12] mix-blend-screen"
+        />
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-5">
           <div>
             <h1 className="text-2xl leading-tight font-bold tracking-[-0.02em] sm:text-[1.875rem]">
@@ -178,16 +181,14 @@ function HomePage() {
 
       <WorkforceSection entityIds={ents} />
 
-      {/* Talenta's three columns from 1400px. Narrower, the tabs take the full width and quick links sit beside who's off. */}
-      <div className="grid gap-6 min-[1024px]:grid-cols-2 min-[1400px]:grid-cols-4">
-        <div className="min-w-0 min-[1024px]:row-start-2 min-[1400px]:col-start-1 min-[1400px]:row-start-1">
-          <QuickLinksPanel />
+      {/* Announcements take two thirds, who's off the last third; stacked below 1200px. */}
+      <div className="grid gap-6 min-[1200px]:grid-cols-3">
+        <div className="min-w-0 min-[1200px]:col-span-2">
+          <AnnouncementsPanel />
         </div>
-        <div className="min-w-0 min-[1024px]:col-span-2 min-[1024px]:row-start-1 min-[1400px]:col-start-2">
-          <UpdatesPanel contracts={contracts} request={updatesTab} />
-        </div>
-        <div className="flex min-w-0 flex-col gap-6 min-[1024px]:row-start-2 min-[1400px]:col-start-4 min-[1400px]:row-start-1">
-          <WhosOffPanel />
+        {/* Takes the announcements card's height; its list scrolls inside. */}
+        <div className="relative min-w-0">
+          <WhosOffPanel className="min-[1200px]:absolute min-[1200px]:inset-0 min-[1200px]:h-auto" />
         </div>
       </div>
 
@@ -280,10 +281,11 @@ function Shortcuts({
 
 /** Rows per list panel, so panels side by side end on the same line. */
 
+/** The employee app's plum card, stretched wide: magenta glow top right, amber glow bottom left. */
 const HERO_SURFACE = [
-  "radial-gradient(70% 120% at 100% 0%, rgb(196 0 122 / 0.42) 0%, transparent 60%)",
-  "radial-gradient(50% 90% at 0% 120%, rgb(243 183 25 / 0.16) 0%, transparent 65%)",
-  "linear-gradient(160deg, #4a1745 0%, #2a0d27 75%)",
+  "radial-gradient(55% 130% at 100% 0%, rgb(236 74 166 / 0.5) 0%, transparent 62%)",
+  "radial-gradient(45% 80% at 0% 125%, rgb(255 181 71 / 0.32) 0%, transparent 70%)",
+  "linear-gradient(135deg, #7a2f75 0%, #4a1745 60%, #3a1236 100%)",
 ].join(", ");
 
 function niceTicks(values: number[]) {
@@ -410,7 +412,7 @@ function HeadcountPanel({
                 </span>
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-                <div className="h-full rounded-full bg-plum/70" style={{ width: `${share}%` }} />
+                <div className="h-full rounded-full bg-plum-chart" style={{ width: `${share}%` }} />
               </div>
             </li>
           );
@@ -430,34 +432,39 @@ interface HeroTileProps {
   label: string;
   value: ReactNode;
   foot?: string;
-  tone?: "brand" | "warning";
   onClick: () => void;
 }
 
+/** The icon tile on a greeting card: frosted glass, one colour on every card. */
+function HeroIcon({ label }: { label: string }) {
+  const I = metricIcon(label);
+  return (
+    <span
+      aria-hidden
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-white/14 text-white ring-1 ring-white/20 ring-inset"
+    >
+      <I className="h-[18px] w-[18px]" strokeWidth={2.2} />
+    </span>
+  );
+}
+
 /** A card in the greeting: a count of work waiting for HR that opens where it's handled. */
-function HeroTile({ label, value, foot, tone, onClick }: HeroTileProps) {
+function HeroTile({ label, value, foot, onClick }: HeroTileProps) {
   return (
     <button
       type="button"
       onClick={onClick}
       className="group flex min-w-0 cursor-pointer flex-col rounded-xl bg-white/[0.07] px-3.5 py-3 text-left ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/[0.12] focus-visible:outline-white sm:px-5 sm:py-4"
     >
-      <span className="flex items-center gap-1.5 text-xs text-white/70 sm:text-[14px]">
-        {tone ? (
-          <span
-            className={cn(
-              "h-1.5 w-1.5 shrink-0 rounded-full",
-              tone === "brand" ? "bg-[#ff5cb8]" : "bg-amber",
-            )}
-          />
-        ) : null}
+      <span className="flex items-center gap-2.5 text-xs text-white/85 sm:text-[14px]">
+        <HeroIcon label={label} />
         <span className="truncate">{titleNode(label)}</span>
         <ArrowUpRight className="ml-auto h-3.5 w-3.5 shrink-0 text-white/0 transition-colors group-hover:text-white/60" />
       </span>
-      <span className="mt-2 truncate text-[1.5rem] leading-none font-semibold tracking-[-0.02em] tabular sm:text-[1.75rem]">
+      <span className="mt-3 truncate text-[1.5rem] leading-none font-semibold tracking-[-0.02em] tabular sm:text-[1.75rem]">
         {value}
       </span>
-      <span className="mt-2 truncate text-xs text-white/55">{foot ?? "\u00a0"}</span>
+      <span className="mt-2 truncate text-xs text-white/70">{foot ?? "\u00a0"}</span>
     </button>
   );
 }

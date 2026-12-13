@@ -1,17 +1,11 @@
 import { useMemo, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Check, Play, X } from "lucide-react";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { Play } from "lucide-react";
 import { PageHeader, Panel, LoadingBlock } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
+import { StageTable } from "@/components/payroll/stage-table";
+import { companyColumn } from "@/components/app/company";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import {
   Select,
   SelectContent,
@@ -23,26 +17,20 @@ import { useApi } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
 import { fmtDate, fmtDateDay, fmtMonth, idr, num, plural } from "@/lib/format";
 import { currentPayrollStatus, listRuns, runYears, type RunSummary } from "@/lib/api/payroll";
-import {
-  PayrollStatus,
-  RUN_ACTION_LABEL,
-  RUN_STEPS,
-  RunStatusText,
-  entityCode,
-  runProgress,
-  type StepState,
-} from "@/components/payroll/common";
+import { RUN_ACTION_LABEL, RunStatusText, runProgress } from "@/components/payroll/common";
 import { RunPayrollDialog } from "@/components/payroll/run-payroll-dialog";
 import { entities } from "@/mocks/data/company";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/payroll/")({
-  component: Page,
+  // THR has its own page again; old ?view=thr links land there.
+  beforeLoad: ({ search }) => {
+    if ((search as { view?: string }).view === "thr")
+      throw redirect({ to: "/payroll/thr", replace: true });
+  },
+  component: MonthlyView,
 });
 
-const shortName = (id: string) => entities.find((e) => e.id === id)?.shortName ?? id;
-
-function Page() {
+function MonthlyView() {
   const scope = useScope();
   const navigate = useNavigate();
   const [year, setYear] = useState(String(new Date().getFullYear()));
@@ -52,9 +40,12 @@ function Page() {
   const allRuns = useApi(() => listRuns(), []);
   const current = useApi(() => currentPayrollStatus(scope.entityIds), [scope.entityIds.join()]);
 
+  const currentMonth = current.data?.month;
+  // The open month already has its own panel above; history starts from last month.
   const rows = useMemo(
-    () => runs.data?.filter((r) => scope.entityIds.includes(r.entityId)),
-    [runs.data, scope.entityIds],
+    () =>
+      runs.data?.filter((r) => scope.entityIds.includes(r.entityId) && r.month !== currentMonth),
+    [runs.data, scope.entityIds, currentMonth],
   );
 
   const columns: Column<RunSummary>[] = [
@@ -65,22 +56,10 @@ function Page() {
       sort: (r) => r.month,
       csv: (r) => r.month,
     },
-    {
-      key: "company",
-      header: "Company",
-      cell: (r) => (
-        <span className="text-foreground">
-          {shortName(r.entityId)}{" "}
-          <span className="text-muted-foreground">{entityCode(r.entityId)}</span>
-        </span>
-      ),
-      sort: (r) => shortName(r.entityId),
-      csv: (r) => entities.find((e) => e.id === r.entityId)?.legalName,
-    },
+    companyColumn((r) => r.entityId),
     {
       key: "payday",
       header: "Payday",
-      align: "right",
       cell: (r) => fmtDate(r.paymentDate),
       sort: (r) => r.paymentDate,
       hideOnMobile: true,
@@ -95,7 +74,7 @@ function Page() {
     },
     {
       key: "net",
-      header: "Net pay",
+      header: "Net Pay",
       align: "right",
       cell: (r) => idr(r.totals?.net),
       sort: (r) => r.totals?.net ?? 0,
@@ -121,16 +100,17 @@ function Page() {
   return (
     <>
       <PageHeader
-        title="Payroll runs"
+        title="Payroll Runs"
+        className="mb-4"
         actions={
           <Button onClick={() => setRunFor({ open: true })}>
-            <Play /> Run payroll
+            <Play /> Run Payroll
           </Button>
         }
       />
 
       <Panel
-        title={c ? `${c.label} payroll` : "This month"}
+        title={c ? `${c.label} Payroll` : "This Month"}
         description={
           c
             ? `Payday ${fmtDateDay(c.paymentDate)}${c.daysToPayday > 0 ? `, in ${plural(c.daysToPayday, "day")}` : ""}`
@@ -158,8 +138,11 @@ function Page() {
         )}
       </Panel>
 
-      <Panel title="History" flush>
+      <section>
         <DataTable
+          layout="detached"
+          // The heading shares the toolbar row, so the filters sit beside it.
+          toolbarStart={<h2 className="text-[1.0625rem] font-semibold">History</h2>}
           rows={rows}
           loading={runs.loading}
           columns={columns}
@@ -178,15 +161,15 @@ function Page() {
               key: "status",
               label: "Statuses",
               options: [
+                "Draft",
                 "Calculated",
                 "Waiting approval",
                 "Approved",
-                "Locked",
                 "Paid",
                 "Rejected",
               ].map((s) => ({
                 value: s,
-                label: s === "Waiting approval" ? "Waiting for approval" : s,
+                label: s === "Waiting approval" ? "Waiting for Approval" : s,
               })),
               match: (r, v) => r.status === v,
             },
@@ -205,12 +188,9 @@ function Page() {
               </SelectContent>
             </Select>
           }
-          exportName={`payroll-runs-${year}`}
-          emptyTitle="No payroll runs in this year"
-          emptyDescription="Run payroll to calculate the first period."
-          pageSize={24}
+          emptyTitle="No earlier payroll runs in this year"
         />
-      </Panel>
+      </section>
 
       {runFor.open ? (
         <RunPayrollDialog
@@ -233,7 +213,7 @@ type CompanyRow = {
   net: number | null;
 };
 
-/** One line per company: where its run is in the five steps, and the next thing to do. */
+/** One line per company: where its run is in Calculate → Approve → Pay, and the next thing to do. */
 function CurrentRuns({
   companies,
   runs,
@@ -245,102 +225,26 @@ function CurrentRuns({
 }) {
   const navigate = useNavigate();
   return (
-    <Table>
-      <TableHeader>
-        <TableRow className="hover:bg-transparent">
-          <TableHead className="pl-5">Company</TableHead>
-          {RUN_STEPS.map((s) => (
-            <TableHead key={s} className="hidden w-20 text-center md:table-cell">
-              {s}
-            </TableHead>
-          ))}
-          <TableHead className="md:hidden">Status</TableHead>
-          <TableHead className="hidden text-right lg:table-cell">Employees</TableHead>
-          <TableHead className="hidden text-right sm:table-cell">Net Pay</TableHead>
-          <TableHead className="w-44 pr-5 text-right">
-            <span className="sr-only">Next step</span>
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {companies.map((c) => {
-          const run = runs?.find((r) => r.id === c.runId) ?? null;
-          const p = runProgress(run ?? (c.runId ? { status: c.status } : null));
-          const open = () =>
-            c.runId
-              ? navigate({ to: "/payroll/run/$runId", params: { runId: c.runId } })
-              : onRun(c.entityId);
-          return (
-            <TableRow key={c.entityId} className="cursor-pointer" onClick={open}>
-              <TableCell className="pl-5">
-                <span className="font-medium text-foreground">
-                  {shortName(c.entityId)}{" "}
-                  <span className="font-normal text-muted-foreground">
-                    {entityCode(c.entityId)}
-                  </span>
-                </span>
-              </TableCell>
-              {p.states.map((st, i) => (
-                <TableCell key={i} className="hidden text-center md:table-cell">
-                  <StageMark state={st} label={`${RUN_STEPS[i]}: ${st}`} />
-                </TableCell>
-              ))}
-              <TableCell className="md:hidden">
-                <PayrollStatus status={c.status} />
-              </TableCell>
-              <TableCell className="hidden text-right tabular lg:table-cell">
-                {num(c.headcount)}
-              </TableCell>
-              <TableCell className="hidden text-right tabular sm:table-cell">
-                {c.net === null ? <span className="text-muted-foreground">-</span> : idr(c.net)}
-              </TableCell>
-              <TableCell className="pr-5 text-right" onClick={(e) => e.stopPropagation()}>
-                {p.action === "run" ? (
-                  <Button size="sm" variant="outline" onClick={() => onRun(c.entityId)}>
-                    Run payroll
-                  </Button>
-                ) : p.action && c.runId ? (
-                  <Button size="sm" variant="outline" asChild>
-                    <Link to="/payroll/run/$runId" params={{ runId: c.runId }}>
-                      {RUN_ACTION_LABEL[p.action]}
-                    </Link>
-                  </Button>
-                ) : c.runId ? (
-                  <Button size="sm" variant="outline" asChild>
-                    <Link to="/payroll/run/$runId" params={{ runId: c.runId }}>
-                      Details
-                    </Link>
-                  </Button>
-                ) : null}
-              </TableCell>
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
-  );
-}
-
-function StageMark({ state, label }: { state: StepState; label: string }) {
-  return (
-    <span
-      title={label}
-      aria-label={label}
-      className={cn(
-        "inline-flex h-5 w-5 items-center justify-center rounded-full",
-        state === "done" && "bg-primary text-primary-foreground",
-        state === "current" && "border-2 border-primary",
-        state === "rejected" && "bg-danger-soft text-danger",
-        state === "todo" && "border border-border",
-      )}
-    >
-      {state === "done" ? (
-        <Check className="h-3 w-3" strokeWidth={3} />
-      ) : state === "rejected" ? (
-        <X className="h-3 w-3" strokeWidth={3} />
-      ) : state === "current" ? (
-        <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-      ) : null}
-    </span>
+    <StageTable
+      amountLabel="Net Pay"
+      rows={companies.map((c) => {
+        const run = runs?.find((r) => r.id === c.runId) ?? null;
+        const p = runProgress(run ?? (c.runId ? { status: c.status } : null));
+        const open = () =>
+          c.runId
+            ? navigate({ to: "/payroll/run/$runId", params: { runId: c.runId } })
+            : onRun(c.entityId);
+        return {
+          key: c.entityId,
+          entityId: c.entityId,
+          status: c.status,
+          states: p.states,
+          headcount: c.headcount,
+          amount: c.net,
+          action: p.action ? RUN_ACTION_LABEL[p.action] : "Details",
+          onOpen: open,
+        };
+      })}
+    />
   );
 }

@@ -194,7 +194,9 @@ export default defineDict({
     "onb.why.ktp": "Untuk data karyawan dan pendaftaran BPJS.",
     "onb.why.kk": "Untuk mendaftarkan keluarga Anda ke BPJS Kesehatan.",
     "onb.why.npwp": "Untuk perhitungan PPh 21 dan bukti potong 1721-A1.",
-    "onb.why.bank": "Gaji ditransfer ke rekening ini setiap tanggal 25.",
+    "onb.why.bank": "Gaji ditransfer ke rekening ini setiap hari gajian.",
+    "onb.why.bankNext":
+      "Gaji ditransfer ke rekening ini setiap hari gajian. Gajian berikutnya {date}.",
     "onb.why.regulations": "Hak, kewajiban, jam kerja dan aturan K3 yang berlaku untuk Anda.",
     "onb.why.profile": "Pastikan nomor HP, alamat dan kontak darurat Anda benar.",
     "onb.why.form": "Kontak darurat, BPJS, ukuran seragam dan sepatu safety.",
@@ -464,7 +466,9 @@ export default defineDict({
     "onb.why.ktp": "For your employee record and BPJS registration.",
     "onb.why.kk": "To register your family for BPJS Health.",
     "onb.why.npwp": "For PPh 21 and your 1721-A1 tax slip.",
-    "onb.why.bank": "Your salary is paid into this account on the 25th.",
+    "onb.why.bank": "Your salary is paid into this account every payday.",
+    "onb.why.bankNext":
+      "Your salary is paid into this account every payday. Next payday is {date}.",
     "onb.why.regulations": "Your rights, duties, working hours and the safety rules for you.",
     "onb.why.profile": "Make sure your mobile, address and emergency contact are right.",
     "onb.why.form": "Emergency contact, BPJS, uniform and safety shoe sizes.",

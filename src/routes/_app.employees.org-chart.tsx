@@ -5,7 +5,6 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   Crosshair,
-  Download,
   Minus,
   Plus,
   Search,
@@ -26,19 +25,12 @@ import {
 } from "@/components/ui/command";
 import { SelectField } from "@/components/employees/fields";
 import { OrgTree, type OrgTreeApi } from "@/components/employees/org-tree";
-import { downloadCsv } from "@/components/employees/csv";
 import { listEmployees } from "@/lib/api/org";
 import { useApi } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
 import { departments, entities, levelById, type Department } from "@/mocks/data/company";
 import type { Employee } from "@/mocks/data/employees";
-import {
-  branchName,
-  departmentName,
-  entityShort,
-  personName,
-  positionName,
-} from "@/mocks/employees/labels";
+import { positionName } from "@/mocks/employees/labels";
 import { num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -98,30 +90,7 @@ function Page() {
 
   return (
     <div>
-      <DirectoryHeader
-        actions={
-          <Button
-            variant="outline"
-            onClick={() =>
-              downloadCsv(
-                "reporting-lines",
-                ["Employee", "Employee ID", "Position", "Department", "Site", "Company", "Manager"],
-                people.map((p) => [
-                  p.fullName,
-                  p.employeeId,
-                  positionName(p.positionId),
-                  departmentName(p.departmentId),
-                  branchName(p.branchId),
-                  entityShort(p.entityId),
-                  personName(p.managerId),
-                ]),
-              )
-            }
-          >
-            <Download /> Export
-          </Button>
-        }
-      />
+      <DirectoryHeader />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Segmented
           variant="pill"
@@ -315,7 +284,7 @@ function DepartmentView({ people, toolbar }: { people: Employee[]; toolbar?: Rea
               </>
             ) : null}
           </span>
-          <span className="w-28 shrink-0 text-right tabular">
+          <span className="w-28 shrink-0 tabular">
             {num(members.length)}
             {total > members.length ? (
               <span className="text-muted-foreground"> of {num(total)}</span>
@@ -352,7 +321,7 @@ function DepartmentView({ people, toolbar }: { people: Employee[]; toolbar?: Rea
       <div className="flex h-10 items-center gap-4 border-b px-4 text-xs font-medium text-muted-foreground">
         <span className="flex-1 pl-6">Department</span>
         <span className="hidden w-56 md:block">Head</span>
-        <span className="w-28 text-right">People</span>
+        <span className="w-28">People</span>
       </div>
       <div className="-mb-px">{roots.map((r) => renderDept(r, 0))}</div>
     </Panel>

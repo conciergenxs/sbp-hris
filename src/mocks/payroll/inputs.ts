@@ -9,13 +9,13 @@
  *    before Time's first month of history, the shared overtime history those
  *    requests are built from. Pay uses the same calculation as Time.
  *  - Attendance (absence, time off, lateness) is Time's
- *    monthly recap for every closed month Time holds complete records for.
- *    Older months, and the month still in progress, are estimated with the
- *    same per-person odds the daily attendance records are drawn from, so
- *    the figures sit in the same range on both sides of that boundary.
+ *    monthly recap for every closed month Time holds complete records for,
+ *    and, for the month in progress, Time's records to date with the rest of
+ *    the month as scheduled. Older months, before Time's history, are
+ *    estimated with the same per-person odds the daily records are drawn from.
  */
 import { createRng } from "@/mocks/rng";
-import { dayOfMonth, monthEnd, parseYmd, ymd } from "@/mocks/dates";
+import { dayOfMonth, monthEnd, monthKey, parseYmd, ymd } from "@/mocks/dates";
 import { employees, type Employee } from "@/mocks/data/employees";
 import { attendanceOdds } from "@/mocks/time/attendance";
 import {
@@ -24,7 +24,12 @@ import {
   plannedShiftCode,
   type OvertimeEntry,
 } from "@/mocks/time/overtime-source";
-import { approvedOvertime, attendanceInput, timeCoversMonth } from "@/mocks/time/payroll-feed";
+import {
+  approvedOvertime,
+  attendanceInput,
+  attendanceToDate,
+  timeCoversMonth,
+} from "@/mocks/time/payroll-feed";
 import { shiftByCode } from "@/mocks/time/shifts";
 import { currentVersion, historyStartMonth } from "@/mocks/time/util";
 
@@ -150,7 +155,9 @@ function build(e: Employee, month: string): PayrollInput | null {
   if (!win) return null;
   const att: Attendance = timeCoversMonth(month)
     ? { source: "Time recap", ...attendanceInput(e.id, month) }
-    : estimate(e, month, win);
+    : month === monthKey(0)
+      ? { source: "Time recap", ...attendanceToDate(e.id, month) }
+      : estimate(e, month, win);
   const overtime = approvedOvertime(month).get(e.id) ?? [];
   const pay = overtimePay(e, overtime);
   return {

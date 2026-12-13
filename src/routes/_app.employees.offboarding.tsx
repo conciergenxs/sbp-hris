@@ -12,8 +12,8 @@ import {
   CalendarClock,
   Check,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
-  ExternalLink,
   FileText,
   Loader2,
   MoreHorizontal,
@@ -28,7 +28,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader, Panel, Segmented } from "@/components/app/page";
+import { PageHeader, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell, PersonAvatar } from "@/components/app/person";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
@@ -109,17 +109,6 @@ const CATEGORIES = [
   "Other",
 ];
 
-/** The to-do list every offboarding starts from (Talenta: task template). */
-const TEMPLATE: { title: string; pic: string; when: string }[] = [
-  { title: "Exit interview", pic: "Site HR", when: "3 days before the last day" },
-  { title: "Handover of work and documents", pic: "Manager", when: "1 day before the last day" },
-  { title: "Return laptop or uniform, ID card and access card", pic: "GA", when: "Last day" },
-  { title: "Revoke ESS and system access", pic: "Site HR", when: "Last day" },
-  { title: "Issue work certificate (paklaring)", pic: "Site HR", when: "1 day after" },
-  { title: "Final payroll and severance settlement", pic: "Payroll", when: "5 days after" },
-  { title: "Deactivate BPJS Ketenagakerjaan and Kesehatan", pic: "Site HR", when: "7 days after" },
-];
-
 export const Route = createFileRoute("/_app/employees/offboarding")({
   validateSearch: (s: Record<string, unknown>): { open?: string; employee?: string } => ({
     open: typeof s.open === "string" ? s.open : undefined,
@@ -154,8 +143,8 @@ function Page() {
   const canPay = session.can("payroll") || session.role.key === "super-admin";
   const { data, loading } = useApi(listResignations, []);
   const [resigning, setResigning] = useState(false);
-  const [template, setTemplate] = useState(false);
   const [finishing, setFinishing] = useState<ResignationRow[] | null>(null);
+  const [cancelling, setCancelling] = useState<ResignationRow | null>(null);
   const rows = useMemo(() => (data ? scope.byEmployee(data) : undefined), [data, scope]);
   const pending = rows?.filter((r) => r.status === "pending") ?? [];
   const [picked, setView] = useState<View | null>(null);
@@ -189,7 +178,12 @@ function Page() {
   const startMany = useMutation(startOffboardings);
   const finishMany = useMutation(finishOffboardings);
   const finishOne = useMutation(finishOffboarding);
+  const cancelOne = useMutation(cancelResignation);
   const emp = (id: string) => employeeById(id);
+  /** Ready or in-progress offboarding can still be called off: the employee stays. */
+  const cancellable = (r: ResignationRow) =>
+    canEdit &&
+    (r.offboarding?.status === "Ready to offboard" || r.offboarding?.status === "In progress");
 
   const run = async (fn: () => Promise<unknown>, msg: string) => {
     try {
@@ -204,9 +198,7 @@ function Page() {
     {
       key: "employee",
       header: "Employee",
-      cell: (r) => (
-        <EmployeeCell employeeId={r.employeeId} sub={positionName(emp(r.employeeId)?.positionId)} />
-      ),
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} />,
       sort: (r) => emp(r.employeeId)?.fullName,
       csv: (r) => emp(r.employeeId)?.fullName,
       className: "max-w-[230px]",
@@ -217,10 +209,12 @@ function Page() {
       cell: (r) => {
         const d = daysTo(r.lastDay);
         return (
-          <span className="block whitespace-nowrap leading-tight">
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
             {fmtDate(r.lastDay)}
             {view !== "Completed" && view !== "Cancelled" && d >= -7 && d <= 30 ? (
-              <span className="block text-[12px] text-muted-foreground">{relative(r.lastDay)}</span>
+              <span className={cn(d <= 7 && d >= 0 ? "text-danger" : "text-muted-foreground")}>
+                {relative(r.lastDay)}
+              </span>
             ) : null}
           </span>
         );
@@ -267,7 +261,6 @@ function Page() {
   const payCol: Column<ResignationRow> = {
     key: "pay",
     header: "Final pay",
-    align: "right",
     cell: (r) => (
       <span className="whitespace-nowrap tabular">
         {r.severance.net ? idr(r.severance.net) : <span className="text-muted-foreground">-</span>}
@@ -284,163 +277,189 @@ function Page() {
     sort: (r) => offState(r).label,
     csv: (r) => offState(r).label,
   };
+  /** What can be done on a row next; the row itself opens the details. */
+  const nextSteps = (r: ResignationRow) => {
+    const off = r.offboarding;
+    const name = emp(r.employeeId)?.fullName;
+    const steps: { label: string; icon: ReactNode; onSelect: () => void }[] = [];
+    if (
+      view === "requests" &&
+      canActOn(r.steps, session.employee.id, session.role.key === "super-admin")
+    )
+      steps.push({ label: "Review request", icon: <ClipboardList />, onSelect: () => open(r.id) });
+    else if (canEdit && view === "Ready to offboard" && !off)
+      steps.push({
+        label: "Set up offboarding",
+        icon: <Settings2 />,
+        onSelect: () => run(() => setUp.run(r.id), "Offboarding set up"),
+      });
+    else if (canEdit && off?.status === "Ready to offboard")
+      steps.push({
+        label: "Start offboarding",
+        icon: <Play />,
+        onSelect: () => run(() => startOne.run(r.id), `Offboarding started for ${name}`),
+      });
+    else if (canEdit && off?.status === "In progress")
+      steps.push({
+        label: "Complete offboarding",
+        icon: <CheckCircle2 />,
+        onSelect: () => setFinishing([r]),
+      });
+    return steps;
+  };
   const actionCol: Column<ResignationRow> = {
     key: "act",
     header: "",
     align: "right",
     className: "w-px",
     cell: (r) => {
-      const off = r.offboarding;
-      const primary = (label: string, onClick: () => void, disabled = false) => (
-        <Button size="sm" variant="outline" className="h-8" onClick={onClick} disabled={disabled}>
-          {titleNode(label)}
-        </Button>
-      );
+      const steps = nextSteps(r);
+      if (!steps.length) return null;
       return (
         <RowActions>
-          {view === "requests" &&
-          canActOn(r.steps, session.employee.id, session.role.key === "super-admin") ? (
-            primary("Review", () => open(r.id))
-          ) : canEdit && view === "Ready to offboard" && !off ? (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8"
-              disabled={setUp.pending}
-              onClick={() => run(() => setUp.run(r.id), "Offboarding set up")}
-            >
-              Set up
-            </Button>
-          ) : canEdit && off?.status === "Ready to offboard" ? (
-            primary("Start", () =>
-              run(
-                () => startOne.run(r.id),
-                `Offboarding started for ${emp(r.employeeId)?.fullName}`,
-              ),
-            )
-          ) : canEdit && off?.status === "In progress" ? (
-            <Button size="sm" variant="outline" className="h-8" onClick={() => setFinishing([r])}>
-              Complete
-            </Button>
-          ) : null}
-          <Button size="sm" variant="outline" className="h-8" onClick={() => open(r.id)}>
-            Details
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" className="h-8 gap-1">
+                Action <ChevronDown className="-mr-0.5 opacity-80" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              {steps.map((st) => (
+                <DropdownMenuItem key={st.label} onClick={st.onSelect}>
+                  {st.icon} {st.label}
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => open(r.id)}>
+                <FileText /> View details
+              </DropdownMenuItem>
+              {cancellable(r) ? (
+                <DropdownMenuItem className="text-danger" onClick={() => setCancelling(r)}>
+                  <X /> Cancel offboarding
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </RowActions>
       );
     },
   };
+  // The main bulk step per view; cancelling sits next to it for a single row.
+  const bulkMain = (sel: ResignationRow[], clear: () => void) =>
+    view === "Ready to offboard" ? (
+      <Button
+        size="sm"
+        disabled={startMany.pending}
+        onClick={async () => {
+          try {
+            const n = await startMany.run(sel.filter((r) => r.offboarding).map((r) => r.id));
+            toast.success(`Offboarding started for ${num(n)} employees`);
+            clear();
+          } catch (err) {
+            toast.error(errorMessage(err));
+          }
+        }}
+      >
+        <Play /> Start offboarding
+      </Button>
+    ) : (
+      <Button size="sm" onClick={() => setFinishing(sel)}>
+        <CheckCircle2 /> Complete offboarding
+      </Button>
+    );
 
+  // Only views where a row can have a next step get the Action column.
+  const hasActions = (rows ? bucket(view) : []).some((r) => nextSteps(r).length > 0);
+
+  const act = hasActions ? [actionCol] : [];
   const viewColumns =
     view === "requests"
-      ? [...columns, approvalCol, actionCol]
+      ? [...columns, approvalCol, ...act]
       : view === "Cancelled"
-        ? [...columns, statusCol, actionCol]
-        : [...columns, checklistCol, ...(canPay ? [payCol] : []), actionCol];
+        ? [...columns, statusCol]
+        : [...columns, checklistCol, ...(canPay ? [payCol] : []), ...act];
   const bulkable = canEdit && (view === "Ready to offboard" || view === "In progress");
+
+  // The view tabs sit in the table toolbar, with search and Filter on the right.
+  const tabs = (
+    <Segmented
+      value={view}
+      onChange={setView}
+      options={[
+        { value: "requests", label: "Requests", count: pending.length },
+        {
+          value: "Ready to offboard",
+          label: "Ready to offboard",
+          count: bucket("Ready to offboard").length,
+        },
+        { value: "In progress", label: "In progress", count: bucket("In progress").length },
+        { value: "Completed", label: "Completed", count: bucket("Completed").length },
+        { value: "Cancelled", label: "Cancelled", count: bucket("Cancelled").length },
+      ]}
+    />
+  );
 
   return (
     <div>
       <PageHeader
         title="Offboarding"
-        description="Resignations, exit to-do lists and final pay under PP 35/2021."
         actions={
           canEdit ? (
-            <>
-              <Button variant="outline" onClick={() => setTemplate(true)}>
-                <Settings2 /> To-do template
-              </Button>
-              <Button onClick={() => setResigning(true)}>
-                <UserMinus /> Record resignation
-              </Button>
-            </>
+            <Button onClick={() => setResigning(true)}>
+              <UserMinus /> Record resignation
+            </Button>
           ) : null
         }
       />
-      <Segmented
-        variant="pill"
-        className="mb-4"
-        value={view}
-        onChange={setView}
-        options={[
-          { value: "requests", label: "Requests", count: pending.length },
-          {
-            value: "Ready to offboard",
-            label: "Ready to offboard",
-            count: bucket("Ready to offboard").length,
-          },
-          { value: "In progress", label: "In progress", count: bucket("In progress").length },
-          { value: "Completed", label: "Completed", count: bucket("Completed").length },
-          { value: "Cancelled", label: "Cancelled", count: bucket("Cancelled").length },
-        ]}
-      />
-      <Panel flush>
-        <DataTable
-          key={view}
-          rows={rows ? bucket(view) : undefined}
-          loading={loading}
-          columns={viewColumns}
-          rowKey={(r) => r.id}
-          searchText={(r) =>
-            `${emp(r.employeeId)?.fullName} ${emp(r.employeeId)?.employeeId} ${r.number}`
-          }
-          searchPlaceholder="Search employees"
-          filters={[
-            {
-              key: "reason",
-              label: "Reasons",
-              options: [...new Set((rows ?? []).map((r) => r.reasonKey))].map((k) => ({
-                value: k,
-                label: reasonByKey(k).label,
-              })),
-              match: (r, v) => r.reasonKey === v,
-            },
-          ]}
-          onRowClick={(r) => open(r.id)}
-          selectable={bulkable}
-          bulkActions={
-            bulkable
-              ? (sel, clear) =>
-                  view === "Ready to offboard" ? (
+      <DataTable
+        layout="detached"
+        toolbarStart={tabs}
+        key={view}
+        rows={rows ? bucket(view) : undefined}
+        loading={loading}
+        columns={viewColumns}
+        rowKey={(r) => r.id}
+        searchText={(r) =>
+          `${emp(r.employeeId)?.fullName} ${emp(r.employeeId)?.employeeId} ${r.number}`
+        }
+        searchPlaceholder="Search employees"
+        onRowClick={(r) => open(r.id)}
+        selectable={bulkable}
+        bulkActions={
+          bulkable
+            ? (sel, clear) => (
+                <>
+                  {bulkMain(sel, clear)}
+                  {sel.length === 1 && cancellable(sel[0]!) ? (
                     <Button
                       size="sm"
-                      disabled={startMany.pending}
-                      onClick={async () => {
-                        try {
-                          const n = await startMany.run(
-                            sel.filter((r) => r.offboarding).map((r) => r.id),
-                          );
-                          toast.success(`Offboarding started for ${num(n)} employees`);
-                          clear();
-                        } catch (err) {
-                          toast.error(errorMessage(err));
-                        }
+                      variant="outline"
+                      className="text-danger hover:text-danger"
+                      onClick={() => {
+                        setCancelling(sel[0]!);
+                        clear();
                       }}
                     >
-                      <Play /> Start offboarding
+                      <X /> Cancel offboarding
                     </Button>
-                  ) : (
-                    <Button size="sm" onClick={() => setFinishing(sel)}>
-                      <CheckCircle2 /> Complete offboarding
-                    </Button>
-                  )
-              : undefined
-          }
-          exportName="offboarding"
-          initialSort={
-            view === "Completed" || view === "Cancelled"
-              ? { key: "last", dir: "desc" }
-              : { key: "last", dir: "asc" }
-          }
-          emptyTitle={
-            view === "requests"
-              ? "No resignation requests waiting"
-              : view === "Ready to offboard"
-                ? "Nobody is waiting to start offboarding"
-                : "No resignations here"
-          }
-        />
-      </Panel>
+                  ) : null}
+                </>
+              )
+            : undefined
+        }
+        initialSort={
+          view === "Completed" || view === "Cancelled"
+            ? { key: "last", dir: "desc" }
+            : { key: "last", dir: "asc" }
+        }
+        emptyTitle={
+          view === "requests"
+            ? "No resignation requests waiting"
+            : view === "Ready to offboard"
+              ? "Nobody is waiting to start offboarding"
+              : "No resignations here"
+        }
+      />
 
       <OffboardingSheet
         r={selected}
@@ -457,8 +476,23 @@ function Page() {
           open(id);
         }}
       />
-      <TemplateSheet open={template} onOpenChange={setTemplate} />
 
+      <DecisionDialog
+        open={!!cancelling}
+        onOpenChange={(v) => !v && setCancelling(null)}
+        title="Cancel this offboarding?"
+        description={
+          cancelling
+            ? `${emp(cancelling.employeeId)?.fullName} stays employed, keeps access, and the to-do list is closed.`
+            : ""
+        }
+        confirmLabel="Cancel offboarding"
+        destructive
+        noteLabel="Reason (optional)"
+        onConfirm={async (n) => {
+          if (cancelling) await run(() => cancelOne.run(cancelling.id, n), "Offboarding cancelled");
+        }}
+      />
       <AlertDialog open={!!finishing} onOpenChange={(v) => !v && setFinishing(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -971,9 +1005,9 @@ function AssetsAndLoans({ employee: e, r }: { employee: Employee; r: Resignation
         </div>
         <div className="rounded-lg border p-3.5">
           <p className="flex items-center gap-2 text-[13px] font-medium">
-            <Wallet className="h-4 w-4 text-muted-foreground" /> Loans and cash advances
+            <Wallet className="h-4 w-4 text-muted-foreground" /> Loans
           </p>
-          {fin.loans.length || fin.cashAdvances.length ? (
+          {fin.loans.length ? (
             <>
               <ul className="mt-2.5 space-y-2 text-sm">
                 {fin.loans.map((l) => (
@@ -987,31 +1021,15 @@ function AssetsAndLoans({ employee: e, r }: { employee: Employee; r: Resignation
                     <span className="whitespace-nowrap tabular">{idr(l.remaining)}</span>
                   </li>
                 ))}
-                {fin.cashAdvances.map((c) => (
-                  <li key={c.code} className="flex items-start gap-2">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">Cash advance, {c.purpose}</span>
-                      <span
-                        className={cn(
-                          "block text-[12px]",
-                          c.overdue ? "text-danger" : "text-muted-foreground",
-                        )}
-                      >
-                        {c.code}, {c.overdue ? "settlement overdue" : "not settled yet"}
-                      </span>
-                    </span>
-                    <span className="whitespace-nowrap tabular">{idr(c.amount)}</span>
-                  </li>
-                ))}
               </ul>
               <p className="mt-3 border-t pt-2.5 text-[12px] text-muted-foreground">
-                {idr(fin.total)} still open. It is deducted from the final pay unless settled before
-                the last day.
+                {idr(fin.total)} still open. It is deducted from the final pay unless paid off
+                before the last day.
               </p>
             </>
           ) : (
             <p className="mt-2.5 text-sm text-muted-foreground">
-              No open loan or cash advance. Nothing to deduct from the final pay.
+              No open loan. Nothing to deduct from the final pay.
             </p>
           )}
         </div>
@@ -1026,18 +1044,7 @@ function ExitInterview({ employee: e, onSend }: { employee: Employee; onSend: ()
   const s = x.submission;
   const q = (id: string) => x.form.questions.find((qq) => qq.id === id)?.text ?? id;
   return (
-    <Section
-      title="Exit interview"
-      aside={
-        <Link
-          to="/forms/$formId"
-          params={{ formId: x.form.id }}
-          className="inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline"
-        >
-          Open form <ExternalLink className="h-3.5 w-3.5" />
-        </Link>
-      }
-    >
+    <Section title="Exit interview">
       {s ? (
         <div className="rounded-lg border p-3.5 text-sm">
           <p className="text-[12px] text-muted-foreground">Answered {fmtDateTime(s.submittedAt)}</p>
@@ -1076,53 +1083,5 @@ function ExitInterview({ employee: e, onSend }: { employee: Employee; onSend: ()
         </div>
       )}
     </Section>
-  );
-}
-
-function TemplateSheet({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-}) {
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
-        <SheetHeader className="border-b px-6 py-5 text-left">
-          <SheetTitle>To-do template</SheetTitle>
-          <SheetDescription>
-            Every offboarding starts with these tasks. PICs follow the employee's site and manager;
-            add or remove tasks per person in their offboarding.
-          </SheetDescription>
-        </SheetHeader>
-        <ol className="min-h-0 flex-1 divide-y overflow-y-auto px-6">
-          {TEMPLATE.map((t, i) => (
-            <li key={t.title} className="flex gap-3 py-3.5">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-[12px] font-semibold text-muted-foreground tabular">
-                {i + 1}
-              </span>
-              <div className="min-w-0 flex-1 text-sm">
-                <p className="font-medium">{t.title}</p>
-                <p className="mt-0.5 text-[13px] text-muted-foreground">
-                  {t.pic}, {t.when}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ol>
-        <div className="border-t px-6 py-4 text-[13px] text-muted-foreground">
-          The exit interview form is set in{" "}
-          <Link
-            to="/forms/$formId"
-            params={{ formId: "frm-exit" }}
-            className="font-medium text-primary hover:underline"
-          >
-            Forms & letters
-          </Link>
-          .
-        </div>
-      </SheetContent>
-    </Sheet>
   );
 }

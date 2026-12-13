@@ -84,10 +84,17 @@ export function EmploymentTab({ profile, canEdit, session }: ProfileTabContext) 
                 label: e.status === "Probation" ? "Probation ends" : "Contract ends",
                 value: end ? fmtDate(end) : e.status === "Permanent" ? "No end date (PKWTT)" : "-",
               },
-              { label: "Join date", value: fmtDate(e.joinDate) },
               {
-                label: "Length of service",
-                value: fmtTenure(e.joinDate, e.active ? null : e.resignDate),
+                label: "Join date",
+                value: (
+                  <>
+                    {fmtDate(e.joinDate)}
+                    <span className="text-muted-foreground">
+                      {" "}
+                      ({fmtTenure(e.joinDate, e.active ? null : e.resignDate)})
+                    </span>
+                  </>
+                ),
               },
               { label: "Work schedule", value: scheduleName(e.scheduleId) },
               {

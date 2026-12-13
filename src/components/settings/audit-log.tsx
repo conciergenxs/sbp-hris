@@ -10,7 +10,7 @@ import {
 import { fmtDateTime } from "@/lib/format";
 import { accounts, roleByKey } from "@/mocks/data/users";
 import { employeeById } from "@/mocks/data/employees";
-import { DetailList, Panel, Segmented } from "@/components/app/page";
+import { DetailList } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
 import { EmployeeCell } from "@/components/app/person";
@@ -59,13 +59,17 @@ function digest(e: AuditEntry) {
   return `${h1.toString(16).padStart(8, "0")}${h2.toString(16).padStart(8, "0")}`.repeat(2);
 }
 
+const VIEW_LABEL = {
+  critical: "Critical changes",
+  denied: "Failed or blocked",
+} as const;
+
 export function AuditLogPage() {
   const { data, loading } = useApi(listAuditLog, []);
   const [period, setPeriod] = useState<Period>("30");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [open, setOpen] = useState<AuditEntry | null>(null);
-  const [view, setView] = useState<"all" | "critical" | "denied">("all");
 
   const inPeriod = useMemo(() => {
     const all = data ?? [];
@@ -78,15 +82,7 @@ export function AuditLogPage() {
     return all.filter((e) => new Date(e.at).getTime() >= since);
   }, [data, period, from, to]);
 
-  const rows = useMemo(
-    () =>
-      view === "critical"
-        ? inPeriod.filter((e) => e.severity === "Critical")
-        : view === "denied"
-          ? inPeriod.filter((e) => e.result !== "Success")
-          : inPeriod,
-    [inPeriod, view],
-  );
+  const rows = inPeriod;
 
   const stats = useMemo(
     () => ({
@@ -124,8 +120,7 @@ export function AuditLogPage() {
       header: "Module",
       cell: (e) => <span className="whitespace-nowrap">{e.module}</span>,
       sort: (e) => e.module,
-      headClassName: "hidden 2xl:table-cell",
-      className: "hidden 2xl:table-cell",
+      optional: "hidden",
     },
     {
       key: "action",
@@ -145,7 +140,7 @@ export function AuditLogPage() {
       key: "target",
       header: "Target",
       cell: (e) => (
-        <span className="block max-w-[14rem] truncate text-muted-foreground" title={e.target}>
+        <span className="block max-w-[13rem] truncate text-muted-foreground" title={e.target}>
           {e.target}
         </span>
       ),
@@ -155,10 +150,16 @@ export function AuditLogPage() {
     {
       key: "changes",
       header: "Changes",
-      cell: () => null,
+      cell: (e) =>
+        e.changes.length ? (
+          <span className="whitespace-nowrap">
+            {e.changes.length} field{e.changes.length === 1 ? "" : "s"}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        ),
       csv: (e) => e.changes.map((c) => `${c.field}: ${c.before} -> ${c.after}`).join("; "),
-      headClassName: "hidden",
-      className: "hidden",
+      optional: "hidden",
     },
     {
       key: "severity",
@@ -174,26 +175,23 @@ export function AuditLogPage() {
     {
       key: "result",
       header: "Result",
-      cell: () => null,
+      cell: (e) => <span className="whitespace-nowrap">{e.result}</span>,
       csv: (e) => e.result,
-      headClassName: "hidden",
-      className: "hidden",
+      optional: "hidden",
     },
     {
       key: "ip",
       header: "IP address",
-      cell: () => null,
+      cell: (e) => <span className="font-mono text-[14px]">{e.ip}</span>,
       csv: (e) => e.ip,
-      headClassName: "hidden",
-      className: "hidden",
+      optional: "hidden",
     },
     {
       key: "device",
       header: "Device",
-      cell: () => null,
+      cell: (e) => <span className="whitespace-nowrap">{e.device}</span>,
       csv: (e) => e.device,
-      headClassName: "hidden",
-      className: "hidden",
+      optional: "hidden",
     },
   ];
 
@@ -222,76 +220,76 @@ export function AuditLogPage() {
           </Button>
         }
       />
-      <Segmented
-        className="mb-6"
-        value={view}
-        onChange={setView}
-        options={[
-          { value: "all", label: "All activity", count: inPeriod.length },
-          { value: "critical", label: "Critical changes", count: stats.critical },
-          { value: "denied", label: "Failed or blocked", count: stats.denied },
+      <DataTable
+        layout="detached"
+        rows={data ? rows : undefined}
+        loading={loading}
+        columns={columns}
+        rowKey={(e) => e.id}
+        onRowClick={setOpen}
+        searchText={(e) =>
+          `${employeeById(e.actorId)?.fullName ?? ""} ${e.action} ${e.target} ${e.summary} ${e.ip}`
+        }
+        searchPlaceholder="Search activity, person or IP"
+        filters={[
+          {
+            key: "module",
+            label: "Modules",
+            options: AUDIT_MODULES.map((m) => ({ value: m, label: m })),
+            match: (e, v) => e.module === v,
+          },
+          { key: "actor", label: "Actors", options: actors, match: (e, v) => e.actorId === v },
+          // Critical changes and failed attempts: what the old tabs showed, now one filter.
+          {
+            key: "view",
+            label: "Views",
+            options: [
+              { value: "critical", label: `${VIEW_LABEL.critical} (${stats.critical})` },
+              { value: "denied", label: `${VIEW_LABEL.denied} (${stats.denied})` },
+            ],
+            match: (e, v) =>
+              v === "critical" ? e.severity === "Critical" : e.result !== "Success",
+          },
         ]}
+        toolbar={
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
+              <SelectTrigger className="h-9 w-auto min-w-[9rem]" aria-label="Period">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1">Last 24 hours</SelectItem>
+                <SelectItem value="7">Last 7 days</SelectItem>
+                <SelectItem value="30">Last 30 days</SelectItem>
+                <SelectItem value="custom">Custom range</SelectItem>
+              </SelectContent>
+            </Select>
+            {period === "custom" ? (
+              <div className="flex items-center gap-1.5">
+                <Input
+                  type="date"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                  className="h-9 w-40"
+                  aria-label="From"
+                />
+                <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  type="date"
+                  value={to}
+                  min={from || undefined}
+                  onChange={(e) => setTo(e.target.value)}
+                  className="h-9 w-40"
+                  aria-label="To"
+                />
+              </div>
+            ) : null}
+          </div>
+        }
+        exportName="audit-log"
+        initialSort={{ key: "at", dir: "desc" }}
+        emptyTitle="No activity in this period"
       />
-      <Panel flush>
-        <DataTable
-          rows={data ? rows : undefined}
-          loading={loading}
-          columns={columns}
-          rowKey={(e) => e.id}
-          onRowClick={setOpen}
-          searchText={(e) =>
-            `${employeeById(e.actorId)?.fullName ?? ""} ${e.action} ${e.target} ${e.summary} ${e.ip}`
-          }
-          searchPlaceholder="Search activity, person or IP"
-          filters={[
-            {
-              key: "module",
-              label: "Modules",
-              options: AUDIT_MODULES.map((m) => ({ value: m, label: m })),
-              match: (e, v) => e.module === v,
-            },
-            { key: "actor", label: "Actors", options: actors, match: (e, v) => e.actorId === v },
-          ]}
-          toolbar={
-            <div className="flex flex-wrap items-center gap-2">
-              <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
-                <SelectTrigger className="h-9 w-auto min-w-[9rem]" aria-label="Period">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="1">Last 24 hours</SelectItem>
-                  <SelectItem value="7">Last 7 days</SelectItem>
-                  <SelectItem value="30">Last 30 days</SelectItem>
-                  <SelectItem value="custom">Custom range</SelectItem>
-                </SelectContent>
-              </Select>
-              {period === "custom" ? (
-                <div className="flex items-center gap-1.5">
-                  <Input
-                    type="date"
-                    value={from}
-                    onChange={(e) => setFrom(e.target.value)}
-                    className="h-9 w-40"
-                    aria-label="From"
-                  />
-                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
-                  <Input
-                    type="date"
-                    value={to}
-                    min={from || undefined}
-                    onChange={(e) => setTo(e.target.value)}
-                    className="h-9 w-40"
-                    aria-label="To"
-                  />
-                </div>
-              ) : null}
-            </div>
-          }
-          exportName="audit-log"
-          initialSort={{ key: "at", dir: "desc" }}
-          emptyTitle="No activity in this period"
-        />
-      </Panel>
 
       <Sheet open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">

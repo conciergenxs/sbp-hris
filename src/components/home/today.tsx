@@ -119,12 +119,12 @@ export function ComingUpPanel() {
     const out: Upcoming[] = [];
     if (payroll) {
       const cut = cutoffFor(payroll.month).attendanceTo;
-      const ready = ["Approved", "Locked", "Paid"].includes(payroll.stage);
+      const ready = ["Approved", "Paid"].includes(payroll.stage);
       if (cut >= day(0))
         out.push({
           key: "cutoff",
           date: cut,
-          label: `Attendance cut-off for ${payroll.label} payroll`,
+          label: `${payroll.label} payroll period closes`,
           kind: "Payroll",
         });
       if (payroll.paymentDate >= day(0))
@@ -133,7 +133,9 @@ export function ComingUpPanel() {
           date: payroll.paymentDate,
           label: `Payday, ${payroll.label}`,
           kind: "Payroll",
-          warn: ready ? undefined : `Payroll ${payroll.stage.toLowerCase()}`,
+          warn: ready
+            ? undefined
+            : `Payroll ${payroll.stage === "Waiting approval" ? "waiting for approval" : payroll.stage.toLowerCase()}`,
         });
     }
     for (const h of holidays ?? [])

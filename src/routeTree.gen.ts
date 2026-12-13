@@ -45,6 +45,7 @@ import { Route as BoardIkonRouteImport } from './routes/board.ikon'
 import { Route as BoardKehadiranRouteImport } from './routes/board.kehadiran'
 import { Route as BoardKehadiran2RouteImport } from './routes/board.kehadiran-2'
 import { Route as BoardLemburRouteImport } from './routes/board.lembur'
+import { Route as BoardMasukRouteImport } from './routes/board.masuk'
 import { Route as BoardPengumumanRouteImport } from './routes/board.pengumuman'
 import { Route as BoardResignRouteImport } from './routes/board.resign'
 import { Route as BoardRingkasanRouteImport } from './routes/board.ringkasan'
@@ -53,8 +54,6 @@ import { Route as BoardRingkasan3RouteImport } from './routes/board.ringkasan-3'
 import { Route as BoardUntukAndaRouteImport } from './routes/board.untuk-anda'
 import { Route as AppBoardPayrollRouteImport } from './routes/_app.board.payroll'
 import { Route as AppBoardProfil2RouteImport } from './routes/_app.board.profil-2'
-import { Route as AppDocumentTemplatesIndexRouteImport } from './routes/_app.document-templates.index'
-import { Route as AppDocumentTemplatesNewRouteImport } from './routes/_app.document-templates.new'
 import { Route as AppEmployeesIndexRouteImport } from './routes/_app.employees.index'
 import { Route as AppEmployeesEmployeeIdRouteImport } from './routes/_app.employees.$employeeId'
 import { Route as AppEmployeesBulkUpdateRouteImport } from './routes/_app.employees.bulk-update'
@@ -65,20 +64,14 @@ import { Route as AppEmployeesNewRouteImport } from './routes/_app.employees.new
 import { Route as AppEmployeesOffboardingRouteImport } from './routes/_app.employees.offboarding'
 import { Route as AppEmployeesOnboardingRouteImport } from './routes/_app.employees.onboarding'
 import { Route as AppEmployeesOrgChartRouteImport } from './routes/_app.employees.org-chart'
-import { Route as AppEmployeesProrateRouteImport } from './routes/_app.employees.prorate'
 import { Route as AppEmployeesPtkpAdjustmentRouteImport } from './routes/_app.employees.ptkp-adjustment'
 import { Route as AppEmployeesReprimandsRouteImport } from './routes/_app.employees.reprimands'
-import { Route as AppFinanceCashAdvanceRouteImport } from './routes/_app.finance.cash-advance'
 import { Route as AppFinanceLoansRouteImport } from './routes/_app.finance.loans'
 import { Route as AppFinanceReimbursementRouteImport } from './routes/_app.finance.reimbursement'
-import { Route as AppFormsIndexRouteImport } from './routes/_app.forms.index'
-import { Route as AppFormsFormIdRouteImport } from './routes/_app.forms.$formId'
-import { Route as AppFormsNewRouteImport } from './routes/_app.forms.new'
 import { Route as AppPayrollIndexRouteImport } from './routes/_app.payroll.index'
 import { Route as AppPayrollComplianceRouteImport } from './routes/_app.payroll.compliance'
 import { Route as AppPayrollComponentsRouteImport } from './routes/_app.payroll.components'
 import { Route as AppPayrollReportsRouteImport } from './routes/_app.payroll.reports'
-import { Route as AppPayrollThrRouteImport } from './routes/_app.payroll.thr'
 import { Route as AppRecruitmentIndexRouteImport } from './routes/_app.recruitment.index'
 import { Route as AppRecruitmentCandidatesRouteImport } from './routes/_app.recruitment.candidates'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app.settings.index'
@@ -88,6 +81,8 @@ import { Route as AppSettingsIntegrationsRouteImport } from './routes/_app.setti
 import { Route as AppSettingsLocationsRouteImport } from './routes/_app.settings.locations'
 import { Route as AppSettingsNotificationsRouteImport } from './routes/_app.settings.notifications'
 import { Route as AppSettingsOrganizationRouteImport } from './routes/_app.settings.organization'
+import { Route as AppSettingsPayComponentsRouteImport } from './routes/_app.settings.pay-components'
+import { Route as AppSettingsSalaryStructureRouteImport } from './routes/_app.settings.salary-structure'
 import { Route as AppSettingsSecurityRouteImport } from './routes/_app.settings.security'
 import { Route as AppSettingsUsersRouteImport } from './routes/_app.settings.users'
 import { Route as AppTimeAttendanceRouteImport } from './routes/_app.time.attendance'
@@ -105,8 +100,6 @@ import { Route as AppCutiDelegasiRouteImport } from './routes/app.cuti.delegasi'
 import { Route as AppCutiSaldoRouteImport } from './routes/app.cuti.saldo'
 import { Route as AppJadwalIndexRouteImport } from './routes/app.jadwal.index'
 import { Route as AppJadwalTukarRouteImport } from './routes/app.jadwal.tukar'
-import { Route as AppKasbonIndexRouteImport } from './routes/app.kasbon.index'
-import { Route as AppKasbonBaruRouteImport } from './routes/app.kasbon.baru'
 import { Route as AppKehadiranIndexRouteImport } from './routes/app.kehadiran.index'
 import { Route as AppKehadiranHasilRouteImport } from './routes/app.kehadiran.hasil'
 import { Route as AppKehadiranKirimRouteImport } from './routes/app.kehadiran.kirim'
@@ -157,11 +150,11 @@ import { Route as CareersApplyTokenRouteImport } from './routes/careers.apply.$t
 import { Route as CareersAssessmentTokenRouteImport } from './routes/careers.assessment.$token'
 import { Route as CareersOfferTokenRouteImport } from './routes/careers.offer.$token'
 import { Route as CareersOnboardingTokenRouteImport } from './routes/careers.onboarding.$token'
-import { Route as AppDocumentTemplatesTemplateIdIndexRouteImport } from './routes/_app.document-templates.$templateId.index'
-import { Route as AppDocumentTemplatesTemplateIdEditRouteImport } from './routes/_app.document-templates.$templateId.edit'
 import { Route as AppEmployeesTransfersIndexRouteImport } from './routes/_app.employees.transfers.index'
 import { Route as AppEmployeesTransfersImportRouteImport } from './routes/_app.employees.transfers.import'
 import { Route as AppPayrollRunRunIdRouteImport } from './routes/_app.payroll.run.$runId'
+import { Route as AppPayrollThrIndexRouteImport } from './routes/_app.payroll.thr.index'
+import { Route as AppPayrollThrRunIdRouteImport } from './routes/_app.payroll.thr.$runId'
 import { Route as AppRecruitmentJobsJobIdRouteImport } from './routes/_app.recruitment.jobs.$jobId'
 import { Route as AppTimeTimeOffIndexRouteImport } from './routes/_app.time.time-off.index'
 import { Route as AppTimeTimeOffBalanceHistoryRouteImport } from './routes/_app.time.time-off.balance-history'
@@ -171,8 +164,6 @@ import { Route as AppAkunSuratPeringatanIndexRouteImport } from './routes/app.ak
 import { Route as AppAkunSuratPeringatanIdRouteImport } from './routes/app.akun.surat-peringatan.$id'
 import { Route as AppJadwalPengajuanIndexRouteImport } from './routes/app.jadwal.pengajuan.index'
 import { Route as AppJadwalPengajuanIdRouteImport } from './routes/app.jadwal.pengajuan.$id'
-import { Route as AppKasbonIdIndexRouteImport } from './routes/app.kasbon.$id.index'
-import { Route as AppKasbonIdPertanggungjawabanRouteImport } from './routes/app.kasbon.$id.pertanggungjawaban'
 import { Route as AppKehadiranKoreksiIndexRouteImport } from './routes/app.kehadiran.koreksi.index'
 import { Route as AppKehadiranKoreksiIdRouteImport } from './routes/app.kehadiran.koreksi.$id'
 import { Route as AppKehadiranKoreksiBaruRouteImport } from './routes/app.kehadiran.koreksi.baru'
@@ -360,6 +351,11 @@ const BoardLemburRoute = BoardLemburRouteImport.update({
   path: '/board/lembur',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BoardMasukRoute = BoardMasukRouteImport.update({
+  id: '/board/masuk',
+  path: '/board/masuk',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BoardPengumumanRoute = BoardPengumumanRouteImport.update({
   id: '/board/pengumuman',
   path: '/board/pengumuman',
@@ -398,17 +394,6 @@ const AppBoardPayrollRoute = AppBoardPayrollRouteImport.update({
 const AppBoardProfil2Route = AppBoardProfil2RouteImport.update({
   id: '/board/profil-2',
   path: '/board/profil-2',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppDocumentTemplatesIndexRoute =
-  AppDocumentTemplatesIndexRouteImport.update({
-    id: '/document-templates/',
-    path: '/document-templates/',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppDocumentTemplatesNewRoute = AppDocumentTemplatesNewRouteImport.update({
-  id: '/document-templates/new',
-  path: '/document-templates/new',
   getParentRoute: () => AppRoute,
 } as any)
 const AppEmployeesIndexRoute = AppEmployeesIndexRouteImport.update({
@@ -462,11 +447,6 @@ const AppEmployeesOrgChartRoute = AppEmployeesOrgChartRouteImport.update({
   path: '/employees/org-chart',
   getParentRoute: () => AppRoute,
 } as any)
-const AppEmployeesProrateRoute = AppEmployeesProrateRouteImport.update({
-  id: '/employees/prorate',
-  path: '/employees/prorate',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppEmployeesPtkpAdjustmentRoute =
   AppEmployeesPtkpAdjustmentRouteImport.update({
     id: '/employees/ptkp-adjustment',
@@ -478,11 +458,6 @@ const AppEmployeesReprimandsRoute = AppEmployeesReprimandsRouteImport.update({
   path: '/employees/reprimands',
   getParentRoute: () => AppRoute,
 } as any)
-const AppFinanceCashAdvanceRoute = AppFinanceCashAdvanceRouteImport.update({
-  id: '/finance/cash-advance',
-  path: '/finance/cash-advance',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppFinanceLoansRoute = AppFinanceLoansRouteImport.update({
   id: '/finance/loans',
   path: '/finance/loans',
@@ -491,21 +466,6 @@ const AppFinanceLoansRoute = AppFinanceLoansRouteImport.update({
 const AppFinanceReimbursementRoute = AppFinanceReimbursementRouteImport.update({
   id: '/finance/reimbursement',
   path: '/finance/reimbursement',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppFormsIndexRoute = AppFormsIndexRouteImport.update({
-  id: '/forms/',
-  path: '/forms/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppFormsFormIdRoute = AppFormsFormIdRouteImport.update({
-  id: '/forms/$formId',
-  path: '/forms/$formId',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppFormsNewRoute = AppFormsNewRouteImport.update({
-  id: '/forms/new',
-  path: '/forms/new',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPayrollIndexRoute = AppPayrollIndexRouteImport.update({
@@ -526,11 +486,6 @@ const AppPayrollComponentsRoute = AppPayrollComponentsRouteImport.update({
 const AppPayrollReportsRoute = AppPayrollReportsRouteImport.update({
   id: '/payroll/reports',
   path: '/payroll/reports',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppPayrollThrRoute = AppPayrollThrRouteImport.update({
-  id: '/payroll/thr',
-  path: '/payroll/thr',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRecruitmentIndexRoute = AppRecruitmentIndexRouteImport.update({
@@ -580,6 +535,18 @@ const AppSettingsOrganizationRoute = AppSettingsOrganizationRouteImport.update({
   path: '/organization',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppSettingsPayComponentsRoute =
+  AppSettingsPayComponentsRouteImport.update({
+    id: '/pay-components',
+    path: '/pay-components',
+    getParentRoute: () => AppSettingsRoute,
+  } as any)
+const AppSettingsSalaryStructureRoute =
+  AppSettingsSalaryStructureRouteImport.update({
+    id: '/salary-structure',
+    path: '/salary-structure',
+    getParentRoute: () => AppSettingsRoute,
+  } as any)
 const AppSettingsSecurityRoute = AppSettingsSecurityRouteImport.update({
   id: '/security',
   path: '/security',
@@ -663,16 +630,6 @@ const AppJadwalIndexRoute = AppJadwalIndexRouteImport.update({
 const AppJadwalTukarRoute = AppJadwalTukarRouteImport.update({
   id: '/jadwal/tukar',
   path: '/jadwal/tukar',
-  getParentRoute: () => Char91appChar93Route,
-} as any)
-const AppKasbonIndexRoute = AppKasbonIndexRouteImport.update({
-  id: '/kasbon/',
-  path: '/kasbon/',
-  getParentRoute: () => Char91appChar93Route,
-} as any)
-const AppKasbonBaruRoute = AppKasbonBaruRouteImport.update({
-  id: '/kasbon/baru',
-  path: '/kasbon/baru',
   getParentRoute: () => Char91appChar93Route,
 } as any)
 const AppKehadiranIndexRoute = AppKehadiranIndexRouteImport.update({
@@ -925,18 +882,6 @@ const CareersOnboardingTokenRoute = CareersOnboardingTokenRouteImport.update({
   path: '/careers/onboarding/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppDocumentTemplatesTemplateIdIndexRoute =
-  AppDocumentTemplatesTemplateIdIndexRouteImport.update({
-    id: '/document-templates/$templateId/',
-    path: '/document-templates/$templateId/',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppDocumentTemplatesTemplateIdEditRoute =
-  AppDocumentTemplatesTemplateIdEditRouteImport.update({
-    id: '/document-templates/$templateId/edit',
-    path: '/document-templates/$templateId/edit',
-    getParentRoute: () => AppRoute,
-  } as any)
 const AppEmployeesTransfersIndexRoute =
   AppEmployeesTransfersIndexRouteImport.update({
     id: '/employees/transfers/',
@@ -952,6 +897,16 @@ const AppEmployeesTransfersImportRoute =
 const AppPayrollRunRunIdRoute = AppPayrollRunRunIdRouteImport.update({
   id: '/payroll/run/$runId',
   path: '/payroll/run/$runId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPayrollThrIndexRoute = AppPayrollThrIndexRouteImport.update({
+  id: '/payroll/thr/',
+  path: '/payroll/thr/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPayrollThrRunIdRoute = AppPayrollThrRunIdRouteImport.update({
+  id: '/payroll/thr/$runId',
+  path: '/payroll/thr/$runId',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRecruitmentJobsJobIdRoute = AppRecruitmentJobsJobIdRouteImport.update({
@@ -1004,17 +959,6 @@ const AppJadwalPengajuanIdRoute = AppJadwalPengajuanIdRouteImport.update({
   path: '/jadwal/pengajuan/$id',
   getParentRoute: () => Char91appChar93Route,
 } as any)
-const AppKasbonIdIndexRoute = AppKasbonIdIndexRouteImport.update({
-  id: '/kasbon/$id/',
-  path: '/kasbon/$id/',
-  getParentRoute: () => Char91appChar93Route,
-} as any)
-const AppKasbonIdPertanggungjawabanRoute =
-  AppKasbonIdPertanggungjawabanRouteImport.update({
-    id: '/kasbon/$id/pertanggungjawaban',
-    path: '/kasbon/$id/pertanggungjawaban',
-    getParentRoute: () => Char91appChar93Route,
-  } as any)
 const AppKehadiranKoreksiIndexRoute =
   AppKehadiranKoreksiIndexRouteImport.update({
     id: '/kehadiran/koreksi/',
@@ -1091,6 +1035,7 @@ export interface FileRoutesByFullPath {
   '/board/kehadiran': typeof BoardKehadiranRoute
   '/board/kehadiran-2': typeof BoardKehadiran2Route
   '/board/lembur': typeof BoardLemburRoute
+  '/board/masuk': typeof BoardMasukRoute
   '/board/pengumuman': typeof BoardPengumumanRoute
   '/board/resign': typeof BoardResignRoute
   '/board/ringkasan': typeof BoardRingkasanRoute
@@ -1100,7 +1045,6 @@ export interface FileRoutesByFullPath {
   '/app/': typeof Char91appChar93IndexRoute
   '/board/payroll': typeof AppBoardPayrollRoute
   '/board/profil-2': typeof AppBoardProfil2Route
-  '/document-templates/new': typeof AppDocumentTemplatesNewRoute
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/employees/bulk-update': typeof AppEmployeesBulkUpdateRoute
   '/employees/import': typeof AppEmployeesImportRoute
@@ -1110,18 +1054,13 @@ export interface FileRoutesByFullPath {
   '/employees/offboarding': typeof AppEmployeesOffboardingRoute
   '/employees/onboarding': typeof AppEmployeesOnboardingRoute
   '/employees/org-chart': typeof AppEmployeesOrgChartRoute
-  '/employees/prorate': typeof AppEmployeesProrateRoute
   '/employees/ptkp-adjustment': typeof AppEmployeesPtkpAdjustmentRoute
   '/employees/reprimands': typeof AppEmployeesReprimandsRoute
-  '/finance/cash-advance': typeof AppFinanceCashAdvanceRoute
   '/finance/loans': typeof AppFinanceLoansRoute
   '/finance/reimbursement': typeof AppFinanceReimbursementRoute
-  '/forms/$formId': typeof AppFormsFormIdRoute
-  '/forms/new': typeof AppFormsNewRoute
   '/payroll/compliance': typeof AppPayrollComplianceRoute
   '/payroll/components': typeof AppPayrollComponentsRoute
   '/payroll/reports': typeof AppPayrollReportsRoute
-  '/payroll/thr': typeof AppPayrollThrRoute
   '/recruitment/candidates': typeof AppRecruitmentCandidatesRoute
   '/settings/approvals': typeof AppSettingsApprovalsRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
@@ -1129,6 +1068,8 @@ export interface FileRoutesByFullPath {
   '/settings/locations': typeof AppSettingsLocationsRoute
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/organization': typeof AppSettingsOrganizationRoute
+  '/settings/pay-components': typeof AppSettingsPayComponentsRoute
+  '/settings/salary-structure': typeof AppSettingsSalaryStructureRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/settings/users': typeof AppSettingsUsersRoute
   '/time/attendance': typeof AppTimeAttendanceRoute
@@ -1143,7 +1084,6 @@ export interface FileRoutesByFullPath {
   '/app/cuti/delegasi': typeof AppCutiDelegasiRoute
   '/app/cuti/saldo': typeof AppCutiSaldoRoute
   '/app/jadwal/tukar': typeof AppJadwalTukarRoute
-  '/app/kasbon/baru': typeof AppKasbonBaruRoute
   '/app/kehadiran/hasil': typeof AppKehadiranHasilRoute
   '/app/kehadiran/kirim': typeof AppKehadiranKirimRoute
   '/app/kehadiran/lokasi': typeof AppKehadiranLokasiRoute
@@ -1181,16 +1121,13 @@ export interface FileRoutesByFullPath {
   '/careers/assessment/$token': typeof CareersAssessmentTokenRoute
   '/careers/offer/$token': typeof CareersOfferTokenRoute
   '/careers/onboarding/$token': typeof CareersOnboardingTokenRoute
-  '/document-templates/': typeof AppDocumentTemplatesIndexRoute
   '/employees/': typeof AppEmployeesIndexRoute
-  '/forms/': typeof AppFormsIndexRoute
   '/payroll/': typeof AppPayrollIndexRoute
   '/recruitment/': typeof AppRecruitmentIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
   '/app/akun/': typeof AppAkunIndexRoute
   '/app/cuti/': typeof AppCutiIndexRoute
   '/app/jadwal/': typeof AppJadwalIndexRoute
-  '/app/kasbon/': typeof AppKasbonIndexRoute
   '/app/kehadiran/': typeof AppKehadiranIndexRoute
   '/app/kotak-masuk/': typeof AppKotakMasukIndexRoute
   '/app/lembur/': typeof AppLemburIndexRoute
@@ -1204,26 +1141,24 @@ export interface FileRoutesByFullPath {
   '/app/slip-gaji/': typeof AppSlipGajiIndexRoute
   '/app/tim/': typeof AppTimIndexRoute
   '/app/tugas/': typeof AppTugasIndexRoute
-  '/document-templates/$templateId/edit': typeof AppDocumentTemplatesTemplateIdEditRoute
   '/employees/transfers/import': typeof AppEmployeesTransfersImportRoute
   '/payroll/run/$runId': typeof AppPayrollRunRunIdRoute
+  '/payroll/thr/$runId': typeof AppPayrollThrRunIdRoute
   '/recruitment/jobs/$jobId': typeof AppRecruitmentJobsJobIdRoute
   '/time/time-off/balance-history': typeof AppTimeTimeOffBalanceHistoryRoute
   '/time/time-off/roster-leave': typeof AppTimeTimeOffRosterLeaveRoute
   '/time/time-off/transactions': typeof AppTimeTimeOffTransactionsRoute
   '/app/akun/surat-peringatan/$id': typeof AppAkunSuratPeringatanIdRoute
   '/app/jadwal/pengajuan/$id': typeof AppJadwalPengajuanIdRoute
-  '/app/kasbon/$id/pertanggungjawaban': typeof AppKasbonIdPertanggungjawabanRoute
   '/app/kehadiran/koreksi/$id': typeof AppKehadiranKoreksiIdRoute
   '/app/kehadiran/koreksi/baru': typeof AppKehadiranKoreksiBaruRoute
   '/app/kehadiran/riwayat/$tanggal': typeof AppKehadiranRiwayatTanggalRoute
   '/app/lembur/ditugaskan/$planId': typeof AppLemburDitugaskanPlanIdRoute
-  '/document-templates/$templateId/': typeof AppDocumentTemplatesTemplateIdIndexRoute
   '/employees/transfers/': typeof AppEmployeesTransfersIndexRoute
+  '/payroll/thr/': typeof AppPayrollThrIndexRoute
   '/time/time-off/': typeof AppTimeTimeOffIndexRoute
   '/app/akun/surat-peringatan/': typeof AppAkunSuratPeringatanIndexRoute
   '/app/jadwal/pengajuan/': typeof AppJadwalPengajuanIndexRoute
-  '/app/kasbon/$id/': typeof AppKasbonIdIndexRoute
   '/app/kehadiran/koreksi/': typeof AppKehadiranKoreksiIndexRoute
   '/app/kehadiran/riwayat/': typeof AppKehadiranRiwayatIndexRoute
   '/app/lembur/ditugaskan/': typeof AppLemburDitugaskanIndexRoute
@@ -1260,6 +1195,7 @@ export interface FileRoutesByTo {
   '/board/kehadiran': typeof BoardKehadiranRoute
   '/board/kehadiran-2': typeof BoardKehadiran2Route
   '/board/lembur': typeof BoardLemburRoute
+  '/board/masuk': typeof BoardMasukRoute
   '/board/pengumuman': typeof BoardPengumumanRoute
   '/board/resign': typeof BoardResignRoute
   '/board/ringkasan': typeof BoardRingkasanRoute
@@ -1270,7 +1206,6 @@ export interface FileRoutesByTo {
   '/app': typeof Char91appChar93IndexRoute
   '/board/payroll': typeof AppBoardPayrollRoute
   '/board/profil-2': typeof AppBoardProfil2Route
-  '/document-templates/new': typeof AppDocumentTemplatesNewRoute
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/employees/bulk-update': typeof AppEmployeesBulkUpdateRoute
   '/employees/import': typeof AppEmployeesImportRoute
@@ -1280,18 +1215,13 @@ export interface FileRoutesByTo {
   '/employees/offboarding': typeof AppEmployeesOffboardingRoute
   '/employees/onboarding': typeof AppEmployeesOnboardingRoute
   '/employees/org-chart': typeof AppEmployeesOrgChartRoute
-  '/employees/prorate': typeof AppEmployeesProrateRoute
   '/employees/ptkp-adjustment': typeof AppEmployeesPtkpAdjustmentRoute
   '/employees/reprimands': typeof AppEmployeesReprimandsRoute
-  '/finance/cash-advance': typeof AppFinanceCashAdvanceRoute
   '/finance/loans': typeof AppFinanceLoansRoute
   '/finance/reimbursement': typeof AppFinanceReimbursementRoute
-  '/forms/$formId': typeof AppFormsFormIdRoute
-  '/forms/new': typeof AppFormsNewRoute
   '/payroll/compliance': typeof AppPayrollComplianceRoute
   '/payroll/components': typeof AppPayrollComponentsRoute
   '/payroll/reports': typeof AppPayrollReportsRoute
-  '/payroll/thr': typeof AppPayrollThrRoute
   '/recruitment/candidates': typeof AppRecruitmentCandidatesRoute
   '/settings/approvals': typeof AppSettingsApprovalsRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
@@ -1299,6 +1229,8 @@ export interface FileRoutesByTo {
   '/settings/locations': typeof AppSettingsLocationsRoute
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/organization': typeof AppSettingsOrganizationRoute
+  '/settings/pay-components': typeof AppSettingsPayComponentsRoute
+  '/settings/salary-structure': typeof AppSettingsSalaryStructureRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/settings/users': typeof AppSettingsUsersRoute
   '/time/attendance': typeof AppTimeAttendanceRoute
@@ -1313,7 +1245,6 @@ export interface FileRoutesByTo {
   '/app/cuti/delegasi': typeof AppCutiDelegasiRoute
   '/app/cuti/saldo': typeof AppCutiSaldoRoute
   '/app/jadwal/tukar': typeof AppJadwalTukarRoute
-  '/app/kasbon/baru': typeof AppKasbonBaruRoute
   '/app/kehadiran/hasil': typeof AppKehadiranHasilRoute
   '/app/kehadiran/kirim': typeof AppKehadiranKirimRoute
   '/app/kehadiran/lokasi': typeof AppKehadiranLokasiRoute
@@ -1351,16 +1282,13 @@ export interface FileRoutesByTo {
   '/careers/assessment/$token': typeof CareersAssessmentTokenRoute
   '/careers/offer/$token': typeof CareersOfferTokenRoute
   '/careers/onboarding/$token': typeof CareersOnboardingTokenRoute
-  '/document-templates': typeof AppDocumentTemplatesIndexRoute
   '/employees': typeof AppEmployeesIndexRoute
-  '/forms': typeof AppFormsIndexRoute
   '/payroll': typeof AppPayrollIndexRoute
   '/recruitment': typeof AppRecruitmentIndexRoute
   '/settings': typeof AppSettingsIndexRoute
   '/app/akun': typeof AppAkunIndexRoute
   '/app/cuti': typeof AppCutiIndexRoute
   '/app/jadwal': typeof AppJadwalIndexRoute
-  '/app/kasbon': typeof AppKasbonIndexRoute
   '/app/kehadiran': typeof AppKehadiranIndexRoute
   '/app/kotak-masuk': typeof AppKotakMasukIndexRoute
   '/app/lembur': typeof AppLemburIndexRoute
@@ -1374,26 +1302,24 @@ export interface FileRoutesByTo {
   '/app/slip-gaji': typeof AppSlipGajiIndexRoute
   '/app/tim': typeof AppTimIndexRoute
   '/app/tugas': typeof AppTugasIndexRoute
-  '/document-templates/$templateId/edit': typeof AppDocumentTemplatesTemplateIdEditRoute
   '/employees/transfers/import': typeof AppEmployeesTransfersImportRoute
   '/payroll/run/$runId': typeof AppPayrollRunRunIdRoute
+  '/payroll/thr/$runId': typeof AppPayrollThrRunIdRoute
   '/recruitment/jobs/$jobId': typeof AppRecruitmentJobsJobIdRoute
   '/time/time-off/balance-history': typeof AppTimeTimeOffBalanceHistoryRoute
   '/time/time-off/roster-leave': typeof AppTimeTimeOffRosterLeaveRoute
   '/time/time-off/transactions': typeof AppTimeTimeOffTransactionsRoute
   '/app/akun/surat-peringatan/$id': typeof AppAkunSuratPeringatanIdRoute
   '/app/jadwal/pengajuan/$id': typeof AppJadwalPengajuanIdRoute
-  '/app/kasbon/$id/pertanggungjawaban': typeof AppKasbonIdPertanggungjawabanRoute
   '/app/kehadiran/koreksi/$id': typeof AppKehadiranKoreksiIdRoute
   '/app/kehadiran/koreksi/baru': typeof AppKehadiranKoreksiBaruRoute
   '/app/kehadiran/riwayat/$tanggal': typeof AppKehadiranRiwayatTanggalRoute
   '/app/lembur/ditugaskan/$planId': typeof AppLemburDitugaskanPlanIdRoute
-  '/document-templates/$templateId': typeof AppDocumentTemplatesTemplateIdIndexRoute
   '/employees/transfers': typeof AppEmployeesTransfersIndexRoute
+  '/payroll/thr': typeof AppPayrollThrIndexRoute
   '/time/time-off': typeof AppTimeTimeOffIndexRoute
   '/app/akun/surat-peringatan': typeof AppAkunSuratPeringatanIndexRoute
   '/app/jadwal/pengajuan': typeof AppJadwalPengajuanIndexRoute
-  '/app/kasbon/$id': typeof AppKasbonIdIndexRoute
   '/app/kehadiran/koreksi': typeof AppKehadiranKoreksiIndexRoute
   '/app/kehadiran/riwayat': typeof AppKehadiranRiwayatIndexRoute
   '/app/lembur/ditugaskan': typeof AppLemburDitugaskanIndexRoute
@@ -1434,6 +1360,7 @@ export interface FileRoutesById {
   '/board/kehadiran': typeof BoardKehadiranRoute
   '/board/kehadiran-2': typeof BoardKehadiran2Route
   '/board/lembur': typeof BoardLemburRoute
+  '/board/masuk': typeof BoardMasukRoute
   '/board/pengumuman': typeof BoardPengumumanRoute
   '/board/resign': typeof BoardResignRoute
   '/board/ringkasan': typeof BoardRingkasanRoute
@@ -1444,7 +1371,6 @@ export interface FileRoutesById {
   '/app/': typeof Char91appChar93IndexRoute
   '/_app/board/payroll': typeof AppBoardPayrollRoute
   '/_app/board/profil-2': typeof AppBoardProfil2Route
-  '/_app/document-templates/new': typeof AppDocumentTemplatesNewRoute
   '/_app/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/_app/employees/bulk-update': typeof AppEmployeesBulkUpdateRoute
   '/_app/employees/import': typeof AppEmployeesImportRoute
@@ -1454,18 +1380,13 @@ export interface FileRoutesById {
   '/_app/employees/offboarding': typeof AppEmployeesOffboardingRoute
   '/_app/employees/onboarding': typeof AppEmployeesOnboardingRoute
   '/_app/employees/org-chart': typeof AppEmployeesOrgChartRoute
-  '/_app/employees/prorate': typeof AppEmployeesProrateRoute
   '/_app/employees/ptkp-adjustment': typeof AppEmployeesPtkpAdjustmentRoute
   '/_app/employees/reprimands': typeof AppEmployeesReprimandsRoute
-  '/_app/finance/cash-advance': typeof AppFinanceCashAdvanceRoute
   '/_app/finance/loans': typeof AppFinanceLoansRoute
   '/_app/finance/reimbursement': typeof AppFinanceReimbursementRoute
-  '/_app/forms/$formId': typeof AppFormsFormIdRoute
-  '/_app/forms/new': typeof AppFormsNewRoute
   '/_app/payroll/compliance': typeof AppPayrollComplianceRoute
   '/_app/payroll/components': typeof AppPayrollComponentsRoute
   '/_app/payroll/reports': typeof AppPayrollReportsRoute
-  '/_app/payroll/thr': typeof AppPayrollThrRoute
   '/_app/recruitment/candidates': typeof AppRecruitmentCandidatesRoute
   '/_app/settings/approvals': typeof AppSettingsApprovalsRoute
   '/_app/settings/audit-log': typeof AppSettingsAuditLogRoute
@@ -1473,6 +1394,8 @@ export interface FileRoutesById {
   '/_app/settings/locations': typeof AppSettingsLocationsRoute
   '/_app/settings/notifications': typeof AppSettingsNotificationsRoute
   '/_app/settings/organization': typeof AppSettingsOrganizationRoute
+  '/_app/settings/pay-components': typeof AppSettingsPayComponentsRoute
+  '/_app/settings/salary-structure': typeof AppSettingsSalaryStructureRoute
   '/_app/settings/security': typeof AppSettingsSecurityRoute
   '/_app/settings/users': typeof AppSettingsUsersRoute
   '/_app/time/attendance': typeof AppTimeAttendanceRoute
@@ -1487,7 +1410,6 @@ export interface FileRoutesById {
   '/app/cuti/delegasi': typeof AppCutiDelegasiRoute
   '/app/cuti/saldo': typeof AppCutiSaldoRoute
   '/app/jadwal/tukar': typeof AppJadwalTukarRoute
-  '/app/kasbon/baru': typeof AppKasbonBaruRoute
   '/app/kehadiran/hasil': typeof AppKehadiranHasilRoute
   '/app/kehadiran/kirim': typeof AppKehadiranKirimRoute
   '/app/kehadiran/lokasi': typeof AppKehadiranLokasiRoute
@@ -1525,16 +1447,13 @@ export interface FileRoutesById {
   '/careers/assessment/$token': typeof CareersAssessmentTokenRoute
   '/careers/offer/$token': typeof CareersOfferTokenRoute
   '/careers/onboarding/$token': typeof CareersOnboardingTokenRoute
-  '/_app/document-templates/': typeof AppDocumentTemplatesIndexRoute
   '/_app/employees/': typeof AppEmployeesIndexRoute
-  '/_app/forms/': typeof AppFormsIndexRoute
   '/_app/payroll/': typeof AppPayrollIndexRoute
   '/_app/recruitment/': typeof AppRecruitmentIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/app/akun/': typeof AppAkunIndexRoute
   '/app/cuti/': typeof AppCutiIndexRoute
   '/app/jadwal/': typeof AppJadwalIndexRoute
-  '/app/kasbon/': typeof AppKasbonIndexRoute
   '/app/kehadiran/': typeof AppKehadiranIndexRoute
   '/app/kotak-masuk/': typeof AppKotakMasukIndexRoute
   '/app/lembur/': typeof AppLemburIndexRoute
@@ -1548,26 +1467,24 @@ export interface FileRoutesById {
   '/app/slip-gaji/': typeof AppSlipGajiIndexRoute
   '/app/tim/': typeof AppTimIndexRoute
   '/app/tugas/': typeof AppTugasIndexRoute
-  '/_app/document-templates/$templateId/edit': typeof AppDocumentTemplatesTemplateIdEditRoute
   '/_app/employees/transfers/import': typeof AppEmployeesTransfersImportRoute
   '/_app/payroll/run/$runId': typeof AppPayrollRunRunIdRoute
+  '/_app/payroll/thr/$runId': typeof AppPayrollThrRunIdRoute
   '/_app/recruitment/jobs/$jobId': typeof AppRecruitmentJobsJobIdRoute
   '/_app/time/time-off/balance-history': typeof AppTimeTimeOffBalanceHistoryRoute
   '/_app/time/time-off/roster-leave': typeof AppTimeTimeOffRosterLeaveRoute
   '/_app/time/time-off/transactions': typeof AppTimeTimeOffTransactionsRoute
   '/app/akun/surat-peringatan/$id': typeof AppAkunSuratPeringatanIdRoute
   '/app/jadwal/pengajuan/$id': typeof AppJadwalPengajuanIdRoute
-  '/app/kasbon/$id/pertanggungjawaban': typeof AppKasbonIdPertanggungjawabanRoute
   '/app/kehadiran/koreksi/$id': typeof AppKehadiranKoreksiIdRoute
   '/app/kehadiran/koreksi/baru': typeof AppKehadiranKoreksiBaruRoute
   '/app/kehadiran/riwayat/$tanggal': typeof AppKehadiranRiwayatTanggalRoute
   '/app/lembur/ditugaskan/$planId': typeof AppLemburDitugaskanPlanIdRoute
-  '/_app/document-templates/$templateId/': typeof AppDocumentTemplatesTemplateIdIndexRoute
   '/_app/employees/transfers/': typeof AppEmployeesTransfersIndexRoute
+  '/_app/payroll/thr/': typeof AppPayrollThrIndexRoute
   '/_app/time/time-off/': typeof AppTimeTimeOffIndexRoute
   '/app/akun/surat-peringatan/': typeof AppAkunSuratPeringatanIndexRoute
   '/app/jadwal/pengajuan/': typeof AppJadwalPengajuanIndexRoute
-  '/app/kasbon/$id/': typeof AppKasbonIdIndexRoute
   '/app/kehadiran/koreksi/': typeof AppKehadiranKoreksiIndexRoute
   '/app/kehadiran/riwayat/': typeof AppKehadiranRiwayatIndexRoute
   '/app/lembur/ditugaskan/': typeof AppLemburDitugaskanIndexRoute
@@ -1609,6 +1526,7 @@ export interface FileRouteTypes {
     | '/board/kehadiran'
     | '/board/kehadiran-2'
     | '/board/lembur'
+    | '/board/masuk'
     | '/board/pengumuman'
     | '/board/resign'
     | '/board/ringkasan'
@@ -1618,7 +1536,6 @@ export interface FileRouteTypes {
     | '/app/'
     | '/board/payroll'
     | '/board/profil-2'
-    | '/document-templates/new'
     | '/employees/$employeeId'
     | '/employees/bulk-update'
     | '/employees/import'
@@ -1628,18 +1545,13 @@ export interface FileRouteTypes {
     | '/employees/offboarding'
     | '/employees/onboarding'
     | '/employees/org-chart'
-    | '/employees/prorate'
     | '/employees/ptkp-adjustment'
     | '/employees/reprimands'
-    | '/finance/cash-advance'
     | '/finance/loans'
     | '/finance/reimbursement'
-    | '/forms/$formId'
-    | '/forms/new'
     | '/payroll/compliance'
     | '/payroll/components'
     | '/payroll/reports'
-    | '/payroll/thr'
     | '/recruitment/candidates'
     | '/settings/approvals'
     | '/settings/audit-log'
@@ -1647,6 +1559,8 @@ export interface FileRouteTypes {
     | '/settings/locations'
     | '/settings/notifications'
     | '/settings/organization'
+    | '/settings/pay-components'
+    | '/settings/salary-structure'
     | '/settings/security'
     | '/settings/users'
     | '/time/attendance'
@@ -1661,7 +1575,6 @@ export interface FileRouteTypes {
     | '/app/cuti/delegasi'
     | '/app/cuti/saldo'
     | '/app/jadwal/tukar'
-    | '/app/kasbon/baru'
     | '/app/kehadiran/hasil'
     | '/app/kehadiran/kirim'
     | '/app/kehadiran/lokasi'
@@ -1699,16 +1612,13 @@ export interface FileRouteTypes {
     | '/careers/assessment/$token'
     | '/careers/offer/$token'
     | '/careers/onboarding/$token'
-    | '/document-templates/'
     | '/employees/'
-    | '/forms/'
     | '/payroll/'
     | '/recruitment/'
     | '/settings/'
     | '/app/akun/'
     | '/app/cuti/'
     | '/app/jadwal/'
-    | '/app/kasbon/'
     | '/app/kehadiran/'
     | '/app/kotak-masuk/'
     | '/app/lembur/'
@@ -1722,26 +1632,24 @@ export interface FileRouteTypes {
     | '/app/slip-gaji/'
     | '/app/tim/'
     | '/app/tugas/'
-    | '/document-templates/$templateId/edit'
     | '/employees/transfers/import'
     | '/payroll/run/$runId'
+    | '/payroll/thr/$runId'
     | '/recruitment/jobs/$jobId'
     | '/time/time-off/balance-history'
     | '/time/time-off/roster-leave'
     | '/time/time-off/transactions'
     | '/app/akun/surat-peringatan/$id'
     | '/app/jadwal/pengajuan/$id'
-    | '/app/kasbon/$id/pertanggungjawaban'
     | '/app/kehadiran/koreksi/$id'
     | '/app/kehadiran/koreksi/baru'
     | '/app/kehadiran/riwayat/$tanggal'
     | '/app/lembur/ditugaskan/$planId'
-    | '/document-templates/$templateId/'
     | '/employees/transfers/'
+    | '/payroll/thr/'
     | '/time/time-off/'
     | '/app/akun/surat-peringatan/'
     | '/app/jadwal/pengajuan/'
-    | '/app/kasbon/$id/'
     | '/app/kehadiran/koreksi/'
     | '/app/kehadiran/riwayat/'
     | '/app/lembur/ditugaskan/'
@@ -1778,6 +1686,7 @@ export interface FileRouteTypes {
     | '/board/kehadiran'
     | '/board/kehadiran-2'
     | '/board/lembur'
+    | '/board/masuk'
     | '/board/pengumuman'
     | '/board/resign'
     | '/board/ringkasan'
@@ -1788,7 +1697,6 @@ export interface FileRouteTypes {
     | '/app'
     | '/board/payroll'
     | '/board/profil-2'
-    | '/document-templates/new'
     | '/employees/$employeeId'
     | '/employees/bulk-update'
     | '/employees/import'
@@ -1798,18 +1706,13 @@ export interface FileRouteTypes {
     | '/employees/offboarding'
     | '/employees/onboarding'
     | '/employees/org-chart'
-    | '/employees/prorate'
     | '/employees/ptkp-adjustment'
     | '/employees/reprimands'
-    | '/finance/cash-advance'
     | '/finance/loans'
     | '/finance/reimbursement'
-    | '/forms/$formId'
-    | '/forms/new'
     | '/payroll/compliance'
     | '/payroll/components'
     | '/payroll/reports'
-    | '/payroll/thr'
     | '/recruitment/candidates'
     | '/settings/approvals'
     | '/settings/audit-log'
@@ -1817,6 +1720,8 @@ export interface FileRouteTypes {
     | '/settings/locations'
     | '/settings/notifications'
     | '/settings/organization'
+    | '/settings/pay-components'
+    | '/settings/salary-structure'
     | '/settings/security'
     | '/settings/users'
     | '/time/attendance'
@@ -1831,7 +1736,6 @@ export interface FileRouteTypes {
     | '/app/cuti/delegasi'
     | '/app/cuti/saldo'
     | '/app/jadwal/tukar'
-    | '/app/kasbon/baru'
     | '/app/kehadiran/hasil'
     | '/app/kehadiran/kirim'
     | '/app/kehadiran/lokasi'
@@ -1869,16 +1773,13 @@ export interface FileRouteTypes {
     | '/careers/assessment/$token'
     | '/careers/offer/$token'
     | '/careers/onboarding/$token'
-    | '/document-templates'
     | '/employees'
-    | '/forms'
     | '/payroll'
     | '/recruitment'
     | '/settings'
     | '/app/akun'
     | '/app/cuti'
     | '/app/jadwal'
-    | '/app/kasbon'
     | '/app/kehadiran'
     | '/app/kotak-masuk'
     | '/app/lembur'
@@ -1892,26 +1793,24 @@ export interface FileRouteTypes {
     | '/app/slip-gaji'
     | '/app/tim'
     | '/app/tugas'
-    | '/document-templates/$templateId/edit'
     | '/employees/transfers/import'
     | '/payroll/run/$runId'
+    | '/payroll/thr/$runId'
     | '/recruitment/jobs/$jobId'
     | '/time/time-off/balance-history'
     | '/time/time-off/roster-leave'
     | '/time/time-off/transactions'
     | '/app/akun/surat-peringatan/$id'
     | '/app/jadwal/pengajuan/$id'
-    | '/app/kasbon/$id/pertanggungjawaban'
     | '/app/kehadiran/koreksi/$id'
     | '/app/kehadiran/koreksi/baru'
     | '/app/kehadiran/riwayat/$tanggal'
     | '/app/lembur/ditugaskan/$planId'
-    | '/document-templates/$templateId'
     | '/employees/transfers'
+    | '/payroll/thr'
     | '/time/time-off'
     | '/app/akun/surat-peringatan'
     | '/app/jadwal/pengajuan'
-    | '/app/kasbon/$id'
     | '/app/kehadiran/koreksi'
     | '/app/kehadiran/riwayat'
     | '/app/lembur/ditugaskan'
@@ -1951,6 +1850,7 @@ export interface FileRouteTypes {
     | '/board/kehadiran'
     | '/board/kehadiran-2'
     | '/board/lembur'
+    | '/board/masuk'
     | '/board/pengumuman'
     | '/board/resign'
     | '/board/ringkasan'
@@ -1961,7 +1861,6 @@ export interface FileRouteTypes {
     | '/app/'
     | '/_app/board/payroll'
     | '/_app/board/profil-2'
-    | '/_app/document-templates/new'
     | '/_app/employees/$employeeId'
     | '/_app/employees/bulk-update'
     | '/_app/employees/import'
@@ -1971,18 +1870,13 @@ export interface FileRouteTypes {
     | '/_app/employees/offboarding'
     | '/_app/employees/onboarding'
     | '/_app/employees/org-chart'
-    | '/_app/employees/prorate'
     | '/_app/employees/ptkp-adjustment'
     | '/_app/employees/reprimands'
-    | '/_app/finance/cash-advance'
     | '/_app/finance/loans'
     | '/_app/finance/reimbursement'
-    | '/_app/forms/$formId'
-    | '/_app/forms/new'
     | '/_app/payroll/compliance'
     | '/_app/payroll/components'
     | '/_app/payroll/reports'
-    | '/_app/payroll/thr'
     | '/_app/recruitment/candidates'
     | '/_app/settings/approvals'
     | '/_app/settings/audit-log'
@@ -1990,6 +1884,8 @@ export interface FileRouteTypes {
     | '/_app/settings/locations'
     | '/_app/settings/notifications'
     | '/_app/settings/organization'
+    | '/_app/settings/pay-components'
+    | '/_app/settings/salary-structure'
     | '/_app/settings/security'
     | '/_app/settings/users'
     | '/_app/time/attendance'
@@ -2004,7 +1900,6 @@ export interface FileRouteTypes {
     | '/app/cuti/delegasi'
     | '/app/cuti/saldo'
     | '/app/jadwal/tukar'
-    | '/app/kasbon/baru'
     | '/app/kehadiran/hasil'
     | '/app/kehadiran/kirim'
     | '/app/kehadiran/lokasi'
@@ -2042,16 +1937,13 @@ export interface FileRouteTypes {
     | '/careers/assessment/$token'
     | '/careers/offer/$token'
     | '/careers/onboarding/$token'
-    | '/_app/document-templates/'
     | '/_app/employees/'
-    | '/_app/forms/'
     | '/_app/payroll/'
     | '/_app/recruitment/'
     | '/_app/settings/'
     | '/app/akun/'
     | '/app/cuti/'
     | '/app/jadwal/'
-    | '/app/kasbon/'
     | '/app/kehadiran/'
     | '/app/kotak-masuk/'
     | '/app/lembur/'
@@ -2065,26 +1957,24 @@ export interface FileRouteTypes {
     | '/app/slip-gaji/'
     | '/app/tim/'
     | '/app/tugas/'
-    | '/_app/document-templates/$templateId/edit'
     | '/_app/employees/transfers/import'
     | '/_app/payroll/run/$runId'
+    | '/_app/payroll/thr/$runId'
     | '/_app/recruitment/jobs/$jobId'
     | '/_app/time/time-off/balance-history'
     | '/_app/time/time-off/roster-leave'
     | '/_app/time/time-off/transactions'
     | '/app/akun/surat-peringatan/$id'
     | '/app/jadwal/pengajuan/$id'
-    | '/app/kasbon/$id/pertanggungjawaban'
     | '/app/kehadiran/koreksi/$id'
     | '/app/kehadiran/koreksi/baru'
     | '/app/kehadiran/riwayat/$tanggal'
     | '/app/lembur/ditugaskan/$planId'
-    | '/_app/document-templates/$templateId/'
     | '/_app/employees/transfers/'
+    | '/_app/payroll/thr/'
     | '/_app/time/time-off/'
     | '/app/akun/surat-peringatan/'
     | '/app/jadwal/pengajuan/'
-    | '/app/kasbon/$id/'
     | '/app/kehadiran/koreksi/'
     | '/app/kehadiran/riwayat/'
     | '/app/lembur/ditugaskan/'
@@ -2115,6 +2005,7 @@ export interface RootRouteChildren {
   BoardKehadiranRoute: typeof BoardKehadiranRoute
   BoardKehadiran2Route: typeof BoardKehadiran2Route
   BoardLemburRoute: typeof BoardLemburRoute
+  BoardMasukRoute: typeof BoardMasukRoute
   BoardPengumumanRoute: typeof BoardPengumumanRoute
   BoardResignRoute: typeof BoardResignRoute
   BoardRingkasanRoute: typeof BoardRingkasanRoute
@@ -2381,6 +2272,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BoardLemburRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/board/masuk': {
+      id: '/board/masuk'
+      path: '/board/masuk'
+      fullPath: '/board/masuk'
+      preLoaderRoute: typeof BoardMasukRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/board/pengumuman': {
       id: '/board/pengumuman'
       path: '/board/pengumuman'
@@ -2435,20 +2333,6 @@ declare module '@tanstack/react-router' {
       path: '/board/profil-2'
       fullPath: '/board/profil-2'
       preLoaderRoute: typeof AppBoardProfil2RouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/document-templates/': {
-      id: '/_app/document-templates/'
-      path: '/document-templates'
-      fullPath: '/document-templates/'
-      preLoaderRoute: typeof AppDocumentTemplatesIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/document-templates/new': {
-      id: '/_app/document-templates/new'
-      path: '/document-templates/new'
-      fullPath: '/document-templates/new'
-      preLoaderRoute: typeof AppDocumentTemplatesNewRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/employees/': {
@@ -2521,13 +2405,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppEmployeesOrgChartRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/employees/prorate': {
-      id: '/_app/employees/prorate'
-      path: '/employees/prorate'
-      fullPath: '/employees/prorate'
-      preLoaderRoute: typeof AppEmployeesProrateRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/employees/ptkp-adjustment': {
       id: '/_app/employees/ptkp-adjustment'
       path: '/employees/ptkp-adjustment'
@@ -2542,13 +2419,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppEmployeesReprimandsRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/finance/cash-advance': {
-      id: '/_app/finance/cash-advance'
-      path: '/finance/cash-advance'
-      fullPath: '/finance/cash-advance'
-      preLoaderRoute: typeof AppFinanceCashAdvanceRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/finance/loans': {
       id: '/_app/finance/loans'
       path: '/finance/loans'
@@ -2561,27 +2431,6 @@ declare module '@tanstack/react-router' {
       path: '/finance/reimbursement'
       fullPath: '/finance/reimbursement'
       preLoaderRoute: typeof AppFinanceReimbursementRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/forms/': {
-      id: '/_app/forms/'
-      path: '/forms'
-      fullPath: '/forms/'
-      preLoaderRoute: typeof AppFormsIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/forms/$formId': {
-      id: '/_app/forms/$formId'
-      path: '/forms/$formId'
-      fullPath: '/forms/$formId'
-      preLoaderRoute: typeof AppFormsFormIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/forms/new': {
-      id: '/_app/forms/new'
-      path: '/forms/new'
-      fullPath: '/forms/new'
-      preLoaderRoute: typeof AppFormsNewRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/payroll/': {
@@ -2610,13 +2459,6 @@ declare module '@tanstack/react-router' {
       path: '/payroll/reports'
       fullPath: '/payroll/reports'
       preLoaderRoute: typeof AppPayrollReportsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/payroll/thr': {
-      id: '/_app/payroll/thr'
-      path: '/payroll/thr'
-      fullPath: '/payroll/thr'
-      preLoaderRoute: typeof AppPayrollThrRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/recruitment/': {
@@ -2680,6 +2522,20 @@ declare module '@tanstack/react-router' {
       path: '/organization'
       fullPath: '/settings/organization'
       preLoaderRoute: typeof AppSettingsOrganizationRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/pay-components': {
+      id: '/_app/settings/pay-components'
+      path: '/pay-components'
+      fullPath: '/settings/pay-components'
+      preLoaderRoute: typeof AppSettingsPayComponentsRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/salary-structure': {
+      id: '/_app/settings/salary-structure'
+      path: '/salary-structure'
+      fullPath: '/settings/salary-structure'
+      preLoaderRoute: typeof AppSettingsSalaryStructureRouteImport
       parentRoute: typeof AppSettingsRoute
     }
     '/_app/settings/security': {
@@ -2799,20 +2655,6 @@ declare module '@tanstack/react-router' {
       path: '/jadwal/tukar'
       fullPath: '/app/jadwal/tukar'
       preLoaderRoute: typeof AppJadwalTukarRouteImport
-      parentRoute: typeof Char91appChar93Route
-    }
-    '/app/kasbon/': {
-      id: '/app/kasbon/'
-      path: '/kasbon'
-      fullPath: '/app/kasbon/'
-      preLoaderRoute: typeof AppKasbonIndexRouteImport
-      parentRoute: typeof Char91appChar93Route
-    }
-    '/app/kasbon/baru': {
-      id: '/app/kasbon/baru'
-      path: '/kasbon/baru'
-      fullPath: '/app/kasbon/baru'
-      preLoaderRoute: typeof AppKasbonBaruRouteImport
       parentRoute: typeof Char91appChar93Route
     }
     '/app/kehadiran/': {
@@ -3165,20 +3007,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CareersOnboardingTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/document-templates/$templateId/': {
-      id: '/_app/document-templates/$templateId/'
-      path: '/document-templates/$templateId'
-      fullPath: '/document-templates/$templateId/'
-      preLoaderRoute: typeof AppDocumentTemplatesTemplateIdIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/document-templates/$templateId/edit': {
-      id: '/_app/document-templates/$templateId/edit'
-      path: '/document-templates/$templateId/edit'
-      fullPath: '/document-templates/$templateId/edit'
-      preLoaderRoute: typeof AppDocumentTemplatesTemplateIdEditRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/employees/transfers/': {
       id: '/_app/employees/transfers/'
       path: '/employees/transfers'
@@ -3198,6 +3026,20 @@ declare module '@tanstack/react-router' {
       path: '/payroll/run/$runId'
       fullPath: '/payroll/run/$runId'
       preLoaderRoute: typeof AppPayrollRunRunIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/payroll/thr/': {
+      id: '/_app/payroll/thr/'
+      path: '/payroll/thr'
+      fullPath: '/payroll/thr/'
+      preLoaderRoute: typeof AppPayrollThrIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/payroll/thr/$runId': {
+      id: '/_app/payroll/thr/$runId'
+      path: '/payroll/thr/$runId'
+      fullPath: '/payroll/thr/$runId'
+      preLoaderRoute: typeof AppPayrollThrRunIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/recruitment/jobs/$jobId': {
@@ -3263,20 +3105,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppJadwalPengajuanIdRouteImport
       parentRoute: typeof Char91appChar93Route
     }
-    '/app/kasbon/$id/': {
-      id: '/app/kasbon/$id/'
-      path: '/kasbon/$id'
-      fullPath: '/app/kasbon/$id/'
-      preLoaderRoute: typeof AppKasbonIdIndexRouteImport
-      parentRoute: typeof Char91appChar93Route
-    }
-    '/app/kasbon/$id/pertanggungjawaban': {
-      id: '/app/kasbon/$id/pertanggungjawaban'
-      path: '/kasbon/$id/pertanggungjawaban'
-      fullPath: '/app/kasbon/$id/pertanggungjawaban'
-      preLoaderRoute: typeof AppKasbonIdPertanggungjawabanRouteImport
-      parentRoute: typeof Char91appChar93Route
-    }
     '/app/kehadiran/koreksi/': {
       id: '/app/kehadiran/koreksi/'
       path: '/kehadiran/koreksi'
@@ -3336,6 +3164,8 @@ interface AppSettingsRouteChildren {
   AppSettingsLocationsRoute: typeof AppSettingsLocationsRoute
   AppSettingsNotificationsRoute: typeof AppSettingsNotificationsRoute
   AppSettingsOrganizationRoute: typeof AppSettingsOrganizationRoute
+  AppSettingsPayComponentsRoute: typeof AppSettingsPayComponentsRoute
+  AppSettingsSalaryStructureRoute: typeof AppSettingsSalaryStructureRoute
   AppSettingsSecurityRoute: typeof AppSettingsSecurityRoute
   AppSettingsUsersRoute: typeof AppSettingsUsersRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
@@ -3348,6 +3178,8 @@ const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsLocationsRoute: AppSettingsLocationsRoute,
   AppSettingsNotificationsRoute: AppSettingsNotificationsRoute,
   AppSettingsOrganizationRoute: AppSettingsOrganizationRoute,
+  AppSettingsPayComponentsRoute: AppSettingsPayComponentsRoute,
+  AppSettingsSalaryStructureRoute: AppSettingsSalaryStructureRoute,
   AppSettingsSecurityRoute: AppSettingsSecurityRoute,
   AppSettingsUsersRoute: AppSettingsUsersRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
@@ -3364,7 +3196,6 @@ interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppBoardPayrollRoute: typeof AppBoardPayrollRoute
   AppBoardProfil2Route: typeof AppBoardProfil2Route
-  AppDocumentTemplatesNewRoute: typeof AppDocumentTemplatesNewRoute
   AppEmployeesEmployeeIdRoute: typeof AppEmployeesEmployeeIdRoute
   AppEmployeesBulkUpdateRoute: typeof AppEmployeesBulkUpdateRoute
   AppEmployeesImportRoute: typeof AppEmployeesImportRoute
@@ -3374,18 +3205,13 @@ interface AppRouteChildren {
   AppEmployeesOffboardingRoute: typeof AppEmployeesOffboardingRoute
   AppEmployeesOnboardingRoute: typeof AppEmployeesOnboardingRoute
   AppEmployeesOrgChartRoute: typeof AppEmployeesOrgChartRoute
-  AppEmployeesProrateRoute: typeof AppEmployeesProrateRoute
   AppEmployeesPtkpAdjustmentRoute: typeof AppEmployeesPtkpAdjustmentRoute
   AppEmployeesReprimandsRoute: typeof AppEmployeesReprimandsRoute
-  AppFinanceCashAdvanceRoute: typeof AppFinanceCashAdvanceRoute
   AppFinanceLoansRoute: typeof AppFinanceLoansRoute
   AppFinanceReimbursementRoute: typeof AppFinanceReimbursementRoute
-  AppFormsFormIdRoute: typeof AppFormsFormIdRoute
-  AppFormsNewRoute: typeof AppFormsNewRoute
   AppPayrollComplianceRoute: typeof AppPayrollComplianceRoute
   AppPayrollComponentsRoute: typeof AppPayrollComponentsRoute
   AppPayrollReportsRoute: typeof AppPayrollReportsRoute
-  AppPayrollThrRoute: typeof AppPayrollThrRoute
   AppRecruitmentCandidatesRoute: typeof AppRecruitmentCandidatesRoute
   AppTimeAttendanceRoute: typeof AppTimeAttendanceRoute
   AppTimeCalendarRoute: typeof AppTimeCalendarRoute
@@ -3393,20 +3219,18 @@ interface AppRouteChildren {
   AppTimeOvertimeRoute: typeof AppTimeOvertimeRoute
   AppTimeOvertimePlanningRoute: typeof AppTimeOvertimePlanningRoute
   AppTimeSchedulesRoute: typeof AppTimeSchedulesRoute
-  AppDocumentTemplatesIndexRoute: typeof AppDocumentTemplatesIndexRoute
   AppEmployeesIndexRoute: typeof AppEmployeesIndexRoute
-  AppFormsIndexRoute: typeof AppFormsIndexRoute
   AppPayrollIndexRoute: typeof AppPayrollIndexRoute
   AppRecruitmentIndexRoute: typeof AppRecruitmentIndexRoute
-  AppDocumentTemplatesTemplateIdEditRoute: typeof AppDocumentTemplatesTemplateIdEditRoute
   AppEmployeesTransfersImportRoute: typeof AppEmployeesTransfersImportRoute
   AppPayrollRunRunIdRoute: typeof AppPayrollRunRunIdRoute
+  AppPayrollThrRunIdRoute: typeof AppPayrollThrRunIdRoute
   AppRecruitmentJobsJobIdRoute: typeof AppRecruitmentJobsJobIdRoute
   AppTimeTimeOffBalanceHistoryRoute: typeof AppTimeTimeOffBalanceHistoryRoute
   AppTimeTimeOffRosterLeaveRoute: typeof AppTimeTimeOffRosterLeaveRoute
   AppTimeTimeOffTransactionsRoute: typeof AppTimeTimeOffTransactionsRoute
-  AppDocumentTemplatesTemplateIdIndexRoute: typeof AppDocumentTemplatesTemplateIdIndexRoute
   AppEmployeesTransfersIndexRoute: typeof AppEmployeesTransfersIndexRoute
+  AppPayrollThrIndexRoute: typeof AppPayrollThrIndexRoute
   AppTimeTimeOffIndexRoute: typeof AppTimeTimeOffIndexRoute
 }
 
@@ -3417,7 +3241,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppBoardPayrollRoute: AppBoardPayrollRoute,
   AppBoardProfil2Route: AppBoardProfil2Route,
-  AppDocumentTemplatesNewRoute: AppDocumentTemplatesNewRoute,
   AppEmployeesEmployeeIdRoute: AppEmployeesEmployeeIdRoute,
   AppEmployeesBulkUpdateRoute: AppEmployeesBulkUpdateRoute,
   AppEmployeesImportRoute: AppEmployeesImportRoute,
@@ -3427,18 +3250,13 @@ const AppRouteChildren: AppRouteChildren = {
   AppEmployeesOffboardingRoute: AppEmployeesOffboardingRoute,
   AppEmployeesOnboardingRoute: AppEmployeesOnboardingRoute,
   AppEmployeesOrgChartRoute: AppEmployeesOrgChartRoute,
-  AppEmployeesProrateRoute: AppEmployeesProrateRoute,
   AppEmployeesPtkpAdjustmentRoute: AppEmployeesPtkpAdjustmentRoute,
   AppEmployeesReprimandsRoute: AppEmployeesReprimandsRoute,
-  AppFinanceCashAdvanceRoute: AppFinanceCashAdvanceRoute,
   AppFinanceLoansRoute: AppFinanceLoansRoute,
   AppFinanceReimbursementRoute: AppFinanceReimbursementRoute,
-  AppFormsFormIdRoute: AppFormsFormIdRoute,
-  AppFormsNewRoute: AppFormsNewRoute,
   AppPayrollComplianceRoute: AppPayrollComplianceRoute,
   AppPayrollComponentsRoute: AppPayrollComponentsRoute,
   AppPayrollReportsRoute: AppPayrollReportsRoute,
-  AppPayrollThrRoute: AppPayrollThrRoute,
   AppRecruitmentCandidatesRoute: AppRecruitmentCandidatesRoute,
   AppTimeAttendanceRoute: AppTimeAttendanceRoute,
   AppTimeCalendarRoute: AppTimeCalendarRoute,
@@ -3446,22 +3264,18 @@ const AppRouteChildren: AppRouteChildren = {
   AppTimeOvertimeRoute: AppTimeOvertimeRoute,
   AppTimeOvertimePlanningRoute: AppTimeOvertimePlanningRoute,
   AppTimeSchedulesRoute: AppTimeSchedulesRoute,
-  AppDocumentTemplatesIndexRoute: AppDocumentTemplatesIndexRoute,
   AppEmployeesIndexRoute: AppEmployeesIndexRoute,
-  AppFormsIndexRoute: AppFormsIndexRoute,
   AppPayrollIndexRoute: AppPayrollIndexRoute,
   AppRecruitmentIndexRoute: AppRecruitmentIndexRoute,
-  AppDocumentTemplatesTemplateIdEditRoute:
-    AppDocumentTemplatesTemplateIdEditRoute,
   AppEmployeesTransfersImportRoute: AppEmployeesTransfersImportRoute,
   AppPayrollRunRunIdRoute: AppPayrollRunRunIdRoute,
+  AppPayrollThrRunIdRoute: AppPayrollThrRunIdRoute,
   AppRecruitmentJobsJobIdRoute: AppRecruitmentJobsJobIdRoute,
   AppTimeTimeOffBalanceHistoryRoute: AppTimeTimeOffBalanceHistoryRoute,
   AppTimeTimeOffRosterLeaveRoute: AppTimeTimeOffRosterLeaveRoute,
   AppTimeTimeOffTransactionsRoute: AppTimeTimeOffTransactionsRoute,
-  AppDocumentTemplatesTemplateIdIndexRoute:
-    AppDocumentTemplatesTemplateIdIndexRoute,
   AppEmployeesTransfersIndexRoute: AppEmployeesTransfersIndexRoute,
+  AppPayrollThrIndexRoute: AppPayrollThrIndexRoute,
   AppTimeTimeOffIndexRoute: AppTimeTimeOffIndexRoute,
 }
 
@@ -3482,7 +3296,6 @@ interface Char91appChar93RouteChildren {
   AppCutiDelegasiRoute: typeof AppCutiDelegasiRoute
   AppCutiSaldoRoute: typeof AppCutiSaldoRoute
   AppJadwalTukarRoute: typeof AppJadwalTukarRoute
-  AppKasbonBaruRoute: typeof AppKasbonBaruRoute
   AppKehadiranHasilRoute: typeof AppKehadiranHasilRoute
   AppKehadiranKirimRoute: typeof AppKehadiranKirimRoute
   AppKehadiranLokasiRoute: typeof AppKehadiranLokasiRoute
@@ -3519,7 +3332,6 @@ interface Char91appChar93RouteChildren {
   AppAkunIndexRoute: typeof AppAkunIndexRoute
   AppCutiIndexRoute: typeof AppCutiIndexRoute
   AppJadwalIndexRoute: typeof AppJadwalIndexRoute
-  AppKasbonIndexRoute: typeof AppKasbonIndexRoute
   AppKehadiranIndexRoute: typeof AppKehadiranIndexRoute
   AppKotakMasukIndexRoute: typeof AppKotakMasukIndexRoute
   AppLemburIndexRoute: typeof AppLemburIndexRoute
@@ -3535,14 +3347,12 @@ interface Char91appChar93RouteChildren {
   AppTugasIndexRoute: typeof AppTugasIndexRoute
   AppAkunSuratPeringatanIdRoute: typeof AppAkunSuratPeringatanIdRoute
   AppJadwalPengajuanIdRoute: typeof AppJadwalPengajuanIdRoute
-  AppKasbonIdPertanggungjawabanRoute: typeof AppKasbonIdPertanggungjawabanRoute
   AppKehadiranKoreksiIdRoute: typeof AppKehadiranKoreksiIdRoute
   AppKehadiranKoreksiBaruRoute: typeof AppKehadiranKoreksiBaruRoute
   AppKehadiranRiwayatTanggalRoute: typeof AppKehadiranRiwayatTanggalRoute
   AppLemburDitugaskanPlanIdRoute: typeof AppLemburDitugaskanPlanIdRoute
   AppAkunSuratPeringatanIndexRoute: typeof AppAkunSuratPeringatanIndexRoute
   AppJadwalPengajuanIndexRoute: typeof AppJadwalPengajuanIndexRoute
-  AppKasbonIdIndexRoute: typeof AppKasbonIdIndexRoute
   AppKehadiranKoreksiIndexRoute: typeof AppKehadiranKoreksiIndexRoute
   AppKehadiranRiwayatIndexRoute: typeof AppKehadiranRiwayatIndexRoute
   AppLemburDitugaskanIndexRoute: typeof AppLemburDitugaskanIndexRoute
@@ -3563,7 +3373,6 @@ const Char91appChar93RouteChildren: Char91appChar93RouteChildren = {
   AppCutiDelegasiRoute: AppCutiDelegasiRoute,
   AppCutiSaldoRoute: AppCutiSaldoRoute,
   AppJadwalTukarRoute: AppJadwalTukarRoute,
-  AppKasbonBaruRoute: AppKasbonBaruRoute,
   AppKehadiranHasilRoute: AppKehadiranHasilRoute,
   AppKehadiranKirimRoute: AppKehadiranKirimRoute,
   AppKehadiranLokasiRoute: AppKehadiranLokasiRoute,
@@ -3600,7 +3409,6 @@ const Char91appChar93RouteChildren: Char91appChar93RouteChildren = {
   AppAkunIndexRoute: AppAkunIndexRoute,
   AppCutiIndexRoute: AppCutiIndexRoute,
   AppJadwalIndexRoute: AppJadwalIndexRoute,
-  AppKasbonIndexRoute: AppKasbonIndexRoute,
   AppKehadiranIndexRoute: AppKehadiranIndexRoute,
   AppKotakMasukIndexRoute: AppKotakMasukIndexRoute,
   AppLemburIndexRoute: AppLemburIndexRoute,
@@ -3616,14 +3424,12 @@ const Char91appChar93RouteChildren: Char91appChar93RouteChildren = {
   AppTugasIndexRoute: AppTugasIndexRoute,
   AppAkunSuratPeringatanIdRoute: AppAkunSuratPeringatanIdRoute,
   AppJadwalPengajuanIdRoute: AppJadwalPengajuanIdRoute,
-  AppKasbonIdPertanggungjawabanRoute: AppKasbonIdPertanggungjawabanRoute,
   AppKehadiranKoreksiIdRoute: AppKehadiranKoreksiIdRoute,
   AppKehadiranKoreksiBaruRoute: AppKehadiranKoreksiBaruRoute,
   AppKehadiranRiwayatTanggalRoute: AppKehadiranRiwayatTanggalRoute,
   AppLemburDitugaskanPlanIdRoute: AppLemburDitugaskanPlanIdRoute,
   AppAkunSuratPeringatanIndexRoute: AppAkunSuratPeringatanIndexRoute,
   AppJadwalPengajuanIndexRoute: AppJadwalPengajuanIndexRoute,
-  AppKasbonIdIndexRoute: AppKasbonIdIndexRoute,
   AppKehadiranKoreksiIndexRoute: AppKehadiranKoreksiIndexRoute,
   AppKehadiranRiwayatIndexRoute: AppKehadiranRiwayatIndexRoute,
   AppLemburDitugaskanIndexRoute: AppLemburDitugaskanIndexRoute,
@@ -3658,6 +3464,7 @@ const rootRouteChildren: RootRouteChildren = {
   BoardKehadiranRoute: BoardKehadiranRoute,
   BoardKehadiran2Route: BoardKehadiran2Route,
   BoardLemburRoute: BoardLemburRoute,
+  BoardMasukRoute: BoardMasukRoute,
   BoardPengumumanRoute: BoardPengumumanRoute,
   BoardResignRoute: BoardResignRoute,
   BoardRingkasanRoute: BoardRingkasanRoute,

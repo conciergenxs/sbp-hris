@@ -495,7 +495,7 @@ function PlanningView({
                   <th className="sticky left-0 z-[1] min-w-[230px] bg-[color-mix(in_srgb,var(--muted)_45%,var(--card))] py-2.5 pl-6 pr-3 text-left font-medium shadow-[inset_-1px_0_0_var(--border)]">
                     Job Position
                   </th>
-                  <th className="px-2 py-2.5 text-right font-medium">Current HC</th>
+                  <th className="px-2 py-2.5 font-medium">Current HC</th>
                   {MONTHS_SHORT.map((m, i) => {
                     const key = `${year}-${String(i + 1).padStart(2, "0")}`;
                     return (
@@ -525,7 +525,7 @@ function PlanningView({
                         {companyName(branchById(p.branchId)?.entityId)}
                       </span>
                     </td>
-                    <td className="px-2 py-2.5 text-right font-medium tabular">{p.current}</td>
+                    <td className="px-2 py-2.5 font-medium tabular">{p.current}</td>
                     {p.months.map((m, i) => {
                       const key = `${year}-${String(i + 1).padStart(2, "0")}`;
                       const gap = m - p.current;

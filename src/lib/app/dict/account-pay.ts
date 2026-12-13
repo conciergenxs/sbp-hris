@@ -80,6 +80,34 @@ export default defineDict({
     "payslip.code.JKK": "BPJS JKK",
     "payslip.code.JKM": "BPJS JKM (0,3%)",
     "payslip.code.KES_CO": "BPJS Kesehatan (4%)",
+    "payslip.code.UNPAID": "Potongan cuti tidak dibayar",
+    "payslip.code.ADJ": "Penyesuaian",
+    "payslip.code.PPH21_REFUND": "Pengembalian PPh 21",
+    "payslip.code.CA_OUT": "Sisa kasbon tidak terpakai",
+    "payslip.code.CA_IN": "Kekurangan kasbon diganti",
+    "payslip.adjHint": "Penyesuaian sekali bayar",
+    "payslip.refundNote":
+      "Pajak Desember dihitung ulang setahun, kelebihan potongan dikembalikan lewat gaji ini.",
+    "payslip.thrTaxNote": "Termasuk pajak THR {amount} yang dibayar bulan ini.",
+    "payslip.refundDedNote":
+      "PPh 21 setahun ternyata lebih dipotong, jadi bulan ini tidak ada potongan pajak. Kelebihannya masuk di Pendapatan.",
+    "payslip.thr.title": "THR",
+    "payslip.thr.paidOn": "Ditransfer {date}",
+    "payslip.thr.amount": "THR diterima",
+    "payslip.thr.wage": "Upah sebulan",
+    "payslip.thr.service": "Masa kerja",
+    "payslip.thr.serviceValue": (v) =>
+      Number(v.n) >= 12
+        ? `${Math.floor(Number(v.n) / 12)} tahun ${Number(v.n) % 12 ? `${Number(v.n) % 12} bulan` : ""}`.trim()
+        : `${v.n} bulan`,
+    "payslip.thr.factor": "Besaran",
+    "payslip.thr.full": "1× upah",
+    "payslip.thr.prorated": (v) => `${v.n}/12 upah`,
+    "payslip.thr.transferTo": "Ditransfer ke",
+    "payslip.thr.taxNote":
+      "THR ditransfer terpisah dan utuh. PPh 21-nya ikut dipotong di slip gaji {month}.",
+    "payslip.thr.openSlip": "Lihat slip gaji {month}",
+    "payslip.seeSlip": "Lihat slip gaji {month}",
 
     "tax.subtitle": "Gunakan untuk lapor SPT Tahunan.",
     "tax.emptyTitle": "Belum ada bukti potong",
@@ -183,6 +211,34 @@ export default defineDict({
     "payslip.code.JKK": "BPJS JKK",
     "payslip.code.JKM": "BPJS JKM (0.3%)",
     "payslip.code.KES_CO": "BPJS Health (4%)",
+    "payslip.code.UNPAID": "Unpaid leave",
+    "payslip.code.ADJ": "Adjustment",
+    "payslip.code.PPH21_REFUND": "PPh 21 refund",
+    "payslip.code.CA_OUT": "Unspent cash advance",
+    "payslip.code.CA_IN": "Cash advance overspend repaid",
+    "payslip.adjHint": "One-off adjustment",
+    "payslip.refundNote":
+      "December tax is recalculated for the full year; the over-withheld amount is refunded with this pay.",
+    "payslip.thrTaxNote": "Includes tax on {amount} THR paid this month.",
+    "payslip.refundDedNote":
+      "Your PPh 21 for the year was over-withheld, so there's no tax deduction this month. The refund is under Earnings.",
+    "payslip.thr.title": "THR",
+    "payslip.thr.paidOn": "Transferred {date}",
+    "payslip.thr.amount": "THR received",
+    "payslip.thr.wage": "Monthly wage",
+    "payslip.thr.service": "Service",
+    "payslip.thr.serviceValue": (v) =>
+      Number(v.n) >= 12
+        ? `${Math.floor(Number(v.n) / 12)} yr ${Number(v.n) % 12 ? `${Number(v.n) % 12} mo` : ""}`.trim()
+        : `${v.n} mo`,
+    "payslip.thr.factor": "Amount basis",
+    "payslip.thr.full": "1× wage",
+    "payslip.thr.prorated": (v) => `${v.n}/12 of wage`,
+    "payslip.thr.transferTo": "Paid into",
+    "payslip.thr.taxNote":
+      "THR is paid separately and in full. Its PPh 21 is withheld on your {month} payslip.",
+    "payslip.thr.openSlip": "View {month} payslip",
+    "payslip.seeSlip": "View {month} payslip",
 
     "tax.subtitle": "Use it for your annual tax return.",
     "tax.emptyTitle": "No tax slips yet",

@@ -195,7 +195,7 @@ function ForYou({ manager }: { manager: boolean }) {
   const mine = useApi(() => myRequests(me.id, { pendingOnly: true }), [me.id]);
   const balances = useApi(() => employeeTimeOffBalances(me.id), [me.id]);
   const slips = useApi(() => employeePayslips(me.id), [me.id]);
-  const payday = useApi(() => nextPayday(), []);
+  const payday = useApi(() => nextPayday(me.entityId), [me.entityId]);
   const approvals = useApi(
     () => (manager ? myApprovals(me.id) : Promise.resolve(null)),
     [me.id, manager],

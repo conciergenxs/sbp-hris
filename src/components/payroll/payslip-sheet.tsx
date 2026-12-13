@@ -1,4 +1,4 @@
-import { FileText, Plus } from "lucide-react";
+import { FileText, Plus, X } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -66,12 +66,15 @@ export function PayslipSheet({
   onOpenChange,
   paymentDate,
   onAdjust,
+  onRemoveAdjustment,
 }: {
   payslip: PayslipRow | null;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   paymentDate?: string;
   onAdjust?: (employeeId: string) => void;
+  /** Shown while the run is still editable. */
+  onRemoveAdjustment?: (adjustmentId: string) => void;
 }) {
   const p = payslip;
   return (
@@ -104,6 +107,44 @@ export function PayslipSheet({
                 </Button>
               </div>
             </div>
+
+            {p.adjustments.length ? (
+              <section>
+                <h3 className="mb-2 text-sm font-semibold text-foreground">Adjustments</h3>
+                <ul className="rounded-lg border">
+                  {p.adjustments.map((a) => (
+                    <li
+                      key={a.id}
+                      className="flex items-center justify-between gap-3 border-b px-3 py-2 text-sm last:border-b-0"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-foreground">{titleNode(a.label)}</p>
+                        {a.note ? (
+                          <p className="truncate text-xs text-muted-foreground">{a.note}</p>
+                        ) : null}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <span className="tabular">
+                          {a.kind === "Deduction" ? "- " : ""}
+                          {idr(a.amount)}
+                        </span>
+                        {onRemoveAdjustment ? (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-muted-foreground hover:text-danger"
+                            aria-label={`Remove ${a.label}`}
+                            onClick={() => onRemoveAdjustment(a.id)}
+                          >
+                            <X />
+                          </Button>
+                        ) : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
 
             <div className="grid grid-cols-3 gap-2 rounded-lg bg-secondary/60 p-3 text-center">
               <div>
@@ -207,6 +248,11 @@ export function PayslipSheet({
                       value={idr(Math.abs(p.tax.pph21))}
                       strong
                     />
+                    {p.tax.pph21 < 0 ? (
+                      <p className="text-xs text-success">
+                        December recalculation returned overpaid tax.
+                      </p>
+                    ) : null}
                   </>
                 )}
               </div>

@@ -5,9 +5,8 @@
  * change many at once.
  */
 import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, CalendarDays, Loader2, Trash2 } from "lucide-react";
+import { CalendarClock, CalendarDays, Eye, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Panel } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
@@ -33,7 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { DateField, ReviewButton, ShiftChip } from "@/components/time/shared";
+import { DateField, ShiftChip } from "@/components/time/shared";
 import { DetailBody, DetailHeader, Section } from "@/components/time/detail-sheet";
 import { EmployeeMultiPicker } from "@/components/employees/employee-multi-picker";
 import { useApi, useMutation } from "@/lib/use-api";
@@ -52,7 +51,7 @@ import { positionName } from "@/mocks/employees/labels";
 import { scheduleName } from "@/mocks/time/schedule-history";
 import { shifts } from "@/mocks/time/shifts";
 import { addDays, day, parseYmd, ymd } from "@/mocks/dates";
-import { fmtDate, fmtDateDay, num } from "@/lib/format";
+import { fmtDate, fmtDateDay, fmtDayMonth, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -134,35 +133,35 @@ export function ScheduleIndexView({
     {
       key: "employee",
       header: "Employee",
-      cell: (r) => (
-        <EmployeeCell
-          employeeId={r.employeeId}
-          sub={positionName(employeeById(r.employeeId)?.positionId)}
-          link={false}
-        />
-      ),
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[12rem] max-w-[15rem]",
+      className: "max-w-[15rem]",
     },
     companyColumn((r) => employeeById(r.employeeId)?.entityId),
     {
       key: "schedule",
       header: "Schedule",
       icon: CalendarClock,
+      // One line: the schedule, plus a marker when a change is already booked.
+      // "Since" and the booked change's details are in the drawer.
       cell: (r) => (
-        <span className="block leading-tight">
-          <span className="block">{scheduleName(r.scheduleId)}</span>
-          <span className="mt-0.5 block text-[12px] text-muted-foreground">
-            {r.future
-              ? `${scheduleName(r.future.scheduleId)} from ${fmtDate(r.future.effectiveDate)}`
-              : `Since ${fmtDate(r.effectiveDate)}`}
+        <span className="inline-flex max-w-[16rem] items-center gap-2">
+          <span className="truncate" title={`Since ${fmtDate(r.effectiveDate)}`}>
+            {scheduleName(r.scheduleId)}
           </span>
+          {r.future ? (
+            <span
+              className="shrink-0 whitespace-nowrap rounded-full bg-info-soft px-2 py-0.5 text-[11.5px] font-medium text-info"
+              title={`${scheduleName(r.future.scheduleId)} from ${fmtDate(r.future.effectiveDate)}`}
+            >
+              Changes {fmtDayMonth(r.future.effectiveDate)}
+            </span>
+          ) : null}
         </span>
       ),
       sort: (r) => scheduleName(r.scheduleId),
       csv: (r) => scheduleName(r.scheduleId),
-      className: "max-w-[13rem] whitespace-normal",
     },
     {
       key: "week",
@@ -178,24 +177,13 @@ export function ScheduleIndexView({
           : "";
       },
     },
-    {
-      key: "actions",
-      header: "",
-      align: "right",
-      cell: (r) => (
-        <ReviewButton
-          label={canEdit ? "Change" : "Details"}
-          onClick={() => setOpenId(r.employeeId)}
-        />
-      ),
-      className: "w-px",
-    },
   ];
 
   return (
     <>
-      <Panel flush>
+      <div>
         <DataTable
+          layout="detached"
           rows={rows}
           loading={loading}
           columns={columns}
@@ -223,6 +211,11 @@ export function ScheduleIndexView({
           selectable={canEdit}
           bulkActions={(sel, clear) => (
             <>
+              {sel.length === 1 ? (
+                <Button size="sm" variant="outline" onClick={() => setOpenId(sel[0]!.employeeId)}>
+                  <Eye /> View schedule
+                </Button>
+              ) : null}
               <Button
                 size="sm"
                 variant="outline"
@@ -242,7 +235,7 @@ export function ScheduleIndexView({
           exportName="schedules"
           initialSort={{ key: "employee", dir: "asc" }}
         />
-      </Panel>
+      </div>
 
       <EmployeeSchedule
         employeeId={openId}

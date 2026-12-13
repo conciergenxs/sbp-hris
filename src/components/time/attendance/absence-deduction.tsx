@@ -6,7 +6,6 @@ import { useMemo, useState } from "react";
 import { CalendarMinus, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { DataTable, type Column } from "@/components/app/data-table";
-import { Panel } from "@/components/app/page";
 import { companyColumn } from "@/components/app/company";
 import { EmployeeCell } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
@@ -66,14 +65,20 @@ export function AbsenceDeductionView({
     {
       key: "employee",
       header: "Employee",
-      cell: (r) => (
-        <EmployeeCell employeeId={r.employeeId} sub={employeeById(r.employeeId)?.employeeId} />
-      ),
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[13rem]",
     },
     companyColumn((r) => employeeById(r.employeeId)?.entityId),
+    {
+      key: "empid",
+      header: "Employee ID",
+      cell: (r) => (
+        <span className="whitespace-nowrap">{employeeById(r.employeeId)?.employeeId}</span>
+      ),
+      sort: (r) => employeeById(r.employeeId)?.employeeId,
+      csv: (r) => employeeById(r.employeeId)?.employeeId,
+    },
     {
       key: "date",
       header: "Absent on",
@@ -100,7 +105,6 @@ export function AbsenceDeductionView({
     {
       key: "balance",
       header: "Annual leave left",
-      align: "right",
       cell: (r) => {
         const left = annualLeft(r.employeeId);
         return (
@@ -115,29 +119,28 @@ export function AbsenceDeductionView({
 
   return (
     <>
-      <Panel flush>
-        <DataTable
-          rows={rows}
-          loading={loading}
-          columns={columns}
-          rowKey={(r) => r.id}
-          searchText={(r) => {
-            const e = employeeById(r.employeeId);
-            return `${e?.fullName} ${e?.employeeId}`;
-          }}
-          searchPlaceholder="Search employees"
-          selectable
-          bulkActions={(sel, clear) => (
-            <Button size="sm" onClick={() => setPicked({ rows: sel, clear })}>
-              <CalendarMinus /> Mark as time off
-            </Button>
-          )}
-          exportName={`absences-${from}-to-${to}`}
-          initialSort={{ key: "date", dir: "desc" }}
-          emptyTitle="No unexplained absences"
-          emptyDescription="Every scheduled day in this period has a clock-in or time off."
-        />
-      </Panel>
+      <DataTable
+        layout="detached"
+        rows={rows}
+        loading={loading}
+        columns={columns}
+        rowKey={(r) => r.id}
+        searchText={(r) => {
+          const e = employeeById(r.employeeId);
+          return `${e?.fullName} ${e?.employeeId}`;
+        }}
+        searchPlaceholder="Search employees"
+        selectable
+        bulkActions={(sel, clear) => (
+          <Button size="sm" onClick={() => setPicked({ rows: sel, clear })}>
+            <CalendarMinus /> Mark as time off
+          </Button>
+        )}
+        exportName={`absences-${from}-to-${to}`}
+        initialSort={{ key: "date", dir: "desc" }}
+        emptyTitle="No unexplained absences"
+        emptyDescription="Every scheduled day in this period has a clock-in or time off."
+      />
       <MarkDialog picked={picked} onClose={() => setPicked(null)} />
     </>
   );

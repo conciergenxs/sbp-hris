@@ -81,13 +81,26 @@ export function visibleInboxSources(): InboxSource[] {
  * Helper for sources: applies one approval step to a request with a
  * multi-layer chain. Returns the new overall status.
  */
+/**
+ * Seeding only: requests decided while the app loads (the opening queue trim)
+ * get a believable decision time after they were submitted, instead of all
+ * reading "just now". Live decisions always use the real clock.
+ */
+let decisionTime: string | null = null;
+export function setDecisionTime(iso: string | null) {
+  decisionTime = iso;
+}
+export function decisionNow(): string {
+  return decisionTime ?? new Date().toISOString();
+}
+
 export function applyStep(
   steps: InboxStep[],
   approverId: string,
   decision: "approved" | "rejected",
   note?: string,
 ): InboxStatus {
-  const now = new Date().toISOString();
+  const now = decisionNow();
   const idx = steps.findIndex((s) => s.status === "waiting");
   const i = idx === -1 ? steps.length - 1 : idx;
   steps[i] = {

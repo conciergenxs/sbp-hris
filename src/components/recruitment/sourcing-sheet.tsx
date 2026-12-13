@@ -69,7 +69,7 @@ const daysLeft = (iso: string) => Math.ceil((new Date(iso).getTime() - Date.now(
 /** How the ad reads in JobStreet search results. */
 function JobStreetListing({ rec }: { rec: RecruitmentRow }) {
   const ad = rec.ad;
-  const branded = ad.adType !== "basic";
+  const branded = ad.adType !== "lite";
   return (
     <div className="rounded-lg border bg-card p-4">
       <div className="flex items-start gap-3">
@@ -137,12 +137,12 @@ function adBanner(ad: JobStreetAd): { tone: BannerTone; text: string } {
         tone: "action",
         text: ad.editedAt
           ? "Edited. Post it to JobStreet when it's ready."
-          : "AI filled in the ad from the role. Check it and post it to JobStreet.",
+          : "AI filled in the post from the role. Check it and post it to JobStreet.",
       };
     case "submitting":
-      return { tone: "wait", text: "Submitting the ad to JobStreet." };
+      return { tone: "wait", text: "Submitting the post to JobStreet." };
     case "in-review":
-      return { tone: "wait", text: "JobStreet is reviewing the ad. It goes live once approved." };
+      return { tone: "wait", text: "JobStreet is reviewing the post. It goes live once approved." };
     case "live": {
       const left = ad.expiresAt ? daysLeft(ad.expiresAt) : null;
       return {
@@ -182,7 +182,7 @@ function AdPerformance({ ad }: { ad: JobStreetAd }) {
     applications: n,
   }));
   return (
-    <Section title="Ad performance" aside={`Updated ${fmtRelative(s.updatedAt)}`}>
+    <Section title="Post performance" aside={`Updated ${fmtRelative(s.updatedAt)}`}>
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-4">
           <StatTile label="Views" value={num(s.views)} />
@@ -211,12 +211,7 @@ function AdPerformance({ ad }: { ad: JobStreetAd }) {
                   tick={{ ...axisProps.tick, fontSize: 10 }}
                 />
                 <Tooltip cursor={{ fill: CHART.grid }} />
-                <Bar
-                  dataKey="applications"
-                  name="Applications"
-                  fill={CHART.plum}
-                  radius={[3, 3, 0, 0]}
-                />
+                <Bar dataKey="applications" name="Applications" fill={CHART.plum} radius={3} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -233,7 +228,7 @@ function JobStreetPanel({ rec }: { rec: RecruitmentRow }) {
   return (
     <>
       <Banner tone={banner.tone}>{banner.text}</Banner>
-      <Section title="Listing preview" aside={`${adTypeLabel(ad.adType)} ad`}>
+      <Section title="Listing preview" aside={`${adTypeLabel(ad.adType)} post`}>
         <JobStreetListing rec={rec} />
       </Section>
       <Section title="Posting details">
@@ -252,16 +247,16 @@ function JobStreetPanel({ rec }: { rec: RecruitmentRow }) {
                 <>
                   {payRange(ad)}
                   <span className="block text-[13px] text-muted-foreground">
-                    {ad.showPay ? "Shown on the ad" : "Hidden from applicants"}
+                    {ad.showPay ? "Shown on the post" : "Hidden from applicants"}
                     {ad.payDescription ? `. ${ad.payDescription}` : ""}
                   </span>
                 </>
               ),
               wide: true,
             },
-            { label: "Ad type", value: adTypeLabel(ad.adType) },
+            { label: "Post type", value: adTypeLabel(ad.adType) },
             { label: "Apply method", value: "Apply on JobStreet" },
-            ...(ad.jobStreetId ? [{ label: "JobStreet ad ID", value: ad.jobStreetId }] : []),
+            ...(ad.jobStreetId ? [{ label: "JobStreet job ID", value: ad.jobStreetId }] : []),
             ...(ad.submittedAt ? [{ label: "Posted", value: fmtDateTime(ad.submittedAt) }] : []),
           ]}
         />
@@ -666,7 +661,7 @@ export function SourcingSheet({
             onClick={() =>
               run(
                 post.run(rec.id),
-                "JobStreet ad posted",
+                "JobStreet post submitted",
                 "JobStreet reviews it before it goes live.",
               )
             }

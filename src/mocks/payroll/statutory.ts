@@ -299,6 +299,69 @@ export const IDUL_FITRI: { hijriYear: number; date: string }[] = [
   { hijriYear: 1451, date: "2030-02-05" },
 ];
 
+/**
+ * THR follows each employee's own religious holiday (Permenaker 6/2016
+ * Pasal 5): Idul Fitri for Islam, Natal for Christian and Catholic, Nyepi for
+ * Hindu, Waisak for Buddhist, Imlek for Konghucu. Dates from the national
+ * holiday decree; future years are estimates to confirm when it's issued. [GK]
+ */
+export type ThrKind = "idul-fitri" | "natal" | "nyepi" | "waisak" | "imlek";
+
+export const THR_HOLIDAYS: {
+  kind: ThrKind;
+  label: string;
+  religions: string[];
+  dates: { year: string; date: string }[];
+}[] = [
+  {
+    kind: "idul-fitri",
+    label: "Idul Fitri",
+    religions: ["Islam"],
+    dates: IDUL_FITRI.map((h) => ({ year: `${h.hijriYear} H`, date: h.date })),
+  },
+  {
+    kind: "natal",
+    label: "Natal",
+    religions: ["Christian", "Catholic"],
+    dates: [2024, 2025, 2026, 2027, 2028].map((y) => ({ year: String(y), date: `${y}-12-25` })),
+  },
+  {
+    kind: "nyepi",
+    label: "Nyepi",
+    religions: ["Hindu"],
+    dates: [
+      { year: "1946", date: "2024-03-11" },
+      { year: "1947", date: "2025-03-29" },
+      { year: "1948", date: "2026-03-19" },
+      { year: "1949", date: "2027-03-08" },
+    ],
+  },
+  {
+    kind: "waisak",
+    label: "Waisak",
+    religions: ["Buddhist"],
+    dates: [
+      { year: "2568", date: "2024-05-23" },
+      { year: "2569", date: "2025-05-12" },
+      { year: "2570", date: "2026-05-31" },
+      { year: "2571", date: "2027-05-20" },
+    ],
+  },
+  {
+    kind: "imlek",
+    label: "Imlek",
+    religions: ["Konghucu"],
+    dates: [
+      { year: "2575", date: "2024-02-10" },
+      { year: "2576", date: "2025-01-29" },
+      { year: "2577", date: "2026-02-17" },
+      { year: "2578", date: "2027-02-06" },
+    ],
+  },
+];
+
+export const thrHoliday = (kind: ThrKind) => THR_HOLIDAYS.find((h) => h.kind === kind)!;
+
 // ── Deadlines ──────────────────────────────────────────────────────────────
 // PMK 81/2024: PPh 21 is paid by the 15th and reported by the 20th of the
 // next month. BPJS contributions are due by the 10th of the next month. [GK]

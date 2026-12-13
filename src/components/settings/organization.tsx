@@ -33,7 +33,8 @@ import { idr, idrShort, num } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { entities } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
-import { LoadingBlock, Panel, Segmented } from "@/components/app/page";
+import { LoadingBlock, Segmented } from "@/components/app/page";
+import { RowActions } from "@/components/employees/ui";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { StatusBadge } from "@/components/app/status-badge";
 import { PersonAvatar } from "@/components/app/person";
@@ -214,8 +215,12 @@ function DepartmentTree({
     const row = (
       <div
         key={r.id}
+        role="button"
+        tabIndex={0}
+        onClick={() => onEdit(r)}
+        onKeyDown={(e) => (e.key === "Enter" ? onEdit(r) : undefined)}
         className={cn(
-          "grid h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b px-4 last:border-b-0 hover:bg-muted/20 md:grid-cols-[minmax(0,1.6fr)_5.5rem_5rem_minmax(0,1.2fr)_8rem_5rem_2.5rem]",
+          "grid h-14 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b px-6 last:border-b-0 hover:bg-muted/30 focus-visible:bg-muted/30 focus-visible:outline-none md:grid-cols-[minmax(0,1.6fr)_5.5rem_5rem_minmax(0,1.2fr)_8rem_5rem_2.5rem]",
           !r.active && "opacity-60",
         )}
       >
@@ -225,14 +230,15 @@ function DepartmentTree({
               type="button"
               aria-label={open ? "Collapse" : "Expand"}
               className="flex h-6 w-6 cursor-pointer items-center justify-center rounded hover:bg-muted"
-              onClick={() =>
+              onClick={(e) => {
+                e.stopPropagation();
                 setCollapsed((s) => {
                   const n = new Set(s);
                   if (n.has(r.id)) n.delete(r.id);
                   else n.add(r.id);
                   return n;
-                })
-              }
+                });
+              }}
             >
               {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
             </button>
@@ -268,63 +274,65 @@ function DepartmentTree({
             : r.entityIds.map((id) => entities.find((e) => e.id === id)?.code).join(", ")}
         </div>
         <div
-          className="hidden text-right text-sm tabular md:block"
+          className="hidden text-sm tabular md:block"
           title={kids.length ? `${num(r.headcount)} directly in ${r.name}` : undefined}
         >
           {num(r.totalHeadcount)}
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              aria-label={`Actions for ${r.name}`}
-            >
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => onEdit(r)}>
-              <Pencil /> Edit
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => onAddChild(r.id)}>
-              <Plus /> Add sub-department
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {r.active ? (
-              <DropdownMenuItem onSelect={() => setConfirm({ kind: "deactivate", row: r })}>
-                <Power /> Deactivate
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem
-                onSelect={() => void attempt(() => active.run(r.id, true), `${r.name} activated`)}
+        <RowActions>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                aria-label={`Actions for ${r.name}`}
               >
-                <Power /> Activate
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => onEdit(r)}>
+                <Pencil /> Edit
               </DropdownMenuItem>
-            )}
-            <DropdownMenuItem
-              className="text-danger focus:text-danger"
-              onSelect={() => setConfirm({ kind: "delete", row: r })}
-            >
-              <Trash2 /> Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+              <DropdownMenuItem onSelect={() => onAddChild(r.id)}>
+                <Plus /> Add sub-department
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {r.active ? (
+                <DropdownMenuItem onSelect={() => setConfirm({ kind: "deactivate", row: r })}>
+                  <Power /> Deactivate
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem
+                  onSelect={() => void attempt(() => active.run(r.id, true), `${r.name} activated`)}
+                >
+                  <Power /> Activate
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                className="text-danger focus:text-danger"
+                onSelect={() => setConfirm({ kind: "delete", row: r })}
+              >
+                <Trash2 /> Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </RowActions>
       </div>
     );
     return [row, ...(open ? kids.flatMap((k) => render(k, depth + 1)) : [])];
   };
 
   return (
-    <Panel flush title="Department structure">
-      <div className="hidden grid-cols-[minmax(0,1.6fr)_5.5rem_5rem_minmax(0,1.2fr)_8rem_5rem_2.5rem] gap-3 border-b bg-muted/30 px-4 py-2 text-xs font-medium text-muted-foreground md:grid">
+    <div className="overflow-hidden rounded-xl border bg-card shadow-[0_1px_3px_rgba(58,18,54,0.05)]">
+      <div className="hidden h-11 grid-cols-[minmax(0,1.6fr)_5.5rem_5rem_minmax(0,1.2fr)_8rem_5rem_2.5rem] items-center gap-4 border-b bg-muted/45 px-6 text-[13px] font-medium text-muted-foreground md:grid">
         <span className="pl-7">Department</span>
-        <span>Cost center</span>
+        <span>Cost Center</span>
         <span>Type</span>
         <span>Head</span>
         <span>Companies</span>
-        <span className="text-right">Headcount</span>
+        <span>Headcount</span>
         <span />
       </div>
       {roots.flatMap((r) => render(r, 0))}
@@ -348,7 +356,7 @@ function DepartmentTree({
             : attempt(() => active.run(confirm!.row.id, false), "Department deactivated")
         }
       />
-    </Panel>
+    </div>
   );
 }
 
@@ -534,99 +542,106 @@ function Levels({ rows, onEdit }: { rows: LevelRow[]; onEdit: (r: LevelRow) => v
   // Square-root scale keeps operator bands readable next to director bands.
   const x = (v: number) => `${(Math.sqrt(v) / Math.sqrt(max)) * 100}%`;
   return (
-    <Panel
-      flush
-      title="Job levels and salary bands"
-      description="Bands guide offers and increments."
-    >
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-sm">
-          <thead>
-            <tr className="border-b bg-muted/30 text-xs text-muted-foreground">
-              <th className="px-4 py-2.5 text-left font-medium">Level</th>
-              <th className="px-3 py-2.5 text-left font-medium">Grade</th>
-              <th className="px-3 py-2.5 text-left font-medium">Salary Band</th>
-              <th className="w-[30%] px-3 py-2.5 text-left font-medium">
-                <span className="sr-only">Band chart</span>
-              </th>
-              <th className="px-3 py-2.5 text-right font-medium">Positions</th>
-              <th className="px-3 py-2.5 text-right font-medium">Employees</th>
-              <th className="px-3 py-2.5 text-right font-medium">Outside Band</th>
-              <th className="w-10" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className="h-11 border-b last:border-b-0 hover:bg-muted/20">
-                <td className="whitespace-nowrap px-4 font-medium">{r.name}</td>
-                <td className="px-3 text-muted-foreground">{r.grade}</td>
-                <td className="whitespace-nowrap px-3 tabular">
-                  {idrShort(r.salaryMin)} to {idrShort(r.salaryMax)}
-                </td>
-                <td className="px-3">
-                  <div className="relative h-2 rounded-full bg-muted">
-                    <div
-                      className="absolute inset-y-0 rounded-full bg-plum/25"
-                      style={{
-                        left: x(r.salaryMin),
-                        width: `calc(${x(r.salaryMax)} - ${x(r.salaryMin)})`,
-                      }}
-                    />
-                    {r.actualMin !== null && r.actualMax !== null ? (
-                      <div
-                        className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-primary"
-                        style={{
-                          left: x(r.actualMin),
-                          width: `max(4px, calc(${x(r.actualMax)} - ${x(r.actualMin)}))`,
-                        }}
-                        title={`Actual ${idr(r.actualMin)} to ${idr(r.actualMax)}`}
-                      />
-                    ) : null}
-                  </div>
-                </td>
-                <td className="px-3 text-right tabular">{num(r.positions)}</td>
-                <td className="px-3 text-right tabular">{num(r.headcount)}</td>
-                <td className="whitespace-nowrap px-3 text-right">
-                  {r.belowBand + r.aboveBand ? (
-                    <StatusBadge
-                      tone="warning"
-                      dot={false}
-                    >{`${r.belowBand} below, ${r.aboveBand} above`}</StatusBadge>
-                  ) : (
-                    <span className="text-muted-foreground">None</span>
-                  )}
-                </td>
-                <td className="px-2">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8"
-                        aria-label={`Actions for ${r.name}`}
-                      >
-                        <MoreHorizontal />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={() => onEdit(r)}>
-                        <Pencil /> Edit band
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="text-danger focus:text-danger"
-                        onSelect={() => setDeleting(r)}
-                      >
-                        <Trash2 /> Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </td>
+    <div>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Salary bands per level guide offers and increments.
+      </p>
+      <div className="overflow-hidden rounded-xl border bg-card shadow-[0_1px_3px_rgba(58,18,54,0.05)]">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-sm">
+            <thead>
+              <tr className="h-11 border-b bg-muted/45 text-[13px] text-muted-foreground">
+                <th className="px-6 text-left font-medium">Level</th>
+                <th className="px-3 text-left font-medium">Grade</th>
+                <th className="px-3 text-left font-medium">Salary Band</th>
+                <th className="w-[26%] px-3 text-left font-medium">
+                  <span className="sr-only">Band chart</span>
+                </th>
+                <th className="px-3 text-left font-medium">Positions</th>
+                <th className="px-3 text-left font-medium">Employees</th>
+                <th className="px-3 text-left font-medium">Outside Band</th>
+                <th className="w-14 pr-6" />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr
+                  key={r.id}
+                  onClick={() => onEdit(r)}
+                  className="h-14 cursor-pointer border-b last:border-b-0 hover:bg-muted/30"
+                >
+                  <td className="whitespace-nowrap px-6 font-medium">{r.name}</td>
+                  <td className="px-3 text-muted-foreground">{r.grade}</td>
+                  <td className="whitespace-nowrap px-3 tabular">
+                    {idrShort(r.salaryMin)} to {idrShort(r.salaryMax)}
+                  </td>
+                  <td className="px-3">
+                    <div className="relative h-2 rounded-full bg-muted">
+                      <div
+                        className="absolute inset-y-0 rounded-full bg-plum/25"
+                        style={{
+                          left: x(r.salaryMin),
+                          width: `calc(${x(r.salaryMax)} - ${x(r.salaryMin)})`,
+                        }}
+                      />
+                      {r.actualMin !== null && r.actualMax !== null ? (
+                        <div
+                          className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-primary"
+                          style={{
+                            left: x(r.actualMin),
+                            width: `max(4px, calc(${x(r.actualMax)} - ${x(r.actualMin)}))`,
+                          }}
+                          title={`Actual ${idr(r.actualMin)} to ${idr(r.actualMax)}`}
+                        />
+                      ) : null}
+                    </div>
+                  </td>
+                  <td className="px-3 tabular">{num(r.positions)}</td>
+                  <td className="px-3 tabular">{num(r.headcount)}</td>
+                  <td className="whitespace-nowrap px-3">
+                    {r.belowBand + r.aboveBand ? (
+                      <StatusBadge
+                        tone="warning"
+                        dot={false}
+                      >{`${r.belowBand} below, ${r.aboveBand} above`}</StatusBadge>
+                    ) : (
+                      <span className="text-muted-foreground">None</span>
+                    )}
+                  </td>
+                  <td className="pr-6 pl-2">
+                    <RowActions>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            aria-label={`Actions for ${r.name}`}
+                          >
+                            <MoreHorizontal />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => onEdit(r)}>
+                            <Pencil /> Edit band
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="text-danger focus:text-danger"
+                            onSelect={() => setDeleting(r)}
+                          >
+                            <Trash2 /> Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </RowActions>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
-      <div className="flex flex-wrap gap-4 border-t px-4 py-2.5 text-xs text-muted-foreground">
+      <div className="flex flex-wrap gap-4 px-1 pt-3 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-4 rounded-full bg-plum/25" /> Salary band
         </span>
@@ -642,7 +657,7 @@ function Levels({ rows, onEdit }: { rows: LevelRow[]; onEdit: (r: LevelRow) => v
         confirmLabel="Delete level"
         onConfirm={() => attempt(() => del.run(deleting!.id), "Job level deleted")}
       />
-    </Panel>
+    </div>
   );
 }
 
@@ -825,7 +840,8 @@ function Positions({
       header: "Cost center",
       cell: (p) => <span className="font-mono text-[14px]">{dep(p.departmentId)?.costCenter}</span>,
       csv: (p) => dep(p.departmentId)?.costCenter,
-      hideOnMobile: true,
+      // Follows the department; one click away in Columns.
+      optional: "hidden",
     },
     {
       key: "level",
@@ -842,8 +858,7 @@ function Positions({
     {
       key: "count",
       header: "Employees",
-      align: "right",
-      cell: (p) => num(p.headcount),
+      cell: (p) => <span className="tabular">{num(p.headcount)}</span>,
       sort: (p) => p.headcount,
     },
     {
@@ -851,35 +866,39 @@ function Positions({
       header: "",
       align: "right",
       cell: (p) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              aria-label={`Actions for ${p.name}`}
-            >
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => onEdit(p)}>
-              <Pencil /> Edit
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="text-danger focus:text-danger"
-              onSelect={() => setDeleting(p)}
-            >
-              <Trash2 /> Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <RowActions>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                aria-label={`Actions for ${p.name}`}
+              >
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => onEdit(p)}>
+                <Pencil /> Edit
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="text-danger focus:text-danger"
+                onSelect={() => setDeleting(p)}
+              >
+                <Trash2 /> Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </RowActions>
       ),
     },
   ];
   return (
-    <Panel flush>
+    <>
       <DataTable
+        layout="detached"
+        onRowClick={onEdit}
         rows={rows}
         columns={columns}
         rowKey={(p) => p.id}
@@ -899,7 +918,6 @@ function Positions({
             match: (p, v) => p.levelId === v,
           },
         ]}
-        exportName="job-positions"
         initialSort={{ key: "level", dir: "asc" }}
       />
       <ConfirmDialog
@@ -910,7 +928,7 @@ function Positions({
         confirmLabel="Delete position"
         onConfirm={() => attempt(() => del.run(deleting!.id), "Position deleted")}
       />
-    </Panel>
+    </>
   );
 }
 
@@ -1032,23 +1050,27 @@ function Statuses({ rows, onEdit }: { rows: StatusRow[]; onEdit: (r: StatusRow) 
   const del = useMutation(deleteEmploymentStatus);
   return (
     <>
-      <Panel flush>
+      <div className="overflow-hidden rounded-xl border bg-card shadow-[0_1px_3px_rgba(58,18,54,0.05)]">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <thead>
-              <tr className="border-b bg-muted/30 text-xs text-muted-foreground">
-                <th className="px-4 py-2.5 text-left font-medium">Status</th>
-                <th className="px-3 py-2.5 text-left font-medium">Agreement</th>
-                <th className="px-3 py-2.5 text-left font-medium">Term</th>
-                <th className="px-3 py-2.5 text-left font-medium">Reminders</th>
-                <th className="px-3 py-2.5 text-right font-medium">Employees</th>
-                <th className="w-10" />
+              <tr className="h-11 border-b bg-muted/45 text-[13px] text-muted-foreground">
+                <th className="px-6 text-left font-medium">Status</th>
+                <th className="px-3 text-left font-medium">Agreement</th>
+                <th className="px-3 text-left font-medium">Term</th>
+                <th className="px-3 text-left font-medium">Reminders Before End</th>
+                <th className="px-3 text-left font-medium">Employees</th>
+                <th className="w-12 pr-4" />
               </tr>
             </thead>
             <tbody>
               {rows.map((s) => (
-                <tr key={s.id} className="h-11 border-b last:border-b-0 hover:bg-muted/20">
-                  <td className="whitespace-nowrap px-4">
+                <tr
+                  key={s.id}
+                  onClick={() => onEdit(s)}
+                  className="h-14 cursor-pointer border-b last:border-b-0 hover:bg-muted/30"
+                >
+                  <td className="whitespace-nowrap px-6">
                     <span className="font-medium">{s.name}</span>
                     {s.system ? <span className="ml-2 text-muted-foreground">Default</span> : null}
                   </td>
@@ -1057,51 +1079,53 @@ function Statuses({ rows, onEdit }: { rows: StatusRow[]; onEdit: (r: StatusRow) 
                     {s.hasEndDate ? `${s.defaultMonths} months` : "No end date"}
                     {s.probationMonths ? (
                       <span className="text-muted-foreground">
-                        , {s.probationMonths} months probation
+                        , {s.probationMonths} mo probation
                       </span>
                     ) : null}
                   </td>
                   <td className="whitespace-nowrap px-3 tabular">
                     {s.reminderDays.length ? (
-                      `${s.reminderDays.join(", ")} days before`
+                      `${s.reminderDays.join(", ")} days`
                     ) : (
                       <span className="text-muted-foreground">None</span>
                     )}
                   </td>
-                  <td className="px-3 text-right tabular">{num(s.headcount)}</td>
-                  <td className="px-2">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          aria-label={`Actions for ${s.name}`}
-                        >
-                          <MoreHorizontal />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => onEdit(s)}>
-                          <Pencil /> Edit
-                        </DropdownMenuItem>
-                        {!s.system ? (
-                          <DropdownMenuItem
-                            className="text-danger focus:text-danger"
-                            onSelect={() => setDeleting(s)}
+                  <td className="px-3 tabular">{num(s.headcount)}</td>
+                  <td className="pr-4 pl-0">
+                    <RowActions>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            aria-label={`Actions for ${s.name}`}
                           >
-                            <Trash2 /> Delete
+                            <MoreHorizontal />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => onEdit(s)}>
+                            <Pencil /> Edit
                           </DropdownMenuItem>
-                        ) : null}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                          {!s.system ? (
+                            <DropdownMenuItem
+                              className="text-danger focus:text-danger"
+                              onSelect={() => setDeleting(s)}
+                            >
+                              <Trash2 /> Delete
+                            </DropdownMenuItem>
+                          ) : null}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </RowActions>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </Panel>
+      </div>
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}

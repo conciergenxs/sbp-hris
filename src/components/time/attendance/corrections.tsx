@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, Loader2, Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
-import { Panel } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
@@ -106,7 +105,6 @@ export function CorrectionsView({
       header: "Employee",
       cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[13rem]",
     },
     {
       key: "date",
@@ -152,42 +150,40 @@ export function CorrectionsView({
       key: "actions",
       header: "",
       align: "right",
-      cell: (r) => (
-        <ReviewButton label={canDecide(r) ? "Review" : "Details"} onClick={() => setOpenId(r.id)} />
-      ),
+      // Only the requests waiting on me get a button; the rest open from the row.
+      cell: (r) =>
+        canDecide(r) ? <ReviewButton label="Review" onClick={() => setOpenId(r.id)} /> : null,
     },
   ];
 
   return (
     <div>
-      <Panel flush>
-        <DataTable
-          rows={data ? all : undefined}
-          loading={loading}
-          columns={columns}
-          rowKey={(r) => r.id}
-          searchText={(r) => employeeById(r.employeeId)?.fullName ?? ""}
-          searchPlaceholder="Search employees"
-          filters={[
-            {
-              key: "status",
-              label: "Status",
-              options: [
-                { value: "pending", label: "Waiting for approval" },
-                { value: "approved", label: "Approved" },
-                { value: "rejected", label: "Rejected" },
-              ],
-              match: (r, v) => r.status === v,
-            },
-          ]}
-          filterValues={effectiveFilters}
-          onFilterValuesChange={setFilterValues}
-          onRowClick={(r) => setOpenId(r.id)}
-          exportName="attendance-requests"
-          initialSort={{ key: "submitted", dir: "desc" }}
-          emptyTitle="No attendance requests"
-        />
-      </Panel>
+      <DataTable
+        layout="detached"
+        rows={data ? all : undefined}
+        loading={loading}
+        columns={columns}
+        rowKey={(r) => r.id}
+        searchText={(r) => employeeById(r.employeeId)?.fullName ?? ""}
+        searchPlaceholder="Search employees"
+        filters={[
+          {
+            key: "status",
+            label: "Status",
+            options: [
+              { value: "pending", label: "Waiting for approval" },
+              { value: "approved", label: "Approved" },
+              { value: "rejected", label: "Rejected" },
+            ],
+            match: (r, v) => r.status === v,
+          },
+        ]}
+        filterValues={effectiveFilters}
+        onFilterValuesChange={setFilterValues}
+        onRowClick={(r) => setOpenId(r.id)}
+        initialSort={{ key: "submitted", dir: "desc" }}
+        emptyTitle="No attendance requests"
+      />
 
       <Sheet open={!!open} onOpenChange={(o) => !o && setOpenId(null)}>
         <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">

@@ -105,7 +105,7 @@ export function EditAdDialog({
     if (invalid) return;
     try {
       await save.run(rec.id, f);
-      toast.success("JobStreet ad updated");
+      toast.success("JobStreet post updated");
       onOpenChange(false);
     } catch (e) {
       toast.error((e as Error).message);
@@ -116,7 +116,7 @@ export function EditAdDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Edit JobStreet ad</DialogTitle>
+          <DialogTitle>Edit JobStreet post</DialogTitle>
           <DialogDescription>
             {rec.role}, {rec.branchName}
           </DialogDescription>
@@ -234,13 +234,13 @@ export function EditAdDialog({
               />
             </Field>
             <label className="flex items-center justify-between gap-3 text-sm">
-              Show the pay range on the ad
+              Show the pay range on the post
               <Switch checked={f.showPay} onCheckedChange={(v) => set("showPay", v)} />
             </label>
           </div>
 
-          <Field label="Ad type">
-            <div className="grid gap-2 sm:grid-cols-2">
+          <Field label="Post type">
+            <div className="grid gap-2 sm:grid-cols-3">
               {AD_TYPES.map((t) => {
                 const on = f.adType === t.id;
                 return (
@@ -284,7 +284,9 @@ export function EditAdDialog({
           <Field
             label="Key selling points"
             hint={
-              f.adType === "basic" ? "Shown on Branded ads and above." : "Shown in search results."
+              f.adType === "lite"
+                ? "Shown on Basic and Advanced posts."
+                : "Shown in search results."
             }
           >
             <div className="grid gap-2">

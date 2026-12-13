@@ -41,7 +41,7 @@ export function ShiftsView({
       key: "name",
       header: "Shift",
       cell: (s) => (
-        <span className="inline-flex min-w-[14rem] items-center gap-2.5" title={s.description}>
+        <span className="inline-flex items-center gap-2.5" title={s.description}>
           {s.kind === "work" ? (
             <ShiftChip code={s.code} showTime={false} className="font-medium" />
           ) : (
@@ -81,7 +81,6 @@ export function ShiftsView({
     {
       key: "work",
       header: "Work time",
-      align: "right",
       cell: (s) =>
         s.kind === "work" ? (
           fmtDuration(shiftWorkMinutes(s))
@@ -93,7 +92,6 @@ export function ShiftsView({
     {
       key: "grace",
       header: "Late after",
-      align: "right",
       cell: (s) =>
         s.kind === "work" ? `${s.graceIn} min` : <span className="text-muted-foreground">-</span>,
       sort: (s) => s.graceIn,
@@ -102,14 +100,12 @@ export function ShiftsView({
     {
       key: "today",
       header: "On shift today",
-      align: "right",
       cell: (s) => num(s.employeesToday),
       sort: (s) => s.employeesToday,
     },
     {
       key: "active",
       header: "Active",
-      align: "right",
       cell: (s) =>
         s.kind === "work" ? (
           <Switch
@@ -132,18 +128,18 @@ export function ShiftsView({
   ];
   return (
     <>
-      <Panel flush>
+      <div>
         <DataTable
+          layout="detached"
           rows={data}
           loading={loading}
           columns={columns}
           rowKey={(s) => s.code}
           searchText={(s) => `${s.code} ${s.name}`}
           searchPlaceholder="Search shifts"
-          exportName="shift-catalogue"
           pageSize={50}
         />
-      </Panel>
+      </div>
       <NewShiftDialog open={newOpen} onOpenChange={onNewOpenChange} />
     </>
   );

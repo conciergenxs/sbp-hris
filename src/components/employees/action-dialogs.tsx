@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -37,7 +37,9 @@ import { useMutation } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
 import { day, parseYmd, ymd } from "@/mocks/dates";
 import { fmtDate } from "@/lib/format";
-import { Segmented } from "@/components/app/page";
+import { EmployeeCell } from "@/components/app/person";
+import { positionName } from "@/mocks/employees/labels";
+import { cn } from "@/lib/utils";
 
 function plusMonths(d: string, m: number) {
   const x = parseYmd(d);
@@ -65,24 +67,41 @@ export function ContractActionDialog({
   const session = useSession();
   const e = employeeById(employeeId);
   const end = e?.contractEnd ?? e?.probationEnd ?? day(0);
+  const dayAfter = ymd(new Date(parseYmd(end).getTime() + 86_400_000));
   const [months, setMonths] = useState("12");
-  const [effective, setEffective] = useState(end);
+  const [effective, setEffective] = useState(dayAfter);
   const renew = useMutation(renewContract);
   const perm = useMutation(makePermanent);
   useEffect(() => {
     if (open) {
-      setMonths(e?.status === "Probation" ? "12" : "12");
-      setEffective(ymd(new Date(parseYmd(end).getTime() + 86_400_000)));
+      setMonths("12");
+      setEffective(dayAfter);
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!e) return null;
   const pending = renew.pending || perm.pending;
+  const probation = e.status === "Probation";
+  const daysLeft = Math.round((parseYmd(end).getTime() - parseYmd(day(0)).getTime()) / 86_400_000);
+  // PKWT may run at most 5 years in total (PP 35/2021).
+  const pkwtMonths =
+    e.status === "Contract"
+      ? Math.max(
+          0,
+          Math.round(
+            (parseYmd(end).getTime() - parseYmd(e.joinDate).getTime()) / (30.44 * 86_400_000),
+          ),
+        )
+      : 0;
+  const pkwtAfter = pkwtMonths + Number(months);
+  const newEnd = plusMonths(end, Number(months));
+  const years = (m: number) => `${Math.floor(m / 12)}y ${m % 12}m`;
+
   const submit = async () => {
     try {
       if (action === "renew") {
         await renew.run(e.id, Number(months), session.employee.id);
-        toast.success(`Contract renewed until ${fmtDate(plusMonths(end, Number(months)))}`);
+        toast.success(`Contract renewed until ${fmtDate(newEnd)}`);
       } else {
         await perm.run(e.id, effective, session.employee.id);
         toast.success(`${e.fullName} confirmed as permanent`);
@@ -92,53 +111,138 @@ export function ContractActionDialog({
       toast.error(errorMessage(err));
     }
   };
+
+  const title =
+    action === "renew" ? (probation ? "Continue on contract" : "Renew contract") : "Make permanent";
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>
-            {action === "renew"
-              ? e.status === "Probation"
-                ? "Continue on contract"
-                : "Renew contract"
-              : "Make permanent"}
-          </DialogTitle>
+      <DialogContent
+        className="gap-0 p-0 sm:max-w-xl"
+        onOpenAutoFocus={(ev) => ev.preventDefault()}
+      >
+        <DialogHeader className="px-6 pb-4 pt-6 text-left">
+          <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            {e.fullName}, {e.status.toLowerCase()} ending {fmtDate(end)}.{" "}
             {action === "renew"
-              ? "A new PKWT term starts the day after the current end date."
-              : "The employee moves to PKWTT and the end date is removed."}
+              ? "A new PKWT term starts the day after the current one ends."
+              : "Moves the employee to PKWTT and removes the end date."}
           </DialogDescription>
         </DialogHeader>
-        {action === "renew" ? (
-          <Field
-            label="New term"
-            hint={`New end date: ${fmtDate(plusMonths(end, Number(months)))}`}
-          >
-            <Segmented
-              variant="pill"
-              value={months}
-              onChange={setMonths}
-              options={[
-                { value: "3", label: "3 months" },
-                { value: "6", label: "6 months" },
-                { value: "12", label: "12 months" },
-                { value: "24", label: "24 months" },
-              ]}
-            />
-          </Field>
-        ) : (
-          <Field label="Effective date">
-            <Input type="date" value={effective} onChange={(ev) => setEffective(ev.target.value)} />
-          </Field>
-        )}
-        <DialogFooter>
+
+        <div className="space-y-5 px-6 pb-6">
+          {/* Who, and where they stand today. */}
+          <div className="rounded-xl border">
+            <div className="px-4 py-3.5">
+              <EmployeeCell
+                employee={e}
+                sub={`${positionName(e.positionId)}, ${e.employeeId}`}
+                size={36}
+                link={false}
+              />
+            </div>
+            <dl className="grid grid-cols-3 border-t text-sm">
+              <div className="px-4 py-3">
+                <dt className="text-[12px] text-muted-foreground">Now</dt>
+                <dd className="mt-0.5 font-medium">{e.status}</dd>
+              </div>
+              <div className="border-l px-4 py-3">
+                <dt className="text-[12px] text-muted-foreground">Ends</dt>
+                <dd className="mt-0.5 font-medium tabular">{fmtDate(end)}</dd>
+                <dd
+                  className={cn(
+                    "text-[12px]",
+                    daysLeft <= 7 ? "text-danger" : "text-muted-foreground",
+                  )}
+                >
+                  {daysLeft <= 0
+                    ? "Ends today"
+                    : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`}
+                </dd>
+              </div>
+              <div className="border-l px-4 py-3">
+                <dt className="text-[12px] text-muted-foreground">On PKWT</dt>
+                <dd className="mt-0.5 font-medium tabular">
+                  {e.status === "Contract" ? years(pkwtMonths) : "-"}
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          {action === "renew" ? (
+            <div>
+              <p className="mb-2 text-sm font-medium">New term</p>
+              <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="New term">
+                {["3", "6", "12", "24"].map((m) => {
+                  const on = months === m;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setMonths(m)}
+                      className={cn(
+                        "cursor-pointer rounded-lg border px-3 py-2.5 text-left transition-colors",
+                        on
+                          ? "border-primary bg-magenta-soft/50 ring-1 ring-primary/40"
+                          : "hover:border-foreground/25",
+                      )}
+                    >
+                      <span className="block text-sm font-semibold">{m} months</span>
+                      <span className="block whitespace-nowrap text-[12px] text-muted-foreground tabular">
+                        to {fmtDate(plusMonths(end, Number(m)))}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-4 flex items-center justify-between rounded-lg bg-muted/60 px-4 py-3 text-sm">
+                <span className="text-muted-foreground">New contract</span>
+                <span className="font-medium tabular">
+                  {fmtDate(dayAfter)} to {fmtDate(newEnd)}
+                </span>
+              </div>
+              {e.status === "Contract" && pkwtAfter > 60 ? (
+                <p className="mt-3 flex gap-2 rounded-lg bg-warning-soft px-4 py-3 text-[13px] leading-snug text-warning">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    PKWT would reach {years(pkwtAfter)}, past the 5-year limit. Make them permanent
+                    instead, or pick a shorter term.
+                  </span>
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <Field label="Permanent from">
+                <Input
+                  type="date"
+                  value={effective}
+                  onChange={(ev) => setEffective(ev.target.value)}
+                />
+              </Field>
+              <div className="flex items-center justify-between rounded-lg bg-muted/60 px-4 py-3 text-sm">
+                <span className="text-muted-foreground">After this</span>
+                <span className="font-medium">
+                  Permanent (PKWTT) from {fmtDate(effective)}, no end date
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <DialogFooter className="border-t px-6 py-4">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button onClick={submit} disabled={pending}>
             {pending ? <Loader2 className="animate-spin" /> : null}
-            {action === "renew" ? "Renew contract" : "Make permanent"}
+            {action === "renew"
+              ? probation
+                ? "Continue on contract"
+                : "Renew contract"
+              : "Make permanent"}
           </Button>
         </DialogFooter>
       </DialogContent>

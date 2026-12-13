@@ -1,7 +1,8 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ChevronRight, Loader2, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Loader2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MetricIconTile } from "@/components/app/metric-icon";
 import { titleCase, titleNode } from "@/lib/title-case";
 
 /** Page title block: breadcrumb, title, description, actions on the right. */
@@ -14,7 +15,7 @@ export function PageHeader({
 }: {
   title: ReactNode;
   description?: ReactNode;
-  breadcrumb?: { label: string; to?: string }[];
+  breadcrumb?: { label: string; to?: string; search?: Record<string, string> }[];
   actions?: ReactNode;
   className?: string;
 }) {
@@ -27,7 +28,7 @@ export function PageHeader({
               <span key={i} className="inline-flex items-center gap-1">
                 {i > 0 ? <ChevronRight className="h-3 w-3" /> : null}
                 {b.to ? (
-                  <Link to={b.to} className="hover:text-foreground">
+                  <Link to={b.to} search={b.search} className="hover:text-foreground">
                     {titleCase(b.label)}
                   </Link>
                 ) : (
@@ -120,71 +121,63 @@ export function Metric({
   label,
   value,
   foot,
-  icon: _icon,
+  icon,
   tone = "default",
   onClick,
   active,
-  onOpen,
+  arrow,
   className,
 }: {
   label: string;
   value: ReactNode;
   foot?: ReactNode;
-  /** Kept for API compatibility; metrics no longer show icons. */
+  /** The icon in the tile; picked from the label when left out. */
   icon?: LucideIcon;
-  /** Marks the metric as needing attention with a small coloured marker. Numbers stay neutral. */
+  /** Tints the icon tile when the metric needs attention. Numbers stay neutral. */
   tone?: "default" | "brand" | "warning" | "danger" | "success";
   /** Makes the metric a filter toggle for the content below. */
   onClick?: () => void;
   active?: boolean;
-  /** Adds an arrow button (top right) that opens the metric's breakdown. */
-  onOpen?: () => void;
+  /** Shows a small ↗ in the corner: the card opens more detail when clicked. */
+  arrow?: boolean;
   className?: string;
 }) {
-  const marker = {
-    default: null,
-    brand: "bg-primary",
-    warning: "bg-warning",
-    danger: "bg-danger",
-    success: null,
-  }[tone];
   const Comp = onClick ? "button" : "div";
   const card = (
     <Comp
       type={onClick ? "button" : undefined}
       onClick={onClick}
       className={cn(
-        "flex flex-col items-stretch justify-start rounded-xl border bg-card px-5 py-4 text-left",
+        "group/metric relative flex flex-col items-stretch justify-start rounded-xl border bg-card px-5 py-4 text-left",
         onClick && "cursor-pointer transition-colors hover:border-primary/30",
         active && "border-primary/50 ring-1 ring-primary/30",
         className,
       )}
     >
-      <div className="flex items-center gap-1.5 text-[14px] text-muted-foreground">
-        {marker ? <span className={cn("h-1.5 w-1.5 rounded-full", marker)} /> : null}
+      {arrow ? (
+        <span
+          aria-hidden
+          className="absolute right-3.5 top-3.5 flex h-7 w-7 items-center justify-center rounded-full border bg-card text-muted-foreground transition-colors group-hover/metric:border-primary/40 group-hover/metric:bg-magenta-soft/50 group-hover/metric:text-primary"
+        >
+          <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.25} />
+        </span>
+      ) : null}
+      <div
+        className={cn(
+          "flex items-center gap-2.5 text-[14px] text-muted-foreground",
+          arrow && "pr-9",
+        )}
+      >
+        <MetricIconTile label={label} icon={icon} tone={tone} />
         <span className="truncate">{titleCase(label)}</span>
       </div>
-      <div className="mt-1.5 text-[1.625rem] font-semibold leading-tight tracking-[-0.02em] text-foreground tabular">
+      <div className="mt-3 text-[1.625rem] font-semibold leading-tight tracking-[-0.02em] text-foreground tabular">
         {value}
       </div>
       {foot ? <div className="mt-1 truncate text-xs text-muted-foreground">{foot}</div> : null}
     </Comp>
   );
-  if (!onOpen) return card;
-  return (
-    <div className="relative [&>:first-child]:h-full [&>:first-child]:w-full [&>:first-child>:first-child]:pr-10">
-      {card}
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label={`${label} breakdown`}
-        title="See breakdown"
-        className="absolute right-3.5 top-3.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border bg-card text-muted-foreground transition-colors hover:border-primary/40 hover:bg-magenta-soft/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <ArrowRight className="h-4 w-4" />
-      </button>
-    </div>
-  );
+  return card;
 }
 
 export function EmptyState({
@@ -272,27 +265,29 @@ export function DetailList({
   );
 }
 
-/** Tab-like segmented links/buttons used for sub-views inside a page. */
-/** One tab style for the whole dashboard: a muted track with a raised active tab. */
+/**
+ * One tab style for the whole dashboard: plain labels on a hairline, the
+ * active tab dark with a magenta underline, counts in a small square badge.
+ */
 export const TAB_LIST =
-  "inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl bg-muted p-1 scrollbar-thin";
+  "inline-flex max-w-full items-end gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--border)] scrollbar-thin";
 
 export function tabItem(on: boolean) {
   return cn(
-    "inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3.5 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    "relative inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap border-b-2 px-3 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
     on
-      ? "bg-card text-foreground shadow-[0_1px_2px_rgba(58,18,54,0.12)]"
-      : "text-muted-foreground hover:text-foreground",
+      ? "border-primary text-foreground"
+      : "border-transparent text-muted-foreground hover:border-border hover:text-foreground",
   );
 }
 
-/** Count inside a tab: magenta on a soft magenta circle when active, plain muted otherwise. */
+/** Count inside a tab: a small square badge, filled magenta on the active tab. */
 export function TabCount({ on, children }: { on: boolean; children: ReactNode }) {
   return (
     <span
       className={cn(
-        "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[12.5px] font-semibold tabular transition-colors",
-        on ? "bg-primary/12 text-primary" : "text-muted-foreground",
+        "inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] px-1 text-[11.5px] font-semibold tabular transition-colors",
+        on ? "bg-primary text-white" : "bg-muted text-muted-foreground",
       )}
     >
       {children}

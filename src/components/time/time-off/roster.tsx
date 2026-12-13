@@ -452,8 +452,8 @@ function ConversionHistory({ rows }: { rows: RosterConversion[] | undefined }) {
                   <thead className="sticky top-0 bg-muted/60 text-left text-xs text-muted-foreground">
                     <tr>
                       <th className="px-6 py-2 font-medium">Employee</th>
-                      <th className="px-3 py-2 text-right font-medium">Days Worked</th>
-                      <th className="px-6 py-2 text-right font-medium">Leave Added</th>
+                      <th className="px-3 py-2 font-medium">Days Worked</th>
+                      <th className="px-6 py-2 font-medium">Leave Added</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -462,8 +462,8 @@ function ConversionHistory({ rows }: { rows: RosterConversion[] | undefined }) {
                         <td className="px-6 py-2.5">
                           <EmployeeCell employeeId={i.employeeId} link={false} />
                         </td>
-                        <td className="px-3 py-2.5 text-right tabular">{num(i.workedDays)}</td>
-                        <td className="px-6 py-2.5 text-right tabular">+{days(i.days)}</td>
+                        <td className="px-3 py-2.5 tabular">{num(i.workedDays)}</td>
+                        <td className="px-6 py-2.5 tabular">+{days(i.days)}</td>
                       </tr>
                     ))}
                   </tbody>

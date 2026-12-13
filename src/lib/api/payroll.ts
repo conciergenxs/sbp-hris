@@ -5,30 +5,29 @@
 import { fail, mockRequest, must } from "@/mocks/runtime";
 import { lockedMonths } from "@/mocks/time/attendance";
 import { bumpVersion } from "@/mocks/time/util";
-import { day, monthKey, monthLabel, today, ymd, parseYmd } from "@/mocks/dates";
+import { addDays, day, monthKey, monthLabel, today, parseYmd, ymd } from "@/mocks/dates";
+import { THR, THR_HOLIDAYS } from "@/mocks/payroll/statutory";
+import { fmtDate } from "@/lib/format";
 import {
   branchById,
   departmentById,
-  departments,
   entities,
   entityById,
   jobLevels,
   levelById,
 } from "@/mocks/data/company";
 import { employeeById, employees } from "@/mocks/data/employees";
-import type { InboxStep } from "@/mocks/inbox";
+import { visibleInboxSources, type InboxStep } from "@/mocks/inbox";
 import {
   addAdjustment,
   createRun,
   decideRun,
   ensureSnapshot,
   isStale,
-  lockRun,
   markBankFile,
   markPaid,
   paydayFor,
   cutoffFor,
-  publishRun,
   recalculate,
   removeAdjustment,
   runById,
@@ -47,6 +46,7 @@ import { FROZEN, bumpInputs, openPayrollMonth, type RunStatus } from "@/mocks/pa
 import {
   components,
   POSITION_ALLOWANCE,
+  type ComponentMethod,
   type PayrollComponent,
   ENTITY_IDS,
   PAYROLL_SETTINGS,
@@ -59,7 +59,7 @@ import {
   type SalaryChange,
   type SalaryReason,
 } from "@/mocks/payroll/salary";
-import { inputFor, payrollInputsFor } from "@/mocks/payroll/inputs";
+import { inputFor } from "@/mocks/payroll/inputs";
 import { financeInputsFor } from "@/mocks/finance/store";
 import {
   calculateThr,
@@ -68,6 +68,7 @@ import {
   markThrPaid,
   setThrAmount,
   submitThr,
+  computeThrLines,
   thrRunById,
   thrRuns,
   thrTotals,
@@ -108,6 +109,7 @@ export type {
   RunTotals,
   RunEvent,
   PayrollComponent,
+  ComponentMethod,
   SalaryChange,
   SalaryReason,
   ThrLine,
@@ -221,10 +223,31 @@ export interface RunPreview {
   overtimeHours: number;
   overtimeEmployees: number;
   absentDays: number;
+  unpaidLeaveDays: number;
   reimbursements: { count: number; amount: number };
   loans: { count: number; amount: number };
   cashAdvances: { count: number; amount: number };
   salaryChanges: number;
+  /** Requests from this company still waiting for approval; they miss the run until decided. */
+  pending: { overtime: number; reimbursement: number; attendance: number; timeOff: number };
+}
+
+const PENDING_CATEGORIES = {
+  Overtime: "overtime",
+  Reimbursement: "reimbursement",
+  Attendance: "attendance",
+  "Time off": "timeOff",
+} as const;
+
+function pendingFor(entityId: string): RunPreview["pending"] {
+  const out = { overtime: 0, reimbursement: 0, attendance: 0, timeOff: 0 };
+  for (const src of visibleInboxSources())
+    for (const it of src.list()) {
+      const key = PENDING_CATEGORIES[it.category as keyof typeof PENDING_CATEGORIES];
+      if (!key || it.status !== "pending") continue;
+      if (employeeById(it.employeeId)?.entityId === entityId) out[key]++;
+    }
+  return out;
 }
 
 function addMonthsKey(key: string, n: number): string {
@@ -233,14 +256,33 @@ function addMonthsKey(key: string, n: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
+/**
+ * Why a company can't start a run for a month, or null when it can. One rule for the
+ * dialog and for creating the run: no second run, nothing before payroll history, no
+ * month that hasn't started, and months go in order (last month submitted first).
+ */
+export function runBlocker(entityId: string, month: string): string | null {
+  const existing = runFor(entityId, month);
+  if (existing)
+    return `Already run, ${existing.status === "Waiting approval" ? "waiting for approval" : existing.status.toLowerCase()}.`;
+  if (month < FIRST_MONTH) return "Before payroll history starts in SBP People.";
+  if (month > monthKey(0)) return `Opens on 1 ${monthLabel(month)}.`;
+  const prevMonth = addMonthsKey(month, -1);
+  const prev = runFor(entityId, prevMonth);
+  if (!prev && prevMonth >= FIRST_MONTH) return `Run ${monthLabel(prevMonth)} first.`;
+  if (prev && !FROZEN.includes(prev.status))
+    return `Submit ${monthLabel(prevMonth)} for approval first.`;
+  return null;
+}
+
 export function previewRun(entityId: string, month: string): Promise<RunPreview> {
   return mockRequest(() => {
     const list = runEmployees(entityId, month);
     const existing = runFor(entityId, month);
-    const prev = runFor(entityId, addMonthsKey(month, -1));
     let overtimeHours = 0;
     let overtimeEmployees = 0;
     let absentDays = 0;
+    let unpaidLeaveDays = 0;
     const reimb = { count: 0, amount: 0 };
     const loansT = { count: 0, amount: 0 };
     const ca = { count: 0, amount: 0 };
@@ -253,6 +295,7 @@ export function previewRun(entityId: string, month: string): Promise<RunPreview>
         overtimeHours += inp.overtimeHours;
         if (inp.overtimeHours > 0) overtimeEmployees++;
         absentDays += inp.absentDays;
+        unpaidLeaveDays += inp.unpaidLeaveDays;
       }
       if (e.joinDate.slice(0, 7) === month) joiners++;
       if (e.resignDate?.slice(0, 7) === month) leavers++;
@@ -266,26 +309,22 @@ export function previewRun(entityId: string, month: string): Promise<RunPreview>
     return {
       entityId,
       month,
-      paymentDate: paydayFor(month),
+      paymentDate: paydayFor(month, entityId),
       cutoff: cutoffFor(month),
       exists: existing?.id ?? null,
-      blocker: existing
-        ? "A run already exists for this company and period."
-        : prev && !FROZEN.includes(prev.status)
-          ? `The ${monthLabel(prev.month)} run is still ${prev.status.toLowerCase()}. Submit it for approval first.`
-          : month < FIRST_MONTH
-            ? "This period is before payroll history starts in SBP People."
-            : null,
+      blocker: runBlocker(entityId, month),
       employees: list.length,
       joiners,
       leavers,
       overtimeHours,
       overtimeEmployees,
       absentDays,
+      unpaidLeaveDays,
       reimbursements: reimb,
       loans: loansT,
       cashAdvances: ca,
       salaryChanges,
+      pending: pendingFor(entityId),
     };
   }, 250);
 }
@@ -296,6 +335,8 @@ export function createPayrollRun(
 ): Promise<{ id: string }> {
   return mockRequest(() => {
     if (!input.paymentDate) fail("Choose a payment date.");
+    const blocked = runBlocker(input.entityId, input.month);
+    if (blocked) fail(blocked);
     const r = createRun(input.entityId, input.month, input.paymentDate, by);
     return { id: r.id };
   }, 1400);
@@ -341,18 +382,6 @@ export function decidePayrollRun(
     if (decision === "rejected" && !note?.trim()) fail("Add a reason for rejecting.");
     decideRun(must(runById(id), "Payroll run"), by, decision, note);
   });
-}
-
-export function lockPayrollRun(id: string, by: string): Promise<void> {
-  return mockRequest(() => lockRun(must(runById(id), "Payroll run"), by));
-}
-
-export function publishPayslips(id: string, by: string): Promise<number> {
-  return mockRequest(() => {
-    const r = must(runById(id), "Payroll run");
-    publishRun(r, by);
-    return ensureSnapshot(r).length;
-  }, 500);
 }
 
 export interface BankFile {
@@ -408,7 +437,6 @@ const STAGE_ORDER: (RunStatus | "Not started")[] = [
   "Calculated",
   "Waiting approval",
   "Approved",
-  "Locked",
   "Paid",
 ];
 
@@ -417,7 +445,7 @@ export function currentPayrollStatus(
 ): Promise<CurrentPayrollStatus> {
   return mockRequest(() => {
     const month = monthKey(0);
-    const paymentDate = paydayFor(month);
+    const paymentDate = earliestPayday(entityIds, month);
     const companies = entities
       .filter((e) => entityIds.includes(e.id))
       .map((ent) => {
@@ -455,13 +483,28 @@ export function currentPayrollStatus(
   });
 }
 
-export function nextPayday(): Promise<{ date: string; month: string; daysUntil: number }> {
+/** A company's payday for a month: the run's own payment date once it exists. */
+function paydayOf(entityId: string, month: string): string {
+  return runFor(entityId, month)?.paymentDate ?? paydayFor(month, entityId);
+}
+
+/** The first payday among these companies in a month. */
+function earliestPayday(entityIds: string[], month: string): string {
+  const ids = entityIds.length ? entityIds : ENTITY_IDS;
+  return ids.map((id) => paydayOf(id, month)).sort()[0]!;
+}
+
+/** Next payday for one company (an employee's), or the first across the group. */
+export function nextPayday(
+  entityId?: string,
+): Promise<{ date: string; month: string; daysUntil: number }> {
   return mockRequest(() => {
+    const ids = entityId ? [entityId] : ENTITY_IDS;
     let month = monthKey(0);
-    let date = paydayFor(month);
+    let date = earliestPayday(ids, month);
     if (date < day(0)) {
       month = monthKey(1);
-      date = paydayFor(month);
+      date = earliestPayday(ids, month);
     }
     return {
       date,
@@ -603,7 +646,13 @@ export function updateComponent(
 export function createComponent(input: {
   name: string;
   type: "Allowance" | "Deduction";
+  method: ComponentMethod;
+  /** fixed: monthly amount. daily: amount per day present. */
   amount: number;
+  /** level: amount per job level id (blank levels get nothing). */
+  levelAmounts?: Record<string, number>;
+  /** percent: share of basic salary. */
+  percent?: number;
   taxable: boolean;
   prorate: boolean;
   levelIds: string[];
@@ -613,7 +662,19 @@ export function createComponent(input: {
     if (!name) fail("Enter a component name.");
     if (components.some((c) => c.name.toLowerCase() === name.toLowerCase()))
       fail("A component with this name already exists.");
-    if (!(input.amount > 0)) fail("Enter an amount greater than zero.");
+    const m = input.method;
+    const levelAmounts = Object.fromEntries(
+      Object.entries(input.levelAmounts ?? {}).filter(([, v]) => v > 0),
+    );
+    if ((m === "fixed" || m === "daily") && !(input.amount > 0))
+      fail("Enter an amount greater than zero.");
+    if (m === "level" && !Object.keys(levelAmounts).length)
+      fail("Enter an amount for at least one job level.");
+    if (m === "percent" && !((input.percent ?? 0) > 0 && (input.percent ?? 0) <= 100))
+      fail("Enter a percentage between 0 and 100.");
+    const who = input.levelIds.length
+      ? input.levelIds.map((l) => levelById(l)?.name).join(", ")
+      : "every employee";
     const code = name
       .toUpperCase()
       .replace(/[^A-Z]+/g, "_")
@@ -624,24 +685,72 @@ export function createComponent(input: {
       code,
       name,
       type: input.type,
-      basis: "Fixed",
-      rule: input.levelIds.length
-        ? `Fixed amount for ${input.levelIds.map((l) => levelById(l)?.name).join(", ")}`
-        : "Fixed amount for every employee",
-      amount: input.amount,
+      basis:
+        m === "daily"
+          ? "Daily"
+          : m === "percent"
+            ? "Formula"
+            : m === "one-time"
+              ? "One-time"
+              : "Fixed",
+      rule:
+        m === "fixed"
+          ? `Same amount every month for ${who}`
+          : m === "daily"
+            ? `Per day present, for ${who}`
+            : m === "level"
+              ? "Set per job level"
+              : m === "percent"
+                ? `${input.percent}% of basic salary, for ${who}`
+                : "Entered per run as an adjustment",
+      amount: m === "fixed" || m === "daily" ? input.amount : null,
+      method: m,
+      levelAmounts: m === "level" ? levelAmounts : undefined,
+      percent: m === "percent" ? input.percent : undefined,
       taxable: input.taxable,
       bpjsBase: false,
       prorate: input.prorate,
       builtIn: false,
       statutory: false,
       active: true,
-      levelIds: input.levelIds,
+      levelIds: m === "level" ? Object.keys(levelAmounts) : input.levelIds,
       glAccount: input.type === "Allowance" ? "6102" : "2105",
       createdAt: new Date().toISOString(),
     };
     components.push(c);
     ENTITY_IDS.forEach(bumpInputs);
     return c;
+  });
+}
+
+/** How much a component paid in the latest fully calculated month, across companies in view. */
+export function componentUsage(
+  id: string,
+  entityIds: string[] = ENTITY_IDS,
+): Promise<{ month: string; employees: number; total: number } | null> {
+  return mockRequest(() => {
+    const c = components.find((x) => x.id === id);
+    if (!c) return null;
+    // One-time amounts land on payslips as adjustments.
+    const code = c.code === "BONUS" ? "ADJ" : c.code;
+    const month = monthKey(-1);
+    let employees = 0;
+    let total = 0;
+    for (const run of runs) {
+      if (run.month !== month || !entityIds.includes(run.entityId) || run.status === "Draft")
+        continue;
+      for (const p of ensureSnapshot(run)) {
+        const lines = [...p.earnings, ...p.deductions, ...p.benefits].filter(
+          (l) => l.code === code && (code !== "ADJ" || c.type !== "Deduction"),
+        );
+        const sum = lines.reduce((a, l) => a + l.amount, 0);
+        if (sum) {
+          employees++;
+          total += sum;
+        }
+      }
+    }
+    return { month, employees, total };
   });
 }
 
@@ -792,7 +901,8 @@ export interface ThrRunSummary {
   id: string;
   entityId: string;
   name: string;
-  hijriYear: number;
+  kind: ThrRun["kind"];
+  yearLabel: string;
   holiday: string;
   paymentDate: string;
   status: RunStatus;
@@ -808,7 +918,8 @@ function thrSummary(r: ThrRun): ThrRunSummary {
     id: r.id,
     entityId: r.entityId,
     name: r.name,
-    hijriYear: r.hijriYear,
+    kind: r.kind,
+    yearLabel: r.yearLabel,
     holiday: r.holiday,
     paymentDate: r.paymentDate,
     status: r.status,
@@ -862,13 +973,71 @@ export const decideThrRun = thrOp(
 );
 export const markThrRunPaid = thrOp((r, by: string) => markThrPaid(r, by));
 
+export interface ThrOption {
+  kind: ThrRun["kind"];
+  /** "Natal 2026", "Idul Fitri 1448 H". */
+  name: string;
+  holiday: string;
+  /** Latest legal payday: 7 days before the holiday. */
+  payBy: string;
+  paymentDate: string;
+  runId: string | null;
+  employees: number;
+  /** Why it can't be run now, or null. */
+  blocker: string | null;
+}
+
+/** The next THR of every holiday for a company, with whether it can be run now. */
+export function thrOptions(entityId: string): Promise<ThrOption[]> {
+  return mockRequest(() => {
+    const t = ymd(today());
+    return THR_HOLIDAYS.map((h) => {
+      const next = h.dates.find((d) => d.date >= t);
+      if (!next) return null;
+      const run = thrRuns.find(
+        (r) => r.entityId === entityId && r.kind === h.kind && r.holiday === next.date,
+      );
+      const payBy = ymd(addDays(parseYmd(next.date), -THR.payDaysBefore));
+      const employees = run
+        ? (run.lines ?? computeThrLines(run)).filter((l) => l.amount > 0).length
+        : 0;
+      return {
+        kind: h.kind,
+        name: `${h.label} ${next.year}`,
+        holiday: next.date,
+        payBy,
+        paymentDate: run?.paymentDate ?? payBy,
+        runId: run?.id ?? null,
+        employees,
+        blocker: !run
+          ? `No ${h.religions.map((r) => (r === "Islam" ? "Muslim" : r)).join(" or ")} employees.`
+          : run.status === "Draft"
+            ? null
+            : `Already run, ${run.status === "Waiting approval" ? "waiting for approval" : run.status.toLowerCase()}.`,
+      };
+    })
+      .filter((x): x is ThrOption => !!x)
+      .sort((a, b) => a.holiday.localeCompare(b.holiday));
+  });
+}
+
+/** Run THR: set the payday, then calculate. THR is due 7 days before the holiday. */
+export const runThr = thrOp((r, paymentDate: string, by: string) => {
+  const payBy = ymd(addDays(parseYmd(r.holiday), -THR.payDaysBefore));
+  if (!paymentDate) fail("Choose a payday.");
+  if (paymentDate > payBy)
+    fail(`THR must be paid by ${fmtDate(payBy)}, 7 days before the holiday.`);
+  r.paymentDate = paymentDate;
+  calculateThr(r, by);
+}, 900);
+
 export function generateThrBankFile(id: string, by: string): Promise<BankFile> {
   return mockRequest(() => {
     const r = must(thrRunById(id), "THR run");
     markThrBankFile(r, by);
     return bankFile(
       r.entityId,
-      `IDUL FITRI ${r.hijriYear}`,
+      r.name.replace(/^THR /, "").toUpperCase(),
       r.paymentDate,
       thrTransferRows(r),
       "THR",
@@ -1024,8 +1193,8 @@ export function exportEBupot(
 ): Promise<{ filename: string; content: string }> {
   return mockRequest(() => {
     const run = runFor(entityId, month);
-    if (!run || !["Locked", "Paid"].includes(run.status))
-      fail("e-Bupot can be exported once the payroll run is locked.");
+    if (!run || !["Approved", "Paid"].includes(run.status))
+      fail("e-Bupot can be exported once the payroll run is approved.");
     return eBupotCsv(run);
   }, 400);
 }
@@ -1184,7 +1353,7 @@ export function glJournal(
     ];
     for (const id of entityIds) {
       const r = runFor(id, month);
-      if (!r || !["Approved", "Locked", "Paid"].includes(r.status)) continue;
+      if (!r || !["Approved", "Paid"].includes(r.status)) continue;
       const ent = entityById(id)!;
       const ps = ensureSnapshot(r);
       const byCc = new Map<

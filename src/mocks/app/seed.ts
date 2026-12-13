@@ -25,6 +25,8 @@ import { previewOvertime } from "@/lib/api/time";
 import { seedRequestsState } from "@/mocks/app/requests";
 import { seedInboxState } from "@/mocks/app/seed-inbox";
 import { seedAttendanceState } from "@/mocks/app/seed-attendance";
+import { resetPayslipSnapshots } from "@/mocks/payroll/store";
+import { payrollMonthFor } from "@/mocks/payroll/period";
 
 let done = false;
 
@@ -187,7 +189,11 @@ function pastReimburse(
         },
   );
   row.status = outcome === "rejected" ? "Rejected" : "Approved";
-  row.payrollMonth = outcome === "rejected" ? null : decided.slice(0, 7);
+  // Paid with the run that was still open when it was approved.
+  row.payrollMonth =
+    outcome === "rejected"
+      ? null
+      : payrollMonthFor(employeeById(employeeId)!.entityId, decided.slice(0, 7), row.decidedAt);
 }
 
 /**
@@ -359,4 +365,7 @@ export function seedAppState() {
   seedAttendanceState();
   seedRequestsState();
   seedInboxState();
+  // The Inbox trim above already read payroll, so payslips computed then miss
+  // the loans, claims and overtime seeded here. Recalculate from the full stores.
+  resetPayslipSnapshots();
 }

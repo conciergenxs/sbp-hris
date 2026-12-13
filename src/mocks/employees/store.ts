@@ -9,6 +9,7 @@
  */
 import { applyDuePtkp, ptkpAdjustments, schedulePtkp } from "@/mocks/employees/ptkp";
 import { preJoinerIds } from "@/mocks/employees/prejoiners";
+import { recordSalary } from "@/mocks/payroll/salary";
 import { createRng, type Rng } from "@/mocks/rng";
 import { applyProfilePhoto } from "@/mocks/time/photos";
 import { addDays, at, day, dayOfMonth, monthKey, parseYmd, today, ymd } from "@/mocks/dates";
@@ -162,7 +163,15 @@ export function applyTransfer(t: TransferRecord) {
   e.grade = levelById(t.to.levelId)?.grade ?? e.grade;
   e.status = t.to.status;
   e.managerId = t.to.managerId;
-  e.basicSalary = t.to.basicSalary;
+  // Through the salary history, so payroll pays the new salary from the transfer month.
+  recordSalary({
+    employeeId: e.id,
+    amount: t.to.basicSalary,
+    effectiveMonth: t.effectiveDate.slice(0, 7),
+    reason: "Transfer",
+    note: `${t.type}, ${t.number}`,
+    by: t.createdById,
+  });
   if (t.to.status === "Permanent") {
     e.contractEnd = null;
     e.probationEnd = null;

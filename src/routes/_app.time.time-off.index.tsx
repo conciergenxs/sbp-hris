@@ -1,7 +1,7 @@
 /**
- * Time off requests (Talenta: Time › Time off › Time off requests). The other
- * time off pages (transaction, balance history, roster leave) have their own
- * sidebar entries; old `?tab=` links are sent there.
+ * Time off requests (Talenta: Time › Time off › Time off requests). Balance
+ * history (with adjustments) and roster leave have their own sidebar entries;
+ * old `?tab=` links are sent there.
  */
 import { useState } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
@@ -28,7 +28,11 @@ export const Route = createFileRoute("/_app/time/time-off/")({
   }),
   beforeLoad: ({ search }) => {
     if (search.tab === "transactions")
-      throw redirect({ to: "/time/time-off/transactions", replace: true });
+      throw redirect({
+        to: "/time/time-off/balance-history",
+        search: { tab: "log" },
+        replace: true,
+      });
     if (search.tab === "balances" || search.tab === "log")
       throw redirect({
         to: "/time/time-off/balance-history",

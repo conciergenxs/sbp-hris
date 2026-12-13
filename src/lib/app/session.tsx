@@ -13,17 +13,24 @@ import { employeeById, type Employee } from "@/mocks/data/employees";
 
 const SESSION_KEY = "sbp.app.session";
 const UNLOCK_KEY = "sbp.app.unlocked";
+/** Set when someone signs out in this tab, so the demo doesn't sign them straight back in. */
+const SIGNED_OUT_KEY = "sbp.app.signedOut";
 
 /**
  * Demo: the app opens straight on this employee's Beranda, with no sign-in
  * and no PIN (Wulan Santoso, office staff). Set to null to bring back the
- * sign-in and PIN screens. Signing out still reaches the account picker;
- * a reload comes back to this employee.
+ * sign-in and PIN screens. Signing out shows the sign-in screen (until
+ * "Masuk" or a new tab); "Masuk" signs this employee in, no PIN.
  */
-const DEMO_EMPLOYEE: string | null = "emp-007";
+export const DEMO_EMPLOYEE: string | null = "emp-007";
 
 function demoSession(): StoredAppSession | null {
   if (!DEMO_EMPLOYEE || !employeeById(DEMO_EMPLOYEE)) return null;
+  try {
+    if (sessionStorage.getItem(SIGNED_OUT_KEY)) return null;
+  } catch {
+    /* ignore */
+  }
   const prev = read();
   const s: StoredAppSession =
     prev?.employeeId === DEMO_EMPLOYEE
@@ -116,9 +123,13 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
         biometric: prev?.employeeId === employeeId ? prev.biometric : false,
         signedInAt: new Date().toISOString(),
       });
-      setUnlocked(false);
+      // The demo employee goes straight in, without a PIN.
+      const demo = employeeId === DEMO_EMPLOYEE;
+      setUnlocked(demo);
       try {
-        sessionStorage.removeItem(UNLOCK_KEY);
+        sessionStorage.removeItem(SIGNED_OUT_KEY);
+        if (demo) sessionStorage.setItem(UNLOCK_KEY, employeeId);
+        else sessionStorage.removeItem(UNLOCK_KEY);
       } catch {
         /* ignore */
       }
@@ -157,6 +168,11 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
       unlock,
       lock,
       signOut: () => {
+        try {
+          sessionStorage.setItem(SIGNED_OUT_KEY, "1");
+        } catch {
+          /* ignore */
+        }
         update(null);
         lock();
       },

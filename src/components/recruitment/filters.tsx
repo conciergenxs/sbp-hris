@@ -1,14 +1,27 @@
-import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
-import { Segmented } from "@/components/app/page";
+import {
+  Banknote,
+  CalendarDays,
+  ChevronDown,
+  Globe,
+  ListFilter,
+  Search,
+  Sparkles,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -103,116 +116,22 @@ export function filterCandidates(rows: Candidate[], f: CandidateFilterValue): Ca
   );
 }
 
-const TRIGGER =
-  "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border bg-card px-3 text-sm shadow-none hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
-function MultiFilter({
-  label,
-  hint,
-  options,
-  selected,
-  onChange,
-  className,
-}: {
+/** One filterable field of the board: its values and which are picked. */
+interface Field {
+  key: "sources" | "scores" | "gender" | "salary" | "ages";
   label: string;
   hint?: string;
+  icon: LucideIcon;
   options: { id: string; label: string }[];
   selected: string[];
-  onChange: (next: string[]) => void;
-  className?: string;
-}) {
-  const picked = options.filter((o) => selected.includes(o.id));
-  const summary = picked.length
-    ? picked.length === 1
-      ? picked[0]!.label
-      : `${picked[0]!.label} +${picked.length - 1}`
-    : null;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          className={cn(
-            TRIGGER,
-            "group justify-between",
-            summary && "border-primary/40 bg-magenta-soft/40",
-            className,
-          )}
-        >
-          <span className={cn("truncate", !summary && "text-muted-foreground")}>
-            {summary ?? label}
-          </span>
-          <ChevronDown className="h-4 w-4 shrink-0 opacity-50 transition-transform group-data-[state=open]:rotate-180" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-52">
-        <DropdownMenuLabel className="flex items-baseline justify-between gap-3 font-normal">
-          <span className="text-sm font-medium">{titleNode(label)}</span>
-          {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {options.map((o) => (
-          <DropdownMenuCheckboxItem
-            key={o.id}
-            checked={selected.includes(o.id)}
-            onCheckedChange={(on) =>
-              onChange(on ? [...selected, o.id] : selected.filter((s) => s !== o.id))
-            }
-            onSelect={(e) => e.preventDefault()}
-          >
-            {titleNode(o.label)}
-          </DropdownMenuCheckboxItem>
-        ))}
-        <DropdownMenuSeparator />
-        <button
-          type="button"
-          disabled={!selected.length}
-          onClick={() => onChange([])}
-          className="w-full rounded-sm px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-40"
-        >
-          Clear Selection
-        </button>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  set: (next: string[]) => void;
 }
 
-function ChipGroup({
-  options,
-  selected,
-  onChange,
-}: {
-  options: { id: string; label: string }[];
-  selected: string[];
-  onChange: (next: string[]) => void;
-}) {
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {options.map((o) => {
-        const on = selected.includes(o.id);
-        return (
-          <button
-            key={o.id}
-            type="button"
-            aria-pressed={on}
-            onClick={() => onChange(on ? selected.filter((s) => s !== o.id) : [...selected, o.id])}
-            className={cn(
-              "rounded-full border px-2.5 py-1 text-xs transition-colors",
-              on
-                ? "border-primary/40 bg-magenta-soft text-primary"
-                : "bg-card text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {titleNode(o.label)}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** View toggle, search, Source and Score inline; gender, expected salary and age under "More filters". */
+/**
+ * The board's toolbar, laid out like the employee directory: search on the
+ * left; on the right a view switch (All or To action) and one Filter menu
+ * (pick a field, then its values). Active filters show as chips underneath.
+ */
 export function CandidateFilters({
   value,
   onChange,
@@ -229,110 +148,195 @@ export function CandidateFilters({
   totalCount: number;
 }) {
   const patch = (p: Partial<CandidateFilterValue>) => onChange({ ...value, ...p });
-  const active = hasActiveFilters(value);
-  const moreCount =
-    (value.gender !== "all" ? 1 : 0) + (value.salary.length ? 1 : 0) + (value.ages.length ? 1 : 0);
+  const fields: Field[] = [
+    ...(sources.length > 1
+      ? [
+          {
+            key: "sources" as const,
+            label: "Source",
+            icon: Globe,
+            options: sources.map((s) => ({ id: s, label: SOURCE_LABEL[s] })),
+            selected: value.sources,
+            set: (next: string[]) => patch({ sources: next as Source[] }),
+          },
+        ]
+      : []),
+    {
+      key: "scores",
+      label: "Score",
+      hint: "CV match, out of 100",
+      icon: Sparkles,
+      options: SCORE_RANGES,
+      selected: value.scores,
+      set: (scores) => patch({ scores }),
+    },
+    {
+      key: "gender",
+      label: "Gender",
+      icon: Users,
+      options: [
+        { id: "female", label: "Female" },
+        { id: "male", label: "Male" },
+      ],
+      selected: value.gender === "all" ? [] : [value.gender],
+      // One gender at a time: picking the other replaces it.
+      set: (next) =>
+        patch({
+          gender: (next.filter((g) => g !== value.gender)[0] ??
+            "all") as CandidateFilterValue["gender"],
+        }),
+    },
+    {
+      key: "salary",
+      label: "Expected salary",
+      hint: "Per month",
+      icon: Banknote,
+      options: SALARY_RANGES,
+      selected: value.salary,
+      set: (salary) => patch({ salary }),
+    },
+    {
+      key: "ages",
+      label: "Age",
+      icon: CalendarDays,
+      options: AGE_RANGES,
+      selected: value.ages,
+      set: (ages) => patch({ ages }),
+    },
+  ];
+  const active = fields.filter((f) => f.selected.length);
+
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Segmented
-        variant="pill"
-        value={value.view}
-        onChange={(view) => patch({ view })}
-        options={[
-          { value: "all", label: "All", count: totalCount },
-          { value: "todo", label: "To action", count: todoCount },
-        ]}
-      />
-      <label className="relative w-full sm:w-60">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={value.q}
-          onChange={(e) => patch({ q: e.target.value })}
-          placeholder="Search candidates"
-          aria-label="Search candidates"
-          className="h-9 pl-8"
-        />
-      </label>
-      {sources.length > 1 ? (
-        <MultiFilter
-          label="Source"
-          options={sources.map((s) => ({ id: s, label: SOURCE_LABEL[s] }))}
-          selected={value.sources}
-          onChange={(s) => patch({ sources: s as Source[] })}
-        />
-      ) : null}
-      <MultiFilter
-        label="Score"
-        hint="CV match, out of 100"
-        options={SCORE_RANGES}
-        selected={value.scores}
-        onChange={(scores) => patch({ scores })}
-      />
-      <Popover>
-        <PopoverTrigger asChild>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <label className="relative w-full sm:w-[23rem]">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={value.q}
+            onChange={(e) => patch({ q: e.target.value })}
+            placeholder="Search name, email or phone"
+            aria-label="Search candidates"
+            className="h-9 bg-card pl-8"
+          />
+        </label>
+        <div className="ml-auto flex items-center gap-2">
+          {hasActiveFilters(value) ? (
+            <span className="mr-1 text-xs text-muted-foreground tabular">
+              Showing {resultCount} of {totalCount}
+            </span>
+          ) : null}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="h-9 gap-1.5">
+                {value.view === "todo"
+                  ? `To action (${todoCount})`
+                  : `All candidates (${totalCount})`}
+                <ChevronDown className="-mr-0.5 opacity-60" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuRadioGroup
+                value={value.view}
+                onValueChange={(v) => patch({ view: v as CandidateFilterValue["view"] })}
+              >
+                <DropdownMenuRadioItem value="all">
+                  <span className="flex-1">All candidates</span>
+                  <span className="text-xs text-muted-foreground tabular">{totalCount}</span>
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="todo">
+                  <span className="flex-1">To action</span>
+                  <span className="text-xs text-muted-foreground tabular">{todoCount}</span>
+                </DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className={cn("h-9 gap-1.5", active.length && "border-primary/40 text-primary")}
+              >
+                <ListFilter /> Filter
+                {active.length ? (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11.5px] font-semibold text-white tabular">
+                    {active.length}
+                  </span>
+                ) : null}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                Filter by
+              </DropdownMenuLabel>
+              {fields.map((f) => (
+                <DropdownMenuSub key={f.key}>
+                  <DropdownMenuSubTrigger className="h-9">
+                    <f.icon className="text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate">{titleNode(f.label)}</span>
+                    {f.selected.length ? (
+                      <span className="text-xs text-primary tabular">{f.selected.length}</span>
+                    ) : null}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="w-60">
+                    {f.hint ? (
+                      <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                        {f.hint}
+                      </DropdownMenuLabel>
+                    ) : null}
+                    {f.options.map((o) => (
+                      <DropdownMenuCheckboxItem
+                        key={o.id}
+                        checked={f.selected.includes(o.id)}
+                        onCheckedChange={(on) =>
+                          f.set(on ? [...f.selected, o.id] : f.selected.filter((x) => x !== o.id))
+                        }
+                        onSelect={(e) => e.preventDefault()}
+                      >
+                        {titleNode(o.label)}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+
+      {active.length ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {active.map((f) => {
+            const picked = f.options.filter((o) => f.selected.includes(o.id));
+            return (
+              <span
+                key={f.key}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-primary/30 bg-magenta-soft/40 pl-3 pr-1 text-[13px]"
+              >
+                <f.icon className="h-3.5 w-3.5 text-muted-foreground" />
+                <span className="text-muted-foreground">{titleNode(f.label)}</span>
+                <span className="max-w-56 truncate font-medium">
+                  {picked.map((o) => o.label).join(", ")}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => f.set([])}
+                  aria-label={`Remove ${f.label} filter`}
+                  className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-magenta-soft hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </span>
+            );
+          })}
           <button
             type="button"
-            className={cn(TRIGGER, moreCount && "border-primary/40 bg-magenta-soft/40")}
+            onClick={() => onChange({ ...EMPTY_FILTERS, view: value.view, q: value.q })}
+            className="cursor-pointer px-1.5 text-[13px] font-medium text-primary hover:underline"
           >
-            <SlidersHorizontal className="h-4 w-4 text-muted-foreground" /> More Filters
-            {moreCount ? (
-              <span className="rounded-full bg-primary px-1.5 text-[12px] font-semibold text-white tabular">
-                {moreCount}
-              </span>
-            ) : null}
+            Clear all
           </button>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-80 space-y-4">
-          <div className="space-y-1.5">
-            <div className="text-xs font-medium text-muted-foreground">Gender</div>
-            <ChipGroup
-              options={[
-                { id: "female", label: "Female" },
-                { id: "male", label: "Male" },
-              ]}
-              selected={value.gender === "all" ? [] : [value.gender]}
-              onChange={(next) =>
-                patch({
-                  gender: (next.filter((g) => g !== value.gender)[0] ??
-                    "all") as CandidateFilterValue["gender"],
-                })
-              }
-            />
-          </div>
-          <div className="space-y-1.5">
-            <div className="text-xs font-medium text-muted-foreground">
-              Expected salary, per month
-            </div>
-            <ChipGroup
-              options={SALARY_RANGES}
-              selected={value.salary}
-              onChange={(salary) => patch({ salary })}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <div className="text-xs font-medium text-muted-foreground">Age</div>
-            <ChipGroup
-              options={AGE_RANGES}
-              selected={value.ages}
-              onChange={(ages) => patch({ ages })}
-            />
-          </div>
-        </PopoverContent>
-      </Popover>
-      {active ? (
-        <>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onChange(EMPTY_FILTERS)}
-            className="text-muted-foreground"
-          >
-            <X /> Clear filters
-          </Button>
-          <span className="ml-auto text-xs text-muted-foreground tabular">
-            Showing {resultCount} of {totalCount}
-          </span>
-        </>
+        </div>
       ) : null}
     </div>
   );

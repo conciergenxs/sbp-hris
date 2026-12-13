@@ -6,11 +6,12 @@
  */
 import { monthKey } from "@/mocks/dates";
 
+/** Calculate → Approve → Pay. Approval freezes the run; paying it publishes the payslips. */
 export type RunStatus =
-  "Draft" | "Calculated" | "Waiting approval" | "Approved" | "Locked" | "Paid" | "Rejected";
+  "Draft" | "Calculated" | "Waiting approval" | "Approved" | "Paid" | "Rejected";
 
 /** Statuses after which a run no longer takes new inputs. */
-export const FROZEN: RunStatus[] = ["Waiting approval", "Approved", "Locked", "Paid"];
+export const FROZEN: RunStatus[] = ["Waiting approval", "Approved", "Paid"];
 
 type StatusProvider = (entityId: string, month: string) => RunStatus | null;
 
@@ -33,6 +34,38 @@ export function openPayrollMonth(entityId: string): string {
     if (!st || !FROZEN.includes(st)) break;
   }
   return monthKey(Math.max(0, offset));
+}
+
+type FrozenAtProvider = (entityId: string, month: string) => string | null;
+
+let frozenAtProvider: FrozenAtProvider = () => null;
+
+/** When a company's run for a month stopped taking inputs (submitted), or null while open. */
+export function setRunFrozenAtProvider(fn: FrozenAtProvider) {
+  frozenAtProvider = fn;
+}
+
+function nextMonth(key: string): string {
+  const [y, m] = key.split("-").map(Number);
+  const d = new Date(y!, m!, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/**
+ * The payroll month an input for `month` is paid in, given when it was
+ * decided: its own month, or, if that run was already submitted by then,
+ * the next month whose run was still open. Late approvals carry over
+ * instead of being lost.
+ */
+export function payrollMonthFor(entityId: string, month: string, decidedAt: string): string {
+  const at = Date.parse(decidedAt);
+  let m = month;
+  for (let i = 0; i < 24; i++) {
+    const frozen = frozenAtProvider(entityId, m);
+    if (!frozen || !(at > Date.parse(frozen))) return m;
+    m = nextMonth(m);
+  }
+  return m;
 }
 
 const versions = new Map<string, number>();

@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { CheckCheck, Flag, Loader2, Lock, Pencil } from "lucide-react";
 import { toast } from "sonner";
-import { Metric, Panel } from "@/components/app/page";
+import { Metric } from "@/components/app/page";
+import { FilterChip } from "@/components/employees/ui";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
 import { PunchTime, ShiftChip } from "@/components/time/shared";
 import { StatusBadge } from "@/components/app/status-badge";
-import { companyColumn, companyFilter } from "@/components/app/company";
+import { companyColumn, companyFilter, companyName } from "@/components/app/company";
 import {
   AdjustDialog,
   AttendanceSheet,
@@ -129,9 +130,18 @@ export function DailyAttendance({ date }: { date: string }) {
       cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[10rem] max-w-[13rem]",
     },
-    companyColumn((r) => employeeById(r.employeeId)?.entityId),
+    companyColumn((r) => employeeById(r.employeeId)?.entityId, {
+      // Nine columns share the row here, so long legal names truncate a little sooner.
+      cell: (r) => {
+        const name = companyName(employeeById(r.employeeId)?.entityId);
+        return (
+          <span className="block max-w-[10.5rem] truncate whitespace-nowrap" title={name}>
+            {name || "-"}
+          </span>
+        );
+      },
+    }),
     {
       key: "empid",
       header: "Employee ID",
@@ -147,12 +157,8 @@ export function DailyAttendance({ date }: { date: string }) {
       key: "shift",
       header: "Shift",
       // Name over hours so the row keeps room for Company.
-      cell: (r) => (
-        <ShiftChip
-          code={r.shiftCode}
-          className="max-w-[8.5rem] flex-wrap gap-y-0 whitespace-normal"
-        />
-      ),
+      // The name only; the hours are in the chip's tooltip and the record sheet.
+      cell: (r) => <ShiftChip code={r.shiftCode} showTime={false} className="whitespace-nowrap" />,
       sort: (r) => r.scheduleIn ?? "99",
       csv: (r) => r.shiftName,
     },
@@ -174,7 +180,6 @@ export function DailyAttendance({ date }: { date: string }) {
       key: "hours",
       header: "Worked",
       icon: null,
-      align: "right",
       cell: (r) =>
         r.workMinutes ? (
           fmtDuration(r.workMinutes)
@@ -188,7 +193,6 @@ export function DailyAttendance({ date }: { date: string }) {
       key: "late",
       header: "Late / early",
       icon: null,
-      align: "right",
       cell: (r) =>
         r.lateMinutes || r.earlyMinutes ? (
           <span className="tabular">
@@ -207,7 +211,6 @@ export function DailyAttendance({ date }: { date: string }) {
     {
       key: "earlycsv",
       header: "Early out",
-      align: "right",
       cell: (r) =>
         r.earlyMinutes ? (
           <span className="tabular">{fmtDuration(r.earlyMinutes)}</span>
@@ -220,7 +223,6 @@ export function DailyAttendance({ date }: { date: string }) {
     {
       key: "otcsv",
       header: "Overtime",
-      align: "right",
       cell: (r) =>
         r.overtimeMinutes ? (
           <span className="tabular">{fmtDuration(r.overtimeMinutes)}</span>
@@ -290,85 +292,91 @@ export function DailyAttendance({ date }: { date: string }) {
         ))}
       </div>
 
-      <Panel flush>
-        <DataTable
-          rows={data ? rows : undefined}
-          loading={loading}
-          columns={company === "all" ? columns : columns.filter((c) => c.key !== "company")}
-          rowKey={(r) => r.id}
-          searchText={(r) => {
-            const e = employeeById(r.employeeId);
-            return `${e?.fullName} ${e?.employeeId}`;
-          }}
-          searchPlaceholder="Search employees"
-          filterValues={filters}
-          onFilterValuesChange={setFilters}
-          filters={[
-            // Applied above, so the cards follow the company too.
-            ...companyFilter(scope.entityIds, () => undefined).map((f) => ({
-              ...f,
-              match: () => true,
-            })),
-            {
-              key: "status",
-              label: "Status",
-              options: [
-                { value: "On time", label: "On time" },
-                { value: "Late", label: "Late" },
-              ],
-              match: (r, v) => punctuality(r) === v,
-            },
-            {
-              key: "dept",
-              label: "Departments",
-              options: departments.map((d) => ({ value: d.id, label: d.name })),
-              match: (r, v) => employeeById(r.employeeId)?.departmentId === v,
-            },
-            {
-              key: "check",
-              label: "Location checks",
-              options: [
-                { value: "flagged", label: "Outside location" },
-                { value: "pending", label: "Waiting for approval" },
-                { value: "accepted", label: "Approved" },
-                { value: "rejected", label: "Rejected" },
-              ],
-              // The day's review, whichever punch was outside the area.
-              match: (r, v) => !!r.review && (v === "flagged" || r.review.status === v),
-            },
-          ]}
-          onRowClick={(r) => setSelectedId(r.id)}
-          selectable={!locked && date <= day(0)}
-          bulkActions={(sel, clear) => (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={bulk.pending}
-              onClick={async () => {
-                try {
-                  const n = await bulk.run(
-                    sel.map((r) => r.employeeId),
-                    date,
-                    "Set to scheduled hours by HR",
-                    session.employee.id,
-                  );
-                  toast.success(`${num(n)} records set to scheduled hours`);
-                  clear();
-                } catch (e) {
-                  toast.error(e instanceof Error ? e.message : "Something went wrong");
-                }
-              }}
-            >
-              {bulk.pending ? <Loader2 className="animate-spin" /> : <CheckCheck />} Set to
-              scheduled hours
-            </Button>
-          )}
-          exportName={`attendance-${date}`}
-          emptyTitle="No attendance for this selection"
-          emptyDescription="Pick another date or company."
-          initialSort={{ key: "in", dir: "desc" }}
-        />
-      </Panel>
+      <DataTable
+        layout="detached"
+        chips={
+          bucket !== "all" ? (
+            <FilterChip onClear={() => setBucket("all")}>
+              {BUCKETS.find((b) => b.key === bucket)?.label}
+            </FilterChip>
+          ) : null
+        }
+        rows={data ? rows : undefined}
+        loading={loading}
+        columns={company === "all" ? columns : columns.filter((c) => c.key !== "company")}
+        rowKey={(r) => r.id}
+        searchText={(r) => {
+          const e = employeeById(r.employeeId);
+          return `${e?.fullName} ${e?.employeeId}`;
+        }}
+        searchPlaceholder="Search employees"
+        filterValues={filters}
+        onFilterValuesChange={setFilters}
+        filters={[
+          // Applied above, so the cards follow the company too.
+          ...companyFilter(scope.entityIds, () => undefined).map((f) => ({
+            ...f,
+            match: () => true,
+          })),
+          {
+            key: "status",
+            label: "Status",
+            options: [
+              { value: "On time", label: "On time" },
+              { value: "Late", label: "Late" },
+            ],
+            match: (r, v) => punctuality(r) === v,
+          },
+          {
+            key: "dept",
+            label: "Departments",
+            options: departments.map((d) => ({ value: d.id, label: d.name })),
+            match: (r, v) => employeeById(r.employeeId)?.departmentId === v,
+          },
+          {
+            key: "check",
+            label: "Location checks",
+            options: [
+              { value: "flagged", label: "Outside location" },
+              { value: "pending", label: "Waiting for approval" },
+              { value: "accepted", label: "Approved" },
+              { value: "rejected", label: "Rejected" },
+            ],
+            // The day's review, whichever punch was outside the area.
+            match: (r, v) => !!r.review && (v === "flagged" || r.review.status === v),
+          },
+        ]}
+        onRowClick={(r) => setSelectedId(r.id)}
+        selectable={!locked && date <= day(0)}
+        bulkActions={(sel, clear) => (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={bulk.pending}
+            onClick={async () => {
+              try {
+                const n = await bulk.run(
+                  sel.map((r) => r.employeeId),
+                  date,
+                  "Set to scheduled hours by HR",
+                  session.employee.id,
+                );
+                toast.success(`${num(n)} records set to scheduled hours`);
+                clear();
+              } catch (e) {
+                toast.error(e instanceof Error ? e.message : "Something went wrong");
+              }
+            }}
+          >
+            {bulk.pending ? <Loader2 className="animate-spin" /> : <CheckCheck />} Set to scheduled
+            hours
+          </Button>
+        )}
+        exportName={`attendance-${date}`}
+        emptyTitle="No attendance for this selection"
+        emptyDescription="Pick another date or company."
+        initialSort={{ key: "in", dir: "desc" }}
+      />
 
       <AttendanceSheet
         record={selected}

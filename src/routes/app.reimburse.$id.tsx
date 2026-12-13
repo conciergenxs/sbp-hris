@@ -32,6 +32,7 @@ import {
   inboxStatusOf,
   type TimelineExtra,
 } from "@/components/mobile/requests";
+import { SlipLink, useSlipMonths } from "@/components/mobile/account/slip-link";
 
 export const Route = createFileRoute("/app/reimburse/$id")({ component: ReimburseDetail });
 
@@ -42,6 +43,7 @@ function ReimburseDetail() {
   const { t, lang } = useT();
   const f = useFmt();
   const q = useApi(() => getReimbursement(id), [id]);
+  const slips = useSlipMonths();
   const [confirm, setConfirm] = useState(false);
   const [photo, setPhoto] = useState<{ name: string; url: string; type: string } | null>(null);
   const cancel = useMutation(cancelReimbursement);
@@ -89,7 +91,15 @@ function ReimburseDetail() {
                 : r.payrollMonth
                   ? t("re.tl.inPayroll", { month: f.month(r.payrollMonth) })
                   : t("re.tl.payroll"),
-            subtitle: r.status === "Paid" ? t("re.tl.paidSub") : t("re.tl.payrollSub"),
+            subtitle:
+              r.status === "Paid" ? (
+                <>
+                  {t("re.tl.paidSub")}
+                  <SlipLink month={r.payrollMonth} slips={slips} className="mt-1 flex" />
+                </>
+              ) : (
+                t("re.tl.payrollSub")
+              ),
             state: r.status === "Paid" ? "done" : r.status === "Approved" ? "current" : "upcoming",
           },
         ];

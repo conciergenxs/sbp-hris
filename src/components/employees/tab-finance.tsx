@@ -203,7 +203,7 @@ function ReimbursementView({
                   {b.limit !== null ? (
                     <>
                       <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-muted">
-                        <span className="h-full bg-plum/80" style={{ width: `${usedPct}%` }} />
+                        <span className="h-full bg-plum-chart" style={{ width: `${usedPct}%` }} />
                         <span className="h-full bg-amber/70" style={{ width: `${pendPct}%` }} />
                       </div>
                       <p className="mt-1.5 text-[13px] text-muted-foreground">
@@ -310,7 +310,7 @@ function LoanView({
               <span
                 className={cn(
                   "block h-full rounded-full",
-                  l.status === "Paid off" ? "bg-success" : "bg-plum/80",
+                  l.status === "Paid off" ? "bg-success" : "bg-plum-chart",
                 )}
                 style={{ width: `${p}%` }}
               />

@@ -6,6 +6,7 @@ import { registerInboxSource, type InboxItem, type InboxStatus } from "@/mocks/i
 import { entityById } from "@/mocks/data/company";
 import { monthKey, monthLabel } from "@/mocks/dates";
 import { must } from "@/mocks/runtime";
+import { fmtDate } from "@/lib/format";
 import { decideRun, runById, runs, totalsOf, type PayrollRun } from "@/mocks/payroll/store";
 import { decideThr, thrRunById, thrRuns, thrTotals, type ThrRun } from "@/mocks/payroll/thr";
 
@@ -28,7 +29,7 @@ function runItem(run: PayrollRun): InboxItem | null {
     category: "Payroll",
     employeeId: run.approval.submittedBy,
     title: `Payroll ${monthLabel(run.month)}, ${ent.legalName}`,
-    summary: `${t.headcount} employees, net pay ${rp(t.net)}, paid on ${run.paymentDate}`,
+    summary: `${t.headcount} employees, net pay ${rp(t.net)}, paid on ${fmtDate(run.paymentDate)}`,
     submittedAt: run.approval.submittedAt,
     status: statusOf(run.approval.steps),
     amount: t.net,
@@ -42,7 +43,7 @@ function runItem(run: PayrollRun): InboxItem | null {
       { label: "PPh 21", value: rp(t.pph21) },
       { label: "Company BPJS", value: rp(t.bpjsCompany) },
       { label: "Employer cost", value: rp(t.employerCost) },
-      { label: "Payment date", value: run.paymentDate },
+      { label: "Payment date", value: fmtDate(run.paymentDate) },
     ],
     steps: run.approval.steps,
     href: `/payroll/run/${run.id}`,
@@ -60,7 +61,7 @@ function thrItem(run: ThrRun): InboxItem | null {
     category: "Payroll",
     employeeId: run.approval.submittedBy,
     title: `${run.name}, ${ent.legalName}`,
-    summary: `${t.headcount} employees, total ${rp(t.total)}, paid on ${run.paymentDate}`,
+    summary: `${t.headcount} employees, total ${rp(t.total)}, paid on ${fmtDate(run.paymentDate)}`,
     submittedAt: run.approval.submittedAt,
     status: statusOf(run.approval.steps),
     amount: t.total,
@@ -71,10 +72,10 @@ function thrItem(run: ThrRun): InboxItem | null {
       { label: "Full entitlement", value: String(t.full) },
       { label: "Prorated", value: String(t.prorated) },
       { label: "Total THR", value: rp(t.total) },
-      { label: "Payment date", value: run.paymentDate },
+      { label: "Payment date", value: fmtDate(run.paymentDate) },
     ],
     steps: run.approval.steps,
-    href: `/payroll/thr?run=${run.id}`,
+    href: `/payroll/thr/${run.id}`,
   };
 }
 

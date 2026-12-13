@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Panel } from "@/components/app/page";
+import { FilterChip } from "@/components/employees/ui";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import {
@@ -79,21 +79,19 @@ export function RangeRecapView({ period }: { period: Period }) {
       cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[13rem] max-w-[16rem]",
     },
     companyColumn((r) => employeeById(r.employeeId)?.entityId),
     {
       key: "empid",
       header: "Employee ID",
-      cell: () => null,
+      cell: (r) => employeeById(r.employeeId)?.employeeId,
       csv: (r) => employeeById(r.employeeId)?.employeeId,
-      className: "hidden",
-      headClassName: "hidden",
+      optional: "hidden",
     },
     {
       key: "present",
       header: "Present",
-      align: "right",
+      icon: null,
       cell: (r) => (
         <span>
           {num(r.presentDays)}
@@ -106,39 +104,30 @@ export function RangeRecapView({ period }: { period: Period }) {
     {
       key: "scheduled",
       header: "Workdays",
-      cell: () => null,
+      cell: (r) => num(r.scheduledDays),
       csv: (r) => r.scheduledDays,
-      className: "hidden",
-      headClassName: "hidden",
+      optional: "hidden",
     },
     {
       key: "late",
       header: "Late",
-      align: "right",
+      icon: null,
+      // The count; the minutes are in the Late minutes column and the employee sheet.
       cell: (r) =>
-        r.lateCount ? (
-          <span>
-            {r.lateCount}×
-            <span className="text-muted-foreground"> ({fmtDuration(r.lateMinutes)})</span>
-          </span>
-        ) : (
-          <span className="text-muted-foreground">-</span>
-        ),
+        r.lateCount ? `${r.lateCount}×` : <span className="text-muted-foreground">-</span>,
       sort: (r) => r.lateCount,
       csv: (r) => r.lateCount,
     },
     {
       key: "lateMin",
       header: "Late minutes",
-      cell: () => null,
+      cell: (r) => (r.lateMinutes ? fmtDuration(r.lateMinutes) : "-"),
       csv: (r) => r.lateMinutes,
-      className: "hidden",
-      headClassName: "hidden",
+      optional: "hidden",
     },
     {
       key: "early",
       header: "Early out",
-      align: "right",
       cell: (r) =>
         r.earlyOutCount ? `${r.earlyOutCount}×` : <span className="text-muted-foreground">-</span>,
       sort: (r) => r.earlyOutCount,
@@ -148,7 +137,6 @@ export function RangeRecapView({ period }: { period: Period }) {
     {
       key: "absent",
       header: "Absent",
-      align: "right",
       cell: (r) =>
         r.absentDays ? num(r.absentDays) : <span className="text-muted-foreground">-</span>,
       sort: (r) => r.absentDays,
@@ -157,7 +145,7 @@ export function RangeRecapView({ period }: { period: Period }) {
     {
       key: "leave",
       header: "Time off",
-      align: "right",
+      icon: null,
       cell: (r) =>
         r.leaveDays ? num(r.leaveDays) : <span className="text-muted-foreground">-</span>,
       sort: (r) => r.leaveDays,
@@ -167,15 +155,14 @@ export function RangeRecapView({ period }: { period: Period }) {
     {
       key: "ot",
       header: "Overtime",
-      cell: () => null,
+      cell: (r) => (r.overtimeMinutes ? fmtDuration(r.overtimeMinutes) : "-"),
       csv: (r) => Math.round((r.overtimeMinutes / 60) * 10) / 10,
-      className: "hidden",
-      headClassName: "hidden",
+      optional: "hidden",
     },
     {
       key: "rate",
       header: "Attendance",
-      align: "right",
+      icon: null,
       cell: (r) => (
         // A number column: low rates read in red, not as a badge.
         <span className={cn("tabular", r.attendanceRate < 90 && "font-medium text-danger")}>
@@ -217,38 +204,44 @@ export function RangeRecapView({ period }: { period: Period }) {
       {flag === "absent" ? (
         <AbsenceDeductionView from={from} to={to} companyId={company} />
       ) : (
-        <Panel flush>
-          <DataTable
-            rows={data ? rows : undefined}
-            loading={loading}
-            columns={company === "all" ? columns : columns.filter((c) => c.key !== "company")}
-            rowKey={(r) => r.employeeId}
-            searchText={(r) => {
-              const e = employeeById(r.employeeId);
-              return `${e?.fullName} ${e?.employeeId}`;
-            }}
-            searchPlaceholder="Search employees"
-            filterValues={filters}
-            onFilterValuesChange={setFilters}
-            filters={[
-              // Applied above, so the cards follow the company too.
-              ...companyFilter(scope.entityIds, () => undefined).map((f) => ({
-                ...f,
-                match: () => true,
-              })),
-              {
-                key: "dept",
-                label: "Departments",
-                options: departments.map((d) => ({ value: d.id, label: d.name })),
-                match: (r, v) => employeeById(r.employeeId)?.departmentId === v,
-              },
-            ]}
-            onRowClick={(r) => setOpenId(r.employeeId)}
-            exportName={`attendance-${from}-to-${to}`}
-            initialSort={{ key: "rate", dir: "asc" }}
-            emptyTitle="No employees in this selection"
-          />
-        </Panel>
+        <DataTable
+          layout="detached"
+          chips={
+            flag ? (
+              <FilterChip onClear={() => setFlag(null)}>
+                {flag === "late3" ? "Late 3 times or more" : "Below 90% attendance"}
+              </FilterChip>
+            ) : null
+          }
+          rows={data ? rows : undefined}
+          loading={loading}
+          columns={company === "all" ? columns : columns.filter((c) => c.key !== "company")}
+          rowKey={(r) => r.employeeId}
+          searchText={(r) => {
+            const e = employeeById(r.employeeId);
+            return `${e?.fullName} ${e?.employeeId}`;
+          }}
+          searchPlaceholder="Search employees"
+          filterValues={filters}
+          onFilterValuesChange={setFilters}
+          filters={[
+            // Applied above, so the cards follow the company too.
+            ...companyFilter(scope.entityIds, () => undefined).map((f) => ({
+              ...f,
+              match: () => true,
+            })),
+            {
+              key: "dept",
+              label: "Departments",
+              options: departments.map((d) => ({ value: d.id, label: d.name })),
+              match: (r, v) => employeeById(r.employeeId)?.departmentId === v,
+            },
+          ]}
+          onRowClick={(r) => setOpenId(r.employeeId)}
+          exportName={`attendance-${from}-to-${to}`}
+          initialSort={{ key: "rate", dir: "asc" }}
+          emptyTitle="No employees in this selection"
+        />
       )}
       <EmployeePeriodSheet employeeId={openId} period={period} onClose={() => setOpenId(null)} />
     </div>

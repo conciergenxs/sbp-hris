@@ -23,7 +23,6 @@ import {
   ShieldAlert,
   Smartphone,
   UserMinus,
-  UserRound,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -96,11 +95,6 @@ export function ProfileHeader({
             </p>
           </div>
           <div className="flex gap-2">
-            {canEdit && e.active ? (
-              <Button variant="outline" onClick={() => onAction("edit")}>
-                <Pencil /> Edit
-              </Button>
-            ) : null}
             <ActionsMenu profile={profile} canEdit={canEdit} onAction={onAction} className="" />
           </div>
         </div>
@@ -110,19 +104,6 @@ export function ProfileHeader({
           </Meta>
           <Meta icon={Building2} label="Company">
             {entityName(e.entityId)}
-          </Meta>
-          <Meta icon={UserRound} label="Manager">
-            {profile.manager ? (
-              <Link
-                to="/employees/$employeeId"
-                params={{ employeeId: profile.manager.id }}
-                className="hover:text-primary"
-              >
-                {profile.manager.fullName}
-              </Link>
-            ) : (
-              <span className="text-muted-foreground">No manager</span>
-            )}
           </Meta>
           <Meta icon={CalendarDays} label="Joined">
             {fmtDate(e.joinDate)}

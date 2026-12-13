@@ -34,18 +34,18 @@ export function CalcBreakdown({ calc, className }: { calc: OvertimeCalc; classNa
         <thead className="text-xs text-muted-foreground">
           <tr>
             <th className="px-4 py-2 text-left font-medium">Band</th>
-            <th className="px-2 py-2 text-right font-medium">Hours</th>
-            <th className="px-2 py-2 text-right font-medium">Multiplier</th>
-            <th className="px-4 py-2 text-right font-medium">Amount</th>
+            <th className="px-2 py-2 font-medium">Hours</th>
+            <th className="px-2 py-2 font-medium">Multiplier</th>
+            <th className="px-4 py-2 font-medium">Amount</th>
           </tr>
         </thead>
         <tbody>
           {calc.tiers.map((t) => (
             <tr key={t.label} className="border-t">
               <td className="px-4 py-2">{titleNode(t.label)}</td>
-              <td className="px-2 py-2 text-right tabular">{num(t.hours, 2)}</td>
-              <td className="px-2 py-2 text-right tabular">× {t.multiplier}</td>
-              <td className="px-4 py-2 text-right tabular">{idr(t.amount)}</td>
+              <td className="px-2 py-2 tabular">{num(t.hours, 2)}</td>
+              <td className="px-2 py-2 tabular">× {t.multiplier}</td>
+              <td className="px-4 py-2 tabular">{idr(t.amount)}</td>
             </tr>
           ))}
         </tbody>
@@ -54,7 +54,7 @@ export function CalcBreakdown({ calc, className }: { calc: OvertimeCalc; classNa
             <td className="px-4 py-2.5" colSpan={3}>
               Total for {fmtDuration(calc.hours * 60)}
             </td>
-            <td className="px-4 py-2.5 text-right tabular">{idr(calc.total)}</td>
+            <td className="px-4 py-2.5 tabular">{idr(calc.total)}</td>
           </tr>
         </tfoot>
       </table>

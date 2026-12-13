@@ -24,7 +24,7 @@ import {
   type OnbExtras,
   type OnboardingTemplateKey,
 } from "@/mocks/employees/onboarding-extra";
-import { docTemplates, forms } from "@/mocks/productivity";
+import { docTemplates, forms, submissions } from "@/mocks/productivity";
 import { checksFor, siteCenter } from "@/mocks/time/geo";
 import { scheduleName } from "@/mocks/employees/labels";
 import {
@@ -190,7 +190,7 @@ export function getOnboardingDetail(id: string): Promise<OnboardingDetail> {
   });
 }
 
-/** Forms and documents that can be added (Forms & letters). */
+/** Forms and letter templates that can be added to an onboarding. */
 export function onboardingCatalog() {
   return {
     forms: forms
@@ -292,5 +292,30 @@ export function sendOnboardingReminder(id: string): Promise<{ people: number; ta
     const people = new Set(open.map((t) => t.assigneeId));
     if (formsOpen) people.add(o.employeeId);
     return { people: people.size, tasks: open.length };
+  });
+}
+
+/**
+ * A new joiner's answers to one onboarding form. Shown inside onboarding;
+ * there is no separate forms page.
+ */
+export function getOnboardingFormAnswers(formId: string, employeeId: string) {
+  return mockRequest(() => {
+    const f = must(
+      forms.find((x) => x.id === formId),
+      "Form not found.",
+    );
+    const sub = submissions.find((x) => x.formId === formId && x.employeeId === employeeId);
+    const text = (a: (typeof sub & object)["answers"][string] | undefined) =>
+      a === undefined || a === "" ? "-" : Array.isArray(a) ? a.join(", ") : String(a);
+    return {
+      name: f.name,
+      submittedAt: sub?.submittedAt ?? null,
+      answers: f.questions.map((q) => ({
+        id: q.id,
+        question: q.text,
+        answer: sub ? text(sub.answers[q.id]) : "-",
+      })),
+    };
   });
 }

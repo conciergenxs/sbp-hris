@@ -25,6 +25,7 @@ import {
   reimbursementPolicies,
   reimbursementPolicyById,
   type CashAdvanceCategory,
+  type ReimbursementPolicy,
 } from "@/mocks/finance/policies";
 
 const rng = createRng(77120626);
@@ -158,6 +159,24 @@ function eligiblePolicies(e: Employee) {
   return reimbursementPolicies.filter((p) => policyLimit(p, e.levelId) !== null);
 }
 
+/** Whether a seeded claim stays within the employee's yearly limit (approved plus waiting). */
+function withinLimit(e: Employee, p: ReimbursementPolicy, expense: string, amount: number) {
+  const limit = policyLimit(p, e.levelId);
+  if (limit === null) return false;
+  if (!Number.isFinite(limit)) return true;
+  const year = expense.slice(0, 4);
+  const taken = reimbursements
+    .filter(
+      (r) =>
+        r.employeeId === e.id &&
+        r.policyId === p.id &&
+        r.expenseDate.startsWith(year) &&
+        (r.status === "Approved" || r.status === "Pending"),
+    )
+    .reduce((sum, r) => sum + r.amount, 0);
+  return taken + amount <= limit;
+}
+
 function seedReimbursements() {
   const pool = activeEmployees().filter((e) => rank(e) >= 2);
   const hc = people.hcManager().id;
@@ -186,6 +205,7 @@ function seedReimbursements() {
     if (expense < e.joinDate) continue;
     const [lo, hi, step] = AMOUNTS[p.id]!;
     const amount = Math.min(rng.step(lo, hi, step), p.maxPerRequest ?? Infinity);
+    if (!withinLimit(e, p, expense, amount)) continue;
     const requestDate = ymd(addDays(parseYmd(expense), rng.int(1, 6)));
     const decided = ymd(addDays(parseYmd(requestDate), rng.int(1, 4)));
     const id = `rmb-${String(++reqSeq).padStart(4, "0")}`;
@@ -227,6 +247,7 @@ function seedReimbursements() {
     const amount = Math.min(rng.step(lo, hi, step), p.maxPerRequest ?? Infinity);
     const requestDate = day(-rng.int(0, 9));
     const expense = ymd(addDays(parseYmd(requestDate), -rng.int(1, 8)));
+    if (!withinLimit(e, p, expense, amount)) continue;
     const id = `rmb-${String(++reqSeq).padStart(4, "0")}`;
     const steps = chain(e, hc);
     if (steps.length > 1 && rng.chance(0.45))
@@ -267,6 +288,7 @@ function seedReimbursements() {
     if (decided.slice(0, 7) !== monthKey(0)) continue;
     const requestDate = ymd(addDays(parseYmd(decided), -r2.int(1, 3)));
     const expense = ymd(addDays(parseYmd(requestDate), -r2.int(1, 6)));
+    if (!withinLimit(e, p, expense, amount)) continue;
     const id = `rmb-${String(++reqSeq).padStart(4, "0")}`;
     reimbursements.push({
       id,
@@ -712,7 +734,8 @@ export function scheduleFor(
   l: Pick<Loan, "principal" | "tenor" | "annualRate" | "interestType">,
   startMonth: string,
 ): Omit<Installment, "status">[] {
-  const base = Math.floor(l.principal / l.tenor);
+  // Installments in whole thousands; the last one takes what is left.
+  const base = Math.round(l.principal / l.tenor / 1000) * 1000;
   const interest =
     l.interestType === "Flat" ? Math.round((l.principal * l.annualRate) / 100 / 12) : 0;
   let balance = l.principal;
@@ -978,7 +1001,7 @@ export function financeInputsFor(employeeId: string, month: string): FinanceInpu
 }
 
 seedReimbursements();
-seedCashAdvances();
+// Cash advance is out of scope for SBP (not in the employee app), so none are seeded.
 seedLoans();
 
 export { employees, CASH_ADVANCE_CATEGORIES, loanPolicies };

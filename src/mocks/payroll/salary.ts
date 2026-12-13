@@ -1,10 +1,13 @@
 /**
- * Salary history per employee. The employee record's `basicSalary` is the
- * current salary; earlier rows are the yearly increments that led to it.
- * "Update salary" appends a change effective from a payroll month.
+ * Salary history per employee: the one source of basic salary. Payroll reads
+ * the row in force for its month; the employee record's `basicSalary` is a
+ * copy of the salary in force this month, kept in step by `addSalaryChange`.
+ * Every salary change (Update Salary, transfer, rehire, new hire) goes
+ * through `recordSalary`, so profile, payroll and the app always agree.
  */
 import { monthKey, today } from "@/mocks/dates";
-import { employees, people } from "@/mocks/data/employees";
+import { employeeById, employees, people } from "@/mocks/data/employees";
+import { bumpInputs } from "@/mocks/payroll/period";
 import { levelById } from "@/mocks/data/company";
 import { createRng } from "@/mocks/rng";
 
@@ -14,6 +17,8 @@ export type SalaryReason =
   | "UMK adjustment"
   | "Promotion"
   | "Market adjustment"
+  | "Transfer"
+  | "Rehire"
   | "Correction";
 
 export const SALARY_REASONS: SalaryReason[] = [
@@ -121,7 +126,8 @@ export function salaryHistory(employeeId: string): SalaryChange[] {
 /** Basic salary in force for a payroll month. */
 export function salaryAt(employeeId: string, month: string): number {
   const list = byEmployee.get(employeeId) ?? [];
-  let amount = list[0]?.amount ?? 0;
+  if (!list.length) return employeeById(employeeId)?.basicSalary ?? 0;
+  let amount = list[0]!.amount;
   for (const c of list) if (c.effectiveMonth <= month) amount = c.amount;
   return amount;
 }
@@ -130,13 +136,47 @@ export function currentSalary(employeeId: string): number {
   return salaryAt(employeeId, monthKey(0));
 }
 
+let changeSeq = 0;
+
 export function addSalaryChange(change: Omit<SalaryChange, "id" | "createdAt">): SalaryChange {
   const row: SalaryChange = {
     ...change,
-    id: `sal-${Date.now().toString(36)}`,
+    id: `sal-${Date.now().toString(36)}-${++changeSeq}`,
     createdAt: new Date().toISOString(),
   };
   salaryChanges.push(row);
   index();
+  const e = employeeById(change.employeeId);
+  if (e) {
+    e.basicSalary = currentSalary(e.id);
+    bumpInputs(e.entityId);
+  }
   return row;
+}
+
+/**
+ * Record a new basic salary from a payroll month on. Skips the row when the
+ * salary in force then is already that amount.
+ */
+export function recordSalary(input: {
+  employeeId: string;
+  amount: number;
+  effectiveMonth: string;
+  reason: SalaryReason;
+  note: string;
+  by: string;
+}): SalaryChange | null {
+  const hist = salaryHistory(input.employeeId);
+  const prev =
+    [...hist].reverse().find((c) => c.effectiveMonth <= input.effectiveMonth) ?? hist.at(-1);
+  if (prev && prev.amount === input.amount) return null;
+  return addSalaryChange({
+    employeeId: input.employeeId,
+    effectiveMonth: input.effectiveMonth,
+    amount: input.amount,
+    previous: prev?.amount ?? null,
+    reason: input.reason,
+    note: input.note,
+    createdBy: input.by,
+  });
 }

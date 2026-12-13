@@ -3,6 +3,7 @@
  * pipeline, onboarding into SBP People, and the SBP Database.
  */
 import { fail, mockRequest, must } from "@/mocks/runtime";
+import { onboardings } from "@/mocks/employees/store";
 import {
   branchById,
   departments,
@@ -56,7 +57,6 @@ import {
   generatePost,
   isClosed,
   log,
-  maybeSendWelcome,
   nowIso,
   publishPost,
   pullApplicants,
@@ -351,7 +351,7 @@ export function updateAd(id: string, input: AdInput): Promise<RecruitmentRow> {
   return mockRequest(() => {
     const r = must(recruitmentOf(id), "Recruitment");
     if (r.ad.status !== "draft")
-      fail("Only a draft ad can be edited here. Edit a live ad on JobStreet.");
+      fail("Only a draft post can be edited here. Edit a live post on JobStreet.");
     if (!input.title.trim()) fail("Enter the job title.");
     if (!input.summary.trim()) fail("Enter the job summary.");
     if (input.summary.length > 150) fail("Keep the summary to 150 characters.");
@@ -363,7 +363,7 @@ export function updateAd(id: string, input: AdInput): Promise<RecruitmentRow> {
       questions: input.questions.filter((q) => q.question.trim()),
       editedAt: nowIso(),
     });
-    log("Edited JobStreet ad", r.role, r.id, null);
+    log("Edited JobStreet post", r.role, r.id, null);
     return row(r);
   });
 }
@@ -374,7 +374,7 @@ export function postAd(id: string): Promise<RecruitmentRow> {
     const r = must(recruitmentOf(id), "Recruitment");
     if (r.ad.status !== "draft") fail("This ad has already been posted.");
     submitAd(r);
-    log("Posted JobStreet ad", `${r.role}, submitted to SEEK`, r.id, null);
+    log("Posted to JobStreet", `${r.role}, submitted for review`, r.id, null);
     return row(r);
   }, 500);
 }
@@ -427,7 +427,7 @@ export function syncApplicants(
     const r = must(recruitmentOf(id), "Recruitment");
     if (isClosed(r)) fail("This recruitment is closed.");
     if (!r.platforms.includes("jobstreet")) fail("This recruitment doesn't search JobStreet.");
-    if (r.ad.status !== "live") fail("The JobStreet ad isn't live yet.");
+    if (r.ad.status !== "live") fail("The JobStreet post isn't live yet.");
     const added = pullApplicants(r);
     log("Synced JobStreet applicants", `${r.role}, ${added.length} new`, r.id, null);
     return { added: added.length, recruitment: row(r) };
@@ -776,6 +776,7 @@ export async function createEmployeeProfile(id: string, workEmail: string): Prom
     bpjsKetenagakerjaan: ans.bpjsKetenagakerjaan ?? "",
     inviteEss: true,
     setOnboarding: true,
+    fromRecruitment: true,
   });
   if (rec.mppRequestId) recordMppHire(rec.mppRequestId);
   return update(id, (c) => {
@@ -784,40 +785,29 @@ export async function createEmployeeProfile(id: string, workEmail: string): Prom
     ob.workEmail = email;
     ob.employeeId = employee.id;
     ob.employeeNumber = employee.employeeId;
+    // Hiring ends here; asset handover and the welcome continue in Employee 360 › Onboarding.
+    ob.completedAt = new Date().toISOString();
     log(
       "Employee profile created",
-      `${c.name}, ${employee.employeeId}, ESS invite sent to ${email}`,
+      `${c.name}, ${employee.employeeId}, ESS invite sent to ${email}. Onboarding continues in Employee 360`,
       c.recruitmentId,
       c.id,
     );
-    maybeSendWelcome(c);
   });
 }
 
-export const setAssets = (id: string, assets: AssetList) =>
-  update(id, (c) => {
-    const ob = must(c.onboarding, "Onboarding");
-    ob.assets = Object.fromEntries(
-      ASSET_GROUPS.map((g) => [g, (assets[g] ?? []).map((s) => s.trim()).filter(Boolean)]),
-    ) as AssetList;
+/** The new hire's onboarding plan in Employee 360, once the profile exists. */
+export function onboardingOf(employeeId: string | null) {
+  return mockRequest(() => {
+    const o = employeeId ? onboardings.find((x) => x.employeeId === employeeId) : undefined;
+    if (!o) return null;
+    return {
+      id: o.id,
+      status: o.status,
+      done: o.tasks.filter((t) => t.status === "Done").length,
+      total: o.tasks.length,
+    };
   });
-
-export const markAssetsDone = (id: string) =>
-  update(id, (c) => {
-    const ob = must(c.onboarding, "Onboarding");
-    if (!ASSET_GROUPS.some((g) => ob.assets[g].length)) fail("List at least one asset first.");
-    ob.assetsDone = true;
-    log(
-      "Assets handed over",
-      `${c.name}, ${ASSET_GROUPS.reduce((n, g) => n + ob.assets[g].length, 0)} items`,
-      c.recruitmentId,
-      c.id,
-    );
-    maybeSendWelcome(c);
-  });
-
-export function suggestedAssets(positionId: string): AssetList {
-  return defaultAssets(positionId);
 }
 
 export function suggestedWorkEmail(c: Pick<Candidate, "name">): string {
@@ -1129,7 +1119,7 @@ export function recruitmentSummary(entityIds: string[]): Promise<RecruitmentSumm
         todos.push({
           id: `ad-${r.id}`,
           kind: "ad",
-          title: `Post the JobStreet ad for ${r.role}`,
+          title: `Post ${r.role} to JobStreet`,
           detail: `${branchById(r.branchId)?.name}, filled in by AI`,
           at: r.createdAt,
           recruitmentId: r.id,

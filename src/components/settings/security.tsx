@@ -958,7 +958,7 @@ function Sessions({ idle }: { idle: number }) {
       header: "Method",
       cell: (s) => <span className="whitespace-nowrap text-muted-foreground">{s.method}</span>,
       sort: (s) => s.method,
-      hideOnMobile: true,
+      optional: "hidden",
     },
     {
       key: "ip",
@@ -972,7 +972,7 @@ function Sessions({ idle }: { idle: number }) {
       header: "Location",
       cell: (s) => <span className="whitespace-nowrap">{s.location}</span>,
       sort: (s) => s.location,
-      hideOnMobile: true,
+      optional: "hidden",
     },
     {
       key: "active",
@@ -993,22 +993,23 @@ function Sessions({ idle }: { idle: number }) {
     },
   ];
   return (
-    <Panel
-      flush
-      title="Active sessions"
-      description={`Admins signed in now. Idle sessions end after ${idle} minutes.`}
-      actions={
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setAll(true)}
-          disabled={!data || data.length <= 1}
-        >
-          <LogOut /> Sign out all other sessions
-        </Button>
-      }
-    >
+    <div>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Admins signed in now. Idle sessions end after {idle} minutes.
+      </p>
       <DataTable
+        layout="detached"
+        toolbar={
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9"
+            onClick={() => setAll(true)}
+            disabled={!data || data.length <= 1}
+          >
+            <LogOut /> Sign out all other sessions
+          </Button>
+        }
         rows={data}
         loading={loading}
         columns={columns}
@@ -1039,7 +1040,7 @@ function Sessions({ idle }: { idle: number }) {
         confirmLabel="Sign out all"
         onConfirm={() => attempt(() => revokeAll.run(), "All other sessions signed out")}
       />
-    </Panel>
+    </div>
   );
 }
 
@@ -1088,7 +1089,7 @@ function History() {
       key: "reason",
       header: "Detail",
       cell: (r) => (
-        <span className="block max-w-[16rem] truncate" title={r.reason}>
+        <span className="block max-w-[12rem] truncate" title={r.reason}>
           {r.reason}
         </span>
       ),
@@ -1099,7 +1100,7 @@ function History() {
       header: "Method",
       cell: (r) => r.method,
       sort: (r) => r.method,
-      hideOnMobile: true,
+      optional: "hidden",
     },
     {
       key: "ip",
@@ -1113,16 +1114,16 @@ function History() {
       header: "Location",
       cell: (r) => <span className="whitespace-nowrap">{r.location}</span>,
       sort: (r) => r.location,
-      hideOnMobile: true,
+      optional: "hidden",
     },
   ];
   return (
-    <Panel
-      flush
-      title="Sign-in history"
-      description={`Last 14 days. ${counts.failed} failed and ${counts.blocked} blocked or locked attempts.`}
-    >
+    <div>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Last 14 days. {counts.failed} failed and {counts.blocked} blocked or locked attempts.
+      </p>
       <DataTable
+        layout="detached"
         rows={data}
         loading={loading}
         columns={columns}
@@ -1140,9 +1141,8 @@ function History() {
             match: (r, v) => r.result === v,
           },
         ]}
-        exportName="sign-in-history"
         initialSort={{ key: "at", dir: "desc" }}
       />
-    </Panel>
+    </div>
   );
 }

@@ -77,11 +77,11 @@ import {
   ReasonDialog,
   ReceiptPicker,
   RequestStatus,
-  RowAction,
 } from "@/components/finance/shared";
 import { employeeById } from "@/mocks/data/employees";
 import { jobLevels } from "@/mocks/data/company";
 import { day } from "@/mocks/dates";
+import { DateField } from "@/components/time/shared";
 
 export const Route = createFileRoute("/_app/finance/reimbursement")({
   // `new=1`: open the request form for yourself (the Home shortcuts).
@@ -90,7 +90,8 @@ export const Route = createFileRoute("/_app/finance/reimbursement")({
   component: Page,
 });
 
-const STATUSES = ["Pending", "Approved", "Paid", "Rejected", "Cancelled"] as const;
+const STATUS_VIEWS = ["Pending", "Approved", "Paid", "Rejected"] as const;
+type StatusView = (typeof STATUS_VIEWS)[number];
 const statusLabel = (s: string) => (s === "Pending" ? "Waiting for approval" : s);
 
 type Tab = "requests" | "balances";
@@ -98,13 +99,14 @@ type Tab = "requests" | "balances";
 function Page() {
   const scope = useScope();
   const [tab, setTab] = useState<Tab>("requests");
-  const [creating, setCreating] = useState(false);
+  /** "self" when opened from the Home shortcut, "other" from this page's button. */
+  const [creating, setCreating] = useState<"self" | "other" | null>(null);
   const [policiesOpen, setPoliciesOpen] = useState(false);
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   useEffect(() => {
     if (!search.new) return;
-    setCreating(true);
+    setCreating("self");
     navigate({ search: {}, replace: true });
   }, [search.new, navigate]);
   const list = useApi(() => listReimbursements(), []);
@@ -112,8 +114,6 @@ function Page() {
     () => (list.data ? scope.byEmployee(list.data) : undefined),
     [list.data, scope],
   );
-  const pending = (rows ?? []).filter((r) => r.status === "Pending");
-
   return (
     <div>
       <PageHeader
@@ -123,7 +123,7 @@ function Page() {
             <Button variant="outline" onClick={() => setPoliciesOpen(true)}>
               <BookOpen /> Policies
             </Button>
-            <Button onClick={() => setCreating(true)}>
+            <Button onClick={() => setCreating("other")}>
               <Plus /> Request reimbursement
             </Button>
           </>
@@ -134,7 +134,7 @@ function Page() {
         onChange={setTab}
         className="mb-4"
         options={[
-          { value: "requests", label: "Requests", count: pending.length || undefined },
+          { value: "requests", label: "Requests" },
           { value: "balances", label: "Balances" },
         ]}
       />
@@ -153,7 +153,11 @@ function Page() {
           </div>
         </SheetContent>
       </Sheet>
-      <NewRequestDialog open={creating} onOpenChange={setCreating} />
+      <NewRequestDialog
+        open={!!creating}
+        forSelf={creating === "self"}
+        onOpenChange={(v) => !v && setCreating(null)}
+      />
     </div>
   );
 }
@@ -173,11 +177,16 @@ function Requests({ rows, loading }: { rows?: ReimbursementRow[]; loading: boole
   const sum = (xs: ReimbursementRow[]) => xs.reduce((s, r) => s + r.amount, 0);
   const nextMonth = approved.find((r) => r.payrollMonth)?.payrollMonth;
 
-  // Open on what needs a decision, as long as there is something to decide.
-  const [filters, setFilters] = useState<Record<string, string> | null>(null);
-  const filterValues = filters ?? (rows && !pending.length ? {} : { status: "Pending" });
-  const toggleStatus = (s: string) =>
-    setFilters({ ...filterValues, status: filterValues.status === s ? "" : s });
+  // Status tabs; open on what needs a decision, as long as there is something to decide.
+  const [view, setView] = useState<StatusView | null>(null);
+  const statusView: StatusView = view ?? (rows && !pending.length ? "Approved" : "Pending");
+  const inView = (r: ReimbursementRow, v: StatusView) =>
+    v === "Rejected" ? r.status === "Rejected" || r.status === "Cancelled" : r.status === v;
+  const shown = rows?.filter((r) => inView(r, statusView));
+  const oldest = pending.reduce<string | null>(
+    (o, r) => (!o || r.submittedAt < o ? r.submittedAt : o),
+    null,
+  );
 
   /** After a decision, move to the next request waiting approval so review keeps flowing. */
   const advance = (from: ReimbursementRow) => {
@@ -198,13 +207,7 @@ function Requests({ rows, loading }: { rows?: ReimbursementRow[]; loading: boole
     {
       key: "emp",
       header: "Employee name",
-      cell: (r) => (
-        <EmployeeCell
-          employeeId={r.employeeId}
-          sub={employeeById(r.employeeId)?.employeeId}
-          link={false}
-        />
-      ),
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
       className: "max-w-[200px]",
@@ -226,12 +229,8 @@ function Requests({ rows, loading }: { rows?: ReimbursementRow[]; loading: boole
     {
       key: "policy",
       header: "Benefit",
-      cell: (r) => (
-        <span className="block leading-tight">
-          <span className="whitespace-nowrap">{r.policyName}</span>
-          <span className="block text-[12px] text-muted-foreground tabular">{r.code}</span>
-        </span>
-      ),
+      // The request code is in the drawer header; the row stays one line.
+      cell: (r) => <span className="whitespace-nowrap">{r.policyName}</span>,
       sort: (r) => r.policyName,
       csv: (r) => `${r.policyName} (${r.code})`,
     },
@@ -243,24 +242,17 @@ function Requests({ rows, loading }: { rows?: ReimbursementRow[]; loading: boole
       sort: (r) => r.amount,
       csv: (r) => r.amount,
     },
-    {
-      key: "status",
-      header: "Status",
-      cell: (r) => <RequestStatus status={r.status} />,
-      sort: (r) => r.status,
-      csv: (r) => statusLabel(r.status),
-    },
-    {
-      key: "act",
-      header: "",
-      align: "right",
-      cell: (r) => (
-        <RowAction onClick={() => setViewing(r.id)}>
-          {r.status === "Pending" ? "Review" : "Details"}
-        </RowAction>
-      ),
-      className: "w-px",
-    },
+    ...(statusView === "Rejected"
+      ? [
+          {
+            key: "status",
+            header: "Status",
+            cell: (r: ReimbursementRow) => <RequestStatus status={r.status} />,
+            sort: (r: ReimbursementRow) => r.status,
+            csv: (r: ReimbursementRow) => statusLabel(r.status),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -268,70 +260,66 @@ function Requests({ rows, loading }: { rows?: ReimbursementRow[]; loading: boole
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
         <Metric
           label="Waiting for approval"
-          tone={pending.length ? "warning" : undefined}
-          value={num(pending.length)}
-          foot={`${idr(sum(pending))} requested`}
-          onClick={() => toggleStatus("Pending")}
-          active={filterValues.status === "Pending"}
+          value={idrShort(sum(pending))}
+          foot={oldest ? `Oldest from ${fmtRelative(oldest).toLowerCase()}` : "Nothing waiting"}
         />
         <Metric
-          label="Approved, to pay"
-          value={num(approved.length)}
-          foot={`${idr(sum(approved))} in the ${nextMonth ? fmtMonth(nextMonth) : "next"} payroll`}
-          onClick={() => toggleStatus("Approved")}
-          active={filterValues.status === "Approved"}
+          label={`To pay in ${nextMonth ? fmtMonth(nextMonth) : "the next"} payroll`}
+          value={idrShort(sum(approved))}
+          foot="Approved, paid with the payroll"
         />
         <Metric
           label={`Paid in ${year}`}
           value={idrShort(sum(paid))}
-          foot={`${num(paid.length)} claims through payroll`}
-          onClick={() => toggleStatus("Paid")}
-          active={filterValues.status === "Paid"}
+          foot="Through payroll this year"
         />
       </div>
-      <Panel flush>
-        <DataTable
-          rows={rows}
-          loading={loading}
-          columns={columns}
-          rowKey={(r) => r.id}
-          onRowClick={(r) => setViewing(r.id)}
-          selectable
-          bulkActions={(sel, clear) => (
-            <BulkDecision
-              selected={sel}
-              clear={clear}
-              noun={["request", "requests"]}
-              decide={(r, d, note) => decideReimbursementRequest(r.id, actor, d, note)}
-            />
-          )}
-          searchText={(r) => {
-            const e = employeeById(r.employeeId);
-            return `${e?.fullName} ${e?.employeeId} ${r.code} ${r.description}`;
-          }}
-          searchPlaceholder="Search name or ID"
-          filters={[
-            {
-              key: "status",
-              label: "Statuses",
-              options: STATUSES.map((s) => ({ value: s, label: statusLabel(s) })),
-              match: (r, v) => r.status === v,
-            },
-            ...employeeCompanyFilter<ReimbursementRow>(scope.entityIds),
-            {
-              key: "policy",
-              label: "Benefits",
-              options: reimbursementPolicies.map((p) => ({ value: p.id, label: p.name })),
-              match: (r, v) => r.policyId === v,
-            },
-          ]}
-          filterValues={filterValues}
-          onFilterValuesChange={setFilters}
-          initialSort={{ key: "submitted", dir: "desc" }}
-          exportName="reimbursements"
-          emptyTitle="No reimbursement requests"
-        />
-      </Panel>
+      <DataTable
+        layout="detached"
+        key={statusView}
+        toolbarStart={
+          <Segmented
+            value={statusView}
+            onChange={setView}
+            options={STATUS_VIEWS.map((v) => ({
+              value: v,
+              label: v === "Pending" ? "Waiting for approval" : v,
+              count: rows?.filter((r) => inView(r, v)).length,
+            }))}
+          />
+        }
+        rows={shown}
+        loading={loading}
+        columns={columns}
+        rowKey={(r) => r.id}
+        onRowClick={(r) => setViewing(r.id)}
+        selectable={statusView === "Pending"}
+        bulkActions={(sel, clear) => (
+          <BulkDecision
+            selected={sel}
+            clear={clear}
+            noun={["request", "requests"]}
+            decide={(r, d, note) => decideReimbursementRequest(r.id, actor, d, note)}
+          />
+        )}
+        searchText={(r) => {
+          const e = employeeById(r.employeeId);
+          return `${e?.fullName} ${e?.employeeId} ${r.code} ${r.description}`;
+        }}
+        searchPlaceholder="Search name or ID"
+        filters={[
+          ...employeeCompanyFilter<ReimbursementRow>(scope.entityIds),
+          {
+            key: "policy",
+            label: "Benefits",
+            options: reimbursementPolicies.map((p) => ({ value: p.id, label: p.name })),
+            match: (r, v) => r.policyId === v,
+          },
+        ]}
+        initialSort={{ key: "submitted", dir: "desc" }}
+        exportName="reimbursements"
+        emptyTitle="No reimbursement requests"
+      />
 
       <ReimbursementSheet
         row={current}
@@ -406,15 +394,21 @@ function ReimbursementSheet({
   const waitingFor = employeeById(
     r?.steps.find((x) => x.status === "waiting" || x.status === "pending")?.approverId,
   );
-  const mine = waitingFor?.id === session.employee.id || session.role.key === "super-admin";
+  const myTurn = waitingFor?.id === session.employee.id;
+  const canOverride = !myTurn && session.role.key === "super-admin";
   const rejectNote = r?.steps.find((x) => x.status === "rejected")?.note;
   const month = r?.payrollMonth ? fmtMonth(r.payrollMonth) : null;
   const banner: { tone: BannerTone; text: ReactNode } | null = !r
     ? null
     : r.status === "Pending"
-      ? mine
+      ? myTurn
         ? { tone: "action", text: "Your approval is needed." }
-        : { tone: "wait", text: `Waiting for ${waitingFor?.fullName ?? "the approver"}.` }
+        : canOverride
+          ? {
+              tone: "action",
+              text: `Waiting for ${waitingFor?.fullName ?? "the approver"}. As Super Admin you can decide now.`,
+            }
+          : { tone: "wait", text: `Waiting for ${waitingFor?.fullName ?? "the approver"}.` }
       : r.status === "Approved"
         ? {
             tone: "done",
@@ -426,9 +420,17 @@ function ReimbursementSheet({
               text: (
                 <>
                   Paid in the{" "}
-                  <Link to="/payroll" className="font-medium text-primary hover:underline">
-                    {month} payslip
-                  </Link>
+                  {r.payrollRunId ? (
+                    <Link
+                      to="/payroll/run/$runId"
+                      params={{ runId: r.payrollRunId }}
+                      className="font-medium text-primary hover:underline"
+                    >
+                      {month} payroll
+                    </Link>
+                  ) : (
+                    `${month} payroll`
+                  )}
                   , {policy?.taxable ? "taxable" : "non-taxable"}.
                 </>
               ),
@@ -492,24 +494,44 @@ function ReimbursementSheet({
                 ) : bal ? (
                   <StatGrid
                     columns={3}
-                    items={[
-                      {
-                        label: "Remaining",
-                        value: capped ? idrShort(Math.max(0, left)) : "No limit",
-                        foot: capped ? `of ${idrShort(bal.limit!)}` : "Checked per claim",
-                      },
-                      { label: "Used", value: idrShort(bal.used), foot: "Approved and paid" },
-                      {
-                        label: "Waiting",
-                        value: idrShort(bal.pending),
-                        foot: overBy
-                          ? `${idrShort(overBy)} over limit`
-                          : r.status === "Pending"
-                            ? "Including this one"
-                            : "Other requests",
-                        tone: overBy ? "danger" : undefined,
-                      },
-                    ]}
+                    items={
+                      r.status === "Pending" && capped
+                        ? [
+                            {
+                              label: "Remaining",
+                              value: idrShort(Math.max(0, left)),
+                              foot: `of ${idrShort(bal.limit!)}`,
+                            },
+                            { label: "This claim", value: idrShort(r.amount) },
+                            {
+                              label: "After approval",
+                              value: idrShort(left - r.amount),
+                              foot:
+                                bal.pending - r.amount > 0
+                                  ? `${idrShort(bal.pending - r.amount)} more waiting`
+                                  : "Nothing else waiting",
+                              tone: left - r.amount < 0 ? "danger" : undefined,
+                            },
+                          ]
+                        : [
+                            {
+                              label: "Remaining",
+                              value: capped ? idrShort(Math.max(0, left)) : "No limit",
+                              foot: capped ? `of ${idrShort(bal.limit!)}` : "Checked per claim",
+                            },
+                            { label: "Used", value: idrShort(bal.used), foot: "Approved and paid" },
+                            {
+                              label: "Waiting",
+                              value: idrShort(bal.pending),
+                              foot: overBy
+                                ? `${idrShort(overBy)} over limit`
+                                : r.status === "Pending"
+                                  ? "Including this one"
+                                  : "Other requests",
+                              tone: overBy ? "danger" : undefined,
+                            },
+                          ]
+                    }
                   />
                 ) : (
                   <p className="text-sm text-muted-foreground">No balance for this benefit.</p>
@@ -590,9 +612,7 @@ function Balances() {
     {
       key: "emp",
       header: "Employee name",
-      cell: (r) => (
-        <EmployeeCell employeeId={r.employeeId} sub={employeeById(r.employeeId)?.employeeId} />
-      ),
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
       className: "max-w-[200px]",
@@ -619,29 +639,28 @@ function Balances() {
     },
   ];
   return (
-    <Panel flush>
-      <DataTable
-        rows={rows}
-        loading={data.loading}
-        columns={columns}
-        rowKey={(r) => r.employeeId}
-        searchText={(r) =>
-          `${employeeById(r.employeeId)?.fullName} ${employeeById(r.employeeId)?.employeeId}`
-        }
-        searchPlaceholder="Search name or ID"
-        filters={[
-          ...companyFilter<BalanceRow>(scope.entityIds, (r) => r.entityId),
-          {
-            key: "lv",
-            label: "Levels",
-            options: jobLevels.map((l) => ({ value: l.id, label: l.name })),
-            match: (r, v) => r.levelId === v,
-          },
-        ]}
-        initialSort={{ key: "used", dir: "desc" }}
-        exportName={`reimbursement-balances-${new Date().getFullYear()}`}
-      />
-    </Panel>
+    <DataTable
+      layout="detached"
+      rows={rows}
+      loading={data.loading}
+      columns={columns}
+      rowKey={(r) => r.employeeId}
+      searchText={(r) =>
+        `${employeeById(r.employeeId)?.fullName} ${employeeById(r.employeeId)?.employeeId}`
+      }
+      searchPlaceholder="Search name or ID"
+      filters={[
+        ...companyFilter<BalanceRow>(scope.entityIds, (r) => r.entityId),
+        {
+          key: "lv",
+          label: "Levels",
+          options: jobLevels.map((l) => ({ value: l.id, label: l.name })),
+          match: (r, v) => r.levelId === v,
+        },
+      ]}
+      initialSort={{ key: "used", dir: "desc" }}
+      exportName={`reimbursement-balances-${new Date().getFullYear()}`}
+    />
   );
 }
 
@@ -656,7 +675,7 @@ function BalanceCell({ b }: { b?: { used: number; limit: number | null; pending:
     >
       <span
         className={
-          share >= 0.9 ? "text-danger" : b.used ? "text-foreground" : "text-muted-foreground"
+          share >= 1 ? "text-danger" : b.used ? "text-foreground" : "text-muted-foreground"
         }
       >
         {b.used ? short(b.used) : "0"}
@@ -677,7 +696,7 @@ function Policies() {
               <TableHead className="pl-5">Benefit</TableHead>
               <TableHead>Tax</TableHead>
               <TableHead>Receipt</TableHead>
-              <TableHead className="pr-5 text-right">Per Claim</TableHead>
+              <TableHead className="pr-5">Per Claim</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -686,7 +705,7 @@ function Policies() {
                 <TableCell className="pl-5 font-medium text-foreground">{p.name}</TableCell>
                 <TableCell>{p.taxable ? "Taxable" : "Non-taxable"}</TableCell>
                 <TableCell>{p.requiresReceipt ? "Required" : "Not needed"}</TableCell>
-                <TableCell className="pr-5 text-right tabular">
+                <TableCell className="pr-5 tabular">
                   {p.maxPerRequest ? idr(p.maxPerRequest) : "-"}
                 </TableCell>
               </TableRow>
@@ -704,7 +723,7 @@ function Policies() {
             <TableRow className="hover:bg-transparent">
               <TableHead className="pl-5">Level</TableHead>
               {limited.map((p) => (
-                <TableHead key={p.id} className="text-right last:pr-5">
+                <TableHead key={p.id} className=" last:pr-5">
                   {SHORT[p.id] ?? p.name}
                 </TableHead>
               ))}
@@ -715,7 +734,7 @@ function Policies() {
               <TableRow key={l.id} className="hover:bg-transparent">
                 <TableCell className="pl-5 text-foreground">{l.name}</TableCell>
                 {limited.map((p) => (
-                  <TableCell key={p.id} className="text-right tabular last:pr-5">
+                  <TableCell key={p.id} className=" tabular last:pr-5">
                     {p.limits[l.id] === null || p.limits[l.id] === undefined ? (
                       <span className="text-muted-foreground">-</span>
                     ) : (
@@ -734,9 +753,12 @@ function Policies() {
 
 function NewRequestDialog({
   open,
+  forSelf,
   onOpenChange,
 }: {
   open: boolean;
+  /** Opened from the Home shortcut: the claim is the signed-in person's own. */
+  forSelf: boolean;
   onOpenChange: (v: boolean) => void;
 }) {
   const s = useSession();
@@ -757,7 +779,7 @@ function NewRequestDialog({
 
   useEffect(() => {
     if (open) {
-      setEmployeeId(s.employee.id);
+      setEmployeeId(forSelf ? s.employee.id : "");
       setPolicyId("rp-medical");
       setExpenseDate(day(-2));
       setAmount("");
@@ -766,7 +788,7 @@ function NewRequestDialog({
       setFiles([]);
       setTried(false);
     }
-  }, [open, s.employee.id]);
+  }, [open, forSelf, s.employee.id]);
 
   const policy = reimbursementPolicies.find((p) => p.id === policyId)!;
   const bal = balances.data?.find((b) => b.policyId === policyId);
@@ -830,13 +852,7 @@ function NewRequestDialog({
           ) : null}
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Expense date" htmlFor="exp-date">
-              <Input
-                id="exp-date"
-                type="date"
-                value={expenseDate}
-                max={day(0)}
-                onChange={(e) => setExpenseDate(e.target.value)}
-              />
+              <DateField id="exp-date" value={expenseDate} max={day(0)} onChange={setExpenseDate} />
             </Field>
             <Field
               label="Amount"
@@ -866,7 +882,7 @@ function NewRequestDialog({
               id="merchant"
               value={merchant}
               onChange={(e) => setMerchant(e.target.value)}
-              placeholder={policy.merchants[0]}
+              placeholder={`For example: ${policy.merchants[0]}`}
             />
           </Field>
           <Field

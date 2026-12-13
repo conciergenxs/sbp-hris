@@ -32,17 +32,27 @@ export interface EmployeeProfileTab {
   label: string;
   /** Label in the tab row, where space is tight. Default: `label`. */
   short?: string;
+  /** Shown as a sub-tab under this top tab instead of in the tab row. */
+  parent?: string;
+  /** Label of this tab in its sub-tab row (the top tab's own first sub-tab). */
+  subLabel?: string;
   /** Hide the tab for some sessions (role, module access). Default: shown. */
   visible?: (ctx: ProfileTabContext) => boolean;
   render: (ctx: ProfileTabContext) => ReactNode;
 }
 
 export const employeeProfileTabs: EmployeeProfileTab[] = [
-  { key: "personal", label: "Personal", render: (ctx) => <PersonalTab {...ctx} /> },
+  {
+    key: "personal",
+    label: "Personal",
+    subLabel: "Personal data",
+    render: (ctx) => <PersonalTab {...ctx} />,
+  },
   { key: "employment", label: "Employment", render: (ctx) => <EmploymentTab {...ctx} /> },
   {
     key: "family-education",
     label: "Family and education",
+    parent: "personal",
     render: (ctx) => <BackgroundTab {...ctx} />,
   },
   {
@@ -56,12 +66,14 @@ export const employeeProfileTabs: EmployeeProfileTab[] = [
     key: "payroll-info",
     label: "Payroll info",
     short: "Payroll",
+    subLabel: "Payroll setup",
     visible: (ctx) => ctx.canSeePayroll,
     render: (ctx) => <PayrollTab {...ctx} />,
   },
   {
     key: "payslips",
     label: "Payslips",
+    parent: "payroll-info",
     visible: (ctx) => ctx.canSeePayroll,
     render: (ctx) => <EmployeePayslipsTab {...ctx} />,
   },

@@ -1,115 +1,77 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Eye, EyeOff, KeyRound, Mail, UserRound } from "lucide-react";
 import { useT } from "@/lib/app/i18n";
-import { useAppSession } from "@/lib/app/session";
-import { appSignIn, featuredAccounts } from "@/lib/api/app";
+import { DEMO_EMPLOYEE, useAppSession } from "@/lib/app/session";
+import { workEmailOf } from "@/lib/api/app-account";
+import { employeeById } from "@/mocks/data/employees";
 import { useStatusBar } from "@/components/mobile/device";
 import { PillButton } from "@/components/mobile/pill-button";
 import { TextField } from "@/components/mobile/fields";
-import { BottomSheet, SheetOption } from "@/components/mobile/bottom-sheet";
-import { Avatar } from "@/components/mobile/avatar";
+import { BottomSheet } from "@/components/mobile/bottom-sheet";
 import { appToast } from "@/components/mobile/toast";
 import { haptic } from "@/components/mobile/haptics";
 
+/**
+ * Sign-in. For the demo the fields come filled in with the demo employee
+ * (Wulan Santoso) and "Masuk" goes straight to her Beranda: nothing is
+ * checked and there is no PIN step.
+ */
 export const Route = createFileRoute("/app/masuk")({
   component: SignIn,
 });
 
-const ERRORS: Record<string, string> = {
-  "not-found": "auth.err.notFound",
-  inactive: "auth.err.inactive",
-  "wrong-password": "auth.err.password",
-};
+const DEMO = DEMO_EMPLOYEE ? employeeById(DEMO_EMPLOYEE) : undefined;
 
 function SignIn() {
   useStatusBar("light");
-  const { t, lang } = useT();
+  const { t } = useT();
   const { signIn } = useAppSession();
   const navigate = useNavigate();
-  const [id, setId] = useState("");
-  const [password, setPassword] = useState("");
+  const [id, setId] = useState(DEMO ? workEmailOf(DEMO) : "");
+  const [password, setPassword] = useState(DEMO ? "sbp2026" : "");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [picker, setPicker] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [forgotEmail, setForgotEmail] = useState("");
-  const press = useRef<number | null>(null);
-
-  const submit = async (idValue = id, pw = password) => {
-    setError(null);
-    if (!idValue.trim() || !pw) {
-      setError(t("auth.err.empty"));
-      return;
-    }
-    setBusy(true);
-    try {
-      const e = await appSignIn(idValue, pw);
-      haptic("success");
-      signIn(e.id);
-      navigate({ to: "/app/pin", replace: true });
-    } catch (err) {
-      haptic("error");
-      const code = err instanceof Error ? err.message : "";
-      setError(t(ERRORS[code] ?? "auth.err.password"));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    void submit();
-  };
-
-  // Long-press the logo for the account picker.
-  const startPress = () => {
-    press.current = window.setTimeout(() => {
-      haptic("success");
-      setPicker(true);
-    }, 650);
-  };
-  const endPress = () => {
-    if (press.current) window.clearTimeout(press.current);
-    press.current = null;
+    if (!DEMO) return;
+    setBusy(true);
+    haptic("success");
+    signIn(DEMO.id);
+    navigate({ to: "/app", replace: true });
   };
 
   return (
-    <div className="app-night-surface absolute inset-0 flex flex-col overflow-y-auto app-no-scrollbar">
-      <div className="relative flex flex-1 flex-col justify-end px-7 pt-[calc(var(--app-sat)+24px)] pb-9">
-        <button
-          type="button"
-          aria-label={t("auth.pickAccount")}
-          onPointerDown={startPress}
-          onPointerUp={endPress}
-          onPointerLeave={endPress}
-          onContextMenu={(e) => e.preventDefault()}
-          className="relative mb-auto flex h-[88px] w-[88px] items-center justify-center self-start rounded-full outline-none [-webkit-touch-callout:none]"
-        >
-          <span className="absolute inset-0 rounded-full border border-dashed border-white/25" />
-          <span className="absolute inset-[9px] rounded-full bg-white/8" />
-          <img
-            src="/brand/sbp-mark.png"
-            alt=""
-            draggable={false}
-            className="relative h-14 w-14 drop-shadow-[0_10px_24px_rgba(196,0,122,0.45)]"
-          />
-        </button>
-        <h1 className="mt-10 text-[36px] leading-[40px] font-[750] tracking-[-0.035em] text-white">
-          {t("auth.hello")}
-        </h1>
-        <p className="mt-3 max-w-[290px] text-[16px] leading-6 text-white/70">
-          {t("auth.tagline")}
-        </p>
+    <div className="app-night-surface app-no-scrollbar absolute inset-0 flex flex-col overflow-y-auto">
+      <div className="relative flex flex-1 flex-col overflow-hidden px-7 pt-[var(--app-sat)] pb-9">
+        {/* The SBP butterfly, large and faint behind the top, as on Beranda. */}
+        <img
+          src="/brand/sbp-mark.png"
+          alt=""
+          aria-hidden
+          draggable={false}
+          className="pointer-events-none absolute top-[calc(var(--app-sat)+4px)] -right-[96px] w-[340px] rotate-[-8deg] opacity-[0.12] mix-blend-screen"
+        />
+        <div className="relative mt-auto">
+          <span className="flex items-center gap-2.5">
+            <img src="/brand/sbp-mark.png" alt="" draggable={false} className="h-10 w-10" />
+            <span className="text-[20px] font-bold tracking-[-0.02em] text-white">SBP People</span>
+          </span>
+          <h1 className="mt-5 max-w-[300px] text-[28px] leading-[34px] font-[750] tracking-[-0.03em] text-white">
+            {t("auth.hello")}
+          </h1>
+        </div>
       </div>
 
       <form
         onSubmit={onSubmit}
-        className="sbp-app relative rounded-t-[32px] bg-app-surface px-6 pt-7 pb-[calc(var(--app-sab)+18px)] shadow-app-sheet"
+        className="sbp-app relative rounded-t-[32px] bg-app-surface px-6 pt-8 pb-[calc(var(--app-sab)+24px)] shadow-app-sheet"
       >
         <h2 className="text-app-title2 text-app-ink">{t("auth.title")}</h2>
-        <div className="mt-5 flex flex-col gap-4">
+        <div className="mt-6 flex flex-col gap-4">
           <TextField
             label={t("auth.id")}
             icon={UserRound}
@@ -127,7 +89,6 @@ function SignIn() {
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            error={error}
             trailing={
               <button
                 type="button"
@@ -140,56 +101,22 @@ function SignIn() {
             }
           />
         </div>
-        <div className="mt-3 flex justify-end">
+        <div className="mt-2 flex justify-end">
           <button
             type="button"
             onClick={() => {
               setForgotEmail(id.includes("@") ? id : "");
               setForgot(true);
             }}
-            className="app-press rounded-full px-1 py-1 text-[15px] font-semibold text-app-magenta"
+            className="app-press rounded-full px-1 py-1.5 text-[14px] font-semibold text-app-magenta"
           >
             {t("auth.forgot")}
           </button>
         </div>
-        <PillButton type="submit" block loading={busy} className="mt-4">
+        <PillButton type="submit" block loading={busy} className="mt-5">
           {t("auth.submit")}
         </PillButton>
-        <div className="mt-5 flex items-center justify-between gap-4">
-          <p className="text-app-footnote text-app-ink-3">{t("auth.help")}</p>
-          <button
-            type="button"
-            onClick={() => setPicker(true)}
-            className="app-press shrink-0 rounded-full px-1 py-1 text-[13px] font-semibold text-app-ink-3"
-          >
-            {t("auth.pickAccount")}
-          </button>
-        </div>
       </form>
-
-      <BottomSheet
-        open={picker}
-        onOpenChange={setPicker}
-        title={t("auth.pickAccount")}
-        description={t("auth.pickAccountHint")}
-      >
-        <div className="-mx-2 flex flex-col gap-0.5">
-          {featuredAccounts().map((a) => (
-            <SheetOption
-              key={a.employeeId}
-              leading={<Avatar employee={a.employee} size={44} />}
-              title={a.employee.fullName}
-              hint={`${a.role[lang]}, ${a.employee.employeeId}`}
-              onClick={() => {
-                setPicker(false);
-                setId(a.employee.employeeId);
-                setPassword("sbp2026");
-                void submit(a.employee.employeeId, "sbp2026");
-              }}
-            />
-          ))}
-        </div>
-      </BottomSheet>
 
       <BottomSheet
         open={forgot}

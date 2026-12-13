@@ -30,7 +30,7 @@ export interface SabiFacts {
 }
 
 export async function sabiFacts(employeeId: string): Promise<SabiFacts> {
-  const payday = await nextPayday();
+  const payday = await nextPayday(employeeById(employeeId)?.entityId);
   return mockRequest(() => {
     const e = must(employeeById(employeeId), "Employee");
     const annual = annualBalance(e.id);

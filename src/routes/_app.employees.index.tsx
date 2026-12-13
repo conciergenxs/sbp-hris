@@ -4,7 +4,6 @@ import {
   BadgeCheck,
   ArrowRightLeft,
   ChevronDown,
-  ClipboardList,
   Eye,
   FileSpreadsheet,
   FileWarning,
@@ -16,7 +15,7 @@ import {
   UserMinus,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Metric, Panel, Segmented } from "@/components/app/page";
+import { Metric, Segmented } from "@/components/app/page";
 import { DataTable, type Column, type Filter } from "@/components/app/data-table";
 import { companyColumn } from "@/components/app/company";
 import { EmployeeCell } from "@/components/app/person";
@@ -26,7 +25,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -43,7 +41,7 @@ import { DirectoryHeader, DirectoryViewToggle } from "@/components/employees/dir
 import { ContractEventsTable } from "@/components/employees/contract-events";
 import { TransferDialog } from "@/components/employees/transfer-dialog";
 import { ResignDialog } from "@/components/employees/resign-dialog";
-import { EmploymentStatus, FilterChip, RowActions, RowMenu } from "@/components/employees/ui";
+import { EmploymentStatus, FilterChip } from "@/components/employees/ui";
 import {
   ContractActionDialog,
   RehireDialog,
@@ -169,75 +167,6 @@ function Page() {
       : []),
   ];
 
-  const rowMenu = (r: DirectoryRow) => (
-    <RowMenu label={`Actions for ${r.fullName}`}>
-      <DropdownMenuItem asChild>
-        <Link to="/employees/$employeeId" params={{ employeeId: r.id }}>
-          <Eye /> View employee info
-        </Link>
-      </DropdownMenuItem>
-      {canEdit && r.active ? (
-        <>
-          {r.status !== "Permanent" ? (
-            <DropdownMenuItem onClick={() => setDialog({ kind: "permanent", id: r.id })}>
-              <BadgeCheck /> Make permanent
-            </DropdownMenuItem>
-          ) : null}
-          <DropdownMenuItem
-            onClick={() => setDialog({ kind: "transfer", id: r.id })}
-            disabled={!!r.resignDate}
-          >
-            <ArrowRightLeft /> Transfer
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setDialog({ kind: "reprimand", id: r.id })}>
-            <ShieldAlert /> Issue reprimand
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          {r.resignDate ? (
-            <>
-              <DropdownMenuItem asChild>
-                <Link to="/employees/offboarding" search={{ employee: r.id }}>
-                  <FileWarning /> Resignation details
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/employees/offboarding" search={{ employee: r.id }}>
-                  <ClipboardList /> Set offboarding
-                </Link>
-              </DropdownMenuItem>
-            </>
-          ) : (
-            <DropdownMenuItem
-              className="text-danger"
-              onClick={() => setDialog({ kind: "resign", id: r.id })}
-            >
-              <UserMinus /> Resign
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem className="text-danger" onClick={() => setDeleting({ rows: [r] })}>
-            <Trash2 /> Delete
-          </DropdownMenuItem>
-        </>
-      ) : null}
-      {canEdit && !r.active ? (
-        <>
-          <DropdownMenuItem asChild>
-            <Link to="/employees/offboarding" search={{ employee: r.id }}>
-              <FileWarning /> Resignation details
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setDialog({ kind: "rehire", id: r.id })}>
-            <RotateCcw /> Rehire
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem className="text-danger" onClick={() => setDeleting({ rows: [r] })}>
-            <Trash2 /> Delete
-          </DropdownMenuItem>
-        </>
-      ) : null}
-    </RowMenu>
-  );
-
   const text = (v: string | null | undefined, w = 180) => (
     <span className="block truncate" style={{ maxWidth: w }} title={v ?? undefined}>
       {v || "-"}
@@ -253,10 +182,10 @@ function Page() {
     {
       key: "name",
       header: "Employee name",
-      cell: (r) => <EmployeeCell employee={r} sub={positionName(r.positionId)} />,
+      cell: (r) => <EmployeeCell employee={r} />,
       sort: (r) => r.fullName,
       csv: (r) => r.fullName,
-      className: "min-w-[170px] max-w-[176px]",
+      className: "min-w-[150px] max-w-[176px]",
     },
     companyColumn((r) => r.entityId),
     {
@@ -418,28 +347,6 @@ function Page() {
     );
   };
 
-  const actionsCol: Column<DirectoryRow> = {
-    key: "actions",
-    header: "",
-    cell: (r) =>
-      focus === "pkwt" && canEdit ? (
-        <RowActions>
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-8"
-            onClick={() => setDialog({ kind: "permanent", id: r.id })}
-          >
-            Make permanent
-          </Button>
-          {rowMenu(r)}
-        </RowActions>
-      ) : (
-        rowMenu(r)
-      ),
-    className: "w-10",
-  };
-
   const activeCols: Column<DirectoryRow>[] = [
     ...baseCols,
     {
@@ -450,7 +357,6 @@ function Page() {
       csv: (r) => r.status,
     },
     ...personalCols,
-    actionsCol,
   ];
 
   const inactiveCols: Column<DirectoryRow>[] = [
@@ -464,11 +370,13 @@ function Page() {
     {
       key: "reason",
       header: "Resign reason",
-      cell: (r) => <span className="text-muted-foreground">{text(r.resignReason, 240)}</span>,
+      cell: (r) => <span className="text-muted-foreground">{text(r.resignReason, 200)}</span>,
       sort: (r) => r.resignReason,
     },
-    ...personalCols.filter((c) => c.key === "join" || c.key === "company"),
-    actionsCol,
+    // Join date is one click away in Columns; the resignation is what this view is about.
+    ...personalCols
+      .filter((c) => c.key === "join" || c.key === "company")
+      .map((c) => ({ ...c, optional: "hidden" as const })),
   ];
 
   const activeRows =
@@ -479,16 +387,6 @@ function Page() {
         : focus === "joiners"
           ? active.filter((e) => e.joinDate >= day(-30) && e.joinDate <= day(0))
           : active;
-  const pick = (f: Focus) => {
-    if (f === "ending" || f === "contract" || f === "probation") {
-      const next = focus === f && view === "ending" ? null : f;
-      setFocus(next);
-      setView(next ? "ending" : "active");
-    } else {
-      setFocus(focus === f ? null : f);
-      if (view !== "active") setView("active");
-    }
-  };
   const focusLabel: Partial<Record<NonNullable<Focus>, string>> = {
     pkwt: "PKWT over 5 years",
     leaving: "Leaving",
@@ -538,8 +436,6 @@ function Page() {
       tone: "warning",
     },
   ];
-  const cardActive = (k: Focus) =>
-    k !== null && focus === k && (k === "ending" ? view === "ending" : view === "active");
 
   return (
     <div>
@@ -576,7 +472,7 @@ function Page() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-5 lg:grid-cols-4">
+      <div className="mb-7 grid grid-cols-2 gap-5 lg:grid-cols-4">
         {cards.map((m) => (
           <Metric
             key={m.label}
@@ -584,9 +480,8 @@ function Page() {
             foot={m.foot}
             value={num(m.value)}
             tone={m.tone}
-            onClick={() => (m.key ? pick(m.key) : (setFocus(null), setView("active")))}
-            active={cardActive(m.key)}
-            onOpen={() =>
+            arrow
+            onClick={() =>
               setSheet({
                 kind: m.kind,
                 title: m.label,
@@ -597,22 +492,9 @@ function Page() {
           />
         ))}
       </div>
-      <MetricSheet
-        data={sheet}
-        companies={entityOpts}
-        onClose={() => setSheet(null)}
-        onShowInList={(k) => {
-          if (k === "ending") {
-            setFocus("ending");
-            setView("ending");
-          } else {
-            setFocus(k === "headcount" ? null : k);
-            setView("active");
-          }
-        }}
-      />
+      <MetricSheet data={sheet} companies={entityOpts} onClose={() => setSheet(null)} />
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <Segmented
           variant="pill"
           value={view}
@@ -633,7 +515,7 @@ function Page() {
         <DirectoryViewToggle value="list" />
       </div>
 
-      <Panel flush>
+      <div>
         {view === "active" ? (
           <DataTable
             key="active"
@@ -646,7 +528,8 @@ function Page() {
             }
             searchPlaceholder="Search employees"
             filters={filters}
-            toolbar={
+            layout="detached"
+            chips={
               focus && focusLabel[focus] ? (
                 <FilterChip onClear={() => setFocus(null)}>{focusLabel[focus]}</FilterChip>
               ) : null
@@ -671,6 +554,25 @@ function Page() {
                   ) : null}
                   {one && canEdit ? (
                     <>
+                      {one.status !== "Permanent" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setDialog({ kind: "permanent", id: one.id });
+                            clear();
+                          }}
+                        >
+                          <BadgeCheck /> Make permanent
+                        </Button>
+                      ) : null}
+                      {one.resignDate ? (
+                        <Button size="sm" variant="outline" asChild>
+                          <Link to="/employees/offboarding" search={{ employee: one.id }}>
+                            <FileWarning /> Resignation details
+                          </Link>
+                        </Button>
+                      ) : null}
                       <Button
                         size="sm"
                         variant="outline"
@@ -736,6 +638,7 @@ function Page() {
           <ContractEventsTable
             kind={focus === "contract" ? "Contract" : focus === "probation" ? "Probation" : null}
             onClearKind={() => setFocus(null)}
+            layout="detached"
           />
         ) : (
           <DataTable
@@ -749,6 +652,47 @@ function Page() {
             }
             searchPlaceholder="Search former employees"
             filters={filters.filter((f) => f.key !== "status" && f.key !== "level")}
+            layout="detached"
+            selectable={canEdit}
+            bulkActions={(sel, clear) => {
+              const one = sel.length === 1 ? sel[0] : null;
+              return (
+                <>
+                  {one ? (
+                    <>
+                      <Button size="sm" variant="outline" asChild>
+                        <Link to="/employees/$employeeId" params={{ employeeId: one.id }}>
+                          <Eye /> View employee info
+                        </Link>
+                      </Button>
+                      <Button size="sm" variant="outline" asChild>
+                        <Link to="/employees/offboarding" search={{ employee: one.id }}>
+                          <FileWarning /> Resignation details
+                        </Link>
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setDialog({ kind: "rehire", id: one.id });
+                          clear();
+                        }}
+                      >
+                        <RotateCcw /> Rehire
+                      </Button>
+                    </>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-danger hover:text-danger"
+                    onClick={() => setDeleting({ rows: sel, clear })}
+                  >
+                    <Trash2 /> Delete
+                  </Button>
+                </>
+              );
+            }}
             onRowClick={(r) =>
               navigate({ to: "/employees/$employeeId", params: { employeeId: r.id } })
             }
@@ -757,7 +701,7 @@ function Page() {
             emptyDescription="People who resign show up here after their last working day."
           />
         )}
-      </Panel>
+      </div>
 
       <TransferDialog
         open={dialog?.kind === "transfer"}

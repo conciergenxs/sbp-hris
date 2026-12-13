@@ -10,7 +10,6 @@ import {
 } from "@/components/time/detail-sheet";
 import { ArrowRight, Check, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
-import { Panel } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
@@ -37,7 +36,6 @@ import {
   DecisionDialog,
   EmployeePicker,
   RequestBadge,
-  ReviewButton,
   ShiftChip,
   useVisibleEmployees,
 } from "@/components/time/shared";
@@ -81,6 +79,7 @@ export function ShiftRequestsView({
   const all = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
   const pending = all.filter((r) => r.status === "pending").length;
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
+  // Opens on "Waiting for approval" when anything waits; the other statuses are one pick away.
   const effectiveFilters = useMemo(
     () =>
       filterValues.status === undefined && data
@@ -101,20 +100,18 @@ export function ShiftRequestsView({
       header: "Employee",
       cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[13rem]",
+      csv: (r) => employeeById(r.employeeId)?.fullName,
     },
     { key: "date", header: "Date", cell: (r) => fmtDate(r.date), sort: (r) => r.date },
     {
       key: "change",
       header: "Change",
-      // Current shift over the requested one, so the column stays narrow.
+      // One line, current → requested; hours show on hover and in the drawer.
       cell: (r) => (
-        <span className="flex flex-col gap-0.5">
-          <ShiftChip code={r.fromShift} className="opacity-70" />
-          <span className="inline-flex items-center gap-1.5">
-            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-            <ShiftChip code={r.toShift} className="font-medium" />
-          </span>
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <ShiftChip code={r.fromShift} showTime={false} className="opacity-70" />
+          <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <ShiftChip code={r.toShift} showTime={false} className="font-medium" />
         </span>
       ),
       csv: (r) =>
@@ -134,21 +131,13 @@ export function ShiftRequestsView({
       sort: (r) => r.status,
       csv: (r) => r.status,
     },
-    {
-      key: "actions",
-      header: "",
-      align: "right",
-      cell: (r) => (
-        <ReviewButton label={canDecide(r) ? "Review" : "Details"} onClick={() => setOpenId(r.id)} />
-      ),
-      className: "w-px",
-    },
   ];
 
   return (
     <div className="space-y-4">
-      <Panel flush>
+      <div>
         <DataTable
+          layout="detached"
           rows={data ? all : undefined}
           loading={loading}
           columns={columns}
@@ -171,11 +160,10 @@ export function ShiftRequestsView({
           filterValues={effectiveFilters}
           onFilterValuesChange={setFilterValues}
           onRowClick={(r) => setOpenId(r.id)}
-          exportName="change-shift-requests"
           initialSort={{ key: "submitted", dir: "desc" }}
           emptyTitle="No shift change requests"
         />
-      </Panel>
+      </div>
       <Sheet open={!!open} onOpenChange={(o) => !o && setOpenId(null)}>
         <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
           {open ? (

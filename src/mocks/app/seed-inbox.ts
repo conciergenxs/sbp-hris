@@ -16,7 +16,7 @@ import { attendanceRecord, setAttendanceOverride } from "@/mocks/time/attendance
 import { correctionRequests, shiftChangeRequests } from "@/mocks/time/requests";
 import { shiftCodeFor } from "@/mocks/time/shifts";
 import { approvalLine, bumpVersion, hrApproverFor } from "@/mocks/time/util";
-import { createCashAdvance, createReimbursement } from "@/mocks/finance/store";
+import { createReimbursement } from "@/mocks/finance/store";
 import { decideReimbursement } from "@/mocks/finance/approvals";
 import { applyDataChange, dataChanges } from "@/mocks/employees/store";
 import type { InboxStep } from "@/mocks/inbox";
@@ -113,25 +113,6 @@ function shiftChange(employeeId: string) {
     steps: waiting(approvalLine(e.id)),
     filedBy: e.id,
   });
-}
-
-function cashAdvance(employeeId: string) {
-  if (!employeeById(employeeId)) return;
-  const row = createCashAdvance({
-    employeeId,
-    category: "Material sourcing",
-    purpose: "Survei supplier aksesoris rambut di Bandung",
-    destination: "Bandung",
-    useDate: nextWeekday(2, 4),
-    lines: [
-      { type: "Transport", description: "Tol dan BBM mobil operasional", amount: 650_000 },
-      { type: "Accommodation", description: "Hotel 1 malam", amount: 550_000 },
-      { type: "Meals", description: "Makan 2 hari", amount: 300_000 },
-      { type: "Materials and supplies", description: "Pembelian sampel bahan", amount: 850_000 },
-    ],
-  });
-  row.id = `ca-app-${employeeId}`;
-  row.submittedAt = at(-1, 13, 25);
 }
 
 function bankChange(employeeId: string, managerId: string) {
@@ -327,11 +308,9 @@ export function seedInboxState() {
 
   const hadi = mine("emp-248");
   const ahmad = mine("emp-247");
-  const lilis = mine("emp-271");
   const irfan = mine("emp-269");
   if (hadi) forgotClockOut(hadi);
   if (ahmad) shiftChange(ahmad);
-  if (lilis) cashAdvance(lilis);
   if (irfan) bankChange(irfan, hendra);
 
   approvedClaim(hendra);

@@ -8,7 +8,6 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowRight, Minus, Plus, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
-import { Panel } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
@@ -50,7 +49,6 @@ import {
 } from "@/lib/api/employees-ptkp";
 import { PTKP_OPTIONS, ptkpChangeLabel } from "@/mocks/employees/ptkp";
 import { employeeById, type Employee, type Ptkp } from "@/mocks/data/employees";
-import { positionName } from "@/mocks/employees/labels";
 import { fmtDate, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -173,25 +171,6 @@ function Page() {
       sort: (p) => (p.applied ? 1 : 0),
       csv: (p) => (p.applied ? "In effect" : "Scheduled"),
     },
-    {
-      key: "open",
-      header: "",
-      align: "right",
-      cell: (p) => (
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-8"
-          onClick={(e) => {
-            e.stopPropagation();
-            setOpenYear(p.year);
-          }}
-        >
-          Details
-        </Button>
-      ),
-      className: "w-24",
-    },
   ];
 
   return (
@@ -206,28 +185,26 @@ function Page() {
         }
       />
 
-      <Panel flush>
-        <DataTable
-          rows={periods}
-          loading={loading}
-          columns={columns}
-          rowKey={(p) => String(p.year)}
-          onRowClick={(p) => setOpenYear(p.year)}
-          exportName="ptkp-adjustments"
-          initialSort={{ key: "period", dir: "desc" }}
-          emptyTitle="Adjustment history"
-          emptyDescription={
-            <span className="flex flex-col items-center gap-4">
-              Adjustments you create show up here, one row per tax year.
-              {canEdit ? (
-                <Button onClick={() => setCreating(true)}>
-                  <Plus /> Create adjustment
-                </Button>
-              ) : null}
-            </span>
-          }
-        />
-      </Panel>
+      <DataTable
+        layout="detached"
+        rows={periods}
+        loading={loading}
+        columns={columns}
+        rowKey={(p) => String(p.year)}
+        onRowClick={(p) => setOpenYear(p.year)}
+        initialSort={{ key: "period", dir: "desc" }}
+        emptyTitle="Adjustment history"
+        emptyDescription={
+          <span className="flex flex-col items-center gap-4">
+            Adjustments you create show up here, one row per tax year.
+            {canEdit ? (
+              <Button onClick={() => setCreating(true)}>
+                <Plus /> Create adjustment
+              </Button>
+            ) : null}
+          </span>
+        }
+      />
 
       <PeriodSheet period={open} canEdit={canEdit} onClose={() => setOpenYear(null)} />
       <CreateAdjustmentDialog open={creating} onOpenChange={setCreating} />
@@ -249,15 +226,19 @@ function PeriodSheet({
     {
       key: "employee",
       header: "Employee",
-      cell: (r) => (
-        <EmployeeCell
-          employeeId={r.employeeId}
-          sub={`${employeeById(r.employeeId)?.employeeId}, ${positionName(employeeById(r.employeeId)?.positionId ?? "")}`}
-        />
-      ),
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[230px]",
+    },
+    {
+      key: "id",
+      header: "Employee ID",
+      icon: null,
+      cell: (r) => (
+        <span className="whitespace-nowrap">{employeeById(r.employeeId)?.employeeId}</span>
+      ),
+      sort: (r) => employeeById(r.employeeId)?.employeeId,
+      csv: (r) => employeeById(r.employeeId)?.employeeId,
     },
     {
       key: "change",
@@ -288,8 +269,11 @@ function PeriodSheet({
       key: "recorded",
       header: "Recorded",
       cell: (r) => (
-        <span className="whitespace-nowrap text-muted-foreground">
-          {fmtDate(r.createdAt)}, {employeeById(r.createdById)?.firstName}
+        <span
+          className="whitespace-nowrap text-muted-foreground"
+          title={`Recorded by ${employeeById(r.createdById)?.fullName ?? "-"}`}
+        >
+          {fmtDate(r.createdAt)}
         </span>
       ),
       sort: (r) => r.createdAt,
@@ -328,12 +312,12 @@ function PeriodSheet({
 
   return (
     <Sheet open={!!period} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-[820px]">
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-[920px]">
         {period ? (
           <>
             <SheetHeader className="border-b px-6 py-5">
               <div className="flex flex-wrap items-center gap-3 pr-8">
-                <SheetTitle>PTKP adjustment, tax year {period.year}</SheetTitle>
+                <SheetTitle>Tax Status Adjustment, Tax Year {period.year}</SheetTitle>
                 <PeriodStatus p={period} />
               </div>
               <SheetDescription>
@@ -345,6 +329,8 @@ function PeriodSheet({
             </SheetHeader>
             <div className="min-h-0 flex-1 overflow-y-auto">
               <DataTable
+                layout="detached"
+                className="px-6 py-5"
                 rows={period.rows}
                 columns={columns}
                 rowKey={(r) => `${r.adjustmentId}-${r.employeeId}`}
@@ -415,7 +401,7 @@ function CreateAdjustmentDialog({
       >
         <DialogContent className="max-w-3xl gap-0 p-0">
           <DialogHeader className="border-b px-6 py-5">
-            <DialogTitle>Create PTKP adjustment</DialogTitle>
+            <DialogTitle>Create Tax Status Adjustment</DialogTitle>
             <DialogDescription>
               The new status applies from 1 January of the tax year. Until then payroll keeps using
               the current one.

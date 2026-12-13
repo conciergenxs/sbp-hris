@@ -3,7 +3,7 @@ import { defineDict } from "@/lib/app/i18n";
 /** Sign-in, PIN and unlock. */
 export default defineDict({
   id: {
-    "auth.hello": "Halo, Gamechanger",
+    "auth.hello": "Masuk dengan akun kantor Anda",
     "auth.tagline": "Absen, cuti, lembur dan slip gaji dalam satu aplikasi.",
     "auth.title": "Masuk",
     "auth.id": "Email atau ID karyawan",
@@ -48,7 +48,7 @@ export default defineDict({
     "pin.ready": "PIN dibuat",
   },
   en: {
-    "auth.hello": "Hello, Gamechanger",
+    "auth.hello": "Sign in with your work account",
     "auth.tagline": "Attendance, time off, overtime and payslips in one app.",
     "auth.title": "Sign in",
     "auth.id": "Email or Employee ID",

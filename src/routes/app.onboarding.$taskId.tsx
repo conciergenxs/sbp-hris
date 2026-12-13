@@ -16,6 +16,7 @@ import {
   type MyOnboarding,
 } from "@/lib/api/app-account";
 import { setOnboardingTaskStatus } from "@/lib/api/employees";
+import { nextPayday } from "@/lib/api/payroll";
 import { employeeById } from "@/mocks/data/employees";
 import type { ChecklistTask, TaskStatus } from "@/mocks/employees/store";
 import {
@@ -96,6 +97,11 @@ function JoinerTaskScreen({ task }: { task: JoinerTask }) {
   const complete = useMutation(completeJoinerTask);
   const reopen = useMutation(reopenJoinerTask);
   const docs = useApi(() => myDocuments(me.id), [me.id]);
+  // The payday moves for weekends and holidays, so name the real next one.
+  const payday = useApi(
+    () => (task.kind === "bank" ? nextPayday(me.entityId) : Promise.resolve(null)),
+    [task.kind, me.entityId],
+  );
   const [files, setFiles] = useState<Attachment[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [opened, setOpened] = useState<string[]>([]);
@@ -175,7 +181,11 @@ function JoinerTaskScreen({ task }: { task: JoinerTask }) {
         <section className="rounded-app-card bg-app-surface p-5 text-center shadow-app-card">
           <IconTile icon={meta.icon} tone={meta.tone} size="xl" className="mx-auto" />
           <h1 className="mt-4 text-app-title2 text-app-ink">{t(`onb.task.${task.kind}`)}</h1>
-          <p className="mt-1.5 text-app-callout text-app-ink-2">{t(`onb.why.${task.kind}`)}</p>
+          <p className="mt-1.5 text-app-callout text-app-ink-2">
+            {task.kind === "bank" && payday.data
+              ? t("onb.why.bankNext", { date: f.weekdayDate(payday.data.date) })
+              : t(`onb.why.${task.kind}`)}
+          </p>
           <div className="mt-4 flex justify-center">
             {task.done ? (
               <StatusPill tone="success" icon={Check}>

@@ -1,14 +1,16 @@
 import { useMemo, useState } from "react";
-import { BadgeCheck, CalendarClock, MoreHorizontal, UserX } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { BadgeCheck, CalendarClock, ChevronDown, UserX } from "lucide-react";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
-import { Segmented } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/app/status-badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -26,14 +28,18 @@ export function ContractEventsTable({
   defaultWindow = "30",
   kind,
   onClearKind,
+  layout,
 }: {
   defaultWindow?: "14" | "30" | "60" | "90";
+  /** Passed to the table; "detached" on the employee list. */
+  layout?: "panel" | "detached";
   /** Pre-filter to one type, set from outside (a metric). */
   kind?: "Contract" | "Probation" | null;
   onClearKind?: () => void;
 }) {
   const scope = useScope();
   const session = useSession();
+  const navigate = useNavigate();
   const canAct = session.role.key === "super-admin" || session.role.key === "hr-admin";
   const [win, setWin] = useState<"14" | "30" | "60" | "90">(defaultWindow);
   const { data, loading } = useApi(
@@ -49,6 +55,12 @@ export function ContractEventsTable({
     ev: ContractEvent;
   } | null>(null);
 
+  const kindChip = kind ? (
+    <FilterChip onClear={() => onClearKind?.()}>
+      {kind === "Contract" ? "Contracts" : "Probation"}
+    </FilterChip>
+  ) : null;
+
   /** The obvious next step per row; the rest lives in the menu. */
   const primary = (r: ContractEvent): "renew" | "permanent" =>
     r.kind === "Probation" || r.pkwtMonths > 60 ? "permanent" : "renew";
@@ -60,7 +72,6 @@ export function ContractEventsTable({
       cell: (r) => <EmployeeCell employeeId={r.employeeId} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
-      className: "min-w-[200px]",
     },
     {
       key: "kind",
@@ -82,7 +93,6 @@ export function ContractEventsTable({
     {
       key: "service",
       header: "On PKWT",
-      align: "right",
       cell: (r) =>
         r.kind !== "Contract" ? (
           <span className="text-muted-foreground">-</span>
@@ -99,7 +109,6 @@ export function ContractEventsTable({
     {
       key: "end",
       header: "Ends",
-      align: "right",
       cell: (r) => (
         <span className="inline-flex items-center gap-2 whitespace-nowrap">
           {r.daysLeft <= 7 ? (
@@ -124,24 +133,23 @@ export function ContractEventsTable({
           <StatusBadge tone="success">{r.actionTaken}</StatusBadge>
         ) : canAct ? (
           <RowActions>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setDialog({ kind: primary(r), ev: r })}
-            >
-              {primary(r) === "permanent"
-                ? "Make permanent"
-                : r.kind === "Apprentice"
-                  ? "Extend"
-                  : "Renew"}
-            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="More actions">
-                  <MoreHorizontal />
+                <Button size="sm" className="h-8 gap-1">
+                  Action <ChevronDown className="-mr-0.5 opacity-80" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent align="end" className="w-60">
+                {/* The obvious next step first. */}
+                {primary(r) === "permanent" ? (
+                  <DropdownMenuItem onClick={() => setDialog({ kind: "permanent", ev: r })}>
+                    <BadgeCheck /> Make permanent
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem onClick={() => setDialog({ kind: "renew", ev: r })}>
+                    <CalendarClock /> {r.kind === "Apprentice" ? "Extend" : "Renew"}
+                  </DropdownMenuItem>
+                )}
                 {primary(r) === "renew" ? (
                   <DropdownMenuItem onClick={() => setDialog({ kind: "permanent", ev: r })}>
                     <BadgeCheck /> Make permanent
@@ -170,7 +178,11 @@ export function ContractEventsTable({
   return (
     <>
       <DataTable
+        layout={layout}
         rows={rows}
+        onRowClick={(r) =>
+          navigate({ to: "/employees/$employeeId", params: { employeeId: r.employeeId } })
+        }
         loading={loading}
         columns={columns}
         rowKey={(r) => r.employeeId}
@@ -194,27 +206,29 @@ export function ContractEventsTable({
                 },
               ]
         }
+        chips={layout === "detached" ? kindChip : undefined}
         toolbar={
           <>
-            {kind ? (
-              <FilterChip onClear={() => onClearKind?.()}>
-                {kind === "Contract" ? "Contracts" : "Probation"}
-              </FilterChip>
-            ) : null}
-            <Segmented
-              variant="pill"
-              value={win}
-              onChange={setWin}
-              options={[
-                { value: "14", label: "14 days" },
-                { value: "30", label: "30 days" },
-                { value: "60", label: "60 days" },
-                { value: "90", label: "90 days" },
-              ]}
-            />
+            {layout !== "detached" ? kindChip : null}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-9 gap-1.5">
+                  <CalendarClock /> Ends within {win} days
+                  <ChevronDown className="-mr-0.5 opacity-60" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuRadioGroup value={win} onValueChange={(v) => setWin(v as typeof win)}>
+                  {(["14", "30", "60", "90"] as const).map((d) => (
+                    <DropdownMenuRadioItem key={d} value={d}>
+                      {d} days
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </>
         }
-        exportName="contracts-ending"
         emptyTitle="No contracts or probations ending"
         emptyDescription="Nothing ends in this window. Try a longer window."
         initialSort={{ key: "end", dir: "asc" }}

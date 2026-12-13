@@ -66,13 +66,10 @@ export function cardStatus(c: Candidate): CardStatus | null {
       return { text: "Approve the offer letter", hr: true };
     case "onboarding": {
       const ob = c.onboarding;
-      if (!ob?.formSent) return { text: "Sending the onboarding form…", spinning: true };
-      if (!ob.profileCreated && !ob.assetsDone)
-        return { text: "Create profile, hand over assets", hr: true };
+      if (!ob?.formSent) return { text: "Sending the pre-joining form…", spinning: true };
+      if (!ob.formSubmittedAt) return { text: "Waiting for the pre-joining form", spinning: true };
       if (!ob.profileCreated) return { text: "Create the employee profile", hr: true };
-      if (!ob.assetsDone) return { text: "Hand over assets", hr: true };
-      if (!ob.welcomeSent) return { text: "Sending the welcome message…", spinning: true };
-      return { text: "Onboarding complete" };
+      return { text: "Hired, onboarding in Employee 360" };
     }
   }
 }

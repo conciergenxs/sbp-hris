@@ -28,6 +28,7 @@ import {
   updateComponent,
   updateSalary,
   SALARY_REASONS,
+  type ComponentMethod,
   type PayrollComponent,
   type SalaryReason,
 } from "@/lib/api/payroll";
@@ -35,6 +36,16 @@ import { jobLevels, levelById } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
 import { monthKey } from "@/mocks/dates";
 import { Field, MoneyInput, MonthSelect, useActor, withToast } from "@/components/payroll/common";
+import { cn } from "@/lib/utils";
+import { describe } from "@/components/payroll/component-info";
+
+const METHODS: { value: ComponentMethod; label: string; hint: string }[] = [
+  { value: "fixed", label: "Fixed Monthly", hint: "Same amount every month" },
+  { value: "daily", label: "Per Day Present", hint: "For each day the employee attends" },
+  { value: "level", label: "By Job Level", hint: "A different amount per level" },
+  { value: "percent", label: "% of Basic Salary", hint: "A share of each person's salary" },
+  { value: "one-time", label: "One-time", hint: "Typed in a run, like a bonus" },
+];
 
 export function NewComponentDialog({
   open,
@@ -45,7 +56,10 @@ export function NewComponentDialog({
 }) {
   const [name, setName] = useState("");
   const [type, setType] = useState<"Allowance" | "Deduction">("Allowance");
+  const [method, setMethod] = useState<ComponentMethod>("fixed");
   const [amount, setAmount] = useState<number | "">("");
+  const [percent, setPercent] = useState("");
+  const [levelAmounts, setLevelAmounts] = useState<Record<string, number | "">>({});
   const [taxable, setTaxable] = useState(true);
   const [prorate, setProrate] = useState(true);
   const [levels, setLevels] = useState<string[]>([]);
@@ -55,34 +69,84 @@ export function NewComponentDialog({
     if (open) {
       setName("");
       setType("Allowance");
+      setMethod("fixed");
       setAmount("");
+      setPercent("");
+      setLevelAmounts({});
       setTaxable(true);
       setProrate(true);
       setLevels([]);
       setTried(false);
     }
   }, [open]);
+  const pct = Number(percent.replace(",", "."));
   const errors = {
     name: !name.trim() ? "Enter a name." : null,
-    amount: !amount ? "Enter a monthly amount." : null,
+    amount:
+      (method === "fixed" || method === "daily") && !amount
+        ? method === "daily"
+          ? "Enter the amount per day."
+          : "Enter a monthly amount."
+        : null,
+    percent: method === "percent" && !(pct > 0 && pct <= 100) ? "Enter 0.1 to 100." : null,
+    levels:
+      method === "level" && !Object.values(levelAmounts).some((v) => v && v > 0)
+        ? "Enter an amount for at least one level."
+        : null,
   };
   const submit = async () => {
     setTried(true);
-    if (errors.name || errors.amount) return;
+    if (Object.values(errors).some(Boolean)) return;
     const r = await withToast(
-      save.run({ name, type, amount: Number(amount), taxable, prorate, levelIds: levels }),
-      `${name.trim()} added. Open runs need recalculating`,
+      save.run({
+        name,
+        type,
+        method,
+        amount: Number(amount) || 0,
+        percent: pct,
+        levelAmounts: Object.fromEntries(
+          Object.entries(levelAmounts).map(([k, v]) => [k, Number(v) || 0]),
+        ),
+        taxable,
+        prorate: method === "fixed" || method === "level" ? prorate : false,
+        levelIds: levels,
+      }),
+      method === "one-time"
+        ? `${name.trim()} added. Use it when adding an adjustment to a run`
+        : `${name.trim()} added. Open runs need recalculating`,
     );
     if (r.ok) onOpenChange(false);
   };
+  const levelPicker = (
+    <Field
+      label="Applies to"
+      hint={levels.length ? `${levels.length} job levels` : "Every employee"}
+    >
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {jobLevels.map((l) => (
+          <label
+            key={l.id}
+            className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm"
+          >
+            <Checkbox
+              checked={levels.includes(l.id)}
+              onCheckedChange={(v) =>
+                setLevels((s) => (v ? [...s, l.id] : s.filter((x) => x !== l.id)))
+              }
+            />
+            {l.name}
+          </label>
+        ))}
+      </div>
+    </Field>
+  );
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add component</DialogTitle>
           <DialogDescription>
-            A fixed monthly allowance or deduction, applied to every employee or to selected job
-            levels.
+            An allowance or deduction that payroll adds to payslips automatically.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-5">
@@ -108,42 +172,96 @@ export function NewComponentDialog({
               </Select>
             </Field>
           </div>
-          <Field label="Monthly amount" htmlFor="cmp-amount" error={tried ? errors.amount : null}>
-            <MoneyInput
-              id="cmp-amount"
-              value={amount}
-              onChange={setAmount}
-              invalid={tried && !!errors.amount}
-            />
-          </Field>
-          <Field
-            label="Applies to"
-            hint={levels.length ? `${levels.length} job levels` : "Every employee"}
-          >
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {jobLevels.map((l) => (
-                <label
-                  key={l.id}
-                  className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm"
+
+          <Field label="How it's paid">
+            <div role="radiogroup" className="grid gap-2 sm:grid-cols-2">
+              {METHODS.map((m) => (
+                <button
+                  key={m.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={method === m.value}
+                  onClick={() => setMethod(m.value)}
+                  className={cn(
+                    "cursor-pointer rounded-lg border px-3 py-2.5 text-left transition-colors hover:bg-muted/40",
+                    method === m.value &&
+                      "border-primary bg-magenta-soft/40 hover:bg-magenta-soft/40",
+                  )}
                 >
-                  <Checkbox
-                    checked={levels.includes(l.id)}
-                    onCheckedChange={(v) =>
-                      setLevels((s) => (v ? [...s, l.id] : s.filter((x) => x !== l.id)))
-                    }
-                  />
-                  {l.name}
-                </label>
+                  <span className="block text-sm font-medium">{m.label}</span>
+                  <span className="block text-xs text-muted-foreground">{m.hint}</span>
+                </button>
               ))}
             </div>
           </Field>
+
+          {method === "fixed" || method === "daily" ? (
+            <Field
+              label={method === "daily" ? "Amount per day" : "Monthly amount"}
+              htmlFor="cmp-amount"
+              error={tried ? errors.amount : null}
+            >
+              <MoneyInput
+                id="cmp-amount"
+                value={amount}
+                onChange={setAmount}
+                invalid={tried && !!errors.amount}
+              />
+            </Field>
+          ) : null}
+
+          {method === "percent" ? (
+            <Field label="Percentage" htmlFor="cmp-pct" error={tried ? errors.percent : null}>
+              <div className="relative sm:w-40">
+                <Input
+                  id="cmp-pct"
+                  inputMode="decimal"
+                  value={percent}
+                  onChange={(e) => setPercent(e.target.value.replace(/[^\d.,]/g, ""))}
+                  className="h-10 pr-8"
+                  placeholder="5"
+                />
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                  %
+                </span>
+              </div>
+            </Field>
+          ) : null}
+
+          {method === "level" ? (
+            <Field
+              label="Amount per job level"
+              hint="Leave a level empty to leave it out."
+              error={tried ? errors.levels : null}
+            >
+              <div className="divide-y rounded-lg border">
+                {jobLevels.map((l) => (
+                  <div key={l.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                    <span className="text-sm">{l.name}</span>
+                    <div className="w-44">
+                      <MoneyInput
+                        value={levelAmounts[l.id] ?? ""}
+                        onChange={(v) => setLevelAmounts((s) => ({ ...s, [l.id]: v }))}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Field>
+          ) : null}
+
+          {method === "fixed" || method === "daily" || method === "percent" ? levelPicker : null}
+
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm">
               Taxable <Switch checked={taxable} onCheckedChange={setTaxable} />
             </label>
-            <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm">
-              Prorate Joiners and Leavers <Switch checked={prorate} onCheckedChange={setProrate} />
-            </label>
+            {method === "fixed" || method === "level" ? (
+              <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm">
+                Prorate Joiners and Leavers{" "}
+                <Switch checked={prorate} onCheckedChange={setProrate} />
+              </label>
+            ) : null}
           </div>
         </div>
         <DialogFooter>
@@ -207,8 +325,8 @@ export function EditComponentDialog({
                 </Field>
               ) : (
                 <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
-                  The amount is calculated by formula or set per job level, so only its status can
-                  be changed here.
+                  {describe(c).how}. The amount comes from there, so only its status can be changed
+                  here.
                 </p>
               )}
               <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5">

@@ -435,7 +435,7 @@ export function draftAd(
       profile.kind === "office"
         ? "Plus meal and transport allowance"
         : "Plus shift allowance and paid overtime",
-    adType: profile.kind === "office" ? "branded" : "basic",
+    adType: "lite",
     summary: `${profile.intro.split(".")[0]}. ${terms.employmentType === "Permanent" ? "Permanent role" : "PKWT 12 months"} at ${br?.name ?? "SBP Group"}.`,
     description,
     sellingPoints: [

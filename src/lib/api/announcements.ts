@@ -38,6 +38,8 @@ export interface AnnouncementInput {
   branchIds: string[];
   pinned: boolean;
   author: string;
+  /** One file shown under the message (a PDF or an image). */
+  attachment?: { name: string; path: string } | null;
 }
 
 export function postAnnouncement(input: AnnouncementInput) {
@@ -54,7 +56,7 @@ export function postAnnouncement(input: AnnouncementInput) {
       publishedAt: new Date().toISOString(),
       author: input.author,
       branchIds: input.branchIds,
-      attachment: null,
+      attachment: input.attachment ?? null,
       // HR writes one version; both languages show it.
       title: { id: input.title, en: input.title },
       summary: { id: summary, en: summary },

@@ -1,24 +1,8 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  AlertTriangle,
-  Check,
-  CheckCircle2,
-  Download,
-  Lock,
-  Plus,
-  RefreshCw,
-  Send,
-} from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Download, RefreshCw, Send } from "lucide-react";
 import { toast } from "sonner";
-import {
-  PageHeader,
-  Panel,
-  Metric,
-  LoadingBlock,
-  EmptyState,
-  Segmented,
-} from "@/components/app/page";
+import { PageHeader, Panel, LoadingBlock, EmptyState, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
@@ -40,11 +24,10 @@ import {
 import { cn } from "@/lib/utils";
 import {
   decidePayrollRun,
+  exportEBupot,
   generateBankFile,
   getRun,
-  lockPayrollRun,
   markRunPaid,
-  publishPayslips,
   recalculateRun,
   removeRunAdjustment,
   submitRunForApproval,
@@ -62,9 +45,10 @@ import {
 import { PayslipSheet } from "@/components/payroll/payslip-sheet";
 import { AdjustmentDialog } from "@/components/payroll/adjustment-dialog";
 import { ConfirmDialog, DecisionDialog } from "@/components/payroll/decision-dialog";
+import { RunInputs, RunPendingAlert } from "@/components/payroll/run-checklist";
+import { RunFigure, RunFigures } from "@/components/payroll/run-figures";
 import { departmentById, departments, entityById } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
-import { titleNode } from "@/lib/title-case";
 
 export const Route = createFileRoute("/_app/payroll/run/$runId")({
   component: Page,
@@ -80,51 +64,22 @@ function Page() {
   const run = useApi(() => getRun(runId), [runId]);
   const { data: lockedMonths } = useApi(listLockedMonths, []);
   const isSuper = s.role.key === "super-admin";
-  const [sheet, setSheet] = useState<PayslipRow | null>(null);
+  const [sheetId, setSheet] = useState<string | null>(null);
   const [adjOpen, setAdjOpen] = useState<{ open: boolean; employeeId?: string }>({ open: false });
   const [decision, setDecision] = useState<"approved" | "rejected" | null>(null);
-  const [confirm, setConfirm] = useState<null | "submit" | "lock" | "publish" | "paid">(null);
-  const [tab, setTab] = useState<"employees" | "adjustments" | "summary" | "bank" | "activity">(
-    "employees",
-  );
+  const [confirm, setConfirm] = useState<null | "submit" | "paid">(null);
+  const [tab, setTab] = useState<"employees" | "inputs" | "bank" | "activity">("employees");
+  const [flag, setFlag] = useState<Record<string, string>>({});
 
   const recalc = useMutation(recalculateRun);
   const bank = useMutation(generateBankFile);
+  const ebupot = useMutation(exportEBupot);
   const removeAdj = useMutation(removeRunAdjustment);
 
   const r = run.data;
   const rows = r?.payslips;
-
-  const deptRows = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        id: string;
-        headcount: number;
-        earnings: number;
-        overtime: number;
-        net: number;
-        cost: number;
-      }
-    >();
-    for (const p of rows ?? []) {
-      const x = map.get(p.departmentId) ?? {
-        id: p.departmentId,
-        headcount: 0,
-        earnings: 0,
-        overtime: 0,
-        net: 0,
-        cost: 0,
-      };
-      x.headcount++;
-      x.earnings += p.totals.earnings;
-      x.overtime += p.totals.overtime;
-      x.net += p.totals.net;
-      x.cost += p.totals.employerCost;
-      map.set(p.departmentId, x);
-    }
-    return [...map.values()].sort((a, b) => b.cost - a.cost);
-  }, [rows]);
+  // Looked up on each render so the sheet follows recalculation (e.g. a removed adjustment).
+  const sheet = rows?.find((p) => p.employeeId === sheetId) ?? null;
 
   const bankRecap = useMemo(() => {
     const map = new Map<string, { bank: string; count: number; amount: number }>();
@@ -145,7 +100,7 @@ function Page() {
         description="It may have been removed, or the link is incomplete."
         action={
           <Button asChild variant="outline">
-            <Link to="/payroll">Back to payroll runs</Link>
+            <Link to="/payroll">Back to Payroll Runs</Link>
           </Button>
         }
       />
@@ -157,11 +112,21 @@ function Page() {
   const t = r.totals;
   const waitingIdx = r.steps.findIndex((x) => x.status === "waiting");
   const waitingOn = waitingIdx >= 0 ? employeeById(r.steps[waitingIdx]!.approverId) : null;
+  // Super Admin gives the final word; anyone else only acts on their own turn.
+  const canDecide =
+    r.status === "Waiting approval" && (isSuper || r.steps[waitingIdx]?.approverId === actor);
 
   const downloadBank = async () => {
     const res = await withToast(
       bank.run(r.id, actor),
       (f) => `Bank file ready: ${num(f.count)} transfers, ${idr(f.total)}`,
+    );
+    if (res.ok && res.value) downloadText(res.value.filename, res.value.content);
+  };
+  const downloadEBupot = async () => {
+    const res = await withToast(
+      ebupot.run(r.entityId, r.month),
+      "e-Bupot file ready for upload to DJP",
     );
     if (res.ok && res.value) downloadText(res.value.filename, res.value.content);
   };
@@ -232,11 +197,9 @@ function Page() {
         : prog.current > 1 && lastApproval
           ? fmtDateTimeShort(lastApproval)
           : `${r.steps.length || 3} approvers`,
-    r.lockedAt ? fmtDateTimeShort(r.lockedAt) : null,
-    r.publishedAt ? fmtDateTimeShort(r.publishedAt) : null,
     r.paidAt
-      ? fmtDateTimeShort(r.paidAt)
-      : prog.current === 4 && r.bankFileGeneratedAt
+      ? `${fmtDateTimeShort(r.paidAt)}, payslips published`
+      : prog.current === 2 && r.bankFileGeneratedAt
         ? "Bank file downloaded"
         : `Payday ${fmtDate(r.paymentDate).replace(/ \d{4}$/, "")}`,
   ];
@@ -253,11 +216,11 @@ function Page() {
       case "submit":
         return (
           <Button onClick={() => setConfirm("submit")}>
-            <Send /> Submit for approval
+            <Send /> Submit for Approval
           </Button>
         );
       case "approve":
-        return (
+        return canDecide ? (
           <>
             <Button variant="outline" onClick={() => setDecision("rejected")}>
               Reject
@@ -266,29 +229,21 @@ function Page() {
               <Check /> Approve
             </Button>
           </>
-        );
-      case "lock":
-        return (
-          <Button onClick={() => setConfirm("lock")}>
-            <Lock /> Lock run
-          </Button>
-        );
-      case "publish":
-        return (
-          <Button onClick={() => setConfirm("publish")}>
-            <Send /> Publish payslips
-          </Button>
+        ) : (
+          <span className="text-sm text-muted-foreground">
+            Waiting for {waitingOn?.fullName ?? "the approver"}
+          </span>
         );
       case "bank":
         return (
           <Button onClick={downloadBank} disabled={bank.pending}>
-            <Download /> {bank.pending ? "Generating" : "Download bank file"}
+            <Download /> {bank.pending ? "Generating" : "Download Bank File"}
           </Button>
         );
       case "paid":
         return (
           <Button onClick={() => setConfirm("paid")}>
-            <CheckCircle2 /> Mark as paid
+            <CheckCircle2 /> Mark as Paid
           </Button>
         );
       default:
@@ -296,7 +251,7 @@ function Page() {
     }
   })();
 
-  const lockedOrPaid = r.status === "Locked" || r.status === "Paid";
+  const approvedOrPaid = r.status === "Approved" || r.status === "Paid";
   const attendanceLocked = (lockedMonths ?? []).includes(r.month);
   const menu = (
     <RowMenu
@@ -310,13 +265,7 @@ function Page() {
             onSelect: doRecalc,
             disabled: recalc.pending,
           },
-        lockedOrPaid &&
-          !r.publishedAt &&
-          prog.action !== "publish" && {
-            label: "Publish payslips",
-            onSelect: () => setConfirm("publish"),
-          },
-        lockedOrPaid &&
+        approvedOrPaid &&
           prog.action !== "bank" && {
             label: "Download bank file",
             onSelect: downloadBank,
@@ -337,6 +286,12 @@ function Page() {
                 );
               }),
           },
+        // The monthly PPh 21 report file Finance uploads to Coretax DJP.
+        approvedOrPaid && {
+          label: "Download e-Bupot PPh 21",
+          onSelect: downloadEBupot,
+          disabled: ebupot.pending,
+        },
         { label: "Export salary register", onSelect: exportRegister },
       ]}
     />
@@ -354,7 +309,6 @@ function Page() {
               {p.joiner ? "Joiner" : p.leaver ? "Leaver" : "Prorated"}
             </StatusBadge>
           ) : null}
-          {p.adjustments.length ? <StatusBadge tone="warning">Adjusted</StatusBadge> : null}
         </div>
       ),
       sort: (p) => p.name,
@@ -393,7 +347,7 @@ function Page() {
       key: "pph",
       header: "PPh 21",
       align: "right",
-      cell: (p) => idr(p.tax.pph21),
+      cell: (p) => <PphCell amount={p.tax.pph21} />,
       sort: (p) => p.tax.pph21,
       hideOnMobile: true,
     },
@@ -405,6 +359,23 @@ function Page() {
       sort: (p) => p.totals.deductions,
       hideOnMobile: true,
     },
+    ...(r.editable || r.adjustmentList.length
+      ? [
+          {
+            key: "adj",
+            header: "Adjustment",
+            cell: (p: PayslipRow) => (
+              <AdjustmentCell
+                row={p}
+                editable={r.editable}
+                onAdd={() => setAdjOpen({ open: true, employeeId: p.employeeId })}
+              />
+            ),
+            sort: (p: PayslipRow) => adjustmentTotal(p),
+            hideOnMobile: true,
+          },
+        ]
+      : []),
     {
       key: "net",
       header: "Net pay",
@@ -420,10 +391,10 @@ function Page() {
     <>
       <PageHeader
         breadcrumb={[
-          { label: "Payroll runs", to: "/payroll" },
+          { label: "Payroll Runs", to: "/payroll" },
           { label: `${fmtMonth(r.month)}, ${ent.code}` },
         ]}
-        title={`${fmtMonth(r.month)} payroll`}
+        title={`${fmtMonth(r.month)} Payroll`}
         description={`${ent.legalName}, payday ${fmtDateDay(r.paymentDate)}`}
         actions={
           <>
@@ -433,14 +404,40 @@ function Page() {
         }
       />
 
-      <Panel className="mb-6" bodyClassName="px-6 py-4">
-        <Stepper
-          steps={RUN_STEPS.map((label, i) => ({
-            label,
-            state: prog.states[i]!,
-            meta: stepMeta[i],
-          }))}
-        />
+      <Panel className="mb-6" bodyClassName="p-0">
+        <div className="px-6 py-4">
+          <Stepper
+            steps={RUN_STEPS.map((label, i) => ({
+              label,
+              state: prog.states[i]!,
+              meta: stepMeta[i],
+            }))}
+          />
+        </div>
+        {t ? (
+          <RunFigures>
+            <RunFigure
+              label="Employees"
+              value={num(t.headcount)}
+              foot={`${num(t.joiners)} joined, ${num(t.leavers)} leaving`}
+            />
+            <RunFigure
+              label="Gross Earnings"
+              value={idr(t.earnings)}
+              foot={`Overtime ${idrShort(t.overtime)}`}
+            />
+            <RunFigure
+              label="Net Pay"
+              value={idr(t.net)}
+              foot={r.status === "Paid" ? "Transferred" : "To transfer"}
+            />
+            <RunFigure
+              label="Employer Cost"
+              value={idr(t.employerCost)}
+              foot={`Company BPJS ${idrShort(t.bpjsCompany)}`}
+            />
+          </RunFigures>
+        ) : null}
       </Panel>
 
       {r.stale && r.editable ? (
@@ -454,28 +451,9 @@ function Page() {
         </Alert>
       ) : null}
 
-      <div className="mb-6 grid grid-cols-2 gap-5 lg:grid-cols-4">
-        <Metric
-          label="Employees"
-          value={num(t?.headcount ?? 0)}
-          foot={t ? `${num(t.joiners)} joined, ${num(t.leavers)} leaving` : null}
-        />
-        <Metric
-          label="Gross earnings"
-          value={idrShort(t?.earnings ?? 0)}
-          foot={t ? `Overtime ${idrShort(t.overtime)}` : null}
-        />
-        <Metric
-          label="Net pay"
-          value={idrShort(t?.net ?? 0)}
-          foot={t ? `${idr(t.net)} ${r.status === "Paid" ? "transferred" : "to transfer"}` : null}
-        />
-        <Metric
-          label="Employer cost"
-          value={idrShort(t?.employerCost ?? 0)}
-          foot={t ? `Company BPJS ${idrShort(t.bpjsCompany)}` : null}
-        />
-      </div>
+      {r.editable ? (
+        <RunPendingAlert entityId={r.entityId} month={r.month} version={r.calculatedAt} />
+      ) : null}
 
       <Segmented
         value={tab}
@@ -483,238 +461,59 @@ function Page() {
         className="mb-4"
         options={[
           { value: "employees", label: "Employees", count: rows?.length },
-          { value: "adjustments", label: "Adjustments", count: r.adjustmentList.length },
-          { value: "summary", label: "Summary" },
-          { value: "bank", label: "Bank transfer" },
-          { value: "activity", label: "Approval and activity" },
+          // While the run can still change: what feeds it, with a link to each source.
+          ...(r.editable ? [{ value: "inputs" as const, label: "Inputs" }] : []),
+          { value: "bank", label: "Bank Transfer" },
+          { value: "activity", label: "Approval and Activity" },
         ]}
       />
 
       {tab === "employees" ? (
-        <Panel flush>
-          <DataTable
-            rows={rows}
-            loading={run.loading}
-            columns={columns}
-            rowKey={(p) => p.employeeId}
-            searchText={(p) => `${p.name} ${p.employeeCode}`}
-            searchPlaceholder="Search employees"
-            onRowClick={setSheet}
-            filters={[
-              {
-                key: "dept",
-                label: "Departments",
-                options: departments
-                  .filter((d) => rows?.some((p) => p.departmentId === d.id))
-                  .map((d) => ({ value: d.id, label: d.name })),
-                match: (p, v) => p.departmentId === v,
-              },
-              {
-                key: "flag",
-                label: "Flags",
-                options: [
-                  { value: "prorated", label: "Prorated" },
-                  { value: "adjusted", label: "Adjusted" },
-                  { value: "overtime", label: "With overtime" },
-                  { value: "refund", label: "Tax refund" },
-                ],
-                match: (p, v) =>
-                  v === "prorated"
-                    ? !!p.proration
-                    : v === "adjusted"
-                      ? p.adjustments.length > 0
-                      : v === "overtime"
-                        ? p.totals.overtime > 0
-                        : p.tax.pph21 < 0,
-              },
-            ]}
-            exportName={`salary-detail-${ent.code}-${r.month}`}
-            emptyTitle="No employees in this run"
-            pageSize={25}
-          />
-        </Panel>
+        <DataTable
+          layout="detached"
+          rows={rows}
+          loading={run.loading}
+          columns={columns}
+          rowKey={(p) => p.employeeId}
+          searchText={(p) => `${p.name} ${p.employeeCode}`}
+          searchPlaceholder="Search employees"
+          onRowClick={(p) => setSheet(p.employeeId)}
+          filters={[
+            {
+              key: "dept",
+              label: "Departments",
+              options: departments
+                .filter((d) => rows?.some((p) => p.departmentId === d.id))
+                .map((d) => ({ value: d.id, label: d.name })),
+              match: (p, v) => p.departmentId === v,
+            },
+            {
+              key: "flag",
+              label: "Flags",
+              options: [
+                { value: "prorated", label: "Prorated" },
+                { value: "adjusted", label: "Adjusted" },
+                { value: "overtime", label: "With overtime" },
+                { value: "refund", label: "Tax refund" },
+              ],
+              match: (p, v) =>
+                v === "prorated"
+                  ? !!p.proration
+                  : v === "adjusted"
+                    ? p.adjustments.length > 0
+                    : v === "overtime"
+                      ? p.totals.overtime > 0
+                      : p.tax.pph21 < 0,
+            },
+          ]}
+          filterValues={flag}
+          onFilterValuesChange={setFlag}
+          emptyTitle="No employees in this run"
+        />
       ) : null}
 
-      {tab === "adjustments" ? (
-        <Panel
-          title="One-off adjustments"
-          actions={
-            r.editable ? (
-              <Button size="sm" variant="outline" onClick={() => setAdjOpen({ open: true })}>
-                <Plus /> Add adjustment
-              </Button>
-            ) : null
-          }
-          flush
-        >
-          <DataTable
-            rows={r.adjustmentList}
-            columns={[
-              {
-                key: "emp",
-                header: "Employee",
-                cell: (a) => <EmployeeCell employeeId={a.employeeId} />,
-                sort: (a) => employeeById(a.employeeId)?.fullName,
-              },
-              {
-                key: "kind",
-                header: "Type",
-                cell: (a) => a.kind,
-                sort: (a) => a.kind,
-              },
-              {
-                key: "label",
-                header: "Description",
-                cell: (a) => (
-                  <span className="block max-w-[22rem] truncate" title={a.note || undefined}>
-                    {titleNode(a.label)}
-                    {a.note ? <span className="text-muted-foreground">, {a.note}</span> : null}
-                  </span>
-                ),
-                csv: (a) => [a.label, a.note].filter(Boolean).join(": "),
-              },
-              {
-                key: "tax",
-                header: "Taxable",
-                cell: (a) => (a.taxable ? "Yes" : "No"),
-                hideOnMobile: true,
-              },
-              {
-                key: "by",
-                header: "Added",
-                align: "right",
-                cell: (a) => fmtDate(a.createdAt),
-                sort: (a) => a.createdAt,
-                hideOnMobile: true,
-              },
-              {
-                key: "amount",
-                header: "Amount",
-                align: "right",
-                cell: (a) => `${a.kind === "Deduction" ? "-" : ""}${idr(a.amount)}`,
-                sort: (a) => a.amount,
-              },
-              {
-                key: "rm",
-                header: "",
-                align: "right",
-                cell: (a) =>
-                  r.editable ? (
-                    <RowMenu
-                      items={[
-                        {
-                          label: "Remove adjustment",
-                          destructive: true,
-                          disabled: removeAdj.pending,
-                          onSelect: () =>
-                            withToast(
-                              removeAdj.run(r.id, a.id, actor),
-                              "Adjustment removed. Run recalculated",
-                            ),
-                        },
-                      ]}
-                    />
-                  ) : null,
-              },
-            ]}
-            rowKey={(a) => a.id}
-            emptyTitle="No adjustments in this run"
-            emptyDescription={
-              r.editable ? "Add a bonus or a one-off deduction." : "Nothing was adjusted."
-            }
-          />
-        </Panel>
-      ) : null}
-
-      {tab === "summary" && t ? (
-        <div className="space-y-7">
-          <Panel title="Totals" flush>
-            <dl className="grid divide-y sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
-              {[
-                ["Basic salary", t.basic],
-                ["Allowances", t.allowances],
-                ["Overtime", t.overtime],
-                ["Reimbursements", t.reimbursement],
-                ["Gross earnings", t.earnings],
-                ["PPh 21", t.pph21],
-                ["BPJS, employee share", t.bpjsEmployee],
-                ["Loan installments", t.loans],
-                ["Total deductions", t.deductions],
-                ["Net pay", t.net],
-                ["BPJS, company share", t.bpjsCompany],
-                ["Employer cost", t.employerCost],
-              ].map(([label, v]) => (
-                <div
-                  key={label as string}
-                  className="flex items-center justify-between gap-4 border-b px-6 py-2.5 text-sm"
-                >
-                  <dt className="text-muted-foreground">{titleNode(label)}</dt>
-                  <dd className="font-medium text-foreground tabular">{idr(v as number)}</dd>
-                </div>
-              ))}
-            </dl>
-          </Panel>
-          <Panel title="By department" flush>
-            <DataTable
-              rows={deptRows}
-              columns={[
-                {
-                  key: "d",
-                  header: "Department",
-                  cell: (d) => (
-                    <span className="text-foreground">
-                      {departmentById(d.id)?.name}{" "}
-                      <span className="text-muted-foreground">
-                        {departmentById(d.id)?.costCenter}
-                      </span>
-                    </span>
-                  ),
-                  sort: (d) => departmentById(d.id)?.name,
-                  csv: (d) => `${departmentById(d.id)?.name} (${departmentById(d.id)?.costCenter})`,
-                },
-                {
-                  key: "h",
-                  header: "Employees",
-                  align: "right",
-                  cell: (d) => num(d.headcount),
-                  sort: (d) => d.headcount,
-                },
-                {
-                  key: "e",
-                  header: "Gross",
-                  align: "right",
-                  cell: (d) => idr(d.earnings),
-                  sort: (d) => d.earnings,
-                },
-                {
-                  key: "o",
-                  header: "Overtime",
-                  align: "right",
-                  cell: (d) => idr(d.overtime),
-                  sort: (d) => d.overtime,
-                  hideOnMobile: true,
-                },
-                {
-                  key: "n",
-                  header: "Net pay",
-                  align: "right",
-                  cell: (d) => idr(d.net),
-                  sort: (d) => d.net,
-                  hideOnMobile: true,
-                },
-                {
-                  key: "c",
-                  header: "Employer cost",
-                  align: "right",
-                  cell: (d) => <span className="font-medium text-foreground">{idr(d.cost)}</span>,
-                  sort: (d) => d.cost,
-                },
-              ]}
-              rowKey={(d) => d.id}
-              exportName={`payroll-by-department-${ent.code}-${r.month}`}
-            />
-          </Panel>
-        </div>
+      {tab === "inputs" && r.editable ? (
+        <RunInputs entityId={r.entityId} month={r.month} version={r.calculatedAt} />
       ) : null}
 
       {tab === "bank" ? (
@@ -775,17 +574,19 @@ function Page() {
               </div>
             </dl>
             <div className="mt-4">
-              {lockedOrPaid ? (
+              {approvedOrPaid ? (
                 <Button
                   variant="outline"
                   onClick={downloadBank}
                   disabled={bank.pending}
                   className="w-full"
                 >
-                  <Download /> Download bank file
+                  <Download /> Download Bank File
                 </Button>
               ) : (
-                <p className="text-sm text-muted-foreground">Available after the run is locked.</p>
+                <p className="text-sm text-muted-foreground">
+                  Available once every approver has approved.
+                </p>
               )}
             </div>
           </Panel>
@@ -830,6 +631,12 @@ function Page() {
         open={!!sheet}
         onOpenChange={(v) => !v && setSheet(null)}
         paymentDate={r.paymentDate}
+        onRemoveAdjustment={
+          r.editable
+            ? (adjId) =>
+                withToast(removeAdj.run(r.id, adjId, actor), "Adjustment removed. Run recalculated")
+            : undefined
+        }
         onAdjust={
           r.editable
             ? (id) => {
@@ -863,9 +670,9 @@ function Page() {
       <ConfirmDialog
         open={confirm === "submit"}
         onOpenChange={(v) => !v && setConfirm(null)}
-        title="Submit for approval?"
-        description={`${num(t?.headcount ?? 0)} employees, net pay ${idr(t?.net ?? 0)}. The run can't be changed while it waits for the payroll supervisor, HC manager and finance manager.`}
-        confirmLabel="Submit for approval"
+        title="Submit for Approval?"
+        description={`${num(t?.headcount ?? 0)} employees, net pay ${idr(t?.net ?? 0)}. The run can't be changed while it waits for the approvers set in Settings › Approval Rules.`}
+        confirmLabel="Submit for Approval"
         onConfirm={async () =>
           (
             await withToast(
@@ -876,41 +683,11 @@ function Page() {
         }
       />
       <ConfirmDialog
-        open={confirm === "lock"}
-        onOpenChange={(v) => !v && setConfirm(null)}
-        title={`Lock ${fmtMonth(r.month)} payroll for ${ent.code}?`}
-        description="Every payslip is frozen. Later changes go into next month's run."
-        confirmLabel="Lock run"
-        onConfirm={async () =>
-          (
-            await withToast(
-              lockPayrollRun(r.id, actor).then(() => invalidate()),
-              "Payroll locked",
-            )
-          ).ok
-        }
-      />
-      <ConfirmDialog
-        open={confirm === "publish"}
-        onOpenChange={(v) => !v && setConfirm(null)}
-        title="Publish payslips?"
-        description={`${num(t?.headcount ?? 0)} employees will see their ${fmtMonth(r.month)} payslip in the employee app and get an email.`}
-        confirmLabel="Publish payslips"
-        onConfirm={async () =>
-          (
-            await withToast(
-              publishPayslips(r.id, actor).then((n) => (invalidate(), n)),
-              (n) => `${num(n)} payslips published`,
-            )
-          ).ok
-        }
-      />
-      <ConfirmDialog
         open={confirm === "paid"}
         onOpenChange={(v) => !v && setConfirm(null)}
         title="Mark as paid?"
-        description={`Confirm the bank has processed ${num(t?.headcount ?? 0)} transfers totalling ${idr(t?.net ?? 0)}. PPh 21 and BPJS for this period become due.`}
-        confirmLabel="Mark as paid"
+        description={`Confirm the bank has processed ${num(t?.headcount ?? 0)} transfers totalling ${idr(t?.net ?? 0)}. Every employee gets their ${fmtMonth(r.month)} payslip in the app, and PPh 21 and BPJS for this period become due.`}
+        confirmLabel="Mark as Paid"
         onConfirm={async () =>
           (
             await withToast(
@@ -921,6 +698,59 @@ function Page() {
         }
       />
     </>
+  );
+}
+
+/** One-time bonuses and allowances minus one-time deductions for this run. */
+const adjustmentTotal = (p: PayslipRow) =>
+  p.adjustments.reduce((a, x) => a + (x.kind === "Deduction" ? -x.amount : x.amount), 0);
+
+/** The run's one-time amounts for one person; while editable, adds another in place. */
+function AdjustmentCell({
+  row,
+  editable,
+  onAdd,
+}: {
+  row: PayslipRow;
+  editable: boolean;
+  onAdd: () => void;
+}) {
+  const total = adjustmentTotal(row);
+  if (row.adjustments.length)
+    return (
+      <span
+        className={cn("whitespace-nowrap tabular", total < 0 && "text-danger")}
+        title={row.adjustments.map((x) => `${x.label}: ${idr(x.amount)}`).join("\n")}
+      >
+        {total < 0 ? `-${idr(-total)}` : `+${idr(total)}`}
+      </span>
+    );
+  if (!editable) return <span className="text-muted-foreground">-</span>;
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onAdd();
+      }}
+      className="cursor-pointer text-muted-foreground hover:text-primary"
+    >
+      <span className="group-hover/row:hidden">-</span>
+      <span className="hidden font-medium text-primary group-hover/row:inline">+ Add</span>
+    </button>
+  );
+}
+
+/** December's annual recalculation can return overpaid tax; show it as a refund, never "-Rp". */
+function PphCell({ amount }: { amount: number }) {
+  if (amount >= 0) return <>{idr(amount)}</>;
+  return (
+    <span
+      className="whitespace-nowrap text-success"
+      title="December recalculation returned overpaid tax"
+    >
+      Refund {idr(-amount)}
+    </span>
   );
 }
 

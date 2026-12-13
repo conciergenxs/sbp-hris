@@ -3,7 +3,7 @@
  * an (i) explains what the numbers count, and a Filter button appears only
  * on cards that can be filtered. Lists inside use inset separators.
  */
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Info, SlidersHorizontal } from "lucide-react";
 import { TAB_LIST, TabCount, tabItem } from "@/components/app/page";
@@ -69,7 +69,7 @@ export function HomeCard({
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
       </header>
-      <div className="flex flex-1 flex-col">{children}</div>
+      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
     </section>
   );
 }
@@ -287,6 +287,43 @@ export function CardTabs<T extends string>({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * A list that scrolls inside its card, with a white fade at the bottom while
+ * there is more below (as on Job level). `className` sets the height: a
+ * max-height, or `flex-1` to fill what the card has left.
+ */
+export function CardScroll({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const check = () => {
+    const el = ref.current;
+    if (el) setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 4);
+  };
+  useEffect(() => {
+    check();
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+  }, [children]);
+  return (
+    <div className={cn("relative min-h-0", className)}>
+      <div
+        ref={ref}
+        onScroll={check}
+        className="scrollbar-thin h-full max-h-[inherit] overflow-y-auto"
+      >
+        {children}
+      </div>
+      {more ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 rounded-b-2xl bg-gradient-to-t from-card to-transparent" />
+      ) : null}
     </div>
   );
 }

@@ -5,9 +5,9 @@
 import { TEXT_LINK, TextLinkChevron } from "@/components/home/card";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { FileText } from "lucide-react";
 import type { ProfileTabContext } from "@/components/employees/profile-shared";
 import { Panel, EmptyState, LoadingBlock, SubTabs } from "@/components/app/page";
+import { DataTable, type Column } from "@/components/app/data-table";
 import { StatStrip } from "@/components/employees/ui";
 import { StatusBadge } from "@/components/app/status-badge";
 import {
@@ -211,6 +211,57 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
   );
 }
 
+type PayslipRow = Awaited<ReturnType<typeof employeePayslips>>[number];
+
+/** One payslip per row; clicking a row opens the payslip. */
+const payslipColumns: Column<PayslipRow>[] = [
+  {
+    key: "period",
+    header: "Period",
+    cell: (p) => <span className="font-medium">{titleNode(p.label)}</span>,
+    sort: (p) => p.month,
+    csv: (p) => p.label,
+  },
+  {
+    key: "paid",
+    header: "Payment date",
+    cell: (p) => fmtDate(p.paymentDate),
+    sort: (p) => p.paymentDate,
+  },
+  {
+    key: "earnings",
+    header: "Earnings",
+    align: "right",
+    cell: (p) => idr(p.earnings),
+    sort: (p) => p.earnings,
+  },
+  {
+    key: "deductions",
+    header: "Deductions",
+    align: "right",
+    cell: (p) => idr(p.deductions),
+    sort: (p) => p.deductions,
+  },
+  {
+    key: "net",
+    header: "Net pay",
+    align: "right",
+    cell: (p) => <span className="font-semibold">{idr(p.net)}</span>,
+    sort: (p) => p.net,
+  },
+  {
+    key: "status",
+    header: "Status",
+    cell: (p) =>
+      p.status === "Paid" ? (
+        <StatusBadge tone="success">Paid</StatusBadge>
+      ) : (
+        <StatusBadge>{p.status}</StatusBadge>
+      ),
+    sort: (p) => p.status,
+  },
+];
+
 export function EmployeePayslipsTab({ profile }: ProfileTabContext) {
   const id = profile.employee.id;
   const { data, loading } = useApi(() => employeePayslips(id), [id]);
@@ -234,64 +285,17 @@ export function EmployeePayslipsTab({ profile }: ProfileTabContext) {
           },
         ]}
       />
-      <Panel title="Payslips" flush>
-        {loading && !data ? (
-          <LoadingBlock />
-        ) : data?.length ? (
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead>Period</TableHead>
-                <TableHead>Payment Date</TableHead>
-                <TableHead className="text-right">Earnings</TableHead>
-                <TableHead className="text-right">Deductions</TableHead>
-                <TableHead className="text-right">Net Pay</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.map((p) => (
-                <TableRow key={p.runId}>
-                  <TableCell className="font-medium">
-                    <Link
-                      to="/payroll/run/$runId"
-                      params={{ runId: p.runId }}
-                      className="hover:text-primary"
-                    >
-                      {titleNode(p.label)}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{fmtDate(p.paymentDate)}</TableCell>
-                  <TableCell className="text-right tabular">{idr(p.earnings)}</TableCell>
-                  <TableCell className="text-right tabular">{idr(p.deductions)}</TableCell>
-                  <TableCell className="text-right font-semibold tabular">{idr(p.net)}</TableCell>
-                  <TableCell>
-                    {p.status === "Paid" ? (
-                      <StatusBadge tone="success">Paid</StatusBadge>
-                    ) : (
-                      <StatusBadge>{p.status}</StatusBadge>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <a
-                      href={p.pdfPath}
-                      className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-                    >
-                      <FileText className="h-4 w-4" /> View
-                    </a>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : (
-          <EmptyState
-            title="No payslips yet"
-            description="Payslips appear here after the first payroll run that includes this employee."
-          />
-        )}
-      </Panel>
+      <DataTable
+        layout="detached"
+        rows={data}
+        loading={loading}
+        columns={payslipColumns}
+        rowKey={(p) => p.runId}
+        onRowClick={(p) => window.open(p.pdfPath, "_blank", "noopener")}
+        initialSort={{ key: "period", dir: "desc" }}
+        emptyTitle="No payslips yet"
+        emptyDescription="Payslips appear here after the first payroll run that includes this employee."
+      />
     </div>
   );
 }

@@ -4,10 +4,11 @@
  * sheet with its letter, feedback and the employee's other letters.
  */
 import { SheetActions } from "@/components/app/sheet-actions";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Ban,
+  CalendarRange,
   ChevronDown,
   Eye,
   FileText,
@@ -19,11 +20,14 @@ import {
   Tags,
   Trash2,
   Upload,
+  ArrowDownUp,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Metric, PageHeader, Panel, Segmented } from "@/components/app/page";
-import { DataTable, type Column } from "@/components/app/data-table";
+import { Metric, PageHeader, Segmented } from "@/components/app/page";
+import { DataTable, type Column, downloadTableCsv } from "@/components/app/data-table";
 import { EmployeeCell, PersonAvatar } from "@/components/app/person";
+import { companyColumn } from "@/components/app/company";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -41,7 +45,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { RowMenu } from "@/components/employees/ui";
+import { RowActions } from "@/components/employees/ui";
 import { ReprimandDialog, ReprimandTypeDialog } from "@/components/employees/reprimand-dialog";
 import { DecisionDialog } from "@/components/employees/decision-dialog";
 import { errorMessage } from "@/components/employees/fields";
@@ -137,28 +141,49 @@ function Page() {
     ending: active.filter((r) => daysTo(r.endDate) <= 60).length,
     month: (all ?? []).filter((r) => r.issuedAt.slice(0, 7) === day(0).slice(0, 7)).length,
   };
-  const toggle = (key: string, value: string) =>
-    setFilters((f) => (f[key] === value ? { ...f, [key]: "" } : { ...f, [key]: value }));
-  const [endingOnly, setEndingOnly] = useState(false);
-  const rows = endingOnly ? active.filter((r) => daysTo(r.endDate) <= 60) : all;
+  const [breakdown, setBreakdown] = useState<Breakdown | null>(null);
+  const cards: (Breakdown & { value: number; tone?: "warning" | "danger" })[] = [
+    {
+      title: "Active",
+      description: "Letters still in force",
+      rows: active,
+      value: metrics.active,
+      tone: "warning",
+    },
+    {
+      title: "Final warnings",
+      description: "Active SP3, next step is dismissal",
+      rows: active.filter((r) => reprimandTypeByName(r.type)?.level === 4),
+      value: metrics.final,
+      tone: "danger",
+    },
+    {
+      title: "Ending soon",
+      description: "Active letters ending in 60 days",
+      rows: active.filter((r) => daysTo(r.endDate) <= 60),
+      value: metrics.ending,
+    },
+    {
+      title: "Issued this month",
+      description: today().toLocaleString("en-GB", { month: "long", year: "numeric" }),
+      rows: (all ?? []).filter((r) => r.issuedAt.slice(0, 7) === day(0).slice(0, 7)),
+      value: metrics.month,
+    },
+  ];
 
   const columns: Column<ReprimandRow>[] = [
     {
       key: "employee",
       header: "Employee",
-      cell: (r) => (
-        <EmployeeCell
-          employeeId={r.employeeId}
-          sub={`${employeeById(r.employeeId)?.employeeId}, ${entityById(employeeById(r.employeeId)?.entityId ?? "")?.legalName ?? ""}`}
-        />
-      ),
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
-      className: "max-w-[230px]",
+      className: "max-w-[200px]",
     },
+    companyColumn((r) => employeeById(r.employeeId)?.entityId),
     {
       key: "type",
-      header: "Reprimand type",
+      header: "Type",
       cell: (r) => <ReprimandTypeBadge type={r.type} />,
       sort: (r) => reprimandTypeByName(r.type)?.level ?? 9,
       csv: (r) => r.type,
@@ -168,20 +193,21 @@ function Page() {
       header: "Violation",
       cell: (r) => <span className="text-muted-foreground">{r.reason}</span>,
       csv: (r) => r.reason,
-      maxWidth: 240,
+      maxWidth: 128,
       hideOnMobile: true,
     },
     {
+      // One column for the period the letter is valid, so the row stays on one line.
       key: "effective",
-      header: "Effective date",
-      cell: (r) => <span className="whitespace-nowrap tabular">{fmtDate(r.effectiveDate)}</span>,
+      header: "Valid",
+      icon: CalendarRange,
+      cell: (r) => (
+        <span className="whitespace-nowrap tabular">
+          {fmtDate(r.effectiveDate)} – {fmtDate(r.endDate)}
+        </span>
+      ),
       sort: (r) => r.effectiveDate,
-    },
-    {
-      key: "end",
-      header: "End date",
-      cell: (r) => <span className="whitespace-nowrap tabular">{fmtDate(r.endDate)}</span>,
-      sort: (r) => r.endDate,
+      csv: (r) => `${r.effectiveDate} to ${r.endDate}`,
     },
     {
       key: "status",
@@ -194,50 +220,47 @@ function Page() {
       sort: (r) => STATUSES.indexOf(r.status),
       csv: (r) => r.status,
     },
-    {
-      key: "number",
-      header: "Letter number",
-      cell: (r) => <span className="whitespace-nowrap">{r.number}</span>,
-      sort: (r) => r.issuedAt,
-      csv: (r) => r.number,
-      optional: "hidden",
-    },
-    {
-      key: "actions",
-      header: "",
-      cell: (r) => (
-        <RowMenu label={`Actions for ${r.number}`}>
-          <DropdownMenuItem onClick={() => setOpen(r.id)}>
-            <Eye /> See details
-          </DropdownMenuItem>
-          {canEdit && r.status === "Active" ? (
-            <>
-              <DropdownMenuItem onClick={() => setEditing(r)}>
-                <Pencil /> Edit
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-danger" onClick={() => setCancelling(r)}>
-                <Ban /> Cancel reprimand
-              </DropdownMenuItem>
-            </>
-          ) : null}
-        </RowMenu>
-      ),
-      className: "w-10",
-    },
   ];
+
+  // The view tabs sit in the table toolbar, with search and Filter on the right.
+  const tabs = (
+    <Segmented
+      value={view}
+      onChange={(v) => go({ view: v })}
+      options={[
+        { value: "list", label: "Reprimand list", count: all?.length },
+        { value: "types", label: "Type settings", count: types.data?.length },
+      ]}
+    />
+  );
 
   return (
     <div>
       <PageHeader
         title="Reprimand"
-        description={`Warning letters and how long they stay valid, at most ${MAX_REPRIMAND_MONTHS} months under PP 35/2021.`}
         actions={
-          canEdit ? (
-            <>
-              <Button variant="outline" onClick={() => setImporting(true)}>
-                <Upload /> Import
-              </Button>
+          <>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  <ArrowDownUp /> Import / export <ChevronDown className="-mr-1 opacity-60" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                {canEdit ? (
+                  <DropdownMenuItem onClick={() => setImporting(true)}>
+                    <Upload /> Import reprimands
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem
+                  disabled={!all?.length}
+                  onClick={() => downloadTableCsv(columns, all ?? [], "reprimands")}
+                >
+                  <Download /> Export to CSV
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {canEdit ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button>
@@ -253,101 +276,110 @@ function Page() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </>
-          ) : null
+            ) : null}
+          </>
         }
-      />
-
-      <Segmented
-        variant="pill"
-        className="mb-5"
-        value={view}
-        onChange={(v) => go({ view: v })}
-        options={[
-          { value: "list", label: "Reprimand list", count: all?.length },
-          { value: "types", label: "Type settings", count: types.data?.length },
-        ]}
       />
 
       {view === "list" ? (
         <>
-          <div className="mb-6 grid grid-cols-2 gap-5 lg:grid-cols-4">
-            <Metric
-              label="Active"
-              value={num(metrics.active)}
-              foot="Letters still in force"
-              tone="warning"
-              onClick={() => {
-                setEndingOnly(false);
-                toggle("status", "Active");
-              }}
-              active={filters.status === "Active" && !endingOnly}
-            />
-            <Metric
-              label="Final warnings"
-              value={num(metrics.final)}
-              foot="Active SP3, next step is dismissal"
-              tone="danger"
-              onClick={() => {
-                setEndingOnly(false);
-                setFilters((f) =>
-                  f.type === "SP3"
-                    ? { ...f, type: "", status: "" }
-                    : { type: "SP3", status: "Active" },
-                );
-              }}
-              active={filters.type === "SP3"}
-            />
-            <Metric
-              label="Ending soon"
-              value={num(metrics.ending)}
-              foot="Active letters ending in 60 days"
-              onClick={() => setEndingOnly((v) => !v)}
-              active={endingOnly}
-            />
-            <Metric
-              label="Issued this month"
-              value={num(metrics.month)}
-              foot={today().toLocaleString("en-GB", { month: "long", year: "numeric" })}
-            />
+          <div className="mb-7 grid grid-cols-2 gap-5 lg:grid-cols-4">
+            {cards.map((c) => (
+              <Metric
+                key={c.title}
+                label={c.title}
+                value={num(c.value)}
+                foot={c.description}
+                tone={c.tone}
+                arrow
+                onClick={() => setBreakdown(c)}
+              />
+            ))}
           </div>
-          <Panel flush>
-            <DataTable
-              key={endingOnly ? "ending" : "all"}
-              rows={data ? rows : undefined}
-              loading={loading}
-              columns={columns}
-              rowKey={(r) => r.id}
-              searchText={(r) =>
-                `${r.number} ${employeeById(r.employeeId)?.fullName} ${employeeById(r.employeeId)?.employeeId} ${r.reason}`
-              }
-              searchPlaceholder="Search employee or violation"
-              filters={[
-                {
-                  key: "status",
-                  label: "Statuses",
-                  options: STATUSES.map((s) => ({ value: s, label: s })),
-                  match: (r, v) => r.status === v,
-                },
-                {
-                  key: "type",
-                  label: "Types",
-                  options: (types.data ?? []).map((t) => ({ value: t.name, label: t.name })),
-                  match: (r, v) => r.type === v,
-                },
-              ]}
-              filterValues={filters}
-              onFilterValuesChange={setFilters}
-              onRowClick={(r) => setOpen(r.id)}
-              exportName="reprimands"
-              initialSort={{ key: "effective", dir: "desc" }}
-              emptyTitle="No reprimands yet"
-              emptyDescription="Warning letters you create are listed here."
-            />
-          </Panel>
+          <DataTable
+            layout="detached"
+            toolbarStart={tabs}
+            rows={data ? all : undefined}
+            loading={loading}
+            columns={columns}
+            rowKey={(r) => r.id}
+            searchText={(r) =>
+              `${r.number} ${employeeById(r.employeeId)?.fullName} ${employeeById(r.employeeId)?.employeeId} ${r.reason}`
+            }
+            searchPlaceholder="Search name or violation"
+            filters={[
+              {
+                key: "status",
+                label: "Statuses",
+                options: STATUSES.map((s) => ({ value: s, label: s })),
+                match: (r, v) => r.status === v,
+              },
+              {
+                key: "type",
+                label: "Types",
+                options: (types.data ?? []).map((t) => ({ value: t.name, label: t.name })),
+                match: (r, v) => r.type === v,
+              },
+            ]}
+            filterValues={filters}
+            onFilterValuesChange={setFilters}
+            onRowClick={(r) => setOpen(r.id)}
+            selectable={canEdit}
+            bulkActions={(sel, clear) => {
+              // The same actions the row menu had; each works on one letter.
+              const one = sel.length === 1 ? sel[0] : null;
+              return one ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setOpen(one.id);
+                      clear();
+                    }}
+                  >
+                    <Eye /> See details
+                  </Button>
+                  {one.status === "Active" ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setEditing(one);
+                          clear();
+                        }}
+                      >
+                        <Pencil /> Edit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-danger hover:text-danger"
+                        onClick={() => {
+                          setCancelling(one);
+                          clear();
+                        }}
+                      >
+                        <Ban /> Cancel reprimand
+                      </Button>
+                    </>
+                  ) : null}
+                </>
+              ) : (
+                <span className="text-[13px] text-muted-foreground">
+                  Select one letter to see, edit or cancel it.
+                </span>
+              );
+            }}
+            initialSort={{ key: "effective", dir: "desc" }}
+            emptyTitle="No reprimands yet"
+            emptyDescription="Warning letters you create are listed here."
+          />
         </>
       ) : (
         <TypeSettings
+          tabs={tabs}
           rows={types.data}
           loading={types.loading}
           canEdit={canEdit}
@@ -355,6 +387,14 @@ function Page() {
         />
       )}
 
+      <BreakdownSheet
+        data={breakdown}
+        onClose={() => setBreakdown(null)}
+        onOpen={(id) => {
+          setBreakdown(null);
+          setOpen(id);
+        }}
+      />
       <ReprimandDetail
         reprimand={selected}
         canEdit={canEdit}
@@ -401,11 +441,13 @@ function Page() {
 // ── Type settings ─────────────────────────────────────────────────────────
 
 function TypeSettings({
+  tabs,
   rows,
   loading,
   canEdit,
   onEdit,
 }: {
+  tabs: ReactNode;
   rows?: ReprimandTypeRow[];
   loading: boolean;
   canEdit: boolean;
@@ -417,18 +459,22 @@ function TypeSettings({
     {
       key: "name",
       header: "Type name",
-      cell: (t) => (
-        <span className="block leading-tight">
-          <span className="font-medium">{t.name}</span>
-          {t.level !== null ? (
-            <span className="ml-2 text-[12px] text-muted-foreground">Level {t.level}</span>
-          ) : null}
-          <span className="mt-0.5 block text-[13px] text-muted-foreground">{t.description}</span>
-        </span>
-      ),
+      cell: (t) => <span className="font-medium">{t.name}</span>,
       sort: (t) => t.level ?? 99,
       csv: (t) => t.name,
-      className: "max-w-[420px]",
+    },
+    {
+      key: "level",
+      header: "Level",
+      icon: null,
+      cell: (t) =>
+        t.level !== null ? (
+          <span className="tabular">Level {t.level}</span>
+        ) : (
+          <span className="text-muted-foreground">Custom</span>
+        ),
+      sort: (t) => t.level ?? 99,
+      csv: (t) => (t.level !== null ? `Level ${t.level}` : "Custom"),
     },
     {
       key: "months",
@@ -469,48 +515,59 @@ function TypeSettings({
       header: "",
       cell: (t) =>
         canEdit ? (
-          <RowMenu label={`Actions for ${t.name}`}>
-            <DropdownMenuItem onClick={() => onEdit(t)}>
-              <Pencil /> Edit
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={async () => {
-                try {
-                  await toggle.run(t.id, !t.active);
-                  toast.success(`${t.name} ${t.active ? "deactivated" : "activated"}`);
-                } catch (e) {
-                  toast.error(errorMessage(e));
-                }
-              }}
-            >
-              <Power /> {t.active ? "Deactivate" : "Activate"}
-            </DropdownMenuItem>
-            {!t.active && t.level === null ? (
-              <>
-                <DropdownMenuSeparator />
+          <RowActions>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" className="h-8 gap-1">
+                  Action <ChevronDown className="-mr-0.5 opacity-80" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem onClick={() => onEdit(t)}>
+                  <Pencil /> Edit
+                </DropdownMenuItem>
                 <DropdownMenuItem
-                  className="text-danger"
                   onClick={async () => {
                     try {
-                      await remove.run(t.id);
-                      toast.success(`${t.name} deleted`);
+                      await toggle.run(t.id, !t.active);
+                      toast.success(`${t.name} ${t.active ? "deactivated" : "activated"}`);
                     } catch (e) {
                       toast.error(errorMessage(e));
                     }
                   }}
                 >
-                  <Trash2 /> Delete
+                  <Power /> {t.active ? "Deactivate" : "Activate"}
                 </DropdownMenuItem>
-              </>
-            ) : null}
-          </RowMenu>
+                {!t.active && t.level === null ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-danger"
+                      onClick={async () => {
+                        try {
+                          await remove.run(t.id);
+                          toast.success(`${t.name} deleted`);
+                        } catch (e) {
+                          toast.error(errorMessage(e));
+                        }
+                      }}
+                    >
+                      <Trash2 /> Delete
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </RowActions>
         ) : null,
-      className: "w-10",
+      align: "right",
     },
   ];
   return (
-    <Panel flush>
+    <div>
       <DataTable
+        layout="detached"
+        toolbarStart={tabs}
         rows={rows}
         loading={loading}
         columns={columns}
@@ -519,11 +576,157 @@ function TypeSettings({
         initialSort={{ key: "name", dir: "asc" }}
         emptyTitle="No types yet"
       />
-      <p className="border-t px-6 py-3 text-[13px] text-muted-foreground">
+      <p className="mt-3 px-1 text-[13px] text-muted-foreground">
         Verbal warning, SP1, SP2 and SP3 are the statutory levels used to suggest the next letter. A
         type has to be deactivated before it can be deleted.
       </p>
-    </Panel>
+    </div>
+  );
+}
+
+// ── KPI breakdown ─────────────────────────────────────────────────────────
+
+interface Breakdown {
+  title: string;
+  description: string;
+  rows: ReprimandRow[];
+}
+
+/**
+ * What a KPI card counts: one strip with the total and each letter type,
+ * how it splits by company, and the letters themselves (soonest to end first).
+ */
+function BreakdownSheet({
+  data,
+  onClose,
+  onOpen,
+}: {
+  data: Breakdown | null;
+  onClose: () => void;
+  onOpen: (id: string) => void;
+}) {
+  const typeNames = data
+    ? [...new Set(data.rows.map((r) => r.type))].sort(
+        (a, b) => (reprimandTypeByName(a)?.level ?? 9) - (reprimandTypeByName(b)?.level ?? 9),
+      )
+    : [];
+  const byCompany = data
+    ? [...new Set(data.rows.map((r) => employeeById(r.employeeId)?.entityId ?? ""))]
+        .map((id) => ({
+          entity: entityById(id),
+          count: data.rows.filter((r) => employeeById(r.employeeId)?.entityId === id).length,
+        }))
+        .sort((a, b) => b.count - a.count)
+    : [];
+  const total = data?.rows.length ?? 0;
+  const strip = [
+    { label: "Total", value: total },
+    ...typeNames.map((t) => ({ label: t, value: data!.rows.filter((r) => r.type === t).length })),
+  ];
+  const sorted = data ? [...data.rows].sort((a, b) => a.endDate.localeCompare(b.endDate)) : [];
+
+  return (
+    <Sheet open={!!data} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-2xl">
+        {data ? (
+          <>
+            <SheetHeader className="space-y-1 px-6 pb-5 pt-6 text-left">
+              <SheetTitle>{data.title}</SheetTitle>
+              <SheetDescription>{data.description}</SheetDescription>
+            </SheetHeader>
+            <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-6 pb-8">
+              <dl
+                className="grid overflow-hidden rounded-xl border"
+                style={{
+                  gridTemplateColumns: `repeat(${Math.min(strip.length, 6)}, minmax(0, 1fr))`,
+                }}
+              >
+                {strip.slice(0, 6).map((x, i) => (
+                  <div key={x.label} className={i > 0 ? "border-l px-4 py-3.5" : "px-4 py-3.5"}>
+                    <dt className="truncate text-[12.5px] text-muted-foreground">{x.label}</dt>
+                    <dd
+                      className={
+                        i === 0
+                          ? "mt-1 text-2xl font-semibold tracking-[-0.02em] tabular"
+                          : "mt-1 text-xl font-medium tabular"
+                      }
+                    >
+                      {num(x.value)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+
+              {byCompany.length ? (
+                <section>
+                  <h3 className="mb-3 text-sm font-semibold">By company</h3>
+                  <ul className="space-y-4">
+                    {byCompany.map(({ entity, count }) => (
+                      <li key={entity?.id ?? "none"}>
+                        <div className="flex items-baseline justify-between gap-3 text-sm">
+                          <span className="truncate font-medium">{entity?.legalName ?? "-"}</span>
+                          <span className="shrink-0 tabular">
+                            <span className="font-semibold">{num(count)}</span>
+                            <span className="ml-2 text-muted-foreground">
+                              {total ? Math.round((count / total) * 100) : 0}%
+                            </span>
+                          </span>
+                        </div>
+                        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
+                          <div
+                            className="h-full rounded-full bg-plum-chart"
+                            style={{ width: `${total ? (count / total) * 100 : 0}%` }}
+                          />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+
+              <section>
+                <h3 className="mb-1 flex items-baseline justify-between text-sm font-semibold">
+                  Letters
+                  <span className="text-[12.5px] font-normal text-muted-foreground">
+                    {num(sorted.length)} {sorted.length === 1 ? "letter" : "letters"}
+                  </span>
+                </h3>
+                {sorted.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground">
+                    Nothing here right now.
+                  </p>
+                ) : (
+                  <ul className="divide-y">
+                    {sorted.map((r) => (
+                      <li key={r.id}>
+                        <button
+                          type="button"
+                          onClick={() => onOpen(r.id)}
+                          className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-md px-2 py-3 text-left hover:bg-muted/60"
+                        >
+                          <EmployeeCell
+                            employeeId={r.employeeId}
+                            sub={r.reason}
+                            size={32}
+                            link={false}
+                            className="flex-1"
+                          />
+                          <ReprimandTypeBadge type={r.type} />
+                          <div className="w-24 shrink-0 text-right">
+                            <div className="text-[12px] text-muted-foreground">Ends</div>
+                            <div className="text-sm tabular">{fmtDate(r.endDate)}</div>
+                          </div>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
+          </>
+        ) : null}
+      </SheetContent>
+    </Sheet>
   );
 }
 

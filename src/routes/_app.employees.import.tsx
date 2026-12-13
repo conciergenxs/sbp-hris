@@ -544,9 +544,9 @@ function Page() {
                   {num(n)} {n === 1 ? "employee" : "employees"} imported
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  They&apos;re in the employee list and set up for onboarding. ESS invitations
-                  weren&apos;t sent yet; send them from the employee list when their accounts should
-                  go live.
+                  They&apos;re in the employee directory and set up for onboarding. ESS invitations
+                  weren&apos;t sent yet; send them from the employee directory when their accounts
+                  should go live.
                 </p>
               </div>
             </div>
@@ -571,7 +571,7 @@ function Page() {
                 Import another file
               </Button>
               <Button asChild>
-                <Link to="/employees">Go to employee list</Link>
+                <Link to="/employees">Go to employee directory</Link>
               </Button>
             </div>
           </Panel>

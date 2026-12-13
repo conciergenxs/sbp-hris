@@ -7,7 +7,7 @@
 import { fail, mockRequest, must } from "@/mocks/runtime";
 import { employeeById, type Employee } from "@/mocks/data/employees";
 import { essStatus, hashId, rankOf, resignations, type Resignation } from "@/mocks/employees/store";
-import { cashAdvances, loans, loanSummary } from "@/mocks/finance/store";
+import { loans, loanSummary } from "@/mocks/finance/store";
 import { loanPolicies } from "@/mocks/finance/policies";
 import { forms, submissions, type Submission } from "@/mocks/productivity";
 import { createRng } from "@/mocks/rng";
@@ -48,11 +48,10 @@ export function assetsFor(e: Employee, r: Resignation | null): CompanyAsset[] {
   return issued.map((a) => ({ ...a, status: returned ? "Returned" : "With employee" }));
 }
 
-// ── Loans and cash advances ───────────────────────────────────────────────
+// ── Open loans ────────────────────────────────────────────────────────────
 
 export interface OpenFinance {
   loans: { code: string; policy: string; remaining: number; monthly: number }[];
-  cashAdvances: { code: string; purpose: string; amount: number; overdue: boolean }[];
   total: number;
 }
 
@@ -67,18 +66,9 @@ export function openFinanceFor(employeeId: string): OpenFinance {
       remaining: s.remaining,
       monthly: s.monthlyInstallment,
     }));
-  const cas = cashAdvances
-    .filter((c) => c.employeeId === employeeId && c.status === "Disbursed")
-    .map((c) => ({
-      code: c.code,
-      purpose: c.purpose,
-      amount: c.amount,
-      overdue: c.dueDate < new Date().toISOString().slice(0, 10),
-    }));
   return {
     loans: ls,
-    cashAdvances: cas,
-    total: ls.reduce((s, x) => s + x.remaining, 0) + cas.reduce((s, x) => s + x.amount, 0),
+    total: ls.reduce((s, x) => s + x.remaining, 0),
   };
 }
 

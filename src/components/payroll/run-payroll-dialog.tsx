@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { Info, Loader2, Play } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -15,14 +15,11 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
-import { fmtDate, fmtMonth, idr, num, plural } from "@/lib/format";
+import { fmtDayMonth, fmtMonth, num, plural } from "@/lib/format";
 import { createPayrollRun, previewRun, type RunSummary } from "@/lib/api/payroll";
 import { monthKey } from "@/mocks/dates";
-import { CompanySelect, Field, MonthSelect, entityName } from "@/components/payroll/common";
+import { CompanySelect, Field } from "@/components/payroll/common";
 import { cn } from "@/lib/utils";
-import { titleNode } from "@/lib/title-case";
-
-const STEPS = ["Select", "Review", "Run"];
 
 export function RunPayrollDialog({
   open,
@@ -38,16 +35,17 @@ export function RunPayrollDialog({
 }) {
   const s = useSession();
   const navigate = useNavigate();
-  const months = [monthKey(1), monthKey(0), monthKey(-1)];
+  const months = [monthKey(-1), monthKey(0), monthKey(1)];
   const firstFree =
     initialEntityId ??
     s.entityIdsInView.find(
       (id) => !runs?.some((r) => r.entityId === id && r.month === monthKey(0)),
     ) ??
     s.entityIdsInView[0]!;
+  /** 0: choose company, period and payday. 1: calculating. Inputs are checked on the run page. */
   const [step, setStep] = useState(0);
   const [entityId, setEntityId] = useState(firstFree);
-  const [month, setMonth] = useState(monthKey(0));
+  const [month, setMonth] = useState<string | null>(null);
   const [paymentDate, setPaymentDate] = useState("");
   const [progress, setProgress] = useState(0);
 
@@ -55,26 +53,38 @@ export function RunPayrollDialog({
     if (open) {
       setStep(0);
       setEntityId(firstFree);
-      setMonth(monthKey(0));
       setProgress(0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const preview = useApi(() => previewRun(entityId, month), [entityId, month]);
+  // Every period on offer with its own status, so an unavailable one says why before
+  // anyone picks it instead of failing after.
+  const periods = useApi(
+    () => (open ? Promise.all(months.map((m) => previewRun(entityId, m))) : Promise.resolve([])),
+    [entityId, open],
+  );
+  const options = periods.data?.length ? periods.data : null;
   useEffect(() => {
-    if (preview.data) setPaymentDate(preview.data.paymentDate);
-  }, [preview.data]);
+    if (!options) return;
+    const pick =
+      options.find((o) => o.month === monthKey(0) && !o.blocker) ?? options.find((o) => !o.blocker);
+    setMonth(pick?.month ?? null);
+  }, [options]);
+  const p = options?.find((o) => o.month === month) ?? null;
+  useEffect(() => {
+    if (p) setPaymentDate(p.paymentDate);
+  }, [p]);
+  const ready = !!p && !p.blocker;
 
   const create = useMutation(createPayrollRun);
-  const p = preview.data;
-  const ready = p && p.entityId === entityId && p.month === month;
 
   const run = async () => {
-    setStep(2);
+    setStep(1);
     setProgress(8);
     const timer = setInterval(() => setProgress((x) => Math.min(92, x + 9)), 140);
     try {
+      if (!month) return;
       const r = await create.run({ entityId, month, paymentDate }, s.employee.id);
       setProgress(100);
       toast.success(`Payroll calculated for ${num(p?.employees ?? 0)} employees`);
@@ -84,48 +94,25 @@ export function RunPayrollDialog({
       }, 350);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "The run couldn't be created.");
-      setStep(1);
+      setStep(0);
     } finally {
       clearInterval(timer);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => step !== 2 && onOpenChange(v)}>
-      <DialogContent className="max-w-2xl">
+    <Dialog open={open} onOpenChange={(v) => step !== 1 && onOpenChange(v)}>
+      <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Run payroll</DialogTitle>
-          <DialogDescription>Calculates salary, overtime, BPJS and PPh 21.</DialogDescription>
+          <DialogTitle>Run Payroll</DialogTitle>
+          <DialogDescription>
+            Calculates salary, overtime, BPJS and PPh 21. You check it on the run page before
+            sending it for approval.
+          </DialogDescription>
         </DialogHeader>
 
-        <ol className="flex items-center gap-2 text-xs">
-          {STEPS.map((label, i) => (
-            <li key={label} className="flex items-center gap-2">
-              <span
-                className={cn(
-                  "flex h-6 w-6 items-center justify-center rounded-full border text-[12px] font-semibold",
-                  i <= step
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "text-muted-foreground",
-                )}
-              >
-                {i + 1}
-              </span>
-              <span
-                className={cn(
-                  "font-medium",
-                  i === step ? "text-foreground" : "text-muted-foreground",
-                )}
-              >
-                {titleNode(label)}
-              </span>
-              {i < STEPS.length - 1 ? <span className="h-px w-6 bg-border" /> : null}
-            </li>
-          ))}
-        </ol>
-
         {step === 0 ? (
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="space-y-5">
             <Field label="Company">
               <CompanySelect
                 value={entityId}
@@ -134,92 +121,91 @@ export function RunPayrollDialog({
                 className="h-10 w-full"
               />
             </Field>
-            <Field label="Payroll period">
-              <MonthSelect
-                value={month}
-                onChange={setMonth}
-                months={months}
-                className="h-10 w-full"
-              />
-            </Field>
-            <Field
-              label="Payment date"
-              htmlFor="pay-date"
-              hint="Default payday is the 25th, moved earlier on weekends and holidays."
-            >
-              <Input
-                id="pay-date"
-                type="date"
-                value={paymentDate}
-                onChange={(e) => setPaymentDate(e.target.value)}
-                className="h-10"
-              />
-            </Field>
-            <div className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
-              {ready ? (
-                <div className="space-y-1.5">
-                  <p className="font-medium text-foreground">Cut-off</p>
-                  <p>
-                    Attendance and overtime: {fmtDate(p.cutoff.attendanceFrom)} to{" "}
-                    {fmtDate(p.cutoff.attendanceTo)}
-                  </p>
-                  <p>
-                    Salary and proration: {fmtDate(p.cutoff.payrollFrom)} to{" "}
-                    {fmtDate(p.cutoff.payrollTo)}
-                  </p>
+
+            <div className="space-y-1.5">
+              <div className="text-sm font-medium">Payroll period</div>
+              {!options ? (
+                <div className="flex h-[9.5rem] items-center justify-center rounded-lg border text-sm text-muted-foreground">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Checking periods
                 </div>
               ) : (
-                <span className="flex items-center gap-2">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking period
-                </span>
+                <div role="radiogroup" className="divide-y rounded-lg border">
+                  {options.map((o) => {
+                    const on = o.month === month;
+                    const off = !!o.blocker;
+                    return (
+                      <button
+                        key={o.month}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        disabled={off}
+                        onClick={() => setMonth(o.month)}
+                        className={cn(
+                          "flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition-colors first:rounded-t-lg last:rounded-b-lg",
+                          off ? "cursor-not-allowed" : "cursor-pointer hover:bg-muted/40",
+                          on && "bg-magenta-soft/40 hover:bg-magenta-soft/40",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border",
+                            on && "border-primary",
+                            off && "bg-muted",
+                          )}
+                        >
+                          {on ? <span className="h-2 w-2 rounded-full bg-primary" /> : null}
+                        </span>
+                        <span
+                          className={cn(
+                            "w-36 font-medium",
+                            off ? "text-muted-foreground" : "text-foreground",
+                          )}
+                        >
+                          {fmtMonth(o.month)}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                          {o.blocker ??
+                            `${plural(o.employees, "employee")}, attendance ${fmtDayMonth(o.cutoff.payrollFrom)} to ${fmtDayMonth(o.cutoff.payrollTo)}`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               )}
+              {options && !options.some((o) => !o.blocker) ? (
+                <p className="text-xs text-muted-foreground">
+                  Nothing to run for this company right now.
+                </p>
+              ) : null}
             </div>
-            {ready && p.blocker ? (
-              <p className="flex items-start gap-2 rounded-lg border border-warning/25 bg-warning-soft px-3 py-2 text-sm text-warning sm:col-span-2">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {p.blocker}
+
+            {ready ? (
+              <Field
+                label="Payday"
+                htmlFor="pay-date"
+                hint="The company payday, moved earlier on weekends and holidays."
+              >
+                <Input
+                  id="pay-date"
+                  type="date"
+                  value={paymentDate}
+                  onChange={(e) => setPaymentDate(e.target.value)}
+                  className="h-10 sm:w-56"
+                />
+              </Field>
+            ) : null}
+
+            {ready && month?.endsWith("-12") ? (
+              <p className="flex items-start gap-2 rounded-lg bg-info-soft px-3 py-2.5 text-sm text-info">
+                <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                December reconciles PPh 21 for the whole year, so some employees get a refund.
               </p>
             ) : null}
           </div>
         ) : null}
 
-        {step === 1 && p ? (
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              {entityName(entityId)}, {fmtMonth(month)}, paid on {fmtDate(paymentDate)}.
-            </p>
-            <dl className="divide-y rounded-lg border text-sm">
-              <Stat label="Employees" value={num(p.employees)} />
-              <Stat label="New joiners, prorated" value={num(p.joiners)} />
-              <Stat label="Leavers, prorated with final tax" value={num(p.leavers)} />
-              <Stat
-                label="Approved overtime"
-                value={`${num(p.overtimeHours, 1)} h, ${plural(p.overtimeEmployees, "person", "people")}`}
-              />
-              <Stat
-                label="Approved reimbursements"
-                value={`${num(p.reimbursements.count)}, ${idr(p.reimbursements.amount)}`}
-              />
-              <Stat
-                label="Loan installments"
-                value={`${num(p.loans.count)}, ${idr(p.loans.amount)}`}
-              />
-              <Stat
-                label="Cash advance settlements"
-                value={`${num(p.cashAdvances.count)}, ${idr(p.cashAdvances.amount)}`}
-              />
-              <Stat label="Salary changes this period" value={num(p.salaryChanges)} />
-              <Stat label="Unpaid absence" value={`${num(p.absentDays)} days`} />
-            </dl>
-            {month.endsWith("-12") ? (
-              <p className="rounded-lg border border-info/20 bg-info-soft px-3 py-2 text-xs text-info">
-                December run: PPh 21 is reconciled for the full year (Pasal 17), so some employees
-                will get a refund.
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-
-        {step === 2 ? (
+        {step === 1 ? (
           <div className="space-y-3 py-6 text-center">
             <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
             <p className="text-sm font-medium">
@@ -232,41 +218,18 @@ export function RunPayrollDialog({
           </div>
         ) : null}
 
-        {step < 2 ? (
+        {step === 0 ? (
           <DialogFooter className="gap-2">
-            {step === 1 ? (
-              <Button variant="outline" onClick={() => setStep(0)}>
-                <ArrowLeft /> Back
-              </Button>
-            ) : (
-              <Button variant="outline" onClick={() => onOpenChange(false)}>
-                Cancel
-              </Button>
-            )}
-            {step === 0 ? (
-              <Button
-                disabled={!ready || !!p?.blocker || !paymentDate || preview.loading}
-                onClick={() => setStep(1)}
-              >
-                Next <ArrowRight />
-              </Button>
-            ) : (
-              <Button onClick={run} disabled={create.pending}>
-                Run payroll
-              </Button>
-            )}
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button disabled={!ready || !paymentDate || create.pending} onClick={run}>
+              <Play />{" "}
+              {ready ? `Run Payroll for ${plural(p!.employees, "Employee")}` : "Run Payroll"}
+            </Button>
           </DialogFooter>
         ) : null}
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-4 px-3 py-2">
-      <dt className="text-muted-foreground">{titleNode(label)}</dt>
-      <dd className="font-medium text-foreground tabular">{value}</dd>
-    </div>
   );
 }

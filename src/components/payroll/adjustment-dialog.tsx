@@ -17,8 +17,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useMutation } from "@/lib/use-api";
-import { addRunAdjustment } from "@/lib/api/payroll";
+import { useApi, useMutation } from "@/lib/use-api";
+import { addRunAdjustment, listComponents } from "@/lib/api/payroll";
 import {
   EmployeePicker,
   Field,
@@ -52,6 +52,10 @@ export function AdjustmentDialog({
   const [employeeId, setEmployeeId] = useState("");
   const [kind, setKind] = useState<Kind>("Bonus");
   const [label, setLabel] = useState(DEFAULT_LABEL.Bonus);
+  const comps = useApi(() => listComponents(), [open]);
+  const oneTime = (comps.data ?? []).filter(
+    (c) => !c.builtIn && c.method === "one-time" && c.active,
+  );
   const [amount, setAmount] = useState<number | "">("");
   const [taxable, setTaxable] = useState(true);
   const [note, setNote] = useState("");
@@ -146,10 +150,17 @@ export function AdjustmentDialog({
           <Field label="Description" htmlFor="adj-label" error={tried ? errors.label : null}>
             <Input
               id="adj-label"
+              // One-time components set up in Salary & Components are offered as names.
+              list="adj-presets"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               className="h-10"
             />
+            <datalist id="adj-presets">
+              {oneTime.map((c) => (
+                <option key={c.id} value={c.name} />
+              ))}
+            </datalist>
           </Field>
           <Field label="Note" htmlFor="adj-note" hint="Shown on the payslip under the line.">
             <Input

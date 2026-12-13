@@ -1,16 +1,15 @@
 import {
-  Home,
-  Inbox,
-  Users,
+  Briefcase,
+  ChartPieSlice,
   Clock,
-  Wallet,
+  GearSix,
+  House,
   Receipt,
-  BriefcaseBusiness,
-  ChartColumn,
-  FileStack,
-  Settings,
-  type LucideIcon,
-} from "lucide-react";
+  Tray,
+  UsersThree,
+  Wallet,
+  type Icon,
+} from "@phosphor-icons/react";
 import type { ModuleKey } from "@/mocks/data/users";
 
 export interface NavLeaf {
@@ -23,7 +22,8 @@ export interface NavLeaf {
 export interface NavGroup {
   key: ModuleKey;
   label: string;
-  icon: LucideIcon;
+  /** Phosphor icon: outline at rest, filled when its section is open. */
+  icon: Icon;
   /** Single destination (no children). */
   to?: string;
   children?: NavLeaf[];
@@ -43,22 +43,30 @@ export const EMPLOYEE_LIST_PAGES = [
 
 /** The sidebar. Every `to` here has a route file under src/routes. */
 export const NAV: NavGroup[] = [
-  { key: "home", label: "Home", icon: Home, to: "/" },
-  { key: "inbox", label: "Inbox", icon: Inbox, to: "/inbox", headerOnly: true },
+  { key: "home", label: "Home", icon: House, to: "/" },
+  { key: "inbox", label: "Inbox", icon: Tray, to: "/inbox", headerOnly: true },
   {
     key: "employees",
     label: "Employee 360",
-    icon: Users,
+    icon: UsersThree,
     children: [
-      { label: "Employee List", to: "/employees", also: EMPLOYEE_LIST_PAGES },
+      { label: "Employee Directory", to: "/employees", also: EMPLOYEE_LIST_PAGES },
       { label: "Employee Transfer", to: "/employees/transfers" },
       // Mass resignation is reached from the employee list (select people, Resign).
-      { label: "Import/Export Prorate", to: "/employees/prorate" },
-      { label: "PTKP Status Adjustment", to: "/employees/ptkp-adjustment" },
+      { label: "Tax Status Adjustment", to: "/employees/ptkp-adjustment" },
       // Manpower planning is hidden for now (page still at /employees/manpower-planning).
       { label: "Onboarding", to: "/employees/onboarding" },
       { label: "Offboarding", to: "/employees/offboarding" },
       { label: "Reprimand", to: "/employees/reprimands" },
+    ],
+  },
+  {
+    key: "recruitment",
+    label: "Recruitment",
+    icon: Briefcase,
+    children: [
+      { label: "Hiring End to End", to: "/recruitment" },
+      { label: "SBP Database", to: "/recruitment/candidates" },
     ],
   },
   {
@@ -71,7 +79,6 @@ export const NAV: NavGroup[] = [
       { label: "Overtime", to: "/time/overtime" },
       // Overtime planning is hidden for now (page still at /time/overtime-planning).
       { label: "Time Off Requests", to: "/time/time-off" },
-      { label: "Time Off Transaction", to: "/time/time-off/transactions" },
       { label: "Balance History", to: "/time/time-off/balance-history" },
       // Roster leave is hidden for now (page still at /time/time-off/roster-leave).
       { label: "Calendar", to: "/time/calendar" },
@@ -82,10 +89,9 @@ export const NAV: NavGroup[] = [
     label: "Payroll",
     icon: Wallet,
     children: [
-      { label: "Payroll Runs", to: "/payroll" },
-      { label: "Salary & Components", to: "/payroll/components" },
+      // THR runs live under Payroll Runs (THR view) and share the run page layout.
+      { label: "Payroll Runs", to: "/payroll", also: ["/payroll/run"] },
       { label: "THR", to: "/payroll/thr" },
-      { label: "Tax & BPJS", to: "/payroll/compliance" },
     ],
   },
   {
@@ -97,26 +103,8 @@ export const NAV: NavGroup[] = [
       { label: "Loans", to: "/finance/loans" },
     ],
   },
-  {
-    key: "recruitment",
-    label: "Recruitment",
-    icon: BriefcaseBusiness,
-    children: [
-      { label: "Hiring End to End", to: "/recruitment" },
-      { label: "SBP Database", to: "/recruitment/candidates" },
-    ],
-  },
-  {
-    key: "productivity",
-    label: "Forms & Letters",
-    icon: FileStack,
-    children: [
-      { label: "Forms & Surveys", to: "/forms" },
-      { label: "Document Templates", to: "/document-templates" },
-    ],
-  },
-  { key: "reports", label: "Reports", icon: ChartColumn, to: "/reports" },
-  { key: "settings", label: "Settings", icon: Settings, to: "/settings" },
+  { key: "reports", label: "Reports", icon: ChartPieSlice, to: "/reports" },
+  { key: "settings", label: "Settings", icon: GearSix, to: "/settings" },
 ];
 
 /** The group a pathname belongs to. */

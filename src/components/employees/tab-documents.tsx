@@ -1,16 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  ExternalLink,
-  FilePlus2,
-  FileText,
-  Loader2,
-  MoreHorizontal,
-  Trash2,
-  Upload,
-  Wand2,
-} from "lucide-react";
+import { FilePlus2, FileText, Loader2, Trash2, Upload, Wand2 } from "lucide-react";
 import { toast } from "sonner";
-import { Panel } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -109,7 +99,6 @@ export function DocumentsTab({ profile, canEdit, session }: ProfileTabContext) {
     {
       key: "date",
       header: "Added",
-      align: "right",
       cell: (d) => <span className="whitespace-nowrap">{fmtDate(d.uploadedAt)}</span>,
       sort: (d) => d.uploadedAt,
     },
@@ -118,41 +107,6 @@ export function DocumentsTab({ profile, canEdit, session }: ProfileTabContext) {
       header: "Added by",
       cell: (d) => <span className="text-sm">{personName(d.uploadedById)}</span>,
       hideOnMobile: true,
-    },
-    {
-      key: "size",
-      header: "Size",
-      cell: (d) => <span className="text-sm text-muted-foreground tabular">{d.size}</span>,
-      align: "right",
-      hideOnMobile: true,
-    },
-    {
-      key: "actions",
-      header: "",
-      className: "w-10",
-      cell: (d) => (
-        <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Document actions">
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem asChild>
-                <a href={d.path}>
-                  <ExternalLink /> Open PDF
-                </a>
-              </DropdownMenuItem>
-              {canEdit && !d.generated ? (
-                <DropdownMenuItem className="text-danger" onClick={() => setRemoving(d)}>
-                  <Trash2 /> Delete
-                </DropdownMenuItem>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      ),
     },
   ];
 
@@ -171,61 +125,80 @@ export function DocumentsTab({ profile, canEdit, session }: ProfileTabContext) {
 
   return (
     <>
-      <Panel flush>
-        <DataTable
-          rows={data}
-          toolbar={
-            canEdit ? (
-              <>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant="outline" disabled={gen.pending}>
-                      {gen.pending ? <Loader2 className="animate-spin" /> : <Wand2 />} Generate
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem
-                      onClick={() => generate("employment-certificate")}
-                      disabled={!profile.employee.active}
-                    >
-                      <FilePlus2 /> Employment certificate (SKK)
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => generate("employee-contract")}>
-                      <FilePlus2 /> Employment agreement
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <Button size="sm" onClick={() => setUpload(true)}>
-                  <Upload /> Upload
-                </Button>
-              </>
-            ) : null
-          }
-          loading={loading}
-          columns={columns}
-          rowKey={(d) => d.id}
-          searchText={(d) => `${d.name} ${d.fileName} ${d.category}`}
-          searchPlaceholder="Search documents"
-          filters={[
-            {
-              key: "cat",
-              label: "Categories",
-              options: CATEGORIES.map((c) => ({ value: c, label: c })),
-              match: (d, v) => d.category === v,
-            },
-          ]}
-          onRowClick={(d) => {
-            const a = document.createElement("a");
-            a.href = d.path;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-          }}
-          pageSize={15}
-          emptyTitle="No documents yet"
-          emptyDescription="Upload the employee's KTP, NPWP and signed contract."
-        />
-      </Panel>
+      <DataTable
+        layout="detached"
+        rows={data}
+        toolbarEnd={
+          canEdit ? (
+            <>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="outline" disabled={gen.pending}>
+                    {gen.pending ? <Loader2 className="animate-spin" /> : <Wand2 />} Generate
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onClick={() => generate("employment-certificate")}
+                    disabled={!profile.employee.active}
+                  >
+                    <FilePlus2 /> Employment certificate (SKK)
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => generate("employee-contract")}>
+                    <FilePlus2 /> Employment agreement
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button size="sm" onClick={() => setUpload(true)}>
+                <Upload /> Upload
+              </Button>
+            </>
+          ) : null
+        }
+        loading={loading}
+        columns={columns}
+        rowKey={(d) => d.id}
+        searchText={(d) => `${d.name} ${d.fileName} ${d.category}`}
+        searchPlaceholder="Search documents"
+        filters={[
+          {
+            key: "cat",
+            label: "Categories",
+            options: CATEGORIES.map((c) => ({ value: c, label: c })),
+            match: (d, v) => d.category === v,
+          },
+        ]}
+        onRowClick={(d) => {
+          const a = document.createElement("a");
+          a.href = d.path;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        }}
+        selectable={canEdit}
+        bulkActions={(sel, clear) => {
+          const one = sel.length === 1 ? sel[0] : null;
+          return one && !one.generated ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-danger hover:text-danger"
+              onClick={() => {
+                setRemoving(one);
+                clear();
+              }}
+            >
+              <Trash2 /> Delete
+            </Button>
+          ) : (
+            <span className="text-[13px] text-muted-foreground">
+              {one ? "Generated letters can't be deleted." : "Select one document to delete it."}
+            </span>
+          );
+        }}
+        emptyTitle="No documents yet"
+        emptyDescription="Upload the employee's KTP, NPWP and signed contract."
+      />
       <UploadDialog
         open={upload}
         onOpenChange={setUpload}

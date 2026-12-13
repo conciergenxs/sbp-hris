@@ -27,7 +27,7 @@ These rules override earlier habits in the codebase. If a screen breaks one, fix
 - **Person column:** a 28px avatar and the full name, one line. Nothing under it.
 - **About 7 columns at most.** Put the most identifying column first and the status near the end. Actions come last and are right-aligned.
 - **Tables must fit at 1440px without scrolling.** Cap long text columns with the column's `maxWidth` (the rest is cut with an ellipsis and shown on hover), or hide a low-value column below `2xl`.
-- **Numbers and dates** are right-aligned and tabular. Dates use the short form ("20 Mar 2023"). Money uses the full rupiah format in tables (`idr`), and the short format (`idrShort`) only in metrics and charts.
+- **Every column is left-aligned**, headers and cells alike, numbers and money included (they stay tabular). Only an unlabelled action column at the end sits right. `DataTable` enforces this; hand-built tables must not add `text-right` or `text-center` to data columns. **Numbers and dates** use tabular digits. Dates use the short form ("20 Mar 2023"). Money uses the full rupiah format in tables (`idr`), and the short format (`idrShort`) only in metrics and charts.
 - **Sorting** works on click. The sort icon shows only on the active column or on hover.
 - **Row actions:**
   - At most one clear text button per row, for the obvious next step (e.g. "Review").

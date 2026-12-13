@@ -29,6 +29,7 @@ import {
   Refetching,
   ReportToolbar,
   TooltipCard,
+  stackSegment,
 } from "@/components/reports/chart-kit";
 import {
   BAR_CURSOR,
@@ -40,6 +41,8 @@ import {
   foldTail,
 } from "@/components/reports/chart-theme";
 import { titleNode } from "@/lib/title-case";
+import { A1Section } from "@/components/reports/a1-section";
+import { SalariesTab } from "@/components/payroll/salary-setup";
 
 /** Stacked series of employer cost, in fixed categorical order. */
 const COST_SERIES = [
@@ -219,7 +222,8 @@ export function PayrollTab({
               )}
             </Panel>
 
-            <div className="grid gap-5 lg:grid-cols-2">
+            {/* The BPJS table has three money columns, so it gets the wider side. */}
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
               <Panel
                 title="Employer cost by"
                 description={fmtMonth(month)}
@@ -320,6 +324,8 @@ export function PayrollTab({
           </div>
         </Refetching>
       )}
+      <SalariesTab />
+      <A1Section />
     </div>
   );
 }
@@ -372,7 +378,10 @@ function CostChart({ rows }: { rows: TrendRow[] }) {
               stroke="#fff"
               strokeWidth={2}
               maxBarSize={BAR_MAX}
-              radius={i === COST_SERIES.length - 1 ? [4, 4, 0, 0] : 0}
+              shape={stackSegment(
+                COST_SERIES.slice(0, i).map((x) => x.key),
+                COST_SERIES.slice(i + 1).map((x) => x.key),
+              )}
               isAnimationActive={false}
             />
           ))}
@@ -607,11 +616,14 @@ function Breakdown({ view, rows, month }: { view: View; rows: BreakdownRow[]; mo
       key: "share",
       header: "Share",
       cell: (x) => (
-        <div className="flex min-w-[8rem] items-center gap-2">
+        <div className="flex min-w-[5.5rem] items-center gap-2">
           <div className="h-2 flex-1">
             <div
-              className="h-full rounded-r-[4px] bg-plum"
-              style={{ width: `${(x.employerCost / max) * 100}%` }}
+              className="h-full rounded-full"
+              style={{
+                width: `${(x.employerCost / max) * 100}%`,
+                background: CHART.plum,
+              }}
             />
           </div>
           <span className="w-12 text-right text-xs tabular-nums text-muted-foreground">

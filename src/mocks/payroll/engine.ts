@@ -278,16 +278,27 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
 
   // ── Custom components ──
   for (const c of components) {
-    if (c.builtIn || !c.active || !c.amount || !customApplies(c, e)) continue;
+    if (c.builtIn || !c.active || !customApplies(c, e)) continue;
+    // One-time components are entered per run as adjustments, not here.
+    const method = c.method ?? "fixed";
+    let amount = 0;
+    let note: string | undefined;
+    if (method === "fixed") amount = c.prorate ? pr(c.amount ?? 0) : (c.amount ?? 0);
+    else if (method === "daily") {
+      amount = input.presentDays * (c.amount ?? 0);
+      note = `${input.presentDays} days × ${fmt(c.amount ?? 0)}`;
+    } else if (method === "level") {
+      const full = c.levelAmounts?.[e.levelId] ?? 0;
+      amount = c.prorate ? pr(full) : full;
+    } else if (method === "percent") {
+      amount = r((basic * (c.percent ?? 0)) / 100);
+      note = `${c.percent}% of basic salary`;
+    }
+    if (amount <= 0) continue;
     if (c.type === "Allowance")
-      earnings.push({
-        code: c.code,
-        label: c.name,
-        amount: c.prorate ? pr(c.amount) : c.amount,
-        taxable: c.taxable,
-      });
+      earnings.push({ code: c.code, label: c.name, amount, taxable: c.taxable, note });
     if (c.type === "Deduction")
-      deductions.push({ code: c.code, label: c.name, amount: c.amount, taxable: c.taxable });
+      deductions.push({ code: c.code, label: c.name, amount, taxable: c.taxable, note });
   }
 
   // ── Adjustments for this run ──

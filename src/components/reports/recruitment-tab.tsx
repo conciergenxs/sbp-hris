@@ -237,7 +237,7 @@ const runColumns: Column<RunReportRow>[] = [
     key: "company",
     header: "Company",
     cell: (x) => (
-      <span className="block min-w-[9rem] max-w-[12rem] whitespace-normal leading-snug">
+      <span className="block max-w-[13rem] truncate" title={x.company}>
         {x.company}
       </span>
     ),
@@ -248,7 +248,6 @@ const runColumns: Column<RunReportRow>[] = [
   {
     key: "opened",
     header: "Opened",
-    align: "right",
     className: "whitespace-nowrap",
     cell: (x) => fmtDate(x.openedAt),
     sort: (x) => x.openedAt,
@@ -322,7 +321,7 @@ function ScoreChart({ rows }: { rows: ScoreBand[] }) {
               );
             }}
           />
-          <Bar dataKey="count" maxBarSize={BAR_MAX} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+          <Bar dataKey="count" maxBarSize={BAR_MAX} radius={4} isAnimationActive={false}>
             {rows.map((b) => (
               <Cell key={b.key} fill={b.shortlisted ? CHART.plum : BELOW} />
             ))}

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Lock } from "lucide-react";
+import { Lock, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { DetailList } from "@/components/app/page";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Field, SelectField, MoneyInput, errorMessage } from "@/components/employees/fields";
+import { Field, SelectField, errorMessage } from "@/components/employees/fields";
 import {
   EditSheet,
   SectionCard,
@@ -12,23 +13,28 @@ import {
   SECTION_GROUP,
 } from "@/components/employees/profile-shared";
 import { updatePayroll } from "@/lib/api/employees";
-import { prorateLabel, prorateOf } from "@/mocks/employees/prorate";
 import { useMutation } from "@/lib/use-api";
 import { branchById, departmentById, entityById, levelById } from "@/mocks/data/company";
 import type { Employee } from "@/mocks/data/employees";
 import { fmtDate, idr } from "@/lib/format";
+import { currentSalary } from "@/mocks/payroll/salary";
+import { SalaryHistoryList, UpdateSalaryDialog } from "@/components/payroll/component-dialogs";
+import { PAYROLL_SETTINGS } from "@/mocks/payroll/config";
+import { overtimeEligible } from "@/mocks/time/overtime-source";
 
 const BANKS = ["BCA", "Mandiri", "BRI", "BNI", "CIMB Niaga", "Permata", "BTN"];
 
 export function PayrollTab({ profile, canSeePayroll, canEditPayroll }: ProfileTabContext) {
   const e = profile.employee;
   const [open, setOpen] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const ent = entityById(e.entityId);
   const br = branchById(e.branchId);
   const level = levelById(e.levelId);
   const hidden = "Rp ••••••••";
   const show = (v: string) => (canSeePayroll ? v : hidden);
-  const overtime = (level?.rank ?? 9) >= 6;
+  const overtime = overtimeEligible(e);
+  const canEdit = canEditPayroll && e.active;
   return (
     <div className="grid gap-5">
       {!canSeePayroll ? (
@@ -40,14 +46,21 @@ export function PayrollTab({ profile, canSeePayroll, canEditPayroll }: ProfileTa
       <div className={SECTION_GROUP}>
         <SectionCard
           title="Salary"
-          onEdit={canEditPayroll && e.active ? () => setOpen(true) : undefined}
+          actions={
+            canEdit ? (
+              // Changes go into the salary history payroll reads, so every screen agrees.
+              <Button size="sm" variant="ghost" onClick={() => setUpdating(true)}>
+                <TrendingUp /> Update Salary
+              </Button>
+            ) : undefined
+          }
         >
           <DetailList
             columns={3}
             items={[
               {
                 label: "Basic salary",
-                value: <span className="tabular">{show(idr(e.basicSalary))}</span>,
+                value: <span className="tabular">{show(idr(currentSalary(e.id)))}</span>,
               },
               { label: "Salary type", value: "Monthly" },
               { label: "Site UMK", value: <span className="tabular">{idr(br?.umk ?? 0)}</span> },
@@ -58,8 +71,10 @@ export function PayrollTab({ profile, canSeePayroll, canEditPayroll }: ProfileTa
                     ? `${idr(level.salaryMin)} to ${idr(level.salaryMax)}`
                     : (level?.grade ?? "-"),
               },
-              { label: "Payment schedule", value: `Monthly, on the ${ent?.payrollDate ?? 25}th` },
-              { label: "Prorate", value: prorateLabel(prorateOf(e)) },
+              {
+                label: "Payment schedule",
+                value: `Monthly, on the ${ent?.payrollDate ?? 25}th (earlier on weekends and holidays)`,
+              },
               {
                 label: "Overtime",
                 value: overtime ? "Eligible (Kepmen 102/2004 formula)" : "Not eligible",
@@ -71,7 +86,12 @@ export function PayrollTab({ profile, canSeePayroll, canEditPayroll }: ProfileTa
             ]}
           />
         </SectionCard>
-        <SectionCard title="Bank account">
+        {canSeePayroll ? (
+          <SectionCard title="Salary history">
+            <SalaryHistoryList key={String(updating)} employeeId={e.id} />
+          </SectionCard>
+        ) : null}
+        <SectionCard title="Bank account" onEdit={canEdit ? () => setOpen(true) : undefined}>
           <DetailList
             columns={3}
             items={[
@@ -93,10 +113,8 @@ export function PayrollTab({ profile, canSeePayroll, canEditPayroll }: ProfileTa
           <DetailList
             columns={3}
             items={[
-              { label: "NPWP", value: <span className="tabular">{e.npwp || "-"}</span> },
-              { label: "NIK (NPWP 16 digit)", value: <span className="tabular">{e.nik}</span> },
               { label: "PTKP status", value: e.ptkp },
-              { label: "Tax method", value: (level?.rank ?? 9) <= 3 ? "Gross up" : "Gross" },
+              { label: "Tax method", value: PAYROLL_SETTINGS.taxMethod },
               {
                 label: "Employment tax status",
                 value:
@@ -108,7 +126,7 @@ export function PayrollTab({ profile, canSeePayroll, canEditPayroll }: ProfileTa
             ]}
           />
         </SectionCard>
-        <SectionCard title="BPJS">
+        <SectionCard title="BPJS" onEdit={canEdit ? () => setOpen(true) : undefined}>
           <DetailList
             columns={3}
             items={[
@@ -140,6 +158,13 @@ export function PayrollTab({ profile, canSeePayroll, canEditPayroll }: ProfileTa
         </SectionCard>
       </div>
       {canEditPayroll ? <PayrollSheet open={open} onOpenChange={setOpen} employee={e} /> : null}
+      {canEdit ? (
+        <UpdateSalaryDialog
+          employeeId={updating ? e.id : null}
+          currentBasic={currentSalary(e.id)}
+          onOpenChange={(v) => !v && setUpdating(false)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -154,8 +179,6 @@ function PayrollSheet({
   employee: Employee;
 }) {
   const init = () => ({
-    basicSalary: e.basicSalary as number | "",
-    ptkp: e.ptkp as string,
     bankName: e.bank.name,
     accountNumber: e.bank.accountNumber,
     accountHolder: e.bank.accountHolder,
@@ -171,11 +194,8 @@ function PayrollSheet({
       setErrors({});
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  const umk = branchById(e.branchId)?.umk ?? 0;
   const submit = async () => {
     const errs: Record<string, string> = {};
-    if (f.basicSalary === "" || f.basicSalary < umk)
-      errs.salary = `Can't be below the UMK of ${idr(umk)}.`;
     if (!/^\d{8,16}$/.test(f.accountNumber))
       errs.account = "Account number must be 8 to 16 digits.";
     if (!f.accountHolder.trim()) errs.holder = "Account holder is required.";
@@ -187,7 +207,6 @@ function PayrollSheet({
     if (Object.keys(errs).length) return;
     try {
       await run(e.id, {
-        basicSalary: f.basicSalary as number,
         bank: {
           name: f.bankName,
           accountNumber: f.accountNumber,
@@ -196,7 +215,7 @@ function PayrollSheet({
         bpjsKesehatan: f.bpjsKesehatan,
         bpjsKetenagakerjaan: f.bpjsKetenagakerjaan,
       });
-      toast.success("Payroll info updated");
+      toast.success("Bank and BPJS updated");
       onOpenChange(false);
     } catch (err) {
       toast.error(errorMessage(err));
@@ -206,25 +225,12 @@ function PayrollSheet({
     <EditSheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Edit payroll info"
-      description="Changes apply from the next payroll run."
+      title="Edit Bank and BPJS"
+      description="The next payroll run pays into this account."
       onSave={submit}
       saving={pending}
     >
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Basic salary" required error={errors.salary} className="sm:col-span-2">
-          <MoneyInput
-            value={f.basicSalary}
-            onChange={(v) => setF({ ...f, basicSalary: v })}
-            invalid={!!errors.salary}
-          />
-        </Field>
-        <Field
-          label="PTKP status"
-          hint="Changes apply from 1 January. Record them in PTKP status adjustment."
-        >
-          <Input value={f.ptkp} disabled />
-        </Field>
         <Field label="Bank" required>
           <SelectField
             value={f.bankName}

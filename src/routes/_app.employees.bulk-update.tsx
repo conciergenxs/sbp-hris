@@ -299,7 +299,7 @@ function Page() {
               Update more data
             </Button>
             <Button asChild>
-              <Link to="/employees">Go to employee list</Link>
+              <Link to="/employees">Go to employee directory</Link>
             </Button>
           </div>
         </Panel>

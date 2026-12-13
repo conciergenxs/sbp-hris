@@ -237,7 +237,7 @@ function launchNote(
   ecommurz: number,
 ): string {
   const posts = [
-    platforms.includes("jobstreet") ? "JobStreet ad" : null,
+    platforms.includes("jobstreet") ? "JobStreet post" : null,
     platforms.includes("linkedin") ? "LinkedIn post" : null,
     platforms.includes("threads") ? "Threads post" : null,
   ].filter(Boolean) as string[];

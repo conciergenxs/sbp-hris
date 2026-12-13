@@ -7,6 +7,7 @@ import {
   LoadingBlock,
   PageHeader,
   Segmented,
+  SubTabs,
 } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
 import {
@@ -54,8 +55,12 @@ function Page() {
         : null,
     [data, session, canEdit, canSeePayroll],
   );
-  const tabs = ctx ? employeeProfileTabs.filter((t) => !t.visible || t.visible(ctx)) : [];
-  const active = tabs.find((t) => t.key === tab) ?? tabs[0];
+  const visible = ctx ? employeeProfileTabs.filter((t) => !t.visible || t.visible(ctx)) : [];
+  const tabs = visible.filter((t) => !t.parent);
+  const active = visible.find((t) => t.key === tab) ?? tabs[0];
+  // A top tab and the sub-tabs grouped under it (Personal: data, family; Payroll: setup, payslips).
+  const top = active?.parent ? tabs.find((t) => t.key === active.parent) : active;
+  const subs = top ? [top, ...visible.filter((t) => t.parent === top.key)] : [];
   const go = (key: string) =>
     navigate({
       to: "/employees/$employeeId",
@@ -72,7 +77,7 @@ function Page() {
       <div>
         <PageHeader
           title="Employee profile"
-          breadcrumb={[{ label: "Employee list", to: "/employees" }, { label: "Profile" }]}
+          breadcrumb={[{ label: "Employee directory", to: "/employees" }, { label: "Profile" }]}
         />
         <EmptyState
           icon={UserX}
@@ -98,20 +103,28 @@ function Page() {
     <div>
       <nav className="mb-5 flex items-center gap-1.5 text-xs text-muted-foreground">
         <Link to="/employees" className="hover:text-foreground">
-          Employee list
+          Employee directory
         </Link>
         <ChevronRight className="h-3 w-3" />
         <span className="truncate text-foreground">{data.employee.fullName}</span>
       </nav>
 
       <ProfileHeader profile={data} canEdit={canEdit} onAction={setAction} />
-      <ProfileAttention profile={data} canEdit={canEdit} onAction={setAction} />
+      <ProfileAttention profile={data} canEdit={canEdit} onAction={setAction} compact />
       <Segmented
         className="mb-5"
-        value={active.key}
+        value={top?.key ?? active.key}
         onChange={go}
         options={tabs.map((t) => ({ value: t.key, label: t.short ?? t.label }))}
       />
+      {subs.length > 1 ? (
+        <SubTabs
+          className="-mt-1 mb-5"
+          value={active.key}
+          onChange={go}
+          options={subs.map((t) => ({ value: t.key, label: t.subLabel ?? t.label }))}
+        />
+      ) : null}
       <InsetDividers>
         <div key={active.key}>{active.render(ctx)}</div>
       </InsetDividers>

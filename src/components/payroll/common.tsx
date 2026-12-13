@@ -47,7 +47,6 @@ const STATUS_TONE: Record<string, Tone> = {
   Calculated: "info",
   "Waiting approval": "warning",
   Approved: "success",
-  Locked: "plum",
   Paid: "success",
   Rejected: "danger",
   "Not started": "neutral",
@@ -74,7 +73,7 @@ export function PayrollStatus({ status, className }: { status: string; className
       dot={status === "Waiting approval"}
       className={className}
     >
-      {status === "Waiting approval" ? "Waiting for approval" : status}
+      {status === "Waiting approval" ? "Waiting for Approval" : status}
     </StatusBadge>
   );
 }
@@ -92,7 +91,8 @@ export function Stepper({
   return (
     <ol
       className={cn("grid", className)}
-      style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
+      // The last step takes only its own width at the far right, so the line runs the full card.
+      style={{ gridTemplateColumns: `repeat(${steps.length - 1}, minmax(0, 1fr)) auto` }}
     >
       {steps.map((s, i) => (
         <li
@@ -145,30 +145,29 @@ export function Stepper({
   );
 }
 
-export const RUN_STEPS = ["Calculate", "Approve", "Lock", "Publish", "Pay"] as const;
+export const RUN_STEPS = ["Calculate", "Approve", "Pay"] as const;
 
-export type RunAction =
-  "run" | "calculate" | "submit" | "approve" | "lock" | "publish" | "bank" | "paid" | null;
+export type RunAction = "run" | "calculate" | "submit" | "approve" | "bank" | "paid" | null;
 
 export const RUN_ACTION_LABEL: Record<Exclude<RunAction, null>, string> = {
-  run: "Run payroll",
+  run: "Run Payroll",
   calculate: "Recalculate",
-  submit: "Submit for approval",
+  submit: "Submit for Approval",
   approve: "Approve",
-  lock: "Lock run",
-  publish: "Publish payslips",
-  bank: "Download bank file",
-  paid: "Mark as paid",
+  bank: "Download Bank File",
+  paid: "Mark as Paid",
 };
 
 type RunLike = {
   status: string;
   stale?: boolean;
-  publishedAt?: string | null;
   bankFileGeneratedAt?: string | null;
 };
 
-/** Where a run is in Calculate, Approve, Lock, Publish, Pay, and the one next action. */
+/**
+ * Where a run is in Calculate → Approve → Pay, and the one next action.
+ * Approval freezes the run; paying it publishes the payslips.
+ */
 export function runProgress(r: RunLike | null): {
   current: number;
   states: StepState[];
@@ -188,12 +187,9 @@ export function runProgress(r: RunLike | null): {
     action = "approve";
   } else if (status === "Approved") {
     current = 2;
-    action = "lock";
-  } else if (status === "Locked") {
-    current = r.publishedAt ? 4 : 3;
-    action = r.publishedAt ? (r.bankFileGeneratedAt ? "paid" : "bank") : "publish";
+    action = r.bankFileGeneratedAt ? "paid" : "bank";
   } else {
-    current = 5;
+    current = 3;
     action = null;
   }
   const states = RUN_STEPS.map((_, i): StepState =>
@@ -208,7 +204,6 @@ export function runProgress(r: RunLike | null): {
   return { current, states, action };
 }
 
-/** Run status in tables: paid runs read as plain text, anything in flight gets a badge. */
 /** A run's status as a badge, like every other value in the column. */
 export function RunStatusText({ status }: { status: string }) {
   if (status === "Paid") return <StatusBadge tone="success">Paid</StatusBadge>;
@@ -273,16 +268,8 @@ export function RowMenu({
   );
 }
 
-const ROLE_LABEL = ["Payroll supervisor", "HC manager", "Finance manager"];
-
 /** Vertical approval chain with who acted and when. */
-export function ApprovalChain({
-  steps,
-  roles = ROLE_LABEL,
-}: {
-  steps: InboxStep[];
-  roles?: string[];
-}) {
+export function ApprovalChain({ steps, roles = [] }: { steps: InboxStep[]; roles?: string[] }) {
   if (!steps.length)
     return <p className="text-sm text-muted-foreground">Not submitted for approval yet.</p>;
   return (

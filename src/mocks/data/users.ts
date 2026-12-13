@@ -9,7 +9,6 @@ export type ModuleKey =
   | "finance"
   | "recruitment"
   | "reports"
-  | "productivity"
   | "settings";
 
 export type RoleKey = "super-admin" | "hr-admin";
@@ -42,7 +41,6 @@ export const ROLES: Role[] = [
       "finance",
       "recruitment",
       "reports",
-      "productivity",
       "settings",
     ],
   },
@@ -51,17 +49,7 @@ export const ROLES: Role[] = [
     name: "HR Admin",
     description:
       "Runs daily HR: employees, attendance, payroll, finance, hiring and reports for assigned companies.",
-    modules: [
-      "home",
-      "inbox",
-      "employees",
-      "time",
-      "payroll",
-      "finance",
-      "recruitment",
-      "reports",
-      "productivity",
-    ],
+    modules: ["home", "inbox", "employees", "time", "payroll", "finance", "recruitment", "reports"],
   },
 ];
 

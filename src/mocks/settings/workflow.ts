@@ -180,7 +180,9 @@ export const approvalRules: ApprovalRule[] = [
     "apr-payroll",
     "Payroll",
     "Payroll run sign-off",
-    [step("specific", dewi.id), step("specific", finMgr.id), step("specific", ceo.id)],
+    // Payroll supervisor checks, HC manager signs off, Finance releases the money.
+    // Payroll runs read this chain when they're submitted for approval.
+    [step("specific", dewi.id), step("specific", rina.id), step("specific", finMgr.id)],
     {
       allowDelegation: false,
       escalateAfterDays: 1,

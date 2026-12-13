@@ -8,17 +8,21 @@ import { addDays, dayOfMonth, monthKey, parseYmd, today, ymd } from "@/mocks/dat
 import { entities, entityById } from "@/mocks/data/company";
 import { employeeById, employees, people } from "@/mocks/data/employees";
 import { fail, must } from "@/mocks/runtime";
+import { canDecideStep } from "@/mocks/payroll/approval";
 import type { InboxStep } from "@/mocks/inbox";
 import { computePayslip, type Adjustment, type Payslip } from "@/mocks/payroll/engine";
 import { employmentWindow } from "@/mocks/payroll/inputs";
 import {
   FROZEN,
   inputsVersion,
+  setRunFrozenAtProvider,
   setRunStatusProvider,
   type RunStatus,
 } from "@/mocks/payroll/period";
 import { thrTaxedIn } from "@/mocks/payroll/thr";
-import { PAYROLL_SETTINGS } from "@/mocks/payroll/config";
+import { approvalRules } from "@/mocks/settings/workflow";
+
+export { canDecideStep };
 
 export type { RunStatus };
 
@@ -71,11 +75,34 @@ export interface PayrollRun {
   totals: RunTotals | null;
 }
 
-export const APPROVERS = () => [
-  people.payroll().id,
-  people.hcManager().id,
-  people.financeManager().id,
-];
+/**
+ * Who signs off a payroll run, in order: the active "Payroll" rule in
+ * Settings › Approval rules (for this company, or all companies), so editing
+ * that rule changes the next run submitted. Falls back to payroll
+ * supervisor, HC manager and finance manager.
+ */
+export const APPROVERS = (entityId?: string): string[] => {
+  const rule = approvalRules.find(
+    (r) =>
+      r.requestType === "Payroll" &&
+      r.active &&
+      (r.entityIds === "all" || !entityId || r.entityIds.includes(entityId)),
+  );
+  const ids = (rule?.steps ?? [])
+    .map((s) =>
+      s.kind === "specific"
+        ? s.personId
+        : s.kind === "finance"
+          ? people.financeManager().id
+          : s.kind === "hr"
+            ? people.hcManager().id
+            : null,
+    )
+    .filter((x): x is string => !!x);
+  return ids.length
+    ? ids
+    : [people.payroll().id, people.hcManager().id, people.financeManager().id];
+};
 
 /** HR Generalist at head office who prepares payroll. */
 export const preparer = () =>
@@ -87,23 +114,24 @@ function addMonths(key: string, n: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-/** Payday: the 25th, moved back to the previous working day on weekends and public holidays. */
-export function paydayFor(month: string): string {
-  let d = parseYmd(dayOfMonth(month, PAYROLL_SETTINGS.payday));
+/**
+ * Payday: the company's payroll date (Settings › Company), moved back to the
+ * previous working day on weekends and public holidays.
+ */
+export function paydayFor(month: string, entityId?: string): string {
+  const date = (entityId && entityById(entityId)?.payrollDate) || 25;
+  let d = parseYmd(dayOfMonth(month, date));
   const holiday = (x: Date) =>
     (x.getMonth() === 11 && x.getDate() === 25) || (x.getMonth() === 0 && x.getDate() === 1);
   while (d.getDay() === 0 || d.getDay() === 6 || holiday(d)) d = addDays(d, -1);
   return ymd(d);
 }
 
+/** Every input (attendance, overtime, salary) uses the calendar month. */
 export function cutoffFor(month: string) {
-  const prev = addMonths(month, -1);
-  return {
-    attendanceFrom: dayOfMonth(prev, PAYROLL_SETTINGS.attendanceCutoff.startDay),
-    attendanceTo: dayOfMonth(month, PAYROLL_SETTINGS.attendanceCutoff.endDay),
-    payrollFrom: dayOfMonth(month, 1),
-    payrollTo: ymd(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)),
-  };
+  const from = dayOfMonth(month, 1);
+  const to = ymd(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0));
+  return { attendanceFrom: from, attendanceTo: to, payrollFrom: from, payrollTo: to };
 }
 
 const iso = (date: string, hh: number, mm = 0) => {
@@ -126,7 +154,7 @@ function newRun(entityId: string, month: string, status: RunStatus): PayrollRun 
     entityId,
     month,
     status,
-    paymentDate: paydayFor(month),
+    paymentDate: paydayFor(month, entityId),
     cutoff: cutoffFor(month),
     createdAt: "",
     createdBy: preparer().id,
@@ -178,10 +206,10 @@ function seed() {
           },
         ],
       };
-      run.lockedAt = d(-2, 9);
-      run.publishedAt = d(-2, 9, 30);
+      run.lockedAt = d(-3, 16, 30);
       run.bankFileGeneratedAt = d(-1, 10);
       run.paidAt = d(0, 8);
+      run.publishedAt = run.paidAt;
       run.history = [
         { at: run.createdAt, by: prep, action: "Run created" },
         { at: run.calculatedAt, by: prep, action: "Calculated" },
@@ -194,10 +222,8 @@ function seed() {
           action: "Approved",
           note: "Funds reserved in the payroll account.",
         },
-        { at: run.lockedAt, by: prep, action: "Locked" },
-        { at: run.publishedAt, by: prep, action: "Payslips published" },
         { at: run.bankFileGeneratedAt, by: prep, action: "Bank transfer file generated" },
-        { at: run.paidAt, by: a3!, action: "Marked as paid" },
+        { at: run.paidAt, by: a3!, action: "Marked as paid, payslips published" },
       ];
       // A few one-off bonuses in past runs.
       const pool = employees.filter((e) => e.entityId === ent.id && employmentWindow(e, month));
@@ -325,6 +351,12 @@ setRunStatusProvider((entityId, month) => {
   return month < FIRST_MONTH ? "Paid" : null;
 });
 
+setRunFrozenAtProvider((entityId, month) => {
+  const r = runFor(entityId, month);
+  if (!r || !FROZEN.includes(r.status)) return null;
+  return r.approval?.submittedAt ?? r.paidAt ?? null;
+});
+
 const baseline = new Map<string, Payslip | null>();
 
 /** A payslip for a month that has no run in the system (before FIRST_MONTH). */
@@ -433,6 +465,22 @@ export function ensureSnapshot(run: PayrollRun): Payslip[] {
   return run.payslips;
 }
 
+/**
+ * Drop every computed payslip so the next read recalculates from the stores.
+ * The opening data is assembled in stages (the Inbox trims its queue, then
+ * the app seeds its loans, claims and overtime), and an early read would
+ * otherwise freeze payslips that miss the later records. Called once, after
+ * the last seed and before any screen reads payroll.
+ */
+export function resetPayslipSnapshots() {
+  for (const run of runs) {
+    run.payslips = null;
+    run.totals = null;
+    run.inputsVersion = 0;
+  }
+  baseline.clear();
+}
+
 export function totalsOf(run: PayrollRun): RunTotals | null {
   if (run.status === "Draft") return null;
   ensureSnapshot(run);
@@ -527,41 +575,30 @@ export function submitRun(run: PayrollRun, by: string, note?: string) {
   run.approval = {
     submittedAt: new Date().toISOString(),
     submittedBy: by,
-    steps: APPROVERS().map((approverId) => ({ approverId, status: "waiting" as const })),
+    steps: APPROVERS(run.entityId).map((approverId) => ({
+      approverId,
+      status: "waiting" as const,
+    })),
   };
   log(run, by, "Submitted for approval", note);
 }
 
-export function lockRun(run: PayrollRun, by: string) {
-  if (run.status !== "Approved") fail("Only an approved run can be locked.");
-  run.status = "Locked";
-  run.lockedAt = new Date().toISOString();
-  log(run, by, "Locked");
-}
-
-export function publishRun(run: PayrollRun, by: string) {
-  if (run.status !== "Locked" && run.status !== "Paid")
-    fail("Lock the run before publishing payslips.");
-  if (run.publishedAt) fail("Payslips are already published.");
-  run.publishedAt = new Date().toISOString();
-  log(run, by, "Payslips published");
-}
-
 export function markBankFile(run: PayrollRun, by: string) {
-  if (run.status !== "Locked" && run.status !== "Paid")
-    fail("Lock the run before generating the bank file.");
+  if (run.status !== "Approved" && run.status !== "Paid")
+    fail("The run must be fully approved before generating the bank file.");
   run.bankFileGeneratedAt = new Date().toISOString();
   log(run, by, "Bank transfer file generated");
 }
 
+/** Paying the run publishes every payslip to the employee app. */
 export function markPaid(run: PayrollRun, by: string) {
-  if (run.status !== "Locked") fail("Only a locked run can be marked as paid.");
+  if (run.status !== "Approved") fail("Only an approved run can be marked as paid.");
   if (!run.bankFileGeneratedAt)
     fail("Generate the bank transfer file before marking the run as paid.");
   run.status = "Paid";
   run.paidAt = new Date().toISOString();
   if (!run.publishedAt) run.publishedAt = run.paidAt;
-  log(run, by, "Marked as paid");
+  log(run, by, "Marked as paid, payslips published");
 }
 
 export function decideRun(
@@ -575,13 +612,18 @@ export function decideRun(
   const steps = run.approval.steps;
   const idx = steps.findIndex((s) => s.status === "waiting");
   if (idx === -1) fail("This run isn't waiting for approval.");
+  if (!canDecideStep(steps, approverId))
+    fail("Only Super Admin or the approver whose turn it is can decide this run.");
   steps[idx] = { ...steps[idx]!, status: decision, actedAt: new Date().toISOString(), note };
   log(run, approverId, decision === "approved" ? "Approved" : "Rejected", note);
   if (decision === "rejected") {
     run.status = "Rejected";
     return;
   }
-  if (steps.every((s) => s.status === "approved")) run.status = "Approved";
+  if (steps.every((s) => s.status === "approved")) {
+    run.status = "Approved";
+    run.lockedAt = new Date().toISOString();
+  }
 }
 
 seed();

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Check, FileText, Plus, X } from "lucide-react";
-import { PageHeader, Panel, Metric, LoadingBlock } from "@/components/app/page";
+import { PageHeader, Metric, LoadingBlock, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,17 @@ import {
 } from "@/components/ui/select";
 import { invalidate, useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
-import { fmtDate, fmtDateTime, fmtMonth, idr, idrShort, num, pct, plural } from "@/lib/format";
+import {
+  fmtDate,
+  fmtDateTime,
+  fmtMonth,
+  fmtRelative,
+  idr,
+  idrShort,
+  num,
+  pct,
+  plural,
+} from "@/lib/format";
 import {
   MAX_INSTALLMENT_SHARE,
   createLoan,
@@ -52,7 +62,7 @@ import {
   StatGrid,
   type BannerTone,
 } from "@/components/time/detail-sheet";
-import { BulkDecision, ReasonDialog, RequestStatus, RowAction } from "@/components/finance/shared";
+import { BulkDecision, ReasonDialog, RequestStatus } from "@/components/finance/shared";
 import { employeeById } from "@/mocks/data/employees";
 import { monthKey } from "@/mocks/dates";
 
@@ -73,8 +83,8 @@ function InstallmentBadge({ status }: { status: string }) {
   return <StatusBadge tone={tone}>{status}</StatusBadge>;
 }
 
-const STATUSES = ["Pending", "Active", "Paid off", "Rejected", "Terminated"] as const;
-const statusLabel = (s: string) => (s === "Pending" ? "Waiting for approval" : s);
+const STATUS_VIEWS = ["Pending", "Active", "Paid off", "Rejected", "Terminated"] as const;
+type StatusView = (typeof STATUS_VIEWS)[number];
 
 function Page() {
   const scope = useScope();
@@ -93,23 +103,21 @@ function Page() {
   const deducting = active.filter((r) => r.nextInstallment?.month === thisMonth);
   const deductThisMonth = deducting.reduce((s, r) => s + (r.nextInstallment?.total ?? 0), 0);
 
-  // Open on what needs a decision, as long as there is something to decide.
-  const [filters, setFilters] = useState<Record<string, string> | null>(null);
-  const filterValues = filters ?? (rows && !pending.length ? {} : { status: "Pending" });
-  const toggleStatus = (s: string) =>
-    setFilters({ ...filterValues, status: filterValues.status === s ? "" : s });
+  // Status tabs; open on what needs a decision, as long as there is something to decide.
+  const [view, setView] = useState<StatusView | null>(null);
+  const statusView: StatusView = view ?? (rows && !pending.length ? "Active" : "Pending");
+  const countOf = (v: StatusView) => (rows ?? []).filter((r) => r.status === v).length;
+  const shown = rows?.filter((r) => r.status === statusView);
+  const oldest = pending.reduce<string | null>(
+    (o, r) => (!o || r.submittedAt < o ? r.submittedAt : o),
+    null,
+  );
 
   const columns: Column<LoanRow>[] = [
     {
       key: "emp",
       header: "Employee name",
-      cell: (r) => (
-        <EmployeeCell
-          employeeId={r.employeeId}
-          sub={employeeById(r.employeeId)?.employeeId}
-          link={false}
-        />
-      ),
+      cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
       sort: (r) => employeeById(r.employeeId)?.fullName,
       csv: (r) => employeeById(r.employeeId)?.fullName,
       className: "max-w-[200px]",
@@ -118,12 +126,8 @@ function Page() {
     {
       key: "policy",
       header: "Loan type",
-      cell: (r) => (
-        <span className="block leading-tight">
-          <span className="whitespace-nowrap">{r.policyName}</span>
-          <span className="block text-[12px] text-muted-foreground tabular">{r.code}</span>
-        </span>
-      ),
+      // The loan code is in the drawer header; the row stays one line.
+      cell: (r) => <span className="whitespace-nowrap">{r.policyName}</span>,
       // Loan codes run in request order, so this sorts newest first by default.
       sort: (r) => r.submittedAt,
       csv: (r) => `${r.policyName} (${r.code})`,
@@ -132,53 +136,97 @@ function Page() {
       key: "principal",
       header: "Principal",
       align: "right",
-      cell: (r) => (
-        <span className="block leading-tight">
-          <span className="whitespace-nowrap tabular">{idr(r.principal)}</span>
-          <span className="block whitespace-nowrap text-[12px] text-muted-foreground tabular">
-            {idr(r.monthlyInstallment)} × {num(r.tenor)}
-          </span>
-        </span>
-      ),
+      cell: (r) => <span className="whitespace-nowrap tabular">{idr(r.principal)}</span>,
       sort: (r) => r.principal,
       csv: (r) => r.principal,
     },
-    {
-      key: "remaining",
-      header: "Remaining",
-      align: "right",
-      cell: (r) =>
-        r.status === "Active" ? (
-          <span className="block leading-tight">
-            <span className="whitespace-nowrap tabular">{idr(r.remaining)}</span>
-            <span className="block text-[12px] text-muted-foreground">
-              {num(r.paidCount)} of {num(r.tenor)} paid
-            </span>
-          </span>
-        ) : (
-          <span className="text-muted-foreground">-</span>
-        ),
-      sort: (r) => r.remaining,
-      csv: (r) => (r.status === "Active" ? r.remaining : ""),
-    },
-    {
-      key: "status",
-      header: "Status",
-      cell: (r) => <RequestStatus status={r.status} />,
-      sort: (r) => r.status,
-      csv: (r) => statusLabel(r.status),
-    },
-    {
-      key: "act",
-      header: "",
-      align: "right",
-      cell: (r) => (
-        <RowAction onClick={() => setViewing(r.id)}>
-          {r.status === "Pending" ? "Review" : "Details"}
-        </RowAction>
-      ),
-      className: "w-px",
-    },
+    ...(statusView === "Pending"
+      ? [
+          {
+            key: "tenor",
+            header: "Tenor",
+            cell: (r: LoanRow) => (
+              <span className="whitespace-nowrap">{plural(r.tenor, "month")}</span>
+            ),
+            sort: (r: LoanRow) => r.tenor,
+            csv: (r: LoanRow) => r.tenor,
+          },
+          {
+            key: "monthly",
+            header: "Monthly installment",
+            cell: (r: LoanRow) => (
+              <span className="whitespace-nowrap tabular">{idr(r.monthlyInstallment)}</span>
+            ),
+            sort: (r: LoanRow) => r.monthlyInstallment,
+            csv: (r: LoanRow) => r.monthlyInstallment,
+          },
+          {
+            key: "requested",
+            header: "Requested",
+            icon: null,
+            cell: (r: LoanRow) => (
+              <span className="whitespace-nowrap" title={fmtDateTime(r.submittedAt)}>
+                {fmtRelative(r.submittedAt)}
+              </span>
+            ),
+            sort: (r: LoanRow) => r.submittedAt,
+            csv: (r: LoanRow) => r.submittedAt.slice(0, 10),
+          },
+        ]
+      : statusView === "Active"
+        ? [
+            {
+              key: "remaining",
+              header: "Remaining",
+              cell: (r: LoanRow) => (
+                <span className="whitespace-nowrap tabular">{idr(r.remaining)}</span>
+              ),
+              sort: (r: LoanRow) => r.remaining,
+              csv: (r: LoanRow) => r.remaining,
+            },
+            {
+              key: "paid",
+              header: "Installments",
+              icon: null,
+              cell: (r: LoanRow) => (
+                <span className="whitespace-nowrap tabular">
+                  {num(r.paidCount)} of {num(r.tenor)} paid
+                </span>
+              ),
+              sort: (r: LoanRow) => r.paidCount / Math.max(1, r.tenor),
+              csv: (r: LoanRow) => `${r.paidCount}/${r.tenor}`,
+            },
+            {
+              key: "until",
+              header: "Until",
+              cell: (r: LoanRow) => (
+                <span className="whitespace-nowrap">{r.endMonth ? fmtMonth(r.endMonth) : "-"}</span>
+              ),
+              sort: (r: LoanRow) => r.endMonth ?? "",
+              csv: (r: LoanRow) => r.endMonth ?? "",
+            },
+          ]
+        : [
+            {
+              key: "tenor",
+              header: "Tenor",
+              cell: (r: LoanRow) => (
+                <span className="whitespace-nowrap">{plural(r.tenor, "month")}</span>
+              ),
+              sort: (r: LoanRow) => r.tenor,
+              csv: (r: LoanRow) => r.tenor,
+            },
+            {
+              key: "requested",
+              header: "Requested",
+              icon: null,
+              cell: (r: LoanRow) => (
+                <span className="whitespace-nowrap">{fmtDate(r.submittedAt.slice(0, 10))}</span>
+              ),
+              sort: (r: LoanRow) => r.submittedAt,
+              csv: (r: LoanRow) => r.submittedAt.slice(0, 10),
+            },
+          ]),
   ];
 
   return (
@@ -195,18 +243,13 @@ function Page() {
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
           <Metric
             label="Waiting for approval"
-            tone={pending.length ? "warning" : undefined}
-            value={num(pending.length)}
-            foot={`${idr(pending.reduce((s, r) => s + r.principal, 0))} requested`}
-            onClick={() => toggleStatus("Pending")}
-            active={filterValues.status === "Pending"}
+            value={idrShort(pending.reduce((s, r) => s + r.principal, 0))}
+            foot={oldest ? `Oldest from ${fmtRelative(oldest).toLowerCase()}` : "Nothing waiting"}
           />
           <Metric
-            label="Active loans"
-            value={num(active.length)}
-            foot={`${idr(active.reduce((s, r) => s + r.remaining, 0))} outstanding`}
-            onClick={() => toggleStatus("Active")}
-            active={filterValues.status === "Active"}
+            label="Outstanding"
+            value={idrShort(active.reduce((s, r) => s + r.remaining, 0))}
+            foot="Still to repay on active loans"
           />
           <Metric
             label={`Deducted in ${fmtMonth(thisMonth)}`}
@@ -214,49 +257,54 @@ function Page() {
             foot={`From ${plural(deducting.length, "employee")}' payroll`}
           />
         </div>
-        <Panel flush>
-          <DataTable
-            rows={rows}
-            loading={list.loading}
-            columns={columns}
-            rowKey={(r) => r.id}
-            onRowClick={(r) => setViewing(r.id)}
-            selectable
-            bulkActions={(sel, clear) => (
-              <BulkDecision
-                selected={sel}
-                clear={clear}
-                noun={["loan", "loans"]}
-                decide={(r, d, note) => decideLoanRequest(r.id, actor, d, note)}
-              />
-            )}
-            searchText={(r) => {
-              const e = employeeById(r.employeeId);
-              return `${e?.fullName} ${e?.employeeId} ${r.code} ${r.purpose}`;
-            }}
-            searchPlaceholder="Search name or ID"
-            filters={[
-              {
-                key: "status",
-                label: "Statuses",
-                options: STATUSES.map((s) => ({ value: s, label: statusLabel(s) })),
-                match: (r, v) => r.status === v,
-              },
-              ...employeeCompanyFilter<LoanRow>(scope.entityIds),
-              {
-                key: "policy",
-                label: "Loan types",
-                options: loanPolicies.map((p) => ({ value: p.id, label: p.name })),
-                match: (r, v) => r.policyId === v,
-              },
-            ]}
-            filterValues={filterValues}
-            onFilterValuesChange={setFilters}
-            initialSort={{ key: "policy", dir: "desc" }}
-            exportName="employee-loans"
-            emptyTitle="No loans"
-          />
-        </Panel>
+        <DataTable
+          layout="detached"
+          key={statusView}
+          toolbarStart={
+            <Segmented
+              value={statusView}
+              onChange={setView}
+              options={STATUS_VIEWS.filter(
+                (v) => v !== "Terminated" || countOf("Terminated") > 0,
+              ).map((v) => ({
+                value: v,
+                label: v === "Pending" ? "Waiting for approval" : v,
+                count: rows ? countOf(v) : undefined,
+              }))}
+            />
+          }
+          rows={shown}
+          loading={list.loading}
+          columns={columns}
+          rowKey={(r) => r.id}
+          onRowClick={(r) => setViewing(r.id)}
+          selectable={statusView === "Pending"}
+          bulkActions={(sel, clear) => (
+            <BulkDecision
+              selected={sel}
+              clear={clear}
+              noun={["loan", "loans"]}
+              decide={(r, d, note) => decideLoanRequest(r.id, actor, d, note)}
+            />
+          )}
+          searchText={(r) => {
+            const e = employeeById(r.employeeId);
+            return `${e?.fullName} ${e?.employeeId} ${r.code} ${r.purpose}`;
+          }}
+          searchPlaceholder="Search name or ID"
+          filters={[
+            ...employeeCompanyFilter<LoanRow>(scope.entityIds),
+            {
+              key: "policy",
+              label: "Loan types",
+              options: loanPolicies.map((p) => ({ value: p.id, label: p.name })),
+              match: (r, v) => r.policyId === v,
+            },
+          ]}
+          initialSort={{ key: "policy", dir: "desc" }}
+          exportName="employee-loans"
+          emptyTitle="No loans"
+        />
       </div>
 
       <LoanSheet
@@ -468,9 +516,9 @@ function LoanSheet({
                       <thead className="bg-muted/40 text-[12px] text-muted-foreground">
                         <tr className="border-b">
                           <th className="h-9 px-4 text-left font-medium">Payroll</th>
-                          <th className="h-9 px-3 text-right font-medium">Installment</th>
-                          <th className="h-9 px-3 text-right font-medium">Balance After</th>
-                          <th className="h-9 px-4 text-right font-medium">Status</th>
+                          <th className="h-9 px-3 font-medium">Installment</th>
+                          <th className="h-9 px-3 font-medium">Balance After</th>
+                          <th className="h-9 px-4 font-medium">Status</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y">
@@ -480,13 +528,11 @@ function LoanSheet({
                               <span className="mr-2 text-muted-foreground tabular">{s.no}.</span>
                               {fmtMonth(s.month)}
                             </td>
-                            <td className="h-10 whitespace-nowrap px-3 text-right tabular">
-                              {idr(s.total)}
-                            </td>
-                            <td className="h-10 whitespace-nowrap px-3 text-right tabular text-muted-foreground">
+                            <td className="h-10 whitespace-nowrap px-3 tabular">{idr(s.total)}</td>
+                            <td className="h-10 whitespace-nowrap px-3 tabular text-muted-foreground">
                               {idr(s.balanceAfter)}
                             </td>
-                            <td className="h-10 whitespace-nowrap px-4 text-right">
+                            <td className="h-10 whitespace-nowrap px-4">
                               <InstallmentBadge status={s.status} />
                             </td>
                           </tr>
@@ -726,18 +772,6 @@ function NewLoanDialog({
               </Select>
             </Field>
           </div>
-          <Field
-            label="Purpose"
-            htmlFor="loan-purpose"
-            error={tried && !purpose.trim() ? "Enter the purpose." : null}
-          >
-            <Textarea
-              id="loan-purpose"
-              rows={2}
-              value={purpose}
-              onChange={(x) => setPurpose(x.target.value)}
-            />
-          </Field>
           {monthly > 0 ? (
             <div className="space-y-2 rounded-lg border bg-muted/30 px-4 py-3 text-sm">
               <div className="flex justify-between gap-3">
@@ -761,12 +795,19 @@ function NewLoanDialog({
                 </div>
               ) : null}
               {e ? (
-                <div className="flex justify-between gap-3">
-                  <span className="text-muted-foreground">Installments vs 30% cap</span>
-                  <span className={overCap ? "font-medium text-danger" : "text-foreground"}>
-                    {idr(existing + monthly)} of {idr(cap)}
-                  </span>
-                </div>
+                <>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-muted-foreground">All installments</span>
+                    <span className={overCap ? "font-medium text-danger" : "text-foreground"}>
+                      {idr(existing + monthly)},{" "}
+                      {pct(((existing + monthly) / e.basicSalary) * 100, 0)} of salary
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-muted-foreground">Cap, 30% of salary</span>
+                    <span className="text-foreground">{idr(cap)}</span>
+                  </div>
+                </>
               ) : null}
               {overCap ? (
                 <p className="text-xs text-danger">
@@ -775,6 +816,18 @@ function NewLoanDialog({
               ) : null}
             </div>
           ) : null}
+          <Field
+            label="Purpose"
+            htmlFor="loan-purpose"
+            error={tried && !purpose.trim() ? "Enter the purpose." : null}
+          >
+            <Textarea
+              id="loan-purpose"
+              rows={2}
+              value={purpose}
+              onChange={(x) => setPurpose(x.target.value)}
+            />
+          </Field>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

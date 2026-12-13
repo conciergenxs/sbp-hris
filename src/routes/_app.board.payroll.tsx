@@ -120,8 +120,7 @@ function flowOf(r: RunSummary | undefined): Flow {
   if (s === "Rejected") return { label: "Rejected", tone: "danger", step: 1, action: "Review" };
   if (s === "Waiting approval")
     return { label: "Waiting for approval", tone: "warning", dot: true, step: 2, action: "Review" };
-  if (s === "Approved" || s === "Locked")
-    return { label: "Ready to pay", tone: "success", step: 3, action: "Pay" };
+  if (s === "Approved") return { label: "Ready to pay", tone: "success", step: 3, action: "Pay" };
   return { label: "Paid", tone: "neutral", step: 4, action: "Details" };
 }
 

@@ -258,14 +258,14 @@ export function Note({
   );
 }
 
-// ── JobStreet ad and LinkedIn post status ──────────────────────────────────
+// ── JobStreet and LinkedIn post status ──────────────────────────────────
 const AD_LABEL: Record<JobStreetAd["status"], string> = {
-  draft: "JobStreet ad draft ready",
-  submitting: "JobStreet ad submitting",
-  "in-review": "JobStreet ad in review",
-  live: "JobStreet ad live",
-  expired: "JobStreet ad expired",
-  deleted: "JobStreet ad deleted",
+  draft: "JobStreet post draft ready",
+  submitting: "JobStreet post submitting",
+  "in-review": "JobStreet post in review",
+  live: "JobStreet post live",
+  expired: "JobStreet post expired",
+  deleted: "JobStreet post deleted",
 };
 const AD_TONE: Record<JobStreetAd["status"], Tone> = {
   draft: "warning",

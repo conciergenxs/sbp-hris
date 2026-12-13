@@ -312,7 +312,7 @@ function AttendanceChart({ rows, metric }: { rows: AttendanceMonth[]; metric: At
             name={ATT_LABEL[metric]}
             fill={CHART.plum}
             maxBarSize={BAR_MAX}
-            radius={[4, 4, 0, 0]}
+            radius={4}
             isAnimationActive={false}
           >
             {endLabel((v) => num(v))}
@@ -363,7 +363,7 @@ function OvertimeChart({ rows, metric }: { rows: OvertimeMonth[]; metric: OtMetr
             dataKey={metric}
             fill={CHART.plum}
             maxBarSize={BAR_MAX}
-            radius={[4, 4, 0, 0]}
+            radius={4}
             isAnimationActive={false}
           >
             <LabelList
@@ -395,7 +395,11 @@ function SiteTable({ rows, period }: { rows: SiteRow[]; period: Period }) {
     {
       key: "name",
       header: "Company",
-      cell: (s) => <span className="whitespace-normal text-foreground">{s.name}</span>,
+      cell: (s) => (
+        <span className="block max-w-[15rem] truncate text-foreground" title={s.name}>
+          {s.name}
+        </span>
+      ),
       sort: (s) => s.name,
       csv: (s) => s.name,
     },

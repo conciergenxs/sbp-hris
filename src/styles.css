@@ -50,6 +50,8 @@
   --color-plum: var(--plum);
   --color-plum-900: var(--plum-900);
   --color-plum-700: var(--plum-700);
+  /* The purple of chart bars and progress fills (CHART.plum), never faded. */
+  --color-plum-chart: #7b3375;
   --color-magenta: var(--magenta);
   --color-magenta-soft: var(--magenta-soft);
   --color-amber: var(--amber);
@@ -130,6 +132,10 @@
 @layer base {
   * {
     border-color: var(--border);
+  }
+  /* Table headers read left, like their cells (browsers centre <th> by default). */
+  th {
+    text-align: left;
   }
   html {
     -webkit-font-smoothing: antialiased;

@@ -7,7 +7,9 @@
  * `newJoiners`, `headcountSummary`, `employeeHistory`. Each takes optional
  * `entityIds` so callers can pass `useScope().entityIds`.
  */
+import { blankExtras, onboardingExtras } from "@/mocks/employees/onboarding-extra";
 import { fail, mockRequest, must, newId, sizeLabel } from "@/mocks/runtime";
+import { recordSalary } from "@/mocks/payroll/salary";
 import { addDays, at, day, parseYmd, today, ymd } from "@/mocks/dates";
 import {
   branchById,
@@ -234,8 +236,9 @@ export type EmploymentPatch = Partial<
   >
 >;
 
+/** Bank, tax IDs and BPJS numbers. Salary changes go through Payroll › Update Salary. */
 export type PayrollPatch = Partial<
-  Pick<Employee, "basicSalary" | "ptkp" | "npwp" | "bpjsKesehatan" | "bpjsKetenagakerjaan" | "bank">
+  Pick<Employee, "ptkp" | "npwp" | "bpjsKesehatan" | "bpjsKetenagakerjaan" | "bank">
 >;
 
 function validEmail(s: string) {
@@ -286,13 +289,6 @@ export function updateEmployment(id: string, patch: EmploymentPatch): Promise<Em
 export function updatePayroll(id: string, patch: PayrollPatch): Promise<Employee> {
   return mockRequest(() => {
     const e = must(employeeById(id), "Employee");
-    if (patch.basicSalary !== undefined) {
-      const umk = branchById(e.branchId)?.umk ?? 0;
-      if (patch.basicSalary < umk)
-        fail(
-          `Basic salary can't be below the ${branchById(e.branchId)?.city} UMK (Rp ${new Intl.NumberFormat("id-ID").format(umk)}).`,
-        );
-    }
     if (patch.bank?.accountNumber !== undefined && !/^\d{8,16}$/.test(patch.bank.accountNumber))
       fail("Account number must be 8 to 16 digits.");
     Object.assign(e, patch);
@@ -336,6 +332,12 @@ export interface NewEmployeeInput {
   bpjsKetenagakerjaan: string;
   inviteEss: boolean;
   setOnboarding: boolean;
+  /**
+   * Hired through Recruitment: KTP, NPWP, KK, bank and BPJS came with the
+   * pre-joining form and the ESS invitation went out, so onboarding doesn't
+   * ask for them again, and announcing the new joiner becomes a task.
+   */
+  fromRecruitment?: boolean;
 }
 
 export function previewEmployeeId(branchId: string): string {
@@ -408,17 +410,53 @@ export function createEmployee(input: NewEmployeeInput): Promise<Employee> {
     };
     while (employees.some((x) => x.id === e.id)) e.id = newId("emp");
     employees.push(e);
+    recordSalary({
+      employeeId: e.id,
+      amount: input.basicSalary,
+      effectiveMonth: input.joinDate.slice(0, 7),
+      reason: "New hire",
+      note: "Starting salary per offer letter",
+      by: sessionUserId(),
+    });
     essStatus.set(e.id, input.inviteEss ? "Invited" : "Not invited");
     if (input.setOnboarding) {
+      const now = new Date().toISOString();
+      let tasks = onboardingTasks(e);
+      if (input.fromRecruitment) {
+        const hrId = tasks.find((t) => t.category === "BPJS")?.assigneeId ?? e.id;
+        tasks = tasks.map((t) =>
+          t.title === "Collect KTP, KK, NPWP and diploma copies"
+            ? { ...t, title: "Collect diploma copy" }
+            : t.title === "Create ESS account and send invitation"
+              ? { ...t, status: "Done" as const, doneAt: now }
+              : t,
+        );
+        tasks.push({
+          id: newId("tsk"),
+          title: "Announce the new joiner to all staff",
+          category: "Orientation",
+          assigneeId: hrId,
+          dueDate: e.joinDate,
+          status: "To do",
+          doneAt: null,
+        });
+      }
       onboardings.push({
         id: `onb-${e.id}`,
         employeeId: e.id,
         status: "Not started",
-        createdAt: new Date().toISOString(),
+        createdAt: now,
         startedAt: null,
         completedAt: null,
-        tasks: onboardingTasks(e),
+        tasks,
       });
+      if (input.fromRecruitment) {
+        const extras = blankExtras({ employeeId: e.id });
+        onboardingExtras.set(`onb-${e.id}`, {
+          ...extras,
+          forms: extras.forms.filter((f) => f.formId !== "frm-onb-data"),
+        });
+      }
     }
     return e;
   }, 350);
@@ -512,10 +550,17 @@ export function rehireEmployee(
       departmentId: pos.departmentId,
       levelId: pos.levelId,
       grade: levelById(pos.levelId)?.grade ?? e.grade,
-      basicSalary: input.basicSalary,
       contractEnd:
         input.status === "Contract" || input.status === "Apprentice" ? input.endDate : null,
       probationEnd: input.status === "Probation" ? input.endDate : null,
+    });
+    recordSalary({
+      employeeId: e.id,
+      amount: input.basicSalary,
+      effectiveMonth: input.joinDate.slice(0, 7),
+      reason: "Rehire",
+      note: "Salary on rehire",
+      by: sessionUserId(),
     });
     essStatus.set(e.id, "Invited");
     onboardings.push({
@@ -848,7 +893,7 @@ function historyOf(e: Employee): HistoryEvent[] {
         date: r,
         kind: "contract",
         title: "Contract renewed (PKWT)",
-        description: `New term until ${ymd(next)}`,
+        description: `New term until ${fmtDate(ymd(next))}`,
         tone: "info",
       });
     });
@@ -917,7 +962,7 @@ function historyOf(e: Employee): HistoryEvent[] {
           : r.status === "approved"
             ? "Resignation approved"
             : "Resignation rejected",
-      description: `Last working day ${r.lastDay}. ${reasonByKey(r.reasonKey).label}.`,
+      description: `Last working day ${fmtDate(r.lastDay)}. ${reasonByKey(r.reasonKey).label}.`,
       tone: "warning",
       href: `/employees/offboarding?open=${r.id}`,
     });

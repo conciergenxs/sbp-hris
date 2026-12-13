@@ -1,33 +1,15 @@
 /**
- * Time off transaction (Talenta: Time › Time off › Time off transaction):
- * admin changes to balances, grouped per transaction.
+ * Time off transaction is folded into Balance history (adjustments show in the
+ * log); this keeps old links working.
  */
-import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
-import { SlidersHorizontal } from "lucide-react";
-import { PageHeader } from "@/components/app/page";
-import { Button } from "@/components/ui/button";
-import { TransactionsView } from "@/components/time/time-off/history";
-import { AdjustBalanceDialog } from "@/components/time/time-off/dialogs";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_app/time/time-off/transactions")({
-  component: Page,
+  beforeLoad: () => {
+    throw redirect({
+      to: "/time/time-off/balance-history",
+      search: { tab: "log" },
+      replace: true,
+    });
+  },
 });
-
-function Page() {
-  const [adjustOpen, setAdjustOpen] = useState(false);
-  return (
-    <div>
-      <PageHeader
-        title="Time off transaction"
-        actions={
-          <Button onClick={() => setAdjustOpen(true)}>
-            <SlidersHorizontal /> Adjust balance
-          </Button>
-        }
-      />
-      <TransactionsView />
-      <AdjustBalanceDialog open={adjustOpen} onOpenChange={setAdjustOpen} />
-    </div>
-  );
-}

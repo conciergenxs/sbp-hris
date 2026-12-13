@@ -6,11 +6,10 @@
  */
 import { useMemo, useState } from "react";
 import { MessageSquareText } from "lucide-react";
-import { Panel } from "@/components/app/page";
-import { DataTable, type Column } from "@/components/app/data-table";
+import { DataTable, type Column, type Filter } from "@/components/app/data-table";
 import { StatusBadge } from "@/components/app/status-badge";
 import { PersonAvatar } from "@/components/app/person";
-import { FilterSelect, timeOf } from "@/components/time/shared";
+import { timeOf } from "@/components/time/shared";
 import { ClockInSheet, locationText, type ClockInEntry } from "@/components/time/clock-in-review";
 import { useApi } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
@@ -45,12 +44,36 @@ export function ClockInReviewView() {
       }),
     [data, scope],
   );
-  const [company, setCompany] = useState("all");
-  const [kind, setKind] = useState("all");
-  const rows = queue.filter(
-    (q) =>
-      (company === "all" || employeeById(q.record.employeeId)?.entityId === company) &&
-      (kind === "all" || q.outside.includes(kind as "in" | "out")),
+  // Filters live in the table toolbar; kept here too so the review sheet steps
+  // through the same list that's on screen.
+  const filters: Filter<AttendanceReviewEntry>[] = [
+    ...(companyOptions(scope.entityIds).length
+      ? [
+          {
+            key: "company",
+            label: "Companies",
+            options: companyOptions(scope.entityIds),
+            match: (q: AttendanceReviewEntry, v: string) =>
+              employeeById(q.record.employeeId)?.entityId === v,
+          },
+        ]
+      : []),
+    {
+      key: "punch",
+      label: "Punches",
+      options: [
+        { value: "in", label: "Clock in" },
+        { value: "out", label: "Clock out" },
+      ],
+      match: (q, v) => q.outside.includes(v as "in" | "out"),
+    },
+  ];
+  const [filterValues, setFilterValues] = useState<Record<string, string>>({});
+  const rows = queue.filter((q) =>
+    filters.every((f) => {
+      const v = filterValues[f.key];
+      return !v || v === "__all" || f.match(q, v);
+    }),
   );
   const open = (list: ClockInEntry[], i: number) => setSheet({ entries: list, index: i });
   const flagged = (q: AttendanceReviewEntry) =>
@@ -73,7 +96,6 @@ export function ClockInReviewView() {
       },
       sort: (q) => employeeById(q.record.employeeId)?.fullName,
       csv: (q) => employeeById(q.record.employeeId)?.fullName,
-      className: "min-w-[13rem] max-w-[16rem]",
     },
     {
       key: "date",
@@ -90,7 +112,7 @@ export function ClockInReviewView() {
       key: "outside",
       header: "Outside the area",
       cell: (q) => (
-        <span className="flex flex-col items-start gap-1">
+        <span className="flex items-center gap-4">
           {q.outside.map((k) => (
             <LocationCell
               key={k}
@@ -139,7 +161,6 @@ export function ClockInReviewView() {
     {
       key: "waiting",
       header: "Waiting",
-      align: "right",
       cell: (q) => (
         <span className="whitespace-nowrap text-muted-foreground tabular">
           {waitingLabel(first(q).at)}
@@ -150,9 +171,10 @@ export function ClockInReviewView() {
   ];
 
   return (
-    <Panel flush>
+    <>
       <DataTable
-        rows={data ? rows : undefined}
+        layout="detached"
+        rows={data ? queue : undefined}
         loading={loading && !data}
         columns={columns}
         rowKey={(q) => q.record.id}
@@ -163,33 +185,13 @@ export function ClockInReviewView() {
             .join(" ")}`;
         }}
         searchPlaceholder="Search employees"
-        // The filters sit at the right of the toolbar; the search stays left.
-        toolbar={
-          <div className="ml-auto flex items-center gap-2">
-            {companyOptions(scope.entityIds).length ? (
-              <FilterSelect
-                value={company}
-                onChange={setCompany}
-                allLabel="All companies"
-                options={companyOptions(scope.entityIds)}
-              />
-            ) : null}
-            <FilterSelect
-              value={kind}
-              onChange={setKind}
-              allLabel="All punches"
-              options={[
-                { value: "in", label: "Clock in" },
-                { value: "out", label: "Clock out" },
-              ]}
-            />
-          </div>
-        }
+        filters={filters}
+        filterValues={filterValues}
+        onFilterValuesChange={setFilterValues}
         onRowClick={(q) => open(rows, rows.indexOf(q))}
         emptyTitle="Nothing to review"
         emptyDescription="Attendance with a clock-in or clock-out outside a site's area shows up here."
         initialSort={{ key: "waiting", dir: "asc" }}
-        pageSize={50}
       />
       <ClockInSheet
         entries={sheet?.entries ?? []}
@@ -198,7 +200,7 @@ export function ClockInReviewView() {
         open={!!sheet}
         onOpenChange={(o) => !o && setSheet(null)}
       />
-    </Panel>
+    </>
   );
 }
 

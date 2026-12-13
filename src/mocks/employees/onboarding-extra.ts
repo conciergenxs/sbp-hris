@@ -1,8 +1,7 @@
 /**
  * What Talenta's onboarding carries beside the to-do list: forms the new
- * joiner fills (from Forms & letters), documents sent for signing (from
- * Document templates), the task template it was set up with, and reminders.
- * The two onboarding forms and two letters also show in Forms & letters.
+ * joiner fills in the app, documents generated and sent for signing, the
+ * task template it was set up with, and reminders.
  */
 import { employeeById, people } from "@/mocks/data/employees";
 import { forms, docTemplates, submissions, type Form } from "@/mocks/productivity";

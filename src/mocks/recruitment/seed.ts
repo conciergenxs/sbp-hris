@@ -1541,8 +1541,14 @@ for (const rec of recruitments.filter((r) => r.status === "open")) {
     );
   }
   if (rec.ad.status === "in-review")
-    act(rec.ad.submittedAt!, "Submitted JobStreet ad", `${rec.role}, in SEEK review`, rec.id, null);
-  if (rec.ad.liveAt) act(rec.ad.liveAt, "Published JobStreet ad", rec.role, rec.id, null);
+    act(
+      rec.ad.submittedAt!,
+      "Posted to JobStreet",
+      `${rec.role}, submitted for review`,
+      rec.id,
+      null,
+    );
+  if (rec.ad.liveAt) act(rec.ad.liveAt, "JobStreet post live", rec.role, rec.id, null);
   if (rec.lastDatabaseSyncAt) {
     const n = candidates.filter(
       (c) => c.recruitmentId === rec.id && c.source === "database",

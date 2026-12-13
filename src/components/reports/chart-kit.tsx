@@ -5,6 +5,7 @@
  * solid grid, values in text colours (never the series colour).
  */
 import { useState, type ReactNode } from "react";
+import { Rectangle, type RectangleProps } from "recharts";
 import { cn } from "@/lib/utils";
 import { CHART } from "@/lib/chart-colors";
 import { TEXT } from "@/components/reports/chart-theme";
@@ -122,7 +123,7 @@ export function RankedBars({
             <span className="truncate text-[14px] text-foreground">{titleNode(r.label)}</span>
             <span className="order-last col-span-2 h-3 sm:order-none sm:col-span-1">
               <span
-                className="block h-full rounded-r-[4px] transition-opacity"
+                className="block h-full rounded-full transition-opacity"
                 style={{
                   width: `${Math.max(0.5, (r.value / max) * 100)}%`,
                   background: colorOf ? colorOf(r) : color,
@@ -265,4 +266,19 @@ export function Refetching({ busy, children }: { busy: boolean; children: ReactN
       {children}
     </div>
   );
+}
+
+/**
+ * Shape for one segment of a stacked bar: the stack's two ends are rounded,
+ * whichever segments they land on. A segment rounds its top when nothing is
+ * stacked above it in that column, and its bottom when nothing is below.
+ */
+export function stackSegment(below: string[], above: string[], r = 4) {
+  return function StackSegment(props: unknown) {
+    const p = props as RectangleProps & { payload?: Record<string, unknown> };
+    const empty = (keys: string[]) => keys.every((k) => !Number(p.payload?.[k] ?? 0));
+    const top = empty(above) ? r : 0;
+    const bottom = empty(below) ? r : 0;
+    return <Rectangle {...p} radius={[top, top, bottom, bottom]} />;
+  };
 }

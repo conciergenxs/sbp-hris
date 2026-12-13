@@ -4,7 +4,7 @@
 import { createRng } from "@/mocks/rng";
 import { addDays, monthKey, parseYmd, ymd } from "@/mocks/dates";
 import { employeeById, people, type Employee } from "@/mocks/data/employees";
-import type { InboxStep } from "@/mocks/inbox";
+import { decisionNow, type InboxStep } from "@/mocks/inbox";
 
 /**
  * First month the Time module holds complete records for: attendance, time
@@ -134,7 +134,7 @@ export function buildSteps(
 
 /** Approves every remaining step on behalf of an admin (admin override). */
 export function approveAllSteps(steps: InboxStep[], approverId: string, note?: string): void {
-  const now = new Date().toISOString();
+  const now = decisionNow();
   let first = true;
   for (let i = 0; i < steps.length; i++) {
     const s = steps[i]!;

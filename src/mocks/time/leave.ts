@@ -776,7 +776,7 @@ export function annualBalance(employeeId: string): AnnualBalance {
     collective += 1;
     ledger.push({
       date: h.date,
-      label: `Cuti bersama: ${h.name}`,
+      label: `Cuti bersama, ${h.name.replace(/\s*collective leave$/i, "")}`,
       source: "Cuti bersama",
       days: -1,
     });

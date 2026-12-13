@@ -129,8 +129,8 @@ export function ImportCsvButton() {
                       <th className="px-3 py-2 font-medium">Candidate</th>
                       <th className="px-3 py-2 font-medium">Contact</th>
                       <th className="px-3 py-2 font-medium">Position</th>
-                      <th className="px-3 py-2 text-right font-medium">Expected Salary</th>
-                      <th className="px-3 py-2 text-right font-medium">Applied</th>
+                      <th className="px-3 py-2 font-medium">Expected Salary</th>
+                      <th className="px-3 py-2 font-medium">Applied</th>
                       <th className="px-3 py-2 font-medium">Import</th>
                     </tr>
                   </thead>
@@ -148,10 +148,10 @@ export function ImportCsvButton() {
                           {r.email ?? r.phone ?? "-"}
                         </td>
                         <td className="max-w-[180px] truncate px-3 py-2">{r.appliedFor || "-"}</td>
-                        <td className="whitespace-nowrap px-3 py-2 text-right tabular text-foreground/80">
+                        <td className="whitespace-nowrap px-3 py-2 tabular text-foreground/80">
                           {r.expectedSalary ? idr(r.expectedSalary) : "-"}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-right tabular text-muted-foreground">
+                        <td className="whitespace-nowrap px-3 py-2 tabular text-muted-foreground">
                           {r.appliedAt ? fmtDate(r.appliedAt) : "-"}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2">

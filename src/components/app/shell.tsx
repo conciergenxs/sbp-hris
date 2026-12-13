@@ -7,14 +7,10 @@ import {
   ChevronsUpDown,
   LogOut,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  Search,
   UserRound,
   Users,
-  X,
 } from "lucide-react";
+import { CaretDown, SidebarSimple, X as XIcon } from "@phosphor-icons/react";
 import { NAV, groupForPath, type NavGroup } from "@/lib/nav";
 import { useAuth, useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -30,7 +26,6 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CommandPalette } from "@/components/app/command-palette";
 import { NotificationBell } from "@/components/app/notifications";
@@ -108,9 +103,15 @@ function SidebarGroup({
       <Link
         to={group.to}
         onClick={onNavigate}
-        className={cn(itemBase, tone, active ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60")}
+        className={cn(
+          itemBase,
+          tone,
+          active
+            ? "h-11 bg-sidebar-accent ring-1 ring-inset ring-amber/60"
+            : "hover:bg-sidebar-accent/60",
+        )}
       >
-        <Icon className="h-[18px] w-[18px] shrink-0" />
+        <Icon weight={active ? "fill" : "regular"} className="h-5 w-5 shrink-0" />
         <span className="flex-1 truncate">{titleNode(group.label)}</span>
       </Link>
     );
@@ -124,11 +125,12 @@ function SidebarGroup({
         aria-expanded={open}
         className={cn(itemBase, tone, "hover:bg-sidebar-accent/60")}
       >
-        <Icon className="h-[18px] w-[18px] shrink-0" />
+        <Icon weight={active ? "fill" : "regular"} className="h-5 w-5 shrink-0" />
         <span className="flex-1 truncate text-left">{titleNode(group.label)}</span>
-        <ChevronDown
+        <CaretDown
+          weight="bold"
           className={cn(
-            "h-4 w-4 shrink-0 opacity-60 transition-transform duration-300 ease-out",
+            "h-3.5 w-3.5 shrink-0 opacity-60 transition-transform duration-300 ease-out",
             open && "rotate-180",
           )}
         />
@@ -153,7 +155,7 @@ function SidebarGroup({
                   className={cn(
                     "relative block truncate rounded-md px-3 py-[7px] text-[0.875rem] transition-colors duration-200",
                     on
-                      ? "bg-sidebar-accent font-semibold text-amber"
+                      ? "bg-sidebar-accent py-2.5 font-semibold text-amber ring-1 ring-inset ring-amber/60"
                       : "text-sidebar-muted hover:text-white",
                   )}
                 >
@@ -178,7 +180,7 @@ function CollapsedItem({ group, pathname }: { group: NavGroup; pathname: string 
   const cls = cn(
     "relative mx-auto flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg transition-colors duration-200",
     active
-      ? "bg-sidebar-accent text-amber"
+      ? "bg-sidebar-accent text-amber ring-1 ring-inset ring-amber/60"
       : "text-sidebar-muted hover:bg-sidebar-accent/60 hover:text-white",
   );
   if (group.to) {
@@ -186,7 +188,7 @@ function CollapsedItem({ group, pathname }: { group: NavGroup; pathname: string 
       <Tooltip>
         <TooltipTrigger asChild>
           <Link to={group.to} className={cls} aria-label={group.label}>
-            <Icon className="h-[18px] w-[18px]" />
+            <Icon weight={active ? "fill" : "regular"} className="h-5 w-5" />
           </Link>
         </TooltipTrigger>
         <TooltipContent side="right">{titleNode(group.label)}</TooltipContent>
@@ -197,7 +199,7 @@ function CollapsedItem({ group, pathname }: { group: NavGroup; pathname: string 
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" className={cls} aria-label={group.label}>
-          <Icon className="h-[18px] w-[18px]" />
+          <Icon weight={active ? "fill" : "regular"} className="h-5 w-5" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="right" align="start" sideOffset={10} className="w-52">
@@ -276,7 +278,10 @@ function Sidebar({
                 alt=""
                 className="h-7 w-7 transition-opacity duration-200 group-hover/logo:opacity-0"
               />
-              <PanelLeftOpen className="absolute h-[18px] w-[18px] text-white opacity-0 transition-opacity duration-200 group-hover/logo:opacity-100" />
+              <SidebarSimple
+                weight="regular"
+                className="absolute h-5 w-5 text-white opacity-0 transition-opacity duration-200 group-hover/logo:opacity-100"
+              />
             </button>
           ) : null}
           <div className={cn("flex min-w-0 flex-1 items-center gap-2.5", slim && "lg:hidden")}>
@@ -290,14 +295,14 @@ function Sidebar({
               aria-label="Collapse sidebar"
               className="ml-auto hidden h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-sidebar-muted transition-colors hover:bg-sidebar-accent hover:text-white lg:flex"
             >
-              <PanelLeftClose className="h-[18px] w-[18px]" />
+              <SidebarSimple weight="regular" className="h-5 w-5" />
             </button>
             <button
               className="ml-auto rounded p-1 text-sidebar-muted hover:text-white lg:hidden"
               onClick={onClose}
               aria-label="Close menu"
             >
-              <X className="h-5 w-5" />
+              <XIcon weight="bold" className="h-5 w-5" />
             </button>
           </div>
         </div>
@@ -418,36 +423,6 @@ function EntitySwitcher() {
               <div className="truncate font-medium">{e.legalName}</div>
               <div className="truncate text-xs text-muted-foreground">{e.description}</div>
             </div>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function QuickActions() {
-  const navigate = useNavigate();
-  const s = useSession();
-  const items: { label: string; to: string; module: Parameters<typeof s.can>[0] }[] = [
-    { label: "Add employee", to: "/employees/new", module: "employees" },
-    { label: "Record time off", to: "/time/time-off", module: "time" },
-    { label: "Run payroll", to: "/payroll", module: "payroll" },
-    { label: "Submit reimbursement", to: "/finance/reimbursement", module: "finance" },
-    { label: "Open a job", to: "/recruitment", module: "recruitment" },
-  ];
-  const visible = items.filter((i) => s.can(i.module));
-  if (!visible.length) return null;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="h-9 gap-1.5" aria-label="Create">
-          <Plus /> <span className="hidden md:inline">Create</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        {visible.map((i) => (
-          <DropdownMenuItem key={i.label} onClick={() => navigate({ to: i.to })}>
-            {titleNode(i.label)}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -577,23 +552,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Menu className="h-5 w-5" />
             </button>
             <EntitySwitcher />
-            <button
-              onClick={() => setPaletteOpen(true)}
-              className="hidden h-9 w-full max-w-xs cursor-pointer items-center gap-2 rounded-lg border bg-muted/60 px-3 text-sm text-muted-foreground hover:border-primary/30 md:flex"
-            >
-              <Search className="h-4 w-4" />
-              <span className="flex-1 text-left">Search employees or pages</span>
-              <kbd className="rounded border bg-card px-1.5 text-[11px] font-medium">⌘K</kbd>
-            </button>
+            {/* Search lives in each page's table; ⌘K still opens the command palette. */}
             <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
-              <button
-                className="rounded-md p-2 hover:bg-accent md:hidden"
-                onClick={() => setPaletteOpen(true)}
-                aria-label="Search"
-              >
-                <Search className="h-5 w-5" />
-              </button>
-              <QuickActions />
               <NotificationBell />
               <ProfileMenu />
             </div>

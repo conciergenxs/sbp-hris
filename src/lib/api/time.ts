@@ -1252,14 +1252,13 @@ export function cancelLeave(id: string) {
 }
 
 export function adjustBalance(
-  input: { employeeIds: string[]; days: number; reason: string; effectiveDate: string },
+  input: { employeeIds: string[]; days: number; reason?: string; effectiveDate: string },
   by: string,
 ) {
   return mockRequest(() => {
     if (!input.employeeIds.length) fail("Pick at least one employee.");
     if (!input.days || Math.abs(input.days) > 30 || Math.round(input.days * 2) !== input.days * 2)
       fail("Enter a whole or half number of days between -30 and 30.");
-    if (!input.reason.trim()) fail("Add a reason; it shows in the balance history.");
     const batchId = newId("trx");
     for (const id of input.employeeIds) {
       balanceAdjustments.push({
@@ -1268,7 +1267,7 @@ export function adjustBalance(
         employeeId: id,
         policyId: "lp-annual",
         days: input.days,
-        reason: input.reason.trim(),
+        reason: input.reason?.trim() || "Balance adjustment",
         effectiveDate: input.effectiveDate,
         by,
         at: new Date().toISOString(),

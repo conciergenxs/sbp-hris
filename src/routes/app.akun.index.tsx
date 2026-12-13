@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Camera, ChevronRight, LogOut, Rocket } from "lucide-react";
 import { useT } from "@/lib/app/i18n";
@@ -41,7 +41,6 @@ function Account() {
   const me = useMe();
   const { t } = useT();
   const { signOut } = useAppSession();
-  const navigate = useNavigate();
   const changes = useApi(() => myDataChanges(me.id), [me.id]);
   const sp = useApi(() => myReprimands(me.id), [me.id]);
   const joiner = useMemo(() => isNewJoiner(me), [me]);
@@ -165,8 +164,9 @@ function Account() {
               variant="destructive"
               onClick={() => {
                 setLeave(false);
+                // The /app gate sends a signed-out person to the sign-in
+                // screen; navigating here too raced the session update.
                 signOut();
-                navigate({ to: "/app/masuk", replace: true });
               }}
             >
               {t("account.signOut")}
@@ -203,28 +203,30 @@ function ProfileHeader({ onPhoto }: { onPhoto: () => void }) {
   const ten = tenureOf(me);
   return (
     <PlumCard>
-      <div className="flex items-center gap-4 px-5 pt-5 pb-4">
-        <button
-          type="button"
-          onClick={onPhoto}
-          aria-label={t("photo.title")}
-          className="app-press relative shrink-0 rounded-full outline-none"
-        >
-          <Avatar employee={me} size={68} className="ring-2 ring-white/40" />
-          <span className="absolute -right-1 -bottom-1 flex h-7 w-7 items-center justify-center rounded-full bg-white text-app-plum shadow-app-card">
-            <Camera size={14} strokeWidth={2.3} />
-          </span>
-        </button>
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[20px] leading-[26px] font-bold tracking-[-0.02em] text-white">
-            {me.fullName}
-          </h2>
-          <p className="mt-0.5 truncate text-[14px] leading-5 text-white/75">{positionOf(me)}</p>
-          <p className="truncate text-[14px] leading-5 text-white/75">{siteOf(me)}</p>
-          <p className="mt-1.5 flex items-center gap-1.5 text-[12.5px] font-semibold text-white/60">
-            <img src="/brand/sbp-mark.png" alt="" className="h-3.5 w-3.5 brightness-0 invert" />
-            <span className="truncate">{GROUP}</span>
-          </p>
+      <div className="px-5 pt-4 pb-4">
+        <p className="flex items-center gap-1.5 text-[13px] font-semibold text-white/65">
+          <img src="/brand/sbp-mark.png" alt="" className="h-4 w-4 brightness-0 invert" />
+          <span className="truncate">{GROUP}</span>
+        </p>
+        <div className="mt-4 flex items-center gap-4">
+          <button
+            type="button"
+            onClick={onPhoto}
+            aria-label={t("photo.title")}
+            className="app-press relative shrink-0 rounded-full outline-none"
+          >
+            <Avatar employee={me} size={64} className="ring-2 ring-white/35" />
+            <span className="absolute -right-0.5 -bottom-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-white text-app-plum shadow-app-card">
+              <Camera size={13} strokeWidth={2.4} />
+            </span>
+          </button>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-[20px] leading-[26px] font-bold tracking-[-0.02em] text-white">
+              {me.fullName}
+            </h2>
+            <p className="mt-0.5 truncate text-[14px] leading-5 text-white/80">{positionOf(me)}</p>
+            <p className="truncate text-[14px] leading-5 text-white/60">{siteOf(me)}</p>
+          </div>
         </div>
       </div>
       <div className="mx-3 mb-3 flex rounded-[18px] bg-white/12">

@@ -140,8 +140,7 @@ export const reimbursementPolicies: ReimbursementPolicy[] = [
     id: "rp-trip",
     name: "Business trip",
     category: "Business trip",
-    description:
-      "Tickets, hotels and meals on approved out-of-town business trips not covered by a cash advance.",
+    description: "Tickets, hotels and meals on approved out-of-town business trips.",
     limits: L([null, null, null, null, null, null, null, null, null]),
     unlimited: true,
     maxPerRequest: 10_000_000,

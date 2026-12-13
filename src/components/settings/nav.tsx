@@ -4,12 +4,14 @@ import {
   Bell,
   Building2,
   GitBranch,
+  Layers,
   MapPin,
   Network,
   Plug,
   ScrollText,
   ShieldCheck,
   Users,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -20,6 +22,8 @@ export const SETTINGS_SECTIONS: { to: string; label: string; icon: LucideIcon; g
   { to: "/settings", label: "Company profile", icon: Building2, group: "Company" },
   { to: "/settings/organization", label: "Organization", icon: Network, group: "Company" },
   { to: "/settings/locations", label: "Locations", icon: MapPin, group: "Company" },
+  { to: "/settings/pay-components", label: "Pay components", icon: Wallet, group: "Payroll" },
+  { to: "/settings/salary-structure", label: "Salary structure", icon: Layers, group: "Payroll" },
   { to: "/settings/approvals", label: "Approval rules", icon: GitBranch, group: "Workflows" },
   { to: "/settings/notifications", label: "Notifications", icon: Bell, group: "Workflows" },
   { to: "/settings/integrations", label: "Integrations", icon: Plug, group: "Workflows" },

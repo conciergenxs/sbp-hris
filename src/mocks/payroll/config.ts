@@ -9,6 +9,9 @@ import type { Employee } from "@/mocks/data/employees";
 export type ComponentType = "Allowance" | "Deduction" | "Benefit";
 export type ComponentBasis = "Fixed" | "Daily" | "Variable" | "Formula" | "One-time";
 
+/** How a custom component is paid. Built-ins describe themselves through `rule`. */
+export type ComponentMethod = "fixed" | "daily" | "level" | "percent" | "one-time";
+
 export interface PayrollComponent {
   id: string;
   code: string;
@@ -30,6 +33,12 @@ export interface PayrollComponent {
   active: boolean;
   /** Custom components only: job level ids it applies to (empty = everyone). */
   levelIds?: string[];
+  /** Custom components only: how it's paid (fixed when missing). */
+  method?: ComponentMethod;
+  /** method "level": amount per job level id. */
+  levelAmounts?: Record<string, number>;
+  /** method "percent": share of basic salary, e.g. 5 for 5%. */
+  percent?: number;
   glAccount: string;
   createdAt?: string;
 }
@@ -242,22 +251,6 @@ export const components: PayrollComponent[] = [
     glAccount: "1105",
   },
   {
-    id: "cmp-ca",
-    code: "CA",
-    name: "Cash advance settlement",
-    type: "Deduction",
-    basis: "Variable",
-    rule: "Unspent cash advance recovered through payroll",
-    amount: null,
-    taxable: false,
-    bpjsBase: false,
-    prorate: false,
-    builtIn: true,
-    statutory: false,
-    active: true,
-    glAccount: "1106",
-  },
-  {
     id: "cmp-jht-ee",
     code: "JHT_EE",
     name: "BPJS JHT (employee 2%)",
@@ -415,6 +408,7 @@ export function componentAmount(id: string, fallback: number): number {
 
 /** Whether a custom component applies to this employee. */
 export function customApplies(c: PayrollComponent, e: Employee): boolean {
+  if (c.method === "level") return (c.levelAmounts?.[e.levelId] ?? 0) > 0;
   return !c.levelIds?.length || c.levelIds.includes(e.levelId);
 }
 
@@ -461,10 +455,14 @@ export const BANK_CODES: Record<string, string> = {
   BNI: "009",
 };
 
+/**
+ * Group-wide payroll rules. Payday is per company (`Entity.payrollDate`,
+ * edited in Settings › Company); everything else applies to every run.
+ * Attendance, overtime and salary all use the calendar month, so one period
+ * covers every input.
+ */
 export const PAYROLL_SETTINGS = {
-  payday: 25,
-  attendanceCutoff: { startDay: 21, endDay: 20 },
-  payrollCutoff: "1st to the last day of the month",
+  period: "1st to the last day of the month",
   prorate: "Calendar days",
   taxMethod: "Gross (employee bears PPh 21)",
 };

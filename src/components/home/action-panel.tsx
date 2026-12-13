@@ -30,7 +30,7 @@ type Tab = "approvals" | "reviews" | "hiring";
 const ROWS = 5;
 
 const HIRING_KIND: Record<HiringTodo["kind"], string> = {
-  ad: "Job ad",
+  ad: "Job post",
   sourced: "Sourced",
   assessment: "Assessment",
   offer: "Offer",

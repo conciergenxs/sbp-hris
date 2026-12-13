@@ -1,7 +1,7 @@
 /**
  * Finance API: reimbursements, cash advances and employee loans.
  */
-import "@/mocks/payroll/store";
+import { runFor } from "@/mocks/payroll/store";
 import "@/mocks/finance/docs";
 import { fail, mockRequest, must } from "@/mocks/runtime";
 import { day, monthDiff, monthKey } from "@/mocks/dates";
@@ -76,6 +76,8 @@ export interface ReimbursementRow extends Omit<ReimbursementRequest, "status"> {
   status: ReimbursementStatus;
   policyName: string;
   payrollStatus: string | null;
+  /** The payroll run that pays (or paid) this claim, once it exists. */
+  payrollRunId: string | null;
 }
 
 function reimbRow(r: ReimbursementRequest): ReimbursementRow {
@@ -87,6 +89,7 @@ function reimbRow(r: ReimbursementRequest): ReimbursementRow {
     status,
     policyName: reimbursementPolicyById(r.policyId)?.name ?? r.policyId,
     payrollStatus: rs,
+    payrollRunId: (r.payrollMonth && e && runFor(e.entityId, r.payrollMonth)?.id) || null,
   };
 }
 

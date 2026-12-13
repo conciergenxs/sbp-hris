@@ -49,7 +49,7 @@ export const PERM_MODULES: PermModule[] = [
   {
     key: "finance",
     label: "Finance",
-    description: "Reimbursement, cash advance and loans",
+    description: "Reimbursement and loans",
     actions: ["view", "edit", "approve", "export"],
     nav: "finance",
   },
@@ -66,13 +66,6 @@ export const PERM_MODULES: PermModule[] = [
     description: "Workforce, attendance, payroll and hiring reports",
     actions: ["view", "export"],
     nav: "reports",
-  },
-  {
-    key: "productivity",
-    label: "Forms & letters",
-    description: "Forms and surveys, and letter templates",
-    actions: ["view", "edit", "approve", "export", "delete"],
-    nav: "productivity",
   },
   {
     key: "settings",

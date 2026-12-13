@@ -15,11 +15,16 @@ import { num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { titleNode } from "@/lib/title-case";
 
+/** SBP brand yellow; on white it only carries fills and dots, never text. */
+const SBP_YELLOW = "#F3B719";
+/** A light lilac that sits between the plum and the yellow without clashing. */
+const LILAC = "#B48ACB";
+
 const STATUS_COLOR: Record<string, string> = {
-  Permanent: CHART.plum,
-  Contract: CHART.magenta,
-  Probation: CHART.amber,
-  Apprentice: CHART.blue,
+  Permanent: CHART.magenta,
+  Contract: CHART.plum,
+  Probation: SBP_YELLOW,
+  Apprentice: LILAC,
 };
 const GENDER_COLOR: Record<string, string> = { Female: CHART.magenta, Male: CHART.plum };
 
@@ -72,9 +77,9 @@ export function WorkforceSection({ entityIds }: { entityIds: string[] }) {
           {...card}
         >
           {(data) => (
-            <>
+            <div className="flex h-[15.5rem] flex-col">
               <div
-                className="flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full"
+                className="flex h-3 w-full shrink-0 gap-[2px] overflow-hidden rounded-full"
                 role="img"
                 aria-label="Employment status breakdown"
               >
@@ -92,7 +97,7 @@ export function WorkforceSection({ entityIds }: { entityIds: string[] }) {
                     />
                   ))}
               </div>
-              <Rows divided>
+              <Rows divided fill>
                 <Row
                   label={<span className="font-semibold">Total</span>}
                   value={data.total}
@@ -110,7 +115,7 @@ export function WorkforceSection({ entityIds }: { entityIds: string[] }) {
                     />
                   ))}
               </Rows>
-            </>
+            </div>
           )}
         </Card>
 
@@ -140,7 +145,7 @@ export function WorkforceSection({ entityIds }: { entityIds: string[] }) {
                   <Bar
                     dataKey="count"
                     fill={CHART.plum}
-                    radius={[4, 4, 0, 0]}
+                    radius={4}
                     maxBarSize={28}
                     isAnimationActive={false}
                   />
@@ -173,15 +178,15 @@ export function WorkforceSection({ entityIds }: { entityIds: string[] }) {
 
         <Card title="Gender diversity" info="Active employees by gender." {...card}>
           {(data) => (
-            <>
-              <div className="relative mx-auto h-36 w-36">
-                <PieChart width={144} height={144}>
+            <div className="flex h-[15.5rem] flex-col justify-between">
+              <div className="relative mx-auto h-40 w-40">
+                <PieChart width={160} height={160}>
                   <Pie
                     data={data.byGender}
                     dataKey="count"
                     nameKey="label"
-                    innerRadius={46}
-                    outerRadius={70}
+                    innerRadius={53}
+                    outerRadius={78}
                     paddingAngle={2}
                     stroke="none"
                     startAngle={90}
@@ -197,11 +202,11 @@ export function WorkforceSection({ entityIds }: { entityIds: string[] }) {
                     formatter={(v, n) => [num(Number(v)), String(n)]}
                   />
                 </PieChart>
-                <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-xl font-semibold tabular">
+                <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-2xl font-semibold tabular">
                   {num(data.total)}
                 </span>
               </div>
-              <Rows>
+              <Rows divided>
                 {data.byGender.map((g) => (
                   <Row
                     key={g.label}
@@ -212,7 +217,7 @@ export function WorkforceSection({ entityIds }: { entityIds: string[] }) {
                   />
                 ))}
               </Rows>
-            </>
+            </div>
           )}
         </Card>
       </div>
@@ -287,11 +292,21 @@ function ScrollFade({ children }: { children: ReactNode }) {
   );
 }
 
-function Rows({ children, divided }: { children: ReactNode; divided?: boolean }) {
+/** `fill`: the rows share out the card's remaining height, so nothing is left empty below. */
+function Rows({
+  children,
+  divided,
+  fill,
+}: {
+  children: ReactNode;
+  divided?: boolean;
+  fill?: boolean;
+}) {
   return (
     <ul
       className={cn(
         "mt-4 text-sm first:mt-0",
+        fill && "mt-3 flex flex-1 flex-col [&>li]:h-auto! [&>li]:min-h-8 [&>li]:flex-1",
         divided
           ? "[&>li]:mb-0 [&>li]:h-9 [&>li]:border-b [&>li]:border-border/60 [&>li:last-child]:border-0"
           : "space-y-0.5",

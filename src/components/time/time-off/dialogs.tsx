@@ -335,7 +335,6 @@ export function AdjustBalanceDialog({
   const [employeeId, setEmployeeId] = useState("");
   const [direction, setDirection] = useState<"add" | "deduct">("add");
   const [days, setDays] = useState("1");
-  const [reason, setReason] = useState("");
   const [effective, setEffective] = useState(day(0));
   const [error, setError] = useState<string | null>(null);
   const m = useMutation(adjustBalance);
@@ -344,7 +343,6 @@ export function AdjustBalanceDialog({
       setEmployeeId(defaultEmployeeId ?? "");
       setDirection("add");
       setDays("1");
-      setReason("");
       setEffective(day(0));
       setError(null);
     }
@@ -355,7 +353,7 @@ export function AdjustBalanceDialog({
     if (!employeeId) return setError("Pick an employee.");
     try {
       await m.run(
-        { employeeIds: [employeeId], days: value, reason, effectiveDate: effective },
+        { employeeIds: [employeeId], days: value, effectiveDate: effective },
         session.employee.id,
       );
       toast.success("Balance adjusted");
@@ -369,9 +367,7 @@ export function AdjustBalanceDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Adjust annual leave balance</DialogTitle>
-          <DialogDescription>
-            For replacement days or corrections. Recorded in the balance history.
-          </DialogDescription>
+          <DialogDescription>Recorded in the balance history.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
@@ -412,16 +408,6 @@ export function AdjustBalanceDialog({
           <div className="space-y-1.5">
             <Label>Effective date</Label>
             <DateField value={effective} onChange={setEffective} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="adj-reason">Reason</Label>
-            <Textarea
-              id="adj-reason"
-              rows={2}
-              value={reason}
-              onChange={(ev) => setReason(ev.target.value)}
-              placeholder="For example: replacement day for weekend stock opname"
-            />
           </div>
           {preview && preview.available !== null && Number(days) > 0 ? (
             <p className="text-sm text-muted-foreground">

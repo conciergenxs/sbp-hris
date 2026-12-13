@@ -1,7 +1,7 @@
 /**
  * Talenta's "Select employee" side panel: the list of employees on the left,
  * the ones already picked ("Assigned employees") on the right. Used by mass
- * resign, prorate, PTKP adjustment and bulk update.
+ * resign, tax status adjustment and bulk update.
  */
 import { SheetActions } from "@/components/app/sheet-actions";
 import { useMemo, useState } from "react";

@@ -116,21 +116,49 @@ export function AttendanceBlock({ card }: { card: TodayCard }) {
         };
   };
 
-  // Clocked out: the day's hours and the two punches.
+  // Clocked out: the day's hours, then the two punches side by side, each
+  // with its time; a note only when something was off (late, or outside the
+  // work area).
   if (card.state === "done") {
     const worked = inAt && outAt ? mins(inAt, outAt) : 0;
     return (
-      <Glass label={outAt ? t("clock.outAt", { time: f.time(outAt) }) : t("today.state.done")}>
+      <Glass
+        label={t("today.worked")}
+        aside={
+          <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#3ddc97]/16 px-2.5 py-1 text-[13px] font-bold text-[#7fe0b6]">
+            <Check size={14} strokeWidth={3} />
+            {t("today.doneChip")}
+          </span>
+        }
+      >
         <Figure className="mt-4">
           {inAt ? <Duration minutes={worked} /> : dotted(f.time(now))}
         </Figure>
-        <Bar progress={1} tone="done" className="mt-5" />
-        <p className="mt-3.5 flex items-center gap-2 text-[14px] font-semibold text-white/75">
-          <Check size={16} strokeWidth={2.8} className="text-[#7fe0b6]" />
-          {inAt && outAt
-            ? t("today.doneLine", { in: f.time(inAt), out: f.time(outAt) })
-            : t("today.outOnly", { out: outAt ? f.time(outAt) : "" })}
-        </p>
+        <div className="mt-5 flex rounded-[18px] bg-white/10">
+          <Punch
+            icon={ClockInIcon}
+            label={t("today.punchIn")}
+            time={inAt ? f.time(inAt) : "–"}
+            note={
+              card.lateMinutes > 0
+                ? { text: t("today.lateShort", { d: f.duration(card.lateMinutes) }), warn: true }
+                : card.clockIn?.inside === false && card.clockIn.place
+                  ? { text: card.clockIn.place, warn: true }
+                  : undefined
+            }
+          />
+          <span aria-hidden className="my-3.5 w-px shrink-0 bg-white/15" />
+          <Punch
+            icon={ClockOutIcon}
+            label={t("today.punchOut")}
+            time={outAt ? f.time(outAt) : "–"}
+            note={
+              card.clockOut?.inside === false && card.clockOut.place
+                ? { text: card.clockOut.place, warn: true }
+                : undefined
+            }
+          />
+        </div>
       </Glass>
     );
   }
@@ -363,6 +391,41 @@ function Badge({ tone, children }: { tone: "red" | "amber"; children: React.Reac
       <AlarmClock size={14} strokeWidth={2.4} className="shrink-0" />
       <span className="min-w-0 truncate">{children}</span>
     </span>
+  );
+}
+
+/** One punch on the clocked-out card: what it was, the time, a short note. */
+function Punch({
+  icon: Icon,
+  label,
+  time,
+  note,
+}: {
+  icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
+  label: string;
+  time: string;
+  note?: { text: string; warn?: boolean };
+}) {
+  return (
+    <div className="min-w-0 flex-1 px-3 py-3.5 text-center">
+      <p className="flex items-center justify-center gap-1.5 text-[12.5px] font-semibold text-white/60">
+        <Icon size={13} strokeWidth={2.4} className="shrink-0" />
+        {label}
+      </p>
+      <p className="mt-1 text-[22px] leading-7 font-bold tracking-[-0.02em] text-white tabular-nums">
+        {time}
+      </p>
+      {note && (
+        <p
+          className={cn(
+            "mt-0.5 truncate text-[12.5px] leading-4 font-medium",
+            note.warn ? "text-[#ffd27a]" : "text-white/55",
+          )}
+        >
+          {note.text}
+        </p>
+      )}
+    </div>
   );
 }
 

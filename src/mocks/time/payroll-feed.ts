@@ -1,8 +1,9 @@
 /**
  * What Payroll reads from Time for a month.
  *
- * - Overtime: the month's approved overtime requests, from the first month
- *   of Time history on. Before that, the shared overtime history the
+ * - Overtime: the approved overtime requests paid in the month (approvals
+ *   that came after a run was submitted carry over to the next open run),
+ *   from the first month of Time history on. Before that, the shared overtime history the
  *   requests are built from (./overtime-source.ts).
  * - Attendance: the monthly recap (absence, time off, lateness) and
  *   approved unpaid leave, for every closed month Time holds
@@ -11,11 +12,12 @@
  * `lib/api/time.ts` (`payrollInputs`) and `mocks/payroll/inputs.ts` both read
  * through here, so the two modules always show the same figures.
  */
-import { monthEnd, monthKey } from "@/mocks/dates";
+import { addDays, day, monthEnd, monthKey, parseYmd, ymd } from "@/mocks/dates";
 import { employeeById } from "@/mocks/data/employees";
-import { recapFor } from "@/mocks/time/attendance";
-import { leaveRequests } from "@/mocks/time/leave";
-import { overtimeRequests } from "@/mocks/time/overtime";
+import { recapBetween, recapFor } from "@/mocks/time/attendance";
+import { leaveOn, leaveRequests } from "@/mocks/time/leave";
+import { overtimeRequests, type OvertimeRequest } from "@/mocks/time/overtime";
+import { payrollMonthFor } from "@/mocks/payroll/period";
 import { overtimeHistory, type OvertimeEntry } from "@/mocks/time/overtime-source";
 import { shiftFor } from "@/mocks/time/shifts";
 import { currentVersion, dateRange, historyStartMonth } from "@/mocks/time/util";
@@ -23,6 +25,20 @@ import { currentVersion, dateRange, historyStartMonth } from "@/mocks/time/util"
 /** A closed month Time holds complete attendance for. */
 export function timeCoversMonth(month: string): boolean {
   return month >= historyStartMonth() && month < monthKey(0);
+}
+
+/**
+ * The payroll month an approved overtime request is paid in: its own month,
+ * or the next open run when it was approved after that month's run was
+ * submitted (late approvals carry over, they're never dropped).
+ */
+export function overtimePayrollMonth(r: OvertimeRequest): string {
+  const month = r.date.slice(0, 7);
+  const e = employeeById(r.employeeId);
+  if (!e) return month;
+  const acted = r.steps.map((s) => s.actedAt).filter((x): x is string => !!x);
+  const decidedAt = acted.sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) ?? r.submittedAt;
+  return payrollMonthFor(e.entityId, month, decidedAt);
 }
 
 let otVersion = -1;
@@ -39,7 +55,7 @@ export function approvedOvertime(month: string): Map<string, OvertimeEntry[]> {
   if (hit) return hit;
   const out = new Map<string, OvertimeEntry[]>();
   for (const r of overtimeRequests) {
-    if (r.status !== "approved" || !r.date.startsWith(month)) continue;
+    if (r.status !== "approved" || overtimePayrollMonth(r) !== month) continue;
     // Overtime taken as leave goes to the leave balance, not the payslip.
     if (r.compensation === "Overtime leave") continue;
     const list = out.get(r.employeeId) ?? [];
@@ -104,4 +120,42 @@ export function attendanceInput(employeeId: string, month: string): TimeAttendan
     lateCount: rc.lateCount,
     lateMinutes: rc.lateMinutes,
   };
+}
+
+/**
+ * The month in progress: Time's records up to yesterday, plus the rest of
+ * the month as scheduled (approved time off stays time off, every other
+ * working day counts as present). So the open run's absence and lateness
+ * match what the employee sees in their attendance history.
+ */
+export function attendanceToDate(employeeId: string, month: string): TimeAttendanceInput {
+  const e = employeeById(employeeId);
+  const first = `${month}-01`;
+  const last = monthEnd(month);
+  const yesterday = day(-1);
+  const rc =
+    yesterday >= first
+      ? recapBetween(employeeId, first, yesterday < last ? yesterday : last)
+      : null;
+  const out: TimeAttendanceInput = {
+    scheduledDays: rc?.scheduledDays ?? 0,
+    presentDays: rc?.presentDays ?? 0,
+    absentDays: rc?.absentDays ?? 0,
+    leaveDays: rc?.leaveDays ?? 0,
+    unpaidLeaveDays: unpaidLeaveDays(employeeId, month),
+    lateCount: rc?.lateCount ?? 0,
+    lateMinutes: rc?.lateMinutes ?? 0,
+  };
+  if (!e) return out;
+  const startProjection = day(0) > first ? day(0) : first;
+  const from = e.joinDate > startProjection ? e.joinDate : startProjection;
+  const to = e.resignDate && e.resignDate < last ? e.resignDate : last;
+  for (let d = parseYmd(from); ymd(d) <= to; d = addDays(d, 1)) {
+    const date = ymd(d);
+    if (shiftFor(e, date).kind !== "work") continue;
+    out.scheduledDays++;
+    if (leaveOn(employeeId, date)) out.leaveDays++;
+    else out.presentDays++;
+  }
+  return out;
 }

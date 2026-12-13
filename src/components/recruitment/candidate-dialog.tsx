@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
@@ -11,7 +11,6 @@ import {
   FileText,
   Mail,
   MapPin,
-  PartyPopper,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -35,12 +34,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { DetailList } from "@/components/app/page";
 import { StatusBadge } from "@/components/app/status-badge";
-import { invalidate } from "@/lib/use-api";
+import { invalidate, useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtDateTime, idr, num } from "@/lib/format";
 import {
-  ASSET_GROUP_LABEL,
-  ASSET_GROUPS,
   CAREERS_HOST,
   ONBOARDING_DOC_LABEL,
   SHORTLIST_THRESHOLD,
@@ -51,7 +48,7 @@ import {
   approveOffer,
   approveSourced,
   createEmployeeProfile,
-  markAssetsDone,
+  onboardingOf,
   markCvReceived,
   markInterviewCompleted,
   markOpened,
@@ -62,11 +59,8 @@ import {
   resendAssessmentInvite,
   sendInterviewInvite,
   sendOfferFeedback,
-  setAssets,
-  suggestedAssets,
   suggestedWorkEmail,
   undoReject,
-  type AssetList,
   type Candidate,
   type CvMatch,
   type RecruitmentRow,
@@ -174,7 +168,7 @@ export function CandidateDialog({
             </DialogHeader>
             <NextStep c={c} />
             <Tabs key={c.id} defaultValue={STAGE_TAB[c.stage]} className="w-full min-w-0">
-              <TabsList className="grid h-auto w-full grid-cols-5 gap-1 rounded-xl bg-muted p-1">
+              <TabsList className="grid h-auto w-full grid-cols-5 gap-0">
                 {TABS.map((t, i) => {
                   const current = TABS.findIndex((x) => x.key === STAGE_TAB[c.stage]);
                   const locked = i > current;
@@ -1699,27 +1693,30 @@ function OnboardingTab({ c }: { c: Candidate }) {
   const [emailOpen, setEmailOpen] = useState(false);
   const [email, setEmail] = useState(() => suggestedWorkEmail(c));
   const act = useAct();
+  const plan = useApi(() => onboardingOf(ob?.employeeId ?? null), [ob?.employeeId]).data;
   if (!ob) return <Note>Onboarding starts once the offer is signed.</Note>;
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const doneCount = [ob.formSent, ob.profileCreated, ob.assetsDone, ob.welcomeSent].filter(
-    Boolean,
-  ).length;
+  const first = c.name.split(" ")[0];
   return (
     <>
       <Block
-        title="Onboarding checklist"
+        title="Before joining"
         actions={
-          <span className="text-sm text-muted-foreground tabular">{doneCount} of 4 done</span>
+          <span className="text-sm text-muted-foreground tabular">
+            {[ob.formSubmittedAt, ob.profileCreated].filter(Boolean).length} of 2 done
+          </span>
         }
       >
         <ul className="divide-y">
           <OnboardingRow
-            done={ob.formSent}
-            label="Send form to new candidate"
+            done={!!ob.formSubmittedAt}
+            label="Pre-joining form"
             hint={
-              ob.formSent
-                ? `Sent automatically by AI ${fmtDateTime(ob.formSentAt)}`
-                : "Automatically by AI"
+              ob.formSubmittedAt
+                ? `Submitted ${fmtDateTime(ob.formSubmittedAt)}`
+                : ob.formSent
+                  ? `Sent automatically by AI ${fmtDateTime(ob.formSentAt)}`
+                  : "Sent automatically by AI"
             }
             action={
               ob.formSent && !ob.formSubmittedAt ? (
@@ -1728,32 +1725,30 @@ function OnboardingTab({ c }: { c: Candidate }) {
             }
           >
             {!ob.formSent ? (
-              <Waiting className="text-xs">Sending the onboarding form…</Waiting>
+              <Waiting className="text-xs">Sending the pre-joining form…</Waiting>
             ) : ob.formSubmittedAt ? (
-              <div className="space-y-1 text-xs text-muted-foreground">
-                <p>Form submitted {fmtDateTime(ob.formSubmittedAt)}.</p>
-                <div className="flex flex-wrap gap-x-3 gap-y-1">
-                  {ob.documents.map((d) => (
-                    <FileLink key={d.key} href={d.url} className="text-xs">
-                      <FileText className="h-3 w-3" /> {ONBOARDING_DOC_LABEL[d.key]}
-                    </FileLink>
-                  ))}
-                </div>
+              <div className="flex flex-wrap gap-x-3 gap-y-1">
+                {ob.documents.map((d) => (
+                  <FileLink key={d.key} href={d.url} className="text-xs">
+                    <FileText className="h-3 w-3" /> {ONBOARDING_DOC_LABEL[d.key]}
+                  </FileLink>
+                ))}
               </div>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Waiting for {c.name.split(" ")[0]} to fill in the form and upload KTP, NPWP and KK.
+                Waiting for {first} to fill in personal data, bank and BPJS, and upload KTP, NPWP
+                and KK.
               </p>
             )}
           </OnboardingRow>
 
           <OnboardingRow
             done={ob.profileCreated}
-            label="Create employee profile & ESS account"
+            label="Create employee profile and ESS account"
             hint={
               ob.profileCreated
-                ? `${ob.employeeNumber ?? ""}${ob.workEmail ? `, ${ob.workEmail}` : ""}`
-                : "By HR"
+                ? [ob.employeeNumber, ob.workEmail].filter(Boolean).join(", ")
+                : "By HR, from the offer and the pre-joining form"
             }
             action={
               ob.profileCreated && ob.employeeId ? (
@@ -1769,6 +1764,8 @@ function OnboardingTab({ c }: { c: Candidate }) {
                   size="sm"
                   variant="outline"
                   className="shrink-0"
+                  disabled={!ob.formSubmittedAt}
+                  title={ob.formSubmittedAt ? undefined : "Available once the form is submitted"}
                   onClick={() => setEmailOpen(true)}
                 >
                   Create profile
@@ -1788,8 +1785,8 @@ function OnboardingTab({ c }: { c: Candidate }) {
                   className="text-sm"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Creates the employee from the offer and onboarding form, and sends the ESS
-                  invitation to this address.
+                  Creates the employee and their onboarding plan, and sends the ESS invitation to
+                  this address.
                 </p>
                 <div className="flex justify-end gap-2">
                   <Button variant="ghost" size="sm" onClick={() => setEmailOpen(false)}>
@@ -1801,10 +1798,10 @@ function OnboardingTab({ c }: { c: Candidate }) {
                     onClick={() =>
                       act.run(
                         () => createEmployeeProfile(c.id, email),
-                        (u) => {
+                        (u: Candidate) => {
                           setEmailOpen(false);
                           toast.success("Employee profile created", {
-                            description: `${u.name} is now ${u.onboarding?.employeeNumber} in SBP People. ESS invite sent to ${u.onboarding?.workEmail}.`,
+                            description: `${u.name} is now ${u.onboarding?.employeeNumber}. Onboarding continues in Employee 360.`,
                           });
                         },
                       )
@@ -1817,186 +1814,43 @@ function OnboardingTab({ c }: { c: Candidate }) {
               </div>
             ) : null}
           </OnboardingRow>
-
-          <OnboardingRow
-            done={ob.assetsDone}
-            label="Hand over assets"
-            hint="By HR"
-            action={
-              !ob.assetsDone && ASSET_GROUPS.some((g) => ob.assets[g].length) ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="shrink-0"
-                  disabled={act.pending}
-                  onClick={() =>
-                    act.run(
-                      () => markAssetsDone(c.id),
-                      (u) =>
-                        toast.success("Assets handed over", {
-                          description: `Asset handover confirmed for ${u.name}.`,
-                        }),
-                    )
-                  }
-                >
-                  Mark as done
-                </Button>
-              ) : null
-            }
-          >
-            {ob.assetsDone ? (
-              <ul className="list-disc space-y-0.5 pl-4 text-xs text-muted-foreground">
-                {ASSET_GROUPS.flatMap((g) =>
-                  ob.assets[g].map((item, i) => (
-                    <li key={`${g}-${i}`}>
-                      {ASSET_GROUP_LABEL[g]}: {item}
-                    </li>
-                  )),
-                )}
-              </ul>
-            ) : (
-              <AssetBuilder c={c} />
-            )}
-          </OnboardingRow>
-
-          <OnboardingRow
-            done={ob.welcomeSent}
-            label="Send welcome message to all staff"
-            hint={
-              ob.welcomeSent
-                ? `Sent automatically by AI ${fmtDateTime(ob.completedAt)}`
-                : "Automatically by AI"
-            }
-          >
-            {!ob.welcomeSent && ob.profileCreated && ob.assetsDone ? (
-              <Waiting className="text-xs">Sending welcome message…</Waiting>
-            ) : null}
-          </OnboardingRow>
         </ul>
       </Block>
 
-      {ob.welcomeSent ? (
-        <Note tone="success" icon={<PartyPopper />}>
-          Hiring complete.
-        </Note>
+      {ob.profileCreated ? (
+        <Block title="Onboarding">
+          <div className="flex items-center gap-4">
+            <div className="min-w-0 flex-1 text-sm">
+              {plan ? (
+                <>
+                  <p className="font-medium text-foreground">
+                    {plan.status === "Completed"
+                      ? "Onboarding completed"
+                      : `${plan.done} of ${plan.total} tasks done`}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Asset handover, orientation and the welcome to staff are tracked in Employee
+                    360.
+                  </p>
+                </>
+              ) : (
+                <p className="text-muted-foreground">
+                  {first} is hired. Asset handover, orientation and the welcome to staff continue in
+                  Employee 360.
+                </p>
+              )}
+            </div>
+            <Button asChild size="sm" className="shrink-0">
+              <Link
+                to="/employees/onboarding"
+                search={plan ? { open: plan.id, view: plan.status } : {}}
+              >
+                Continue onboarding
+              </Link>
+            </Button>
+          </div>
+        </Block>
       ) : null}
     </>
-  );
-}
-
-function AssetBuilder({ c }: { c: Candidate }) {
-  const ob = c.onboarding!;
-  // Edits apply locally at once and save in the background, so quick changes never overwrite each other.
-  const [assets, setLocal] = useState<AssetList>(ob.assets);
-  const saving = useRef(0);
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const serverKey = JSON.stringify(ob.assets);
-  useEffect(() => {
-    if (!saving.current) setLocal(JSON.parse(serverKey) as AssetList);
-  }, [serverKey]);
-  const empty = !ASSET_GROUPS.some((g) => assets[g].length);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const save = (next: AssetList) => {
-    setLocal(next);
-    saving.current += 1;
-    queue.current = queue.current
-      .then(() => setAssets(c.id, next))
-      .then(() => invalidate())
-      .catch((e: Error) => toast.error(e.message))
-      .finally(() => {
-        saving.current -= 1;
-      });
-  };
-  const total = ASSET_GROUPS.reduce((n, g) => n + assets[g].length, 0);
-  return (
-    <div className="space-y-2">
-      <div className="divide-y overflow-hidden rounded-lg border bg-card">
-        {ASSET_GROUPS.map((g) => {
-          const items = assets[g];
-          const editing = drafts[g] !== undefined;
-          const add = () => {
-            const v = (drafts[g] ?? "").trim();
-            if (v) save({ ...assets, [g]: [...items, v] });
-            setDrafts((d) => {
-              const n = { ...d };
-              delete n[g];
-              return n;
-            });
-          };
-          return (
-            <div key={g} className="flex min-h-11 items-start gap-3 px-3 py-2">
-              <div className="w-20 shrink-0 pt-1 text-xs font-medium text-muted-foreground">
-                {ASSET_GROUP_LABEL[g]}
-              </div>
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                {items.map((item, i) => (
-                  <span
-                    key={i}
-                    className="inline-flex max-w-full items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs"
-                  >
-                    <span className="truncate">{item}</span>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${item}`}
-                      onClick={() => save({ ...assets, [g]: items.filter((_, j) => j !== i) })}
-                      className="shrink-0 cursor-pointer text-muted-foreground hover:text-danger"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                ))}
-                {editing ? (
-                  <Input
-                    autoFocus
-                    value={drafts[g] ?? ""}
-                    onChange={(e) => setDrafts((d) => ({ ...d, [g]: e.target.value }))}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        add();
-                      }
-                      if (e.key === "Escape") {
-                        e.preventDefault();
-                        setDrafts((d) => {
-                          const n = { ...d };
-                          delete n[g];
-                          return n;
-                        });
-                      }
-                    }}
-                    onBlur={add}
-                    placeholder="Type and press Enter"
-                    aria-label={`Add ${ASSET_GROUP_LABEL[g]} item`}
-                    className="h-7 w-44 text-xs"
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setDrafts((d) => ({ ...d, [g]: "" }))}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-primary hover:bg-magenta-soft/60"
-                  >
-                    <Plus className="h-3 w-3" /> Add
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-        <span className="tabular">
-          {total ? `${num(total)} items to hand over` : "No items yet"}
-        </span>
-        {empty ? (
-          <button
-            type="button"
-            onClick={() => save(suggestedAssets(c.positionId))}
-            className="cursor-pointer font-medium text-primary hover:underline"
-          >
-            Fill with the Standard List for {c.appliedFor}
-          </button>
-        ) : null}
-      </div>
-    </div>
   );
 }

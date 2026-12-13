@@ -6,7 +6,7 @@ import { fail, mockRequest, must, newId } from "@/mocks/runtime";
 import { createRng } from "@/mocks/rng";
 import { registerMockFile } from "@/mocks/files";
 import { day } from "@/mocks/dates";
-// Onboarding's forms and letters live in Forms & letters too.
+// Onboarding's forms and letters come from here; there is no separate page for them.
 import "@/mocks/employees/onboarding-extra";
 import { employeeById, employees, people, type Employee } from "@/mocks/data/employees";
 import {

@@ -383,7 +383,6 @@ function Devices({ devices }: { devices: AttendanceDevice[] }) {
         rows={devices}
         columns={columns}
         rowKey={(d) => d.id}
-        exportName="attendance-devices"
         initialSort={{ key: "name", dir: "asc" }}
         emptyTitle="No devices at the selected company"
       />

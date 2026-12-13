@@ -44,7 +44,7 @@ import {
   ReviewCard,
   SummaryCard,
 } from "@/components/mobile/requests";
-import { FormSection } from "@/components/mobile/requests/cash-advance";
+import { FormSection } from "@/components/mobile/requests/form-section";
 
 export const Route = createFileRoute("/app/lembur/ditugaskan/$planId")({ component: ClaimForm });
 

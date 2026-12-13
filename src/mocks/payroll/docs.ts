@@ -107,7 +107,7 @@ function thrSlipDoc(runId: string, employeeId: string): MockFile | null {
   const ent = entityById(run.entityId)!;
   return {
     kind: "pdf",
-    title: `THR slip, Idul Fitri ${run.hijriYear} H`,
+    title: `THR slip, ${run.name.replace(/^THR /, "")}`,
     subtitle: ent.legalName,
     sections: [
       letterhead(ent),

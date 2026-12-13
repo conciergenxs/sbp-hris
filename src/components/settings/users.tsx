@@ -43,6 +43,7 @@ import { useSession } from "@/lib/session";
 import { employeeById } from "@/mocks/data/employees";
 import { entities } from "@/mocks/data/company";
 import { Panel, Segmented, LoadingBlock, EmptyState } from "@/components/app/page";
+import { RowActions } from "@/components/employees/ui";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { StatusBadge } from "@/components/app/status-badge";
 import { EmployeeCell } from "@/components/app/person";
@@ -171,8 +172,7 @@ function UsersView() {
         </span>
       ),
       sort: (u) => employeeById(u.employeeId)?.email ?? "",
-      headClassName: "hidden 2xl:table-cell",
-      className: "hidden 2xl:table-cell",
+      optional: "hidden",
     },
     {
       key: "role",
@@ -185,8 +185,7 @@ function UsersView() {
       header: "Companies",
       cell: (u) => <span className="whitespace-nowrap text-sm">{scopeText(u.entityScope)}</span>,
       sort: (u) => scopeText(u.entityScope),
-      headClassName: "hidden 2xl:table-cell",
-      className: "hidden 2xl:table-cell",
+      optional: "hidden",
     },
     {
       key: "2fa",
@@ -235,70 +234,72 @@ function UsersView() {
       cell: (u) => {
         const me = u.employeeId === session.employee.id;
         return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                aria-label="User actions"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem
-                disabled={u.status === "Deactivated"}
-                onSelect={() => setEditing(u)}
-              >
-                <UserCog /> Change role and companies
-              </DropdownMenuItem>
-              {u.status === "Invited" ? (
+          <RowActions>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  aria-label="User actions"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuItem
+                  disabled={u.status === "Deactivated"}
+                  onSelect={() => setEditing(u)}
+                >
+                  <UserCog /> Change role and companies
+                </DropdownMenuItem>
+                {u.status === "Invited" ? (
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      void attempt(
+                        () => resend.run(u.id),
+                        `Invitation resent to ${employeeById(u.employeeId)?.email}`,
+                      )
+                    }
+                  >
+                    <Send /> Resend invitation
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem
+                  disabled={u.status === "Deactivated"}
                   onSelect={() =>
                     void attempt(
-                      () => resend.run(u.id),
-                      `Invitation resent to ${employeeById(u.employeeId)?.email}`,
+                      () => pwReset.run(u.id),
+                      `Password reset link sent to ${employeeById(u.employeeId)?.email}`,
                     )
                   }
                 >
-                  <Send /> Resend invitation
+                  <KeyRound /> Send password reset
                 </DropdownMenuItem>
-              ) : null}
-              <DropdownMenuItem
-                disabled={u.status === "Deactivated"}
-                onSelect={() =>
-                  void attempt(
-                    () => pwReset.run(u.id),
-                    `Password reset link sent to ${employeeById(u.employeeId)?.email}`,
-                  )
-                }
-              >
-                <KeyRound /> Send password reset
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={u.twoFactor === "Not set up"}
-                onSelect={() => setConfirm({ kind: "reset2fa", user: u })}
-              >
-                <RotateCcw /> Reset two-factor
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              {u.status === "Deactivated" ? (
-                <DropdownMenuItem onSelect={() => setConfirm({ kind: "reactivate", user: u })}>
-                  <UserCheck /> Reactivate
-                </DropdownMenuItem>
-              ) : (
                 <DropdownMenuItem
-                  disabled={me}
-                  className="text-danger focus:text-danger"
-                  onSelect={() => setConfirm({ kind: "deactivate", user: u })}
+                  disabled={u.twoFactor === "Not set up"}
+                  onSelect={() => setConfirm({ kind: "reset2fa", user: u })}
                 >
-                  <UserX /> Deactivate
+                  <RotateCcw /> Reset two-factor
                 </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <DropdownMenuSeparator />
+                {u.status === "Deactivated" ? (
+                  <DropdownMenuItem onSelect={() => setConfirm({ kind: "reactivate", user: u })}>
+                    <UserCheck /> Reactivate
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem
+                    disabled={me}
+                    className="text-danger focus:text-danger"
+                    onSelect={() => setConfirm({ kind: "deactivate", user: u })}
+                  >
+                    <UserX /> Deactivate
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </RowActions>
         );
       },
     },
@@ -308,43 +309,42 @@ function UsersView() {
 
   return (
     <>
-      <Panel flush>
-        <DataTable
-          rows={data ? rows : undefined}
-          loading={loading}
-          columns={columns}
-          rowKey={(u) => u.id}
-          searchText={(u) =>
-            `${employeeById(u.employeeId)?.fullName} ${employeeById(u.employeeId)?.email} ${employeeById(u.employeeId)?.employeeId}`
-          }
-          searchPlaceholder="Search name or email"
-          filters={[
-            {
-              key: "role",
-              label: "Roles",
-              options: (roles ?? []).map((r) => ({ value: r.key, label: r.name })),
-              match: (u, v) => u.roleKey === v,
-            },
-            {
-              key: "status",
-              label: "Statuses",
-              options: ["Active", "Invited", "Deactivated"].map((v) => ({ value: v, label: v })),
-              match: (u, v) => u.status === v,
-            },
-            {
-              key: "2fa",
-              label: "Two-factor",
-              options: ["Authenticator app", "SMS", "Not set up"].map((v) => ({
-                value: v,
-                label: v,
-              })),
-              match: (u, v) => u.twoFactor === v,
-            },
-          ]}
-          exportName="admin-users"
-          initialSort={{ key: "user", dir: "asc" }}
-        />
-      </Panel>
+      <DataTable
+        layout="detached"
+        onRowClick={(u) => (u.status === "Deactivated" ? undefined : setEditing(u))}
+        rows={data ? rows : undefined}
+        loading={loading}
+        columns={columns}
+        rowKey={(u) => u.id}
+        searchText={(u) =>
+          `${employeeById(u.employeeId)?.fullName} ${employeeById(u.employeeId)?.email} ${employeeById(u.employeeId)?.employeeId}`
+        }
+        searchPlaceholder="Search name or email"
+        filters={[
+          {
+            key: "role",
+            label: "Roles",
+            options: (roles ?? []).map((r) => ({ value: r.key, label: r.name })),
+            match: (u, v) => u.roleKey === v,
+          },
+          {
+            key: "status",
+            label: "Statuses",
+            options: ["Active", "Invited", "Deactivated"].map((v) => ({ value: v, label: v })),
+            match: (u, v) => u.status === v,
+          },
+          {
+            key: "2fa",
+            label: "Two-factor",
+            options: ["Authenticator app", "SMS", "Not set up"].map((v) => ({
+              value: v,
+              label: v,
+            })),
+            match: (u, v) => u.twoFactor === v,
+          },
+        ]}
+        initialSort={{ key: "user", dir: "asc" }}
+      />
       <AccessDialog user={editing} roles={roles ?? []} onClose={() => setEditing(null)} />
       <ConfirmDialog
         open={!!confirm}
@@ -721,7 +721,7 @@ function RolesView() {
                 <tr className="border-b bg-muted/30 text-xs text-muted-foreground">
                   <th className="px-6 py-2.5 text-left font-medium">Module</th>
                   {PERM_ACTIONS.map((a) => (
-                    <th key={a.key} className="px-2 py-2.5 text-center font-medium">
+                    <th key={a.key} className="px-2 py-2.5 font-medium">
                       {titleNode(a.label)}
                     </th>
                   ))}
@@ -737,7 +737,7 @@ function RolesView() {
                         <div className="text-xs text-muted-foreground">{m.description}</div>
                       </td>
                       {PERM_ACTIONS.map((a) => (
-                        <td key={a.key} className="px-2 py-3 text-center">
+                        <td key={a.key} className="px-2 py-3">
                           {m.actions.includes(a.key) ? (
                             <Checkbox
                               aria-label={`${m.label} ${a.label}`}
