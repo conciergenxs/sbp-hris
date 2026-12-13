@@ -55,6 +55,7 @@ import { fmtDateTime, fmtRelative, idr, num } from "@/lib/format";
 import { employeeById } from "@/mocks/data/employees";
 import { positionById } from "@/mocks/data/company";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 export const Route = createFileRoute("/_app/inbox")({
   validateSearch: (s: Record<string, unknown>): { item?: string } => ({
@@ -522,7 +523,7 @@ function InboxPage() {
                         onClick={() => setExpanded((s) => new Set(s).add(g.name))}
                         className="flex h-10 w-full cursor-pointer items-center border-b px-4 text-left text-sm text-muted-foreground hover:bg-muted/40 hover:text-foreground"
                       >
-                        Show {num(g.items.length - g.shown.length)} more
+                        Show {num(g.items.length - g.shown.length)} More
                       </button>
                     ) : null}
                   </div>
@@ -651,7 +652,7 @@ function TypeButton({
           : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
       )}
     >
-      <span className="truncate">{label}</span>
+      <span className="truncate">{titleNode(label)}</span>
       {count ? <span className="text-xs text-muted-foreground tabular">{num(count)}</span> : null}
     </button>
   );
@@ -837,7 +838,7 @@ function RequestDetail({
         ) : null}
 
         <section>
-          <h3 className="mb-3 text-[16px] font-semibold">Approval chain</h3>
+          <h3 className="mb-3 text-[16px] font-semibold">Approval Chain</h3>
           <ol>
             {item.steps.map((s, i) => {
               const a = employeeById(s.approverId);

@@ -65,9 +65,9 @@ export function LineSheet({
           {onRemove && (
             <PillButton
               block
-              variant="ghost"
+              variant="secondary"
               icon={Trash2}
-              className="text-app-danger"
+              className="text-app-danger ring-app-danger/40 active:bg-app-danger-tint"
               onClick={() => {
                 onRemove();
                 onOpenChange(false);

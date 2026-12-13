@@ -20,6 +20,7 @@ import { fmtDate } from "@/lib/format";
 import { day } from "@/mocks/dates";
 import { TAB_LIST, tabItem } from "@/components/app/page";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 /** Task checklist used by onboarding and offboarding. */
 export function Checklist({
@@ -97,7 +98,7 @@ export function Checklist({
                       )}
                       title={t.title}
                     >
-                      {t.title}
+                      {titleNode(t.title)}
                     </span>
                     {t.documentPath ? (
                       <a

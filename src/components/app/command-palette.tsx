@@ -14,6 +14,7 @@ import { useScope, useSession } from "@/lib/session";
 import { employees } from "@/mocks/data/employees";
 import { positionById } from "@/mocks/data/company";
 import { PersonAvatar } from "@/components/app/person";
+import { titleNode } from "@/lib/title-case";
 
 export function CommandPalette({
   open,
@@ -54,7 +55,7 @@ export function CommandPalette({
           {pages.map((p) => (
             <CommandItem key={p.to} value={`page ${p.label}`} onSelect={() => go(p.to)}>
               <p.icon className="text-muted-foreground" />
-              {p.label}
+              {titleNode(p.label)}
             </CommandItem>
           ))}
         </CommandGroup>

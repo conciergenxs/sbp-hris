@@ -545,13 +545,13 @@ function Levels({ rows, onEdit }: { rows: LevelRow[]; onEdit: (r: LevelRow) => v
             <tr className="border-b bg-muted/30 text-xs text-muted-foreground">
               <th className="px-4 py-2.5 text-left font-medium">Level</th>
               <th className="px-3 py-2.5 text-left font-medium">Grade</th>
-              <th className="px-3 py-2.5 text-left font-medium">Salary band</th>
+              <th className="px-3 py-2.5 text-left font-medium">Salary Band</th>
               <th className="w-[30%] px-3 py-2.5 text-left font-medium">
                 <span className="sr-only">Band chart</span>
               </th>
               <th className="px-3 py-2.5 text-right font-medium">Positions</th>
               <th className="px-3 py-2.5 text-right font-medium">Employees</th>
-              <th className="px-3 py-2.5 text-right font-medium">Outside band</th>
+              <th className="px-3 py-2.5 text-right font-medium">Outside Band</th>
               <th className="w-10" />
             </tr>
           </thead>

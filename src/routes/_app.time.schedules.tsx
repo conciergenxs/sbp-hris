@@ -128,7 +128,7 @@ function Page() {
             <ShiftsView newOpen={newShift} onNewOpenChange={setNewShift} />
           </section>
           <section>
-            <h2 className="mb-3 text-[1.0625rem] font-semibold">Schedule patterns</h2>
+            <h2 className="mb-3 text-[1.0625rem] font-semibold">Schedule Patterns</h2>
             <PatternsView />
           </section>
         </div>

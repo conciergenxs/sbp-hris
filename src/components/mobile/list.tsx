@@ -23,8 +23,11 @@ export function ListGroup({
   to?: string;
   /** Small note under the group. */
   footer?: ReactNode;
-  /** "inset" starts the hairline at the row text; "edge" keeps 16px on both sides. */
-  divider?: "inset" | "edge";
+  /**
+   * "inset" starts the hairline at the row text; "edge" keeps 16px on both
+   * sides; "text" starts at the row text and stops 16px short of the right.
+   */
+  divider?: "inset" | "edge" | "text";
   className?: string;
   children: ReactNode;
 }) {
@@ -36,7 +39,9 @@ export function ListGroup({
           "overflow-hidden rounded-app-card bg-app-surface shadow-app-card [&>*+*]:before:absolute [&>*+*]:before:top-0 [&>*+*]:before:h-px [&>*+*]:before:bg-app-line [&>*+*]:before:content-['']",
           divider === "edge"
             ? "[&>*+*]:before:right-4 [&>*+*]:before:left-4"
-            : "[&>*+*]:before:right-0 [&>*+*]:before:left-[var(--inset,16px)]",
+            : divider === "text"
+              ? "[&>*+*]:before:right-4 [&>*+*]:before:left-[var(--inset,16px)]"
+              : "[&>*+*]:before:right-0 [&>*+*]:before:left-[var(--inset,16px)]",
         )}
       >
         {children}

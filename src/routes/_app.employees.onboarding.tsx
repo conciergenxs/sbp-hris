@@ -82,6 +82,7 @@ import { companyColumn, companyName } from "@/components/app/company";
 import { fmtDate, fmtRelative } from "@/lib/format";
 import { today } from "@/mocks/dates";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 type View = "Not set up" | "Not started" | "In progress" | "Completed";
 const VIEWS: View[] = ["Not set up", "Not started", "In progress", "Completed"];
@@ -475,7 +476,7 @@ function SetUpDialog({
 
         <div className="grid gap-6">
           <section>
-            <p className="mb-2 text-sm font-semibold">Task template</p>
+            <p className="mb-2 text-sm font-semibold">Task Template</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {!single ? (
                 <TemplateCard
@@ -653,7 +654,7 @@ function ConfirmShell({
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle>{titleNode(title)}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         {children}
@@ -992,7 +993,7 @@ function OnboardingSheet({
                               }
                             }}
                           >
-                            Mark as signed
+                            Mark as Signed
                           </button>
                         ) : null}
                       </span>
@@ -1024,11 +1025,11 @@ function OnboardingSheet({
                     </div>
                     <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
                       <div>
-                        <dt className="text-[12px] text-muted-foreground">Clock-in radius</dt>
+                        <dt className="text-[12px] text-muted-foreground">Clock-in Radius</dt>
                         <dd className="mt-0.5">{loc.radius} m around the site pin</dd>
                       </div>
                       <div>
-                        <dt className="text-[12px] text-muted-foreground">Work schedule</dt>
+                        <dt className="text-[12px] text-muted-foreground">Work Schedule</dt>
                         <dd className="mt-0.5">{loc.schedule}</dd>
                       </div>
                     </dl>

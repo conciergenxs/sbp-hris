@@ -88,6 +88,7 @@ import {
   scoreTone,
   sourceDetail,
 } from "./shared";
+import { titleNode } from "@/lib/title-case";
 
 type Tab = "personal" | "assessment" | "interview" | "offering" | "onboarding";
 const TABS: { key: Tab; label: string; short: string }[] = [
@@ -515,7 +516,7 @@ function AiPanel({
 function BigScore({ label, score, word }: { label: string; score: number; word?: string }) {
   return (
     <>
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-xs text-muted-foreground">{titleNode(label)}</span>
       <span className="mt-1 text-4xl font-semibold leading-none tracking-[-0.02em] tabular">
         {score}
         <span className="ml-0.5 text-base font-normal text-muted-foreground">/100</span>
@@ -624,25 +625,25 @@ function OpenAsCandidate({
     case "apply":
       return (
         <Link to="/careers/apply/$token" params={{ token }} className={cls}>
-          {label} {icon}
+          {titleNode(label)} {icon}
         </Link>
       );
     case "assessment":
       return (
         <Link to="/careers/assessment/$token" params={{ token }} className={cls}>
-          {label} {icon}
+          {titleNode(label)} {icon}
         </Link>
       );
     case "offer":
       return (
         <Link to="/careers/offer/$token" params={{ token }} className={cls}>
-          {label} {icon}
+          {titleNode(label)} {icon}
         </Link>
       );
     case "onboarding":
       return (
         <Link to="/careers/onboarding/$token" params={{ token }} className={cls}>
-          {label} {icon}
+          {titleNode(label)} {icon}
         </Link>
       );
   }
@@ -769,7 +770,7 @@ function RejectButton({ onClick, label = "Reject" }: { onClick: () => void; labe
       className="text-danger hover:border-danger/40 hover:bg-danger-soft hover:text-danger"
       onClick={onClick}
     >
-      <UserX /> {label}
+      <UserX /> {titleNode(label)}
     </Button>
   );
 }
@@ -1060,7 +1061,7 @@ function RecordedAnswers({ c }: { c: Candidate }) {
 function ScoreRow({ label, value }: { label: string; value: number }) {
   return (
     <div className="grid grid-cols-[minmax(0,8.5rem)_1fr_2.25rem] items-center gap-3 py-2.5">
-      <dt className="truncate text-[14px] text-muted-foreground">{label}</dt>
+      <dt className="truncate text-[14px] text-muted-foreground">{titleNode(label)}</dt>
       <div className="h-1.5 overflow-hidden rounded-full bg-muted">
         <div
           className={cn("h-full rounded-full", scoreBar(value))}
@@ -1308,7 +1309,7 @@ function SendInviteForm({ c, rec }: { c: Candidate; rec: RecruitmentRow }) {
     <Block title="Invite to interview">
       <div className="space-y-1.5">
         <label htmlFor="booking-link" className="text-sm font-medium">
-          Calendar booking link
+          Calendar Booking Link
         </label>
         <Input
           id="booking-link"
@@ -1341,7 +1342,7 @@ function SendInviteForm({ c, rec }: { c: Candidate; rec: RecruitmentRow }) {
               )}
               onClick={() => setFormat(value)}
             >
-              <Icon /> {label}
+              <Icon /> {titleNode(label)}
             </Button>
           ))}
         </div>
@@ -1418,7 +1419,7 @@ function InterviewReviewCard({ c, showWaiting }: { c: Candidate; showWaiting?: b
         {review.approvedSalary != null && c.expectedSalary ? (
           <dl className="grid grid-cols-2 gap-5 border-t pt-3 text-sm">
             <div>
-              <dt className="text-xs text-muted-foreground">Candidate asked</dt>
+              <dt className="text-xs text-muted-foreground">Candidate Asked</dt>
               <dd className="mt-0.5 font-medium tabular">{idr(c.expectedSalary)}</dd>
             </div>
             <div>
@@ -1454,7 +1455,7 @@ function OfferSalaryConfirm({
   const act = useAct();
   return (
     <div className="space-y-3 rounded-lg border p-4">
-      <div className="text-[16px] font-semibold">Confirm the offer salary</div>
+      <div className="text-[16px] font-semibold">Confirm the Offer Salary</div>
       <DetailList
         items={[
           { label: "Approved by AI review", value: approved != null ? idr(approved) : "Not set" },
@@ -1683,7 +1684,7 @@ function OnboardingRow({
           {done ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
         </span>
         <div className="min-w-0 flex-1">
-          <span className="font-medium text-foreground">{label}</span>
+          <span className="font-medium text-foreground">{titleNode(label)}</span>
           {hint ? <div className="text-xs text-muted-foreground">{hint}</div> : null}
         </div>
         {action}
@@ -1992,7 +1993,7 @@ function AssetBuilder({ c }: { c: Candidate }) {
             onClick={() => save(suggestedAssets(c.positionId))}
             className="cursor-pointer font-medium text-primary hover:underline"
           >
-            Fill with the standard list for {c.appliedFor}
+            Fill with the Standard List for {c.appliedFor}
           </button>
         ) : null}
       </div>

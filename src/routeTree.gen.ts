@@ -18,6 +18,7 @@ import { Route as AppReportsRouteImport } from './routes/_app.reports'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as Char91appChar93IndexRouteImport } from './routes/[app].index'
 import { Route as AppAjukanRouteImport } from './routes/app.ajukan'
+import { Route as AppChatRouteImport } from './routes/app.chat'
 import { Route as AppDokumenRouteImport } from './routes/app.dokumen'
 import { Route as AppKalenderRouteImport } from './routes/app.kalender'
 import { Route as AppMasukRouteImport } from './routes/app.masuk'
@@ -27,6 +28,7 @@ import { Route as BoardAbsenRouteImport } from './routes/board.absen'
 import { Route as BoardAbsen2RouteImport } from './routes/board.absen-2'
 import { Route as BoardAbsen3RouteImport } from './routes/board.absen-3'
 import { Route as BoardAbsen4RouteImport } from './routes/board.absen-4'
+import { Route as BoardAbsen5RouteImport } from './routes/board.absen-5'
 import { Route as BoardBerandaRouteImport } from './routes/board.beranda'
 import { Route as BoardBeranda2RouteImport } from './routes/board.beranda-2'
 import { Route as BoardBeranda3RouteImport } from './routes/board.beranda-3'
@@ -35,6 +37,7 @@ import { Route as BoardBeranda5RouteImport } from './routes/board.beranda-5'
 import { Route as BoardBeranda6RouteImport } from './routes/board.beranda-6'
 import { Route as BoardBeranda7RouteImport } from './routes/board.beranda-7'
 import { Route as BoardBeranda8RouteImport } from './routes/board.beranda-8'
+import { Route as BoardChatRouteImport } from './routes/board.chat'
 import { Route as BoardCutiRouteImport } from './routes/board.cuti'
 import { Route as BoardCuti2RouteImport } from './routes/board.cuti-2'
 import { Route as BoardCuti3RouteImport } from './routes/board.cuti-3'
@@ -43,6 +46,7 @@ import { Route as BoardKehadiranRouteImport } from './routes/board.kehadiran'
 import { Route as BoardKehadiran2RouteImport } from './routes/board.kehadiran-2'
 import { Route as BoardLemburRouteImport } from './routes/board.lembur'
 import { Route as BoardPengumumanRouteImport } from './routes/board.pengumuman'
+import { Route as BoardResignRouteImport } from './routes/board.resign'
 import { Route as BoardRingkasanRouteImport } from './routes/board.ringkasan'
 import { Route as BoardRingkasan2RouteImport } from './routes/board.ringkasan-2'
 import { Route as BoardRingkasan3RouteImport } from './routes/board.ringkasan-3'
@@ -106,7 +110,6 @@ import { Route as AppKasbonBaruRouteImport } from './routes/app.kasbon.baru'
 import { Route as AppKehadiranIndexRouteImport } from './routes/app.kehadiran.index'
 import { Route as AppKehadiranHasilRouteImport } from './routes/app.kehadiran.hasil'
 import { Route as AppKehadiranKirimRouteImport } from './routes/app.kehadiran.kirim'
-import { Route as AppKehadiranLemburRouteImport } from './routes/app.kehadiran.lembur'
 import { Route as AppKehadiranLokasiRouteImport } from './routes/app.kehadiran.lokasi'
 import { Route as AppKehadiranSelfieRouteImport } from './routes/app.kehadiran.selfie'
 import { Route as AppKotakMasukIndexRouteImport } from './routes/app.kotak-masuk.index'
@@ -127,7 +130,6 @@ import { Route as AppPersetujuanIdRouteImport } from './routes/app.persetujuan.$
 import { Route as AppPinjamanIndexRouteImport } from './routes/app.pinjaman.index'
 import { Route as AppPinjamanIdRouteImport } from './routes/app.pinjaman.$id'
 import { Route as AppPinjamanBaruRouteImport } from './routes/app.pinjaman.baru'
-import { Route as AppProfilFotoRouteImport } from './routes/app.profil.foto'
 import { Route as AppProfilGajiRouteImport } from './routes/app.profil.gaji'
 import { Route as AppProfilKeluargaRouteImport } from './routes/app.profil.keluarga'
 import { Route as AppProfilKontakDaruratRouteImport } from './routes/app.profil.kontak-darurat'
@@ -223,6 +225,11 @@ const AppAjukanRoute = AppAjukanRouteImport.update({
   path: '/ajukan',
   getParentRoute: () => Char91appChar93Route,
 } as any)
+const AppChatRoute = AppChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
+  getParentRoute: () => Char91appChar93Route,
+} as any)
 const AppDokumenRoute = AppDokumenRouteImport.update({
   id: '/dokumen',
   path: '/dokumen',
@@ -268,6 +275,11 @@ const BoardAbsen4Route = BoardAbsen4RouteImport.update({
   path: '/board/absen-4',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BoardAbsen5Route = BoardAbsen5RouteImport.update({
+  id: '/board/absen-5',
+  path: '/board/absen-5',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BoardBerandaRoute = BoardBerandaRouteImport.update({
   id: '/board/beranda',
   path: '/board/beranda',
@@ -308,6 +320,11 @@ const BoardBeranda8Route = BoardBeranda8RouteImport.update({
   path: '/board/beranda-8',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BoardChatRoute = BoardChatRouteImport.update({
+  id: '/board/chat',
+  path: '/board/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BoardCutiRoute = BoardCutiRouteImport.update({
   id: '/board/cuti',
   path: '/board/cuti',
@@ -346,6 +363,11 @@ const BoardLemburRoute = BoardLemburRouteImport.update({
 const BoardPengumumanRoute = BoardPengumumanRouteImport.update({
   id: '/board/pengumuman',
   path: '/board/pengumuman',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BoardResignRoute = BoardResignRouteImport.update({
+  id: '/board/resign',
+  path: '/board/resign',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BoardRingkasanRoute = BoardRingkasanRouteImport.update({
@@ -668,11 +690,6 @@ const AppKehadiranKirimRoute = AppKehadiranKirimRouteImport.update({
   path: '/kehadiran/kirim',
   getParentRoute: () => Char91appChar93Route,
 } as any)
-const AppKehadiranLemburRoute = AppKehadiranLemburRouteImport.update({
-  id: '/kehadiran/lembur',
-  path: '/kehadiran/lembur',
-  getParentRoute: () => Char91appChar93Route,
-} as any)
 const AppKehadiranLokasiRoute = AppKehadiranLokasiRouteImport.update({
   id: '/kehadiran/lokasi',
   path: '/kehadiran/lokasi',
@@ -771,11 +788,6 @@ const AppPinjamanIdRoute = AppPinjamanIdRouteImport.update({
 const AppPinjamanBaruRoute = AppPinjamanBaruRouteImport.update({
   id: '/pinjaman/baru',
   path: '/pinjaman/baru',
-  getParentRoute: () => Char91appChar93Route,
-} as any)
-const AppProfilFotoRoute = AppProfilFotoRouteImport.update({
-  id: '/profil/foto',
-  path: '/profil/foto',
   getParentRoute: () => Char91appChar93Route,
 } as any)
 const AppProfilGajiRoute = AppProfilGajiRouteImport.update({
@@ -1052,6 +1064,7 @@ export interface FileRoutesByFullPath {
   '/reports': typeof AppReportsRoute
   '/settings': typeof AppSettingsRouteWithChildren
   '/app/ajukan': typeof AppAjukanRoute
+  '/app/chat': typeof AppChatRoute
   '/app/dokumen': typeof AppDokumenRoute
   '/app/kalender': typeof AppKalenderRoute
   '/app/masuk': typeof AppMasukRoute
@@ -1061,6 +1074,7 @@ export interface FileRoutesByFullPath {
   '/board/absen-2': typeof BoardAbsen2Route
   '/board/absen-3': typeof BoardAbsen3Route
   '/board/absen-4': typeof BoardAbsen4Route
+  '/board/absen-5': typeof BoardAbsen5Route
   '/board/beranda': typeof BoardBerandaRoute
   '/board/beranda-2': typeof BoardBeranda2Route
   '/board/beranda-3': typeof BoardBeranda3Route
@@ -1069,6 +1083,7 @@ export interface FileRoutesByFullPath {
   '/board/beranda-6': typeof BoardBeranda6Route
   '/board/beranda-7': typeof BoardBeranda7Route
   '/board/beranda-8': typeof BoardBeranda8Route
+  '/board/chat': typeof BoardChatRoute
   '/board/cuti': typeof BoardCutiRoute
   '/board/cuti-2': typeof BoardCuti2Route
   '/board/cuti-3': typeof BoardCuti3Route
@@ -1077,6 +1092,7 @@ export interface FileRoutesByFullPath {
   '/board/kehadiran-2': typeof BoardKehadiran2Route
   '/board/lembur': typeof BoardLemburRoute
   '/board/pengumuman': typeof BoardPengumumanRoute
+  '/board/resign': typeof BoardResignRoute
   '/board/ringkasan': typeof BoardRingkasanRoute
   '/board/ringkasan-2': typeof BoardRingkasan2Route
   '/board/ringkasan-3': typeof BoardRingkasan3Route
@@ -1130,7 +1146,6 @@ export interface FileRoutesByFullPath {
   '/app/kasbon/baru': typeof AppKasbonBaruRoute
   '/app/kehadiran/hasil': typeof AppKehadiranHasilRoute
   '/app/kehadiran/kirim': typeof AppKehadiranKirimRoute
-  '/app/kehadiran/lembur': typeof AppKehadiranLemburRoute
   '/app/kehadiran/lokasi': typeof AppKehadiranLokasiRoute
   '/app/kehadiran/selfie': typeof AppKehadiranSelfieRoute
   '/app/kotak-masuk/$id': typeof AppKotakMasukIdRoute
@@ -1144,7 +1159,6 @@ export interface FileRoutesByFullPath {
   '/app/persetujuan/$id': typeof AppPersetujuanIdRoute
   '/app/pinjaman/$id': typeof AppPinjamanIdRoute
   '/app/pinjaman/baru': typeof AppPinjamanBaruRoute
-  '/app/profil/foto': typeof AppProfilFotoRoute
   '/app/profil/gaji': typeof AppProfilGajiRoute
   '/app/profil/keluarga': typeof AppProfilKeluargaRoute
   '/app/profil/kontak-darurat': typeof AppProfilKontakDaruratRoute
@@ -1219,6 +1233,7 @@ export interface FileRoutesByTo {
   '/inbox': typeof AppInboxRoute
   '/reports': typeof AppReportsRoute
   '/app/ajukan': typeof AppAjukanRoute
+  '/app/chat': typeof AppChatRoute
   '/app/dokumen': typeof AppDokumenRoute
   '/app/kalender': typeof AppKalenderRoute
   '/app/masuk': typeof AppMasukRoute
@@ -1228,6 +1243,7 @@ export interface FileRoutesByTo {
   '/board/absen-2': typeof BoardAbsen2Route
   '/board/absen-3': typeof BoardAbsen3Route
   '/board/absen-4': typeof BoardAbsen4Route
+  '/board/absen-5': typeof BoardAbsen5Route
   '/board/beranda': typeof BoardBerandaRoute
   '/board/beranda-2': typeof BoardBeranda2Route
   '/board/beranda-3': typeof BoardBeranda3Route
@@ -1236,6 +1252,7 @@ export interface FileRoutesByTo {
   '/board/beranda-6': typeof BoardBeranda6Route
   '/board/beranda-7': typeof BoardBeranda7Route
   '/board/beranda-8': typeof BoardBeranda8Route
+  '/board/chat': typeof BoardChatRoute
   '/board/cuti': typeof BoardCutiRoute
   '/board/cuti-2': typeof BoardCuti2Route
   '/board/cuti-3': typeof BoardCuti3Route
@@ -1244,6 +1261,7 @@ export interface FileRoutesByTo {
   '/board/kehadiran-2': typeof BoardKehadiran2Route
   '/board/lembur': typeof BoardLemburRoute
   '/board/pengumuman': typeof BoardPengumumanRoute
+  '/board/resign': typeof BoardResignRoute
   '/board/ringkasan': typeof BoardRingkasanRoute
   '/board/ringkasan-2': typeof BoardRingkasan2Route
   '/board/ringkasan-3': typeof BoardRingkasan3Route
@@ -1298,7 +1316,6 @@ export interface FileRoutesByTo {
   '/app/kasbon/baru': typeof AppKasbonBaruRoute
   '/app/kehadiran/hasil': typeof AppKehadiranHasilRoute
   '/app/kehadiran/kirim': typeof AppKehadiranKirimRoute
-  '/app/kehadiran/lembur': typeof AppKehadiranLemburRoute
   '/app/kehadiran/lokasi': typeof AppKehadiranLokasiRoute
   '/app/kehadiran/selfie': typeof AppKehadiranSelfieRoute
   '/app/kotak-masuk/$id': typeof AppKotakMasukIdRoute
@@ -1312,7 +1329,6 @@ export interface FileRoutesByTo {
   '/app/persetujuan/$id': typeof AppPersetujuanIdRoute
   '/app/pinjaman/$id': typeof AppPinjamanIdRoute
   '/app/pinjaman/baru': typeof AppPinjamanBaruRoute
-  '/app/profil/foto': typeof AppProfilFotoRoute
   '/app/profil/gaji': typeof AppProfilGajiRoute
   '/app/profil/keluarga': typeof AppProfilKeluargaRoute
   '/app/profil/kontak-darurat': typeof AppProfilKontakDaruratRoute
@@ -1391,6 +1407,7 @@ export interface FileRoutesById {
   '/_app/reports': typeof AppReportsRoute
   '/_app/settings': typeof AppSettingsRouteWithChildren
   '/app/ajukan': typeof AppAjukanRoute
+  '/app/chat': typeof AppChatRoute
   '/app/dokumen': typeof AppDokumenRoute
   '/app/kalender': typeof AppKalenderRoute
   '/app/masuk': typeof AppMasukRoute
@@ -1400,6 +1417,7 @@ export interface FileRoutesById {
   '/board/absen-2': typeof BoardAbsen2Route
   '/board/absen-3': typeof BoardAbsen3Route
   '/board/absen-4': typeof BoardAbsen4Route
+  '/board/absen-5': typeof BoardAbsen5Route
   '/board/beranda': typeof BoardBerandaRoute
   '/board/beranda-2': typeof BoardBeranda2Route
   '/board/beranda-3': typeof BoardBeranda3Route
@@ -1408,6 +1426,7 @@ export interface FileRoutesById {
   '/board/beranda-6': typeof BoardBeranda6Route
   '/board/beranda-7': typeof BoardBeranda7Route
   '/board/beranda-8': typeof BoardBeranda8Route
+  '/board/chat': typeof BoardChatRoute
   '/board/cuti': typeof BoardCutiRoute
   '/board/cuti-2': typeof BoardCuti2Route
   '/board/cuti-3': typeof BoardCuti3Route
@@ -1416,6 +1435,7 @@ export interface FileRoutesById {
   '/board/kehadiran-2': typeof BoardKehadiran2Route
   '/board/lembur': typeof BoardLemburRoute
   '/board/pengumuman': typeof BoardPengumumanRoute
+  '/board/resign': typeof BoardResignRoute
   '/board/ringkasan': typeof BoardRingkasanRoute
   '/board/ringkasan-2': typeof BoardRingkasan2Route
   '/board/ringkasan-3': typeof BoardRingkasan3Route
@@ -1470,7 +1490,6 @@ export interface FileRoutesById {
   '/app/kasbon/baru': typeof AppKasbonBaruRoute
   '/app/kehadiran/hasil': typeof AppKehadiranHasilRoute
   '/app/kehadiran/kirim': typeof AppKehadiranKirimRoute
-  '/app/kehadiran/lembur': typeof AppKehadiranLemburRoute
   '/app/kehadiran/lokasi': typeof AppKehadiranLokasiRoute
   '/app/kehadiran/selfie': typeof AppKehadiranSelfieRoute
   '/app/kotak-masuk/$id': typeof AppKotakMasukIdRoute
@@ -1484,7 +1503,6 @@ export interface FileRoutesById {
   '/app/persetujuan/$id': typeof AppPersetujuanIdRoute
   '/app/pinjaman/$id': typeof AppPinjamanIdRoute
   '/app/pinjaman/baru': typeof AppPinjamanBaruRoute
-  '/app/profil/foto': typeof AppProfilFotoRoute
   '/app/profil/gaji': typeof AppProfilGajiRoute
   '/app/profil/keluarga': typeof AppProfilKeluargaRoute
   '/app/profil/kontak-darurat': typeof AppProfilKontakDaruratRoute
@@ -1564,6 +1582,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/settings'
     | '/app/ajukan'
+    | '/app/chat'
     | '/app/dokumen'
     | '/app/kalender'
     | '/app/masuk'
@@ -1573,6 +1592,7 @@ export interface FileRouteTypes {
     | '/board/absen-2'
     | '/board/absen-3'
     | '/board/absen-4'
+    | '/board/absen-5'
     | '/board/beranda'
     | '/board/beranda-2'
     | '/board/beranda-3'
@@ -1581,6 +1601,7 @@ export interface FileRouteTypes {
     | '/board/beranda-6'
     | '/board/beranda-7'
     | '/board/beranda-8'
+    | '/board/chat'
     | '/board/cuti'
     | '/board/cuti-2'
     | '/board/cuti-3'
@@ -1589,6 +1610,7 @@ export interface FileRouteTypes {
     | '/board/kehadiran-2'
     | '/board/lembur'
     | '/board/pengumuman'
+    | '/board/resign'
     | '/board/ringkasan'
     | '/board/ringkasan-2'
     | '/board/ringkasan-3'
@@ -1642,7 +1664,6 @@ export interface FileRouteTypes {
     | '/app/kasbon/baru'
     | '/app/kehadiran/hasil'
     | '/app/kehadiran/kirim'
-    | '/app/kehadiran/lembur'
     | '/app/kehadiran/lokasi'
     | '/app/kehadiran/selfie'
     | '/app/kotak-masuk/$id'
@@ -1656,7 +1677,6 @@ export interface FileRouteTypes {
     | '/app/persetujuan/$id'
     | '/app/pinjaman/$id'
     | '/app/pinjaman/baru'
-    | '/app/profil/foto'
     | '/app/profil/gaji'
     | '/app/profil/keluarga'
     | '/app/profil/kontak-darurat'
@@ -1731,6 +1751,7 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/reports'
     | '/app/ajukan'
+    | '/app/chat'
     | '/app/dokumen'
     | '/app/kalender'
     | '/app/masuk'
@@ -1740,6 +1761,7 @@ export interface FileRouteTypes {
     | '/board/absen-2'
     | '/board/absen-3'
     | '/board/absen-4'
+    | '/board/absen-5'
     | '/board/beranda'
     | '/board/beranda-2'
     | '/board/beranda-3'
@@ -1748,6 +1770,7 @@ export interface FileRouteTypes {
     | '/board/beranda-6'
     | '/board/beranda-7'
     | '/board/beranda-8'
+    | '/board/chat'
     | '/board/cuti'
     | '/board/cuti-2'
     | '/board/cuti-3'
@@ -1756,6 +1779,7 @@ export interface FileRouteTypes {
     | '/board/kehadiran-2'
     | '/board/lembur'
     | '/board/pengumuman'
+    | '/board/resign'
     | '/board/ringkasan'
     | '/board/ringkasan-2'
     | '/board/ringkasan-3'
@@ -1810,7 +1834,6 @@ export interface FileRouteTypes {
     | '/app/kasbon/baru'
     | '/app/kehadiran/hasil'
     | '/app/kehadiran/kirim'
-    | '/app/kehadiran/lembur'
     | '/app/kehadiran/lokasi'
     | '/app/kehadiran/selfie'
     | '/app/kotak-masuk/$id'
@@ -1824,7 +1847,6 @@ export interface FileRouteTypes {
     | '/app/persetujuan/$id'
     | '/app/pinjaman/$id'
     | '/app/pinjaman/baru'
-    | '/app/profil/foto'
     | '/app/profil/gaji'
     | '/app/profil/keluarga'
     | '/app/profil/kontak-darurat'
@@ -1902,6 +1924,7 @@ export interface FileRouteTypes {
     | '/_app/reports'
     | '/_app/settings'
     | '/app/ajukan'
+    | '/app/chat'
     | '/app/dokumen'
     | '/app/kalender'
     | '/app/masuk'
@@ -1911,6 +1934,7 @@ export interface FileRouteTypes {
     | '/board/absen-2'
     | '/board/absen-3'
     | '/board/absen-4'
+    | '/board/absen-5'
     | '/board/beranda'
     | '/board/beranda-2'
     | '/board/beranda-3'
@@ -1919,6 +1943,7 @@ export interface FileRouteTypes {
     | '/board/beranda-6'
     | '/board/beranda-7'
     | '/board/beranda-8'
+    | '/board/chat'
     | '/board/cuti'
     | '/board/cuti-2'
     | '/board/cuti-3'
@@ -1927,6 +1952,7 @@ export interface FileRouteTypes {
     | '/board/kehadiran-2'
     | '/board/lembur'
     | '/board/pengumuman'
+    | '/board/resign'
     | '/board/ringkasan'
     | '/board/ringkasan-2'
     | '/board/ringkasan-3'
@@ -1981,7 +2007,6 @@ export interface FileRouteTypes {
     | '/app/kasbon/baru'
     | '/app/kehadiran/hasil'
     | '/app/kehadiran/kirim'
-    | '/app/kehadiran/lembur'
     | '/app/kehadiran/lokasi'
     | '/app/kehadiran/selfie'
     | '/app/kotak-masuk/$id'
@@ -1995,7 +2020,6 @@ export interface FileRouteTypes {
     | '/app/persetujuan/$id'
     | '/app/pinjaman/$id'
     | '/app/pinjaman/baru'
-    | '/app/profil/foto'
     | '/app/profil/gaji'
     | '/app/profil/keluarga'
     | '/app/profil/kontak-darurat'
@@ -2074,6 +2098,7 @@ export interface RootRouteChildren {
   BoardAbsen2Route: typeof BoardAbsen2Route
   BoardAbsen3Route: typeof BoardAbsen3Route
   BoardAbsen4Route: typeof BoardAbsen4Route
+  BoardAbsen5Route: typeof BoardAbsen5Route
   BoardBerandaRoute: typeof BoardBerandaRoute
   BoardBeranda2Route: typeof BoardBeranda2Route
   BoardBeranda3Route: typeof BoardBeranda3Route
@@ -2082,6 +2107,7 @@ export interface RootRouteChildren {
   BoardBeranda6Route: typeof BoardBeranda6Route
   BoardBeranda7Route: typeof BoardBeranda7Route
   BoardBeranda8Route: typeof BoardBeranda8Route
+  BoardChatRoute: typeof BoardChatRoute
   BoardCutiRoute: typeof BoardCutiRoute
   BoardCuti2Route: typeof BoardCuti2Route
   BoardCuti3Route: typeof BoardCuti3Route
@@ -2090,6 +2116,7 @@ export interface RootRouteChildren {
   BoardKehadiran2Route: typeof BoardKehadiran2Route
   BoardLemburRoute: typeof BoardLemburRoute
   BoardPengumumanRoute: typeof BoardPengumumanRoute
+  BoardResignRoute: typeof BoardResignRoute
   BoardRingkasanRoute: typeof BoardRingkasanRoute
   BoardRingkasan2Route: typeof BoardRingkasan2Route
   BoardRingkasan3Route: typeof BoardRingkasan3Route
@@ -2165,6 +2192,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAjukanRouteImport
       parentRoute: typeof Char91appChar93Route
     }
+    '/app/chat': {
+      id: '/app/chat'
+      path: '/chat'
+      fullPath: '/app/chat'
+      preLoaderRoute: typeof AppChatRouteImport
+      parentRoute: typeof Char91appChar93Route
+    }
     '/app/dokumen': {
       id: '/app/dokumen'
       path: '/dokumen'
@@ -2228,6 +2262,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BoardAbsen4RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/board/absen-5': {
+      id: '/board/absen-5'
+      path: '/board/absen-5'
+      fullPath: '/board/absen-5'
+      preLoaderRoute: typeof BoardAbsen5RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/board/beranda': {
       id: '/board/beranda'
       path: '/board/beranda'
@@ -2284,6 +2325,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BoardBeranda8RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/board/chat': {
+      id: '/board/chat'
+      path: '/board/chat'
+      fullPath: '/board/chat'
+      preLoaderRoute: typeof BoardChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/board/cuti': {
       id: '/board/cuti'
       path: '/board/cuti'
@@ -2338,6 +2386,13 @@ declare module '@tanstack/react-router' {
       path: '/board/pengumuman'
       fullPath: '/board/pengumuman'
       preLoaderRoute: typeof BoardPengumumanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/board/resign': {
+      id: '/board/resign'
+      path: '/board/resign'
+      fullPath: '/board/resign'
+      preLoaderRoute: typeof BoardResignRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/board/ringkasan': {
@@ -2781,13 +2836,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppKehadiranKirimRouteImport
       parentRoute: typeof Char91appChar93Route
     }
-    '/app/kehadiran/lembur': {
-      id: '/app/kehadiran/lembur'
-      path: '/kehadiran/lembur'
-      fullPath: '/app/kehadiran/lembur'
-      preLoaderRoute: typeof AppKehadiranLemburRouteImport
-      parentRoute: typeof Char91appChar93Route
-    }
     '/app/kehadiran/lokasi': {
       id: '/app/kehadiran/lokasi'
       path: '/kehadiran/lokasi'
@@ -2926,13 +2974,6 @@ declare module '@tanstack/react-router' {
       path: '/pinjaman/baru'
       fullPath: '/app/pinjaman/baru'
       preLoaderRoute: typeof AppPinjamanBaruRouteImport
-      parentRoute: typeof Char91appChar93Route
-    }
-    '/app/profil/foto': {
-      id: '/app/profil/foto'
-      path: '/profil/foto'
-      fullPath: '/app/profil/foto'
-      preLoaderRoute: typeof AppProfilFotoRouteImport
       parentRoute: typeof Char91appChar93Route
     }
     '/app/profil/gaji': {
@@ -3428,6 +3469,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 interface Char91appChar93RouteChildren {
   AppAjukanRoute: typeof AppAjukanRoute
+  AppChatRoute: typeof AppChatRoute
   AppDokumenRoute: typeof AppDokumenRoute
   AppKalenderRoute: typeof AppKalenderRoute
   AppMasukRoute: typeof AppMasukRoute
@@ -3443,7 +3485,6 @@ interface Char91appChar93RouteChildren {
   AppKasbonBaruRoute: typeof AppKasbonBaruRoute
   AppKehadiranHasilRoute: typeof AppKehadiranHasilRoute
   AppKehadiranKirimRoute: typeof AppKehadiranKirimRoute
-  AppKehadiranLemburRoute: typeof AppKehadiranLemburRoute
   AppKehadiranLokasiRoute: typeof AppKehadiranLokasiRoute
   AppKehadiranSelfieRoute: typeof AppKehadiranSelfieRoute
   AppKotakMasukIdRoute: typeof AppKotakMasukIdRoute
@@ -3457,7 +3498,6 @@ interface Char91appChar93RouteChildren {
   AppPersetujuanIdRoute: typeof AppPersetujuanIdRoute
   AppPinjamanIdRoute: typeof AppPinjamanIdRoute
   AppPinjamanBaruRoute: typeof AppPinjamanBaruRoute
-  AppProfilFotoRoute: typeof AppProfilFotoRoute
   AppProfilGajiRoute: typeof AppProfilGajiRoute
   AppProfilKeluargaRoute: typeof AppProfilKeluargaRoute
   AppProfilKontakDaruratRoute: typeof AppProfilKontakDaruratRoute
@@ -3510,6 +3550,7 @@ interface Char91appChar93RouteChildren {
 
 const Char91appChar93RouteChildren: Char91appChar93RouteChildren = {
   AppAjukanRoute: AppAjukanRoute,
+  AppChatRoute: AppChatRoute,
   AppDokumenRoute: AppDokumenRoute,
   AppKalenderRoute: AppKalenderRoute,
   AppMasukRoute: AppMasukRoute,
@@ -3525,7 +3566,6 @@ const Char91appChar93RouteChildren: Char91appChar93RouteChildren = {
   AppKasbonBaruRoute: AppKasbonBaruRoute,
   AppKehadiranHasilRoute: AppKehadiranHasilRoute,
   AppKehadiranKirimRoute: AppKehadiranKirimRoute,
-  AppKehadiranLemburRoute: AppKehadiranLemburRoute,
   AppKehadiranLokasiRoute: AppKehadiranLokasiRoute,
   AppKehadiranSelfieRoute: AppKehadiranSelfieRoute,
   AppKotakMasukIdRoute: AppKotakMasukIdRoute,
@@ -3539,7 +3579,6 @@ const Char91appChar93RouteChildren: Char91appChar93RouteChildren = {
   AppPersetujuanIdRoute: AppPersetujuanIdRoute,
   AppPinjamanIdRoute: AppPinjamanIdRoute,
   AppPinjamanBaruRoute: AppPinjamanBaruRoute,
-  AppProfilFotoRoute: AppProfilFotoRoute,
   AppProfilGajiRoute: AppProfilGajiRoute,
   AppProfilKeluargaRoute: AppProfilKeluargaRoute,
   AppProfilKontakDaruratRoute: AppProfilKontakDaruratRoute,
@@ -3602,6 +3641,7 @@ const rootRouteChildren: RootRouteChildren = {
   BoardAbsen2Route: BoardAbsen2Route,
   BoardAbsen3Route: BoardAbsen3Route,
   BoardAbsen4Route: BoardAbsen4Route,
+  BoardAbsen5Route: BoardAbsen5Route,
   BoardBerandaRoute: BoardBerandaRoute,
   BoardBeranda2Route: BoardBeranda2Route,
   BoardBeranda3Route: BoardBeranda3Route,
@@ -3610,6 +3650,7 @@ const rootRouteChildren: RootRouteChildren = {
   BoardBeranda6Route: BoardBeranda6Route,
   BoardBeranda7Route: BoardBeranda7Route,
   BoardBeranda8Route: BoardBeranda8Route,
+  BoardChatRoute: BoardChatRoute,
   BoardCutiRoute: BoardCutiRoute,
   BoardCuti2Route: BoardCuti2Route,
   BoardCuti3Route: BoardCuti3Route,
@@ -3618,6 +3659,7 @@ const rootRouteChildren: RootRouteChildren = {
   BoardKehadiran2Route: BoardKehadiran2Route,
   BoardLemburRoute: BoardLemburRoute,
   BoardPengumumanRoute: BoardPengumumanRoute,
+  BoardResignRoute: BoardResignRoute,
   BoardRingkasanRoute: BoardRingkasanRoute,
   BoardRingkasan2Route: BoardRingkasan2Route,
   BoardRingkasan3Route: BoardRingkasan3Route,

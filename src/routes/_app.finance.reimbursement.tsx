@@ -677,7 +677,7 @@ function Policies() {
               <TableHead className="pl-5">Benefit</TableHead>
               <TableHead>Tax</TableHead>
               <TableHead>Receipt</TableHead>
-              <TableHead className="pr-5 text-right">Per claim</TableHead>
+              <TableHead className="pr-5 text-right">Per Claim</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

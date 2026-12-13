@@ -36,6 +36,7 @@ import {
 } from "@/lib/api/recruitment";
 import { DatabaseDetailDialog, ImportCsvButton } from "@/components/recruitment/database";
 import { CandidatePhoto, SourceIcon, sourceDetail } from "@/components/recruitment/shared";
+import { titleNode } from "@/lib/title-case";
 
 type Sort = DatabaseQuery["sort"];
 const SORTS: { value: Sort; label: string }[] = [
@@ -210,7 +211,7 @@ function Page() {
               <SelectContent align="end">
                 {SORTS.map((o) => (
                   <SelectItem key={o.value} value={o.value}>
-                    {o.label}
+                    {titleNode(o.label)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -241,12 +242,12 @@ function Page() {
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className="pl-4">Candidate</TableHead>
-                <TableHead>Applied for</TableHead>
+                <TableHead>Applied For</TableHead>
                 <TableHead>Stage</TableHead>
                 <TableHead>Source</TableHead>
                 <TableHead>City</TableHead>
                 <TableHead>Phone</TableHead>
-                <TableHead className="text-right">Expected salary</TableHead>
+                <TableHead className="text-right">Expected Salary</TableHead>
                 <TableHead className="pr-4 text-right">Applied</TableHead>
               </TableRow>
             </TableHeader>

@@ -67,9 +67,9 @@ export function addDays(d: Date, days: number): Date {
  *
  * `demoNow()` is the app's clock (status bar, greetings, the Today card) and
  * the clock of the presenter's own punches. It starts at 06:50, before the
- * morning shifts, whenever the page loads and ticks from there. After a
- * clock-in the app moves it past the end of the shift (`jumpDemoClock`), so
- * the presenter can clock out, with overtime, straight away.
+ * morning shifts, whenever the page loads and ticks from there. The
+ * presenter's scene switcher (beside the phone on a laptop) moves it to a
+ * point of the working day (`setDemoClock`).
  *
  * `attendanceNow()` is the point the rest of today's attendance is shown at:
  * the end of the day, so every record is complete (clock-in and clock-out,
@@ -138,11 +138,10 @@ export function demoNowMs(): number {
 }
 
 /**
- * Moves the demo clock forward to `ms` (never back) and keeps it ticking from
- * there. In memory only, like the punches: a reload starts the day again.
+ * Sets the demo clock to `ms`, either way, and keeps it ticking from there.
+ * In memory only, like the punches: a reload starts the day again.
  */
-export function jumpDemoClock(ms: number) {
-  if (ms <= demoNowMs()) return;
+export function setDemoClock(ms: number) {
   demoAt = ms;
   realAt = Date.now();
 }

@@ -304,9 +304,11 @@ export default defineDict({
     "change.errTo": "Isi data yang baru.",
     "change.errSame": "Data baru sama dengan data sekarang.",
     "change.nikInvalid": "NIK harus 16 angka.",
-    "change.photoGo": "Foto profil diganti lewat halaman Foto profil, supaya bisa dipotong dulu.",
-    "change.photoOpen": "Buka Foto profil",
+    "change.photoGo": "Ambil foto baru atau pilih dari galeri. Foto berganti setelah disetujui HR.",
+    "change.photoOpen": "Ganti foto profil",
 
+    "photo.title": "Ganti foto profil",
+    "photo.sentToast": "Foto dikirim. Berganti setelah disetujui HR.",
     "photo.currentTitle": "Foto profil Anda",
     "photo.currentBody":
       "Terlihat oleh rekan kerja di aplikasi. Foto baru tampil setelah disetujui HR.",
@@ -669,9 +671,11 @@ export default defineDict({
     "change.errSame": "The new data is the same as now.",
     "change.nikInvalid": "NIK must be 16 digits.",
     "change.photoGo":
-      "Your profile photo is changed on the Profile photo page, so you can crop it first.",
-    "change.photoOpen": "Open Profile photo",
+      "Take a new photo or pick one from your gallery. It changes once HR approves it.",
+    "change.photoOpen": "Change profile photo",
 
+    "photo.title": "Change profile photo",
+    "photo.sentToast": "Photo sent. It changes once HR approves it.",
     "photo.currentTitle": "Your profile photo",
     "photo.currentBody": "Colleagues see it in the app. A new photo shows once HR approves it.",
     "photo.previewTitle": "Your new photo",

@@ -76,6 +76,7 @@ import {
 import { SettingsHeader } from "@/components/settings/nav";
 import { ConfirmDialog, EmployeePicker, Field, attempt } from "@/components/settings/shared";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 type View = "users" | "roles";
 
@@ -398,7 +399,7 @@ function ScopePicker({
     <div className="grid gap-2">
       <label className="flex cursor-pointer items-center gap-2 text-sm">
         <Checkbox checked={value === "all"} onCheckedChange={(v) => onChange(v ? "all" : [])} />
-        All companies, including ones added later
+        All Companies, Including Ones Added Later
       </label>
       {value !== "all" ? (
         <div className="grid gap-1.5 rounded-lg border p-3 sm:grid-cols-2">
@@ -721,7 +722,7 @@ function RolesView() {
                   <th className="px-6 py-2.5 text-left font-medium">Module</th>
                   {PERM_ACTIONS.map((a) => (
                     <th key={a.key} className="px-2 py-2.5 text-center font-medium">
-                      {a.label}
+                      {titleNode(a.label)}
                     </th>
                   ))}
                 </tr>
@@ -732,7 +733,7 @@ function RolesView() {
                   return (
                     <tr key={m.key} className="border-b last:border-b-0 hover:bg-muted/20">
                       <td className="px-6 py-3">
-                        <div className="font-medium">{m.label}</div>
+                        <div className="font-medium">{titleNode(m.label)}</div>
                         <div className="text-xs text-muted-foreground">{m.description}</div>
                       </td>
                       {PERM_ACTIONS.map((a) => (
@@ -774,7 +775,7 @@ function RolesView() {
                   className="flex items-center justify-between gap-3 rounded-lg border p-3"
                 >
                   <div className="min-w-0">
-                    <div className="text-sm font-medium">{f.label}</div>
+                    <div className="text-sm font-medium">{titleNode(f.label)}</div>
                     <div className="text-xs text-muted-foreground">
                       {globallyOff ? (
                         "Masking is off in Security, so every admin sees it"

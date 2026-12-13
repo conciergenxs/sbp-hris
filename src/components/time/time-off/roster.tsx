@@ -452,8 +452,8 @@ function ConversionHistory({ rows }: { rows: RosterConversion[] | undefined }) {
                   <thead className="sticky top-0 bg-muted/60 text-left text-xs text-muted-foreground">
                     <tr>
                       <th className="px-6 py-2 font-medium">Employee</th>
-                      <th className="px-3 py-2 text-right font-medium">Days worked</th>
-                      <th className="px-6 py-2 text-right font-medium">Leave added</th>
+                      <th className="px-3 py-2 text-right font-medium">Days Worked</th>
+                      <th className="px-6 py-2 text-right font-medium">Leave Added</th>
                     </tr>
                   </thead>
                   <tbody>

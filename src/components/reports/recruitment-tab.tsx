@@ -32,6 +32,7 @@ import {
   TooltipCard,
 } from "@/components/reports/chart-kit";
 import { BAR_CURSOR, BAR_MAX, GRID, TICK } from "@/components/reports/chart-theme";
+import { titleNode } from "@/lib/title-case";
 
 const SOURCE_COLOR: Record<SourceRow["key"], { color: string; darkText?: boolean }> = {
   jobstreet: { color: CHART.plum },
@@ -180,7 +181,7 @@ export function RecruitmentTab({
                       key={k}
                       className="grid items-center gap-x-4 gap-y-1.5 sm:grid-cols-[9rem_minmax(0,1fr)_3rem]"
                     >
-                      <span className="text-[14px] text-foreground">{label}</span>
+                      <span className="text-[14px] text-foreground">{titleNode(label)}</span>
                       <SegmentedBar
                         name={label}
                         format={(v) => num(v)}

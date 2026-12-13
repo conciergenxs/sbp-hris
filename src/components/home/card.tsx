@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { titleNode } from "@/lib/title-case";
 
 export function HomeCard({
   title,
@@ -59,7 +60,7 @@ export function HomeCard({
       >
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            {tabs ?? <h2 className="truncate text-base font-semibold">{title}</h2>}
+            {tabs ?? <h2 className="truncate text-base font-semibold">{titleNode(title)}</h2>}
             {info ? <InfoTip text={info} /> : null}
           </div>
           {note ? (
@@ -117,7 +118,7 @@ export function CardLink({
 }) {
   return (
     <Link to={to} search={search} params={params} className={TEXT_LINK}>
-      {children}
+      {titleNode(children)}
       <TextLinkChevron />
     </Link>
   );
@@ -218,7 +219,7 @@ export function CardFilter({
       <PopoverContent align="end" className="w-72 space-y-4 p-4">
         {fields.map((f) => (
           <div key={f.key} className="grid gap-1.5">
-            <Label className="text-[13px]">{f.label}</Label>
+            <Label className="text-[13px]">{titleNode(f.label)}</Label>
             <Select
               value={value[f.key] ?? "all"}
               onValueChange={(v) => onChange({ ...value, [f.key]: v })}
@@ -230,7 +231,7 @@ export function CardFilter({
                 <SelectItem value="all">{f.all}</SelectItem>
                 {f.options.map((o) => (
                   <SelectItem key={o.value} value={o.value}>
-                    {o.label}
+                    {titleNode(o.label)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -281,7 +282,7 @@ export function CardTabs<T extends string>({
             onClick={() => onChange(o.value)}
             className={tabItem(on)}
           >
-            {o.label}
+            {titleNode(o.label)}
             {o.count ? <TabCount on={on}>{o.count}</TabCount> : null}
           </button>
         );

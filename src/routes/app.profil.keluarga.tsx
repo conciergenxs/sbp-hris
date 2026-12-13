@@ -24,6 +24,7 @@ import {
 import { LoadError, Note } from "@/components/mobile/account/bits";
 import { maskTail } from "@/components/mobile/account/text";
 import { valueT } from "@/components/mobile/account/text";
+import { IconTile } from "@/components/mobile/icon-tile";
 
 export const Route = createFileRoute("/app/profil/keluarga")({
   component: Family,
@@ -81,12 +82,12 @@ function Family() {
                 {list.slice(0, 4).map((m) => {
                   const Icon = ICON[m.relation];
                   return (
-                    <span
+                    <IconTile
                       key={m.id}
-                      className="flex h-11 w-11 items-center justify-center rounded-full bg-[#dcf1f0] text-[#0c7472] ring-[3px] ring-app-surface"
-                    >
-                      <Icon size={19} />
-                    </span>
+                      icon={Icon}
+                      size="md"
+                      className="rounded-full ring-[3px] ring-app-surface"
+                    />
                   );
                 })}
               </div>

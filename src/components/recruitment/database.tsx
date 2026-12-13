@@ -23,6 +23,7 @@ import {
   type ImportRowStatus,
 } from "@/lib/api/recruitment";
 import { CandidatePhoto, FileLink, sourceDetail } from "./shared";
+import { titleNode } from "@/lib/title-case";
 
 const ROW_STATUS: Record<
   ImportRowStatus,
@@ -128,7 +129,7 @@ export function ImportCsvButton() {
                       <th className="px-3 py-2 font-medium">Candidate</th>
                       <th className="px-3 py-2 font-medium">Contact</th>
                       <th className="px-3 py-2 font-medium">Position</th>
-                      <th className="px-3 py-2 text-right font-medium">Expected salary</th>
+                      <th className="px-3 py-2 text-right font-medium">Expected Salary</th>
                       <th className="px-3 py-2 text-right font-medium">Applied</th>
                       <th className="px-3 py-2 font-medium">Import</th>
                     </tr>
@@ -189,7 +190,7 @@ export function ImportCsvButton() {
 function Tile({ label, value, className }: { label: string; value: number; className?: string }) {
   return (
     <div className="rounded-lg border bg-card px-3 py-2">
-      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="text-xs text-muted-foreground">{titleNode(label)}</div>
       <div className={`text-lg font-semibold tabular ${className ?? ""}`}>{num(value)}</div>
     </div>
   );
@@ -312,7 +313,7 @@ export function DatabaseDetailDialog({
               ) : null}
               {c.intake?.answers.length ? (
                 <div className="space-y-3 border-t pt-4">
-                  <div className="text-sm font-semibold">Application answers</div>
+                  <div className="text-sm font-semibold">Application Answers</div>
                   {c.intake.answers
                     .filter((a) => a.type !== "title" && a.type !== "email")
                     .map((a) => (

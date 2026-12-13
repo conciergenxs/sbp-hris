@@ -53,6 +53,7 @@ import {
 } from "@/components/finance/shared";
 import { employeeById } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
+import { titleNode } from "@/lib/title-case";
 
 export const Route = createFileRoute("/_app/finance/cash-advance")({
   // `new=1`: open the request form for yourself (the Home shortcuts).
@@ -452,7 +453,7 @@ function LinesTable({
 }) {
   return (
     <div>
-      <h3 className="mb-2 text-sm font-semibold text-foreground">{title}</h3>
+      <h3 className="mb-2 text-sm font-semibold text-foreground">{titleNode(title)}</h3>
       <div className="divide-y rounded-lg border text-sm">
         {lines.map((l, i) => (
           <div key={i} className="flex items-center justify-between gap-3 px-3 py-2">

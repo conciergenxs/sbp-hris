@@ -23,6 +23,7 @@ import { useApi, useMutation } from "@/lib/use-api";
 import { createShift, listPatterns, listShifts, setShiftActive, type Shift } from "@/lib/api/time";
 import { branchById } from "@/mocks/data/company";
 import { shiftWorkMinutes } from "@/mocks/time/shifts";
+import { titleNode } from "@/lib/title-case";
 
 type ShiftRow = Shift & { employeesToday: number };
 
@@ -383,7 +384,7 @@ export function PatternsView() {
                 {p.preview.map((w) => (
                   <tr key={w.label}>
                     {p.preview.length > 1 ? (
-                      <td className="py-1 pr-2 text-muted-foreground">{w.label}</td>
+                      <td className="py-1 pr-2 text-muted-foreground">{titleNode(w.label)}</td>
                     ) : null}
                     {w.days.map((c, i) => (
                       <td key={i} className="py-1 pr-1">

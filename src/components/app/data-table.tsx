@@ -53,6 +53,7 @@ import {
 } from "@/components/app/column-manager";
 import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
+import { titleCase, titleNode } from "@/lib/title-case";
 
 export interface Column<T> {
   key: string;
@@ -107,7 +108,7 @@ function HeadLabel({
   return (
     <span className="inline-flex items-center gap-1.5">
       {Icon ? <Icon className="h-3.5 w-3.5 shrink-0 opacity-70" /> : null}
-      {header}
+      {titleNode(header)}
       {hint ? (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -376,7 +377,9 @@ export function DataTable<T>({
               <PopoverContent align="start" className="w-72 space-y-3">
                 {filters.slice(2).map((f) => (
                   <div key={f.key} className="space-y-1">
-                    <div className="text-xs font-medium text-muted-foreground">{f.label}</div>
+                    <div className="text-xs font-medium text-muted-foreground">
+                      {titleCase(f.label)}
+                    </div>
                     <FilterSelect
                       filter={f}
                       value={filterValues[f.key]}
@@ -693,13 +696,13 @@ function FilterSelect<T>({
           on && "border-primary/40 bg-magenta-soft/40",
         )}
       >
-        <SelectValue placeholder={filter.label} />
+        <SelectValue placeholder={titleCase(filter.label)} />
       </SelectTrigger>
       <SelectContent>
         <SelectItem value="__all">All {filter.label.toLowerCase()}</SelectItem>
         {filter.options.map((o) => (
           <SelectItem key={o.value} value={o.value}>
-            {o.label}
+            {titleNode(o.label)}
           </SelectItem>
         ))}
       </SelectContent>

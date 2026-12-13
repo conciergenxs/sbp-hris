@@ -12,6 +12,7 @@ import { idr, fmtDate, fmtMonth, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { departmentById, entityById, levelById } from "@/mocks/data/company";
 import type { PayLine, PayslipRow } from "@/lib/api/payroll";
+import { titleNode } from "@/lib/title-case";
 
 function Lines({
   title,
@@ -28,7 +29,7 @@ function Lines({
 }) {
   return (
     <section>
-      <h3 className="mb-2 text-sm font-semibold text-foreground">{title}</h3>
+      <h3 className="mb-2 text-sm font-semibold text-foreground">{titleNode(title)}</h3>
       <div className="rounded-lg border">
         {lines.map((l, i) => (
           <div
@@ -144,7 +145,7 @@ export function PayslipSheet({
 
             <div className="flex items-center justify-between rounded-lg border border-primary/20 bg-magenta-soft/60 px-3 py-2.5">
               <div>
-                <p className="text-sm font-semibold text-foreground">Take home pay</p>
+                <p className="text-sm font-semibold text-foreground">Take Home Pay</p>
                 <p className="text-xs text-muted-foreground">
                   {p.bank.name} {p.bank.accountNumber}
                   {paymentDate ? `, paid on ${fmtDate(paymentDate)}` : ""}
@@ -161,7 +162,7 @@ export function PayslipSheet({
             />
 
             <section>
-              <h3 className="mb-2 text-sm font-semibold text-foreground">PPh 21 calculation</h3>
+              <h3 className="mb-2 text-sm font-semibold text-foreground">PPh 21 Calculation</h3>
               <div className="space-y-1.5 rounded-lg border p-3 text-sm">
                 <Row label="PTKP status" value={`${p.tax.ptkp}, TER category ${p.tax.category}`} />
                 <Row
@@ -213,7 +214,7 @@ export function PayslipSheet({
 
             <section>
               <h3 className="mb-2 text-sm font-semibold text-foreground">
-                Attendance from the Time module
+                Attendance from the Time Module
               </h3>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
                 {[
@@ -258,7 +259,9 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
         strong && "border-t pt-1.5 font-semibold",
       )}
     >
-      <span className={cn("text-muted-foreground", strong && "text-foreground")}>{label}</span>
+      <span className={cn("text-muted-foreground", strong && "text-foreground")}>
+        {titleNode(label)}
+      </span>
       <span className="shrink-0 tabular">{value}</span>
     </div>
   );

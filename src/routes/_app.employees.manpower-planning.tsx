@@ -109,6 +109,7 @@ import {
 import { fmtDate, fmtDateTime, fmtMonth, idrShort, num } from "@/lib/format";
 import { today } from "@/mocks/dates";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 type View = "planning" | "requisitions" | "history" | "settings";
 const VIEWS: View[] = ["planning", "requisitions", "history", "settings"];
@@ -492,7 +493,7 @@ function PlanningView({
               <thead>
                 <tr className="border-b bg-muted/45 text-[13px] text-muted-foreground">
                   <th className="sticky left-0 z-[1] min-w-[230px] bg-[color-mix(in_srgb,var(--muted)_45%,var(--card))] py-2.5 pl-6 pr-3 text-left font-medium shadow-[inset_-1px_0_0_var(--border)]">
-                    Job position
+                    Job Position
                   </th>
                   <th className="px-2 py-2.5 text-right font-medium">Current HC</th>
                   {MONTHS_SHORT.map((m, i) => {
@@ -1114,7 +1115,7 @@ function RequisitionSheet({
                   onClick={() => setNoteOpen(true)}
                   className="text-sm font-medium text-primary hover:underline"
                 >
-                  Add a note
+                  Add a Note
                 </button>
               )
             }
@@ -1191,7 +1192,7 @@ function RequisitionSheet({
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h3 className="mb-2.5 text-sm font-semibold">{title}</h3>
+      <h3 className="mb-2.5 text-sm font-semibold">{titleNode(title)}</h3>
       {children}
     </section>
   );
@@ -1405,7 +1406,7 @@ function RequestSheet({
             </div>
             <label className="flex items-center gap-2.5 text-sm">
               <Checkbox checked={ranged} onCheckedChange={(v) => setRanged(!!v)} />
-              Period with range
+              Period with Range
               <span className="text-muted-foreground">
                 {ranged ? "" : "(no end month: the need is open-ended)"}
               </span>
@@ -1999,7 +2000,7 @@ function ToggleRow({
   return (
     <label className="flex items-start justify-between gap-4 text-sm">
       <span>
-        {label}
+        {titleNode(label)}
         {hint ? (
           <span className="mt-0.5 block text-[13px] text-muted-foreground">{hint}</span>
         ) : null}

@@ -49,7 +49,34 @@ export type IllustratedKey =
   | "hajj"
   | "unpaid"
   | "tax"
-  | "task";
+  | "task"
+  | "profile"
+  | "job"
+  | "family"
+  | "education"
+  | "emergency"
+  | "bank"
+  | "documents"
+  | "warning"
+  | "settings"
+  | "help"
+  | "search"
+  | "shield"
+  | "celebrate"
+  | "cancel"
+  | "signOut"
+  | "language"
+  | "lock"
+  | "faceId"
+  | "location"
+  | "mail"
+  | "camera"
+  | "photo"
+  | "trash"
+  | "rocket"
+  | "meal"
+  | "package"
+  | "store";
 
 /** Circle tint per icon: a light top fading to a slightly deeper bottom. */
 const ILLUSTRATED_TINT: Record<IllustratedKey, [string, string]> = {
@@ -95,6 +122,33 @@ const ILLUSTRATED_TINT: Record<IllustratedKey, [string, string]> = {
   unpaid: ["#f3f1f7", "#e5e0ee"],
   tax: ["#fff7e3", "#fdebc0"],
   task: ["#eef1ff", "#dde3fd"],
+  profile: ["#f8eff7", "#efdcec"],
+  job: ["#eef4ff", "#dbe7fd"],
+  family: ["#eaf7f1", "#d3efe2"],
+  education: ["#f3f0ff", "#e4ddfd"],
+  emergency: ["#fff2ea", "#fde0cf"],
+  bank: ["#f3f1f7", "#e5e0ee"],
+  documents: ["#fff7e3", "#fdebc0"],
+  warning: ["#fff0f3", "#fddbe3"],
+  settings: ["#f6f3f6", "#ebe5ea"],
+  help: ["#ebf8f1", "#d5f0e3"],
+  search: ["#eef4ff", "#dbe7fd"],
+  shield: ["#ebf8f1", "#d5f0e3"],
+  celebrate: ["#fff7e3", "#fdebc0"],
+  cancel: ["#fff0f3", "#fddbe3"],
+  signOut: ["#fff0f3", "#fddbe3"],
+  language: ["#e9f8f7", "#d2efed"],
+  lock: ["#f3f1f7", "#e5e0ee"],
+  faceId: ["#f3f0ff", "#e4ddfd"],
+  location: ["#fff0f3", "#fddbe3"],
+  mail: ["#eef4ff", "#dbe7fd"],
+  camera: ["#f6f3f6", "#ebe5ea"],
+  photo: ["#ebf8f1", "#d5f0e3"],
+  trash: ["#fff0f3", "#fddbe3"],
+  rocket: ["#fff2ea", "#fde0cf"],
+  meal: ["#fff2ea", "#fde0cf"],
+  package: ["#fff7e3", "#fdebc0"],
+  store: ["#e9f8f7", "#d2efed"],
 };
 
 function useIds(n: number) {
@@ -1411,6 +1465,622 @@ function UnpaidIcon({ size }: { size: number }) {
   );
 }
 
+// ── Account ───────────────────────────────────────────────────────────────
+
+function ProfileIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#c46bb8" to="#652761" />
+      </defs>
+      <ellipse cx="24" cy="43" rx="13" ry="2" fill="#652761" opacity="0.15" />
+      <path d="M9 42A15 13 0 0 1 39 42V43H9Z" fill={`url(#${g})`} />
+      <path d="M20.5 29.5H27.5L24 34Z" fill="#fff" opacity="0.9" />
+      <circle cx="24" cy="18" r="9" fill="#ffc9a0" />
+      <path
+        d="M15 17.5C15 11 19 8 24 8S33 11 33 17.5C30 14.5 26 13.5 21 14.5C18.5 15 16.5 16.2 15 17.5Z"
+        fill="#4a2a3e"
+      />
+    </Svg>
+  );
+}
+
+function JobIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#5b9bff" to="#2a5db0" />
+      </defs>
+      <ellipse cx="24" cy="42.5" rx="17" ry="2" fill="#2a5db0" opacity="0.15" />
+      <path
+        d="M17.5 14V11.5A3.5 3.5 0 0 1 21 8H27A3.5 3.5 0 0 1 30.5 11.5V14"
+        stroke="#1d3f7a"
+        strokeWidth="3"
+      />
+      <rect x="5" y="14" width="38" height="27" rx="5" fill={`url(#${g})`} />
+      <path
+        d="M5 23.5C11 27 17.5 28.5 24 28.5S37 27 43 23.5V19A5 5 0 0 0 38 14H10A5 5 0 0 0 5 19Z"
+        fill="#7fb2ff"
+      />
+      <rect x="20.5" y="25" width="7" height="6.5" rx="1.8" fill="#ffd96b" />
+    </Svg>
+  );
+}
+
+function FamilyIcon({ size }: { size: number }) {
+  const [a, b, c] = useIds(3);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={a} from="#45c693" to="#12805c" />
+        <Grad id={b} from="#ffa36b" to="#d0570f" />
+        <Grad id={c} from="#ff8fb0" to="#d6336c" />
+      </defs>
+      <circle cx="14" cy="14" r="5.5" fill="#ffd2b0" />
+      <path d="M4.5 38A9.5 10 0 0 1 23.5 38V41H4.5Z" fill={`url(#${a})`} />
+      <circle cx="34" cy="14" r="5.5" fill="#e8b48a" />
+      <path d="M24.5 38A9.5 10 0 0 1 43.5 38V41H24.5Z" fill={`url(#${b})`} />
+      <circle cx="24" cy="26" r="4.6" fill="#ffc9a0" stroke="#fff" strokeWidth="1.5" />
+      <path
+        d="M16.5 43A7.5 8 0 0 1 31.5 43V44H16.5Z"
+        fill={`url(#${c})`}
+        stroke="#fff"
+        strokeWidth="1.5"
+      />
+    </Svg>
+  );
+}
+
+function EducationIcon({ size }: { size: number }) {
+  const [g, d] = useIds(2);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#9b86f5" to="#5a3ec2" />
+        <Grad id={d} from="#7a62e0" to="#3f2a99" />
+      </defs>
+      <ellipse cx="24" cy="42" rx="13" ry="2" fill="#5a3ec2" opacity="0.15" />
+      <path d="M12 21V31C12 35 17.5 38 24 38S36 35 36 31V21Z" fill={`url(#${d})`} />
+      <path d="M24 8L45 18L24 28L3 18Z" fill={`url(#${g})`} />
+      <path d="M24 10.5L39.5 18L24 25.5L8.5 18Z" fill="#b3a4fa" opacity="0.5" />
+      <path d="M24 18L39 22.5V33" stroke="#f5a524" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="39" cy="34.5" r="2.6" fill="#ffc53d" />
+    </Svg>
+  );
+}
+
+function EmergencyIcon({ size }: { size: number }) {
+  const [g, r] = useIds(2);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#ffa36b" to="#d0570f" diag />
+        <Grad id={r} from="#ff6b6b" to="#c8322a" />
+      </defs>
+      <rect x="10.2" y="5.6" width="22" height="38" rx="5" fill="#d0570f" opacity="0.15" />
+      <rect x="9" y="4" width="22" height="38" rx="5" fill={`url(#${g})`} />
+      <rect x="11.5" y="8" width="17" height="27" rx="2.5" fill="#fff" />
+      <circle cx="20" cy="16.5" r="3.6" fill="#ffc9a0" />
+      <path d="M14 27.5A6 5.5 0 0 1 26 27.5V28.5H14Z" fill="#ffb37f" />
+      <rect x="16.5" y="37.2" width="7" height="2" rx="1" fill="#ffe2cf" />
+      <circle cx="35" cy="33" r="8.5" fill={`url(#${r})`} stroke="#fff" strokeWidth="2" />
+      <path d="M35 28.6V37.4M30.6 33H39.4" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+function BankIcon({ size }: { size: number }) {
+  const [g, c] = useIds(2);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#8a7aa6" to="#4a3d63" diag />
+        <Grad id={c} from="#ffd96b" to="#f0a020" />
+      </defs>
+      <g transform="rotate(-10 24 24)">
+        <rect x="7" y="9" width="34" height="22" rx="4" fill="#c9bfdb" />
+      </g>
+      <rect x="5" y="16" width="36" height="24" rx="4.5" fill={`url(#${g})`} />
+      <rect x="5" y="21" width="36" height="4.5" fill="#2f2542" />
+      <rect x="10" y="30" width="8" height="5.5" rx="1.5" fill={`url(#${c})`} />
+      <rect x="21" y="32" width="14" height="2.2" rx="1.1" fill="#b8acd0" />
+    </Svg>
+  );
+}
+
+function DocumentsIcon({ size }: { size: number }) {
+  const [g, b] = useIds(2);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#ffd96b" to="#f0a020" />
+        <Grad id={b} from="#f6b93b" to="#d48806" />
+      </defs>
+      <ellipse cx="24" cy="42.5" rx="17" ry="2" fill="#d48806" opacity="0.15" />
+      <path
+        d="M5 13A4 4 0 0 1 9 9H18L22 13H39A4 4 0 0 1 43 17V36A4 4 0 0 1 39 40H9A4 4 0 0 1 5 36Z"
+        fill={`url(#${b})`}
+      />
+      <rect x="10" y="13" width="24" height="18" rx="2" fill="#fff" transform="rotate(-6 22 22)" />
+      <rect x="14" y="15" width="24" height="18" rx="2" fill="#fff" />
+      <rect x="18" y="19.5" width="12" height="2" rx="1" fill="#f3e3c0" />
+      <path
+        d="M5 21A4 4 0 0 1 9 17H39A4 4 0 0 1 43 21V36A4 4 0 0 1 39 40H9A4 4 0 0 1 5 36Z"
+        fill={`url(#${g})`}
+      />
+      <rect x="19" y="26" width="10" height="2.4" rx="1.2" fill="#fff4d0" />
+    </Svg>
+  );
+}
+
+function WarningIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#ff7a96" to="#be2848" />
+      </defs>
+      <rect x="7.2" y="5.6" width="26" height="34" rx="4" fill="#be2848" opacity="0.14" />
+      <rect x="6" y="4" width="26" height="34" rx="4" fill="#fff" />
+      <rect x="11" y="10" width="16" height="2.4" rx="1.2" fill="#f3dbe1" />
+      <rect x="11" y="15.5" width="12" height="2.4" rx="1.2" fill="#f3dbe1" />
+      <rect x="11" y="21" width="14" height="2.4" rx="1.2" fill="#f3dbe1" />
+      <path
+        d="M33 22.5L43.5 41H22.5Z"
+        fill={`url(#${g})`}
+        stroke="#fff"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path d="M33 29V34" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
+      <circle cx="33" cy="37.6" r="1.5" fill="#fff" />
+    </Svg>
+  );
+}
+
+/** A gear outline: `n` teeth between radii `r` and `R`. */
+function gear(cx: number, cy: number, R: number, r: number, n: number) {
+  const pts: string[] = [];
+  for (let i = 0; i < n * 4; i++) {
+    const a = ((i + 0.5) / (n * 4)) * Math.PI * 2;
+    const rad = i % 4 < 2 ? R : r;
+    pts.push(`${(cx + rad * Math.cos(a)).toFixed(2)} ${(cy + rad * Math.sin(a)).toFixed(2)}`);
+  }
+  return `M${pts.join("L")}Z`;
+}
+
+const GEAR_BIG = gear(20, 22, 15, 11.5, 8);
+const GEAR_SMALL = gear(36.5, 35.5, 8.5, 6.4, 6);
+
+function SettingsIcon({ size }: { size: number }) {
+  const [g, m] = useIds(2);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#8d7f8b" to="#4f414d" diag />
+        <Grad id={m} from="#ff6fb5" to="#c4007a" diag />
+      </defs>
+      <path d={GEAR_BIG} fill={`url(#${g})`} strokeLinejoin="round" />
+      <circle cx="20" cy="22" r="5" fill="#fff" />
+      <path
+        d={GEAR_SMALL}
+        fill={`url(#${m})`}
+        stroke="#fff"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <circle cx="36.5" cy="35.5" r="2.6" fill="#fff" />
+    </Svg>
+  );
+}
+
+function HelpIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#45c693" to="#12805c" />
+      </defs>
+      <path d="M30 13H40A4 4 0 0 1 44 17V30A4 4 0 0 1 40 34H38.5V39L33 34H30Z" fill="#bfe9d6" />
+      <path
+        d="M8 6H30A5 5 0 0 1 35 11V27A5 5 0 0 1 30 32H17L10 39V32H8A5 5 0 0 1 3 27V11A5 5 0 0 1 8 6Z"
+        fill={`url(#${g})`}
+      />
+      <path
+        d="M15 15.5A4 4 0 0 1 23 15.5C23 18.5 19 18.5 19 22"
+        stroke="#fff"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="19" cy="26.3" r="1.7" fill="#fff" />
+    </Svg>
+  );
+}
+
+// ── General ───────────────────────────────────────────────────────────────
+
+function SearchIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#5b9bff" to="#2a5db0" diag />
+      </defs>
+      <rect x="6" y="6" width="24" height="30" rx="4" fill="#fff" />
+      <rect x="10" y="12" width="14" height="2.4" rx="1.2" fill="#dbe7fd" />
+      <rect x="10" y="17.5" width="10" height="2.4" rx="1.2" fill="#dbe7fd" />
+      <path d="M33.5 33.5L41.5 41.5" stroke="#1d3f7a" strokeWidth="5" strokeLinecap="round" />
+      <circle cx="28" cy="28" r="9" fill="#eaf1ff" stroke={`url(#${g})`} strokeWidth="4" />
+      <path
+        d="M24.5 24.5L31.5 31.5M31.5 24.5L24.5 31.5"
+        stroke="#2a5db0"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+function ShieldIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#45c693" to="#12805c" />
+      </defs>
+      <ellipse cx="24" cy="43" rx="12" ry="2" fill="#12805c" opacity="0.15" />
+      <path
+        d="M24 4L39 9.5V21C39 31 32.5 38.5 24 42C15.5 38.5 9 31 9 21V9.5Z"
+        fill={`url(#${g})`}
+      />
+      <path d="M24 4L39 9.5V21C39 31 32.5 38.5 24 42Z" fill="#fff" opacity="0.14" />
+      <path
+        d="M17.5 22.5L22 27L31 17.5"
+        stroke="#fff"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function CelebrateIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#ffd96b" to="#f0a020" diag />
+      </defs>
+      <path d="M6 42L15 15L33 33Z" fill={`url(#${g})`} />
+      <path d="M10.5 28.5L19.5 37.5M13 21L27 35" stroke="#fff4d0" strokeWidth="2.2" />
+      <path
+        d="M22 12C24 8 22 5 22 5M30 10C34 9 36 6 36 6M34 18C38 18 41 20 41 20"
+        stroke="#c4007a"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <circle cx="38" cy="28" r="2.2" fill="#5b9bff" />
+      <circle cx="27" cy="5.5" r="1.8" fill="#45c693" />
+      <rect x="40" y="10" width="4" height="4" rx="1" fill="#9b86f5" transform="rotate(20 42 12)" />
+    </Svg>
+  );
+}
+
+function CancelIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#ff7a96" to="#be2848" />
+      </defs>
+      <rect x="7.2" y="5.6" width="26" height="34" rx="4" fill="#be2848" opacity="0.14" />
+      <rect x="6" y="4" width="26" height="34" rx="4" fill="#fff" />
+      <rect x="11" y="10" width="16" height="2.4" rx="1.2" fill="#f3dbe1" />
+      <rect x="11" y="15.5" width="12" height="2.4" rx="1.2" fill="#f3dbe1" />
+      <circle cx="33" cy="33" r="10" fill={`url(#${g})`} stroke="#fff" strokeWidth="2" />
+      <path
+        d="M29.2 29.2L36.8 36.8M36.8 29.2L29.2 36.8"
+        stroke="#fff"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+function SignOutIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#ff7a96" to="#be2848" diag />
+      </defs>
+      <rect x="6" y="6" width="22" height="36" rx="4" fill={`url(#${g})`} />
+      <rect x="10" y="10" width="14" height="28" rx="2" fill="#fff" opacity="0.22" />
+      <path d="M22 24H41" stroke="#be2848" strokeWidth="3.4" strokeLinecap="round" />
+      <path
+        d="M35.5 18.5L41.2 24L35.5 29.5"
+        stroke="#be2848"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function LanguageIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#3fc0ba" to="#0c7472" />
+      </defs>
+      <path
+        d="M8 6H26A4 4 0 0 1 30 10V22A4 4 0 0 1 26 26H15L9 31V26H8A4 4 0 0 1 4 22V10A4 4 0 0 1 8 6Z"
+        fill={`url(#${g})`}
+      />
+      <text
+        x="17"
+        y="21"
+        textAnchor="middle"
+        fontSize="12"
+        fontWeight="800"
+        fill="#fff"
+        fontFamily="inherit"
+      >
+        A
+      </text>
+      <path
+        d="M22 18H40A4 4 0 0 1 44 22V34A4 4 0 0 1 40 38H39V43L33 38H22A4 4 0 0 1 18 34V22A4 4 0 0 1 22 18Z"
+        fill="#fff"
+      />
+      <text
+        x="31"
+        y="33"
+        textAnchor="middle"
+        fontSize="11"
+        fontWeight="800"
+        fill="#0c7472"
+        fontFamily="inherit"
+      >
+        文
+      </text>
+    </Svg>
+  );
+}
+
+function LockIcon({ size }: { size: number }) {
+  const [g, c] = useIds(2);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#8a7aa6" to="#4a3d63" />
+        <Grad id={c} from="#ffd96b" to="#f0a020" />
+      </defs>
+      <ellipse cx="24" cy="43" rx="14" ry="2" fill="#4a3d63" opacity="0.15" />
+      <path d="M15.5 21V15.5A8.5 8.5 0 0 1 32.5 15.5V21" stroke="#b8acd0" strokeWidth="4" />
+      <rect x="9" y="20" width="30" height="21" rx="5" fill={`url(#${g})`} />
+      <circle cx="24" cy="29" r="3.4" fill={`url(#${c})`} />
+      <rect x="22.6" y="30" width="2.8" height="6" rx="1.4" fill={`url(#${c})`} />
+    </Svg>
+  );
+}
+
+function FaceIdIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#9b86f5" to="#5a3ec2" />
+      </defs>
+      <path
+        d="M6 15V11A5 5 0 0 1 11 6H15M33 6H37A5 5 0 0 1 42 11V15M42 33V37A5 5 0 0 1 37 42H33M15 42H11A5 5 0 0 1 6 37V33"
+        stroke={`url(#${g})`}
+        strokeWidth="3.6"
+        strokeLinecap="round"
+      />
+      <circle cx="24" cy="24" r="11" fill="#ffc9a0" />
+      <circle cx="20" cy="22" r="1.6" fill="#4a2a3e" />
+      <circle cx="28" cy="22" r="1.6" fill="#4a2a3e" />
+      <path
+        d="M20 28C22.5 30 25.5 30 28 28"
+        stroke="#4a2a3e"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+function LocationIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#ff7a96" to="#be2848" />
+      </defs>
+      <ellipse cx="24" cy="40" rx="13" ry="4" fill="#be2848" opacity="0.16" />
+      <ellipse cx="24" cy="40" rx="6" ry="1.8" fill="#be2848" opacity="0.2" />
+      <path
+        d="M24 40C24 40 37 27.5 37 18A13 13 0 0 0 11 18C11 27.5 24 40 24 40Z"
+        fill={`url(#${g})`}
+      />
+      <circle cx="24" cy="18" r="5" fill="#fff" />
+    </Svg>
+  );
+}
+
+function MailIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#5b9bff" to="#2a5db0" />
+      </defs>
+      <ellipse cx="24" cy="42" rx="17" ry="2" fill="#2a5db0" opacity="0.15" />
+      <rect x="5" y="11" width="38" height="28" rx="5" fill={`url(#${g})`} />
+      <path
+        d="M7 14L24 27L41 14"
+        stroke="#fff"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="39" cy="11" r="5" fill="#ff5a8a" stroke="#fff" strokeWidth="2" />
+    </Svg>
+  );
+}
+
+function CameraIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#8d7f8b" to="#4f414d" />
+      </defs>
+      <ellipse cx="24" cy="42" rx="17" ry="2" fill="#4f414d" opacity="0.15" />
+      <path d="M17 11L19.5 7H28.5L31 11Z" fill="#4f414d" />
+      <rect x="5" y="11" width="38" height="28" rx="6" fill={`url(#${g})`} />
+      <circle cx="24" cy="25" r="9" fill="#fff" />
+      <circle cx="24" cy="25" r="6" fill="#5b9bff" />
+      <circle cx="22" cy="23" r="2" fill="#dbe7fd" />
+      <circle cx="37" cy="16.5" r="1.8" fill="#ffd96b" />
+    </Svg>
+  );
+}
+
+function PhotoIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#45c693" to="#12805c" />
+      </defs>
+      <rect x="6.2" y="9.6" width="36" height="30" rx="5" fill="#12805c" opacity="0.15" />
+      <rect x="5" y="8" width="36" height="30" rx="5" fill="#fff" />
+      <path d="M9 34L18 22L25 30L30 24L37 34Z" fill={`url(#${g})`} />
+      <circle cx="31" cy="16" r="3.5" fill="#ffc53d" />
+    </Svg>
+  );
+}
+
+function TrashIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#ff7a96" to="#be2848" />
+      </defs>
+      <ellipse cx="24" cy="43" rx="12" ry="2" fill="#be2848" opacity="0.15" />
+      <rect x="19" y="5" width="10" height="5" rx="2" fill="#7a1a30" />
+      <rect x="7" y="9" width="34" height="5" rx="2.5" fill="#7a1a30" />
+      <path
+        d="M10 14H38L35.5 39A3.5 3.5 0 0 1 32 42H16A3.5 3.5 0 0 1 12.5 39Z"
+        fill={`url(#${g})`}
+      />
+      <path
+        d="M19 20V35M24 20V35M29 20V35"
+        stroke="#fff"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        opacity="0.85"
+      />
+    </Svg>
+  );
+}
+
+function RocketIcon({ size }: { size: number }) {
+  const [g, f] = useIds(2);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#ffa36b" to="#d0570f" diag />
+        <Grad id={f} from="#ffd96b" to="#f0a020" />
+      </defs>
+      <path d="M14 34C10 36 8 42 8 42S14 40 16 36Z" fill={`url(#${f})`} />
+      <path d="M13 28L7 27L13 20H19Z" fill="#d0570f" />
+      <path d="M22 37L23 43L30 37V31Z" fill="#d0570f" />
+      <path d="M17 33L15 31C19 19 28 8 42 6C40 20 29 29 17 33Z" fill="#fff" />
+      <path d="M42 6C40 20 29 29 17 33L15.5 31.5C26 25 34 17 42 6Z" fill={`url(#${g})`} />
+      <circle cx="31" cy="17" r="4" fill="#5b9bff" stroke="#dbe7fd" strokeWidth="1.6" />
+    </Svg>
+  );
+}
+
+function MealIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#ffa36b" to="#d0570f" />
+      </defs>
+      <ellipse cx="24" cy="31" rx="19" ry="8" fill="#d0570f" opacity="0.15" />
+      <path d="M5 26H43A19 13 0 0 1 5 26Z" fill="#fff" />
+      <path d="M8 26H40A16 10 0 0 1 8 26Z" fill="#fde0cf" />
+      <path d="M11 26C11 18 17 13 24 13S37 18 37 26Z" fill={`url(#${g})`} />
+      <circle cx="18" cy="20" r="2" fill="#ffd96b" />
+      <circle cx="27" cy="18" r="1.8" fill="#45c693" />
+      <circle cx="30" cy="22.5" r="1.6" fill="#ffd96b" />
+      <path
+        d="M17 9C17 6.5 19 6.5 19 4M24 9C24 6.5 26 6.5 26 4M31 9C31 6.5 33 6.5 33 4"
+        stroke="#d0570f"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        opacity="0.5"
+      />
+    </Svg>
+  );
+}
+
+function PackageIcon({ size }: { size: number }) {
+  const [g, t] = useIds(2);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#f6c26b" to="#c98a2a" />
+        <Grad id={t} from="#ffe0a3" to="#f0b45a" />
+      </defs>
+      <ellipse cx="24" cy="43" rx="16" ry="2" fill="#c98a2a" opacity="0.15" />
+      <path d="M24 6L41 14V33L24 41L7 33V14Z" fill={`url(#${g})`} />
+      <path d="M24 6L41 14L24 22L7 14Z" fill={`url(#${t})`} />
+      <path d="M24 22V41" stroke="#a86f1c" strokeWidth="1.4" opacity="0.5" />
+      <path
+        d="M15.5 10L32.5 18V25"
+        stroke="#fff"
+        strokeWidth="3"
+        strokeLinejoin="round"
+        opacity="0.85"
+      />
+    </Svg>
+  );
+}
+
+function StoreIcon({ size }: { size: number }) {
+  const [g] = useIds(1);
+  return (
+    <Svg size={size}>
+      <defs>
+        <Grad id={g} from="#3fc0ba" to="#0c7472" />
+      </defs>
+      <ellipse cx="24" cy="43" rx="17" ry="2" fill="#0c7472" opacity="0.15" />
+      <rect x="8" y="18" width="32" height="23" rx="2" fill="#fff" />
+      <rect x="20" y="28" width="8" height="13" rx="1.5" fill="#0c7472" />
+      <rect x="11.5" y="23" width="6" height="6" rx="1.2" fill="#d2efed" />
+      <rect x="30.5" y="23" width="6" height="6" rx="1.2" fill="#d2efed" />
+      <path
+        d="M8 7H40L44 17A5 5 0 0 1 34 17A5 5 0 0 1 24 17A5 5 0 0 1 14 17A5 5 0 0 1 4 17Z"
+        fill={`url(#${g})`}
+      />
+      <path d="M14 17L16 7M24 17V7M34 17L32 7" stroke="#fff" strokeWidth="1.6" opacity="0.6" />
+    </Svg>
+  );
+}
+
 const ICONS: Record<IllustratedKey, (p: { size: number }) => ReactNode> = {
   leave: LeaveIcon,
   overtime: OvertimeIcon,
@@ -1454,6 +2124,33 @@ const ICONS: Record<IllustratedKey, (p: { size: number }) => ReactNode> = {
   unpaid: UnpaidIcon,
   tax: TaxIcon,
   task: TaskIcon,
+  profile: ProfileIcon,
+  job: JobIcon,
+  family: FamilyIcon,
+  education: EducationIcon,
+  emergency: EmergencyIcon,
+  bank: BankIcon,
+  documents: DocumentsIcon,
+  warning: WarningIcon,
+  settings: SettingsIcon,
+  help: HelpIcon,
+  search: SearchIcon,
+  shield: ShieldIcon,
+  celebrate: CelebrateIcon,
+  cancel: CancelIcon,
+  signOut: SignOutIcon,
+  language: LanguageIcon,
+  lock: LockIcon,
+  faceId: FaceIdIcon,
+  location: LocationIcon,
+  mail: MailIcon,
+  camera: CameraIcon,
+  photo: PhotoIcon,
+  trash: TrashIcon,
+  rocket: RocketIcon,
+  meal: MealIcon,
+  package: PackageIcon,
+  store: StoreIcon,
 };
 
 export function IllustratedIcon({ name, size = 36 }: { name: IllustratedKey; size?: number }) {

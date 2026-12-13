@@ -29,7 +29,7 @@ export function AnnouncementRow({
   pinned?: boolean;
   /** Replace the history entry (opening one announcement from another). */
   replace?: boolean;
-  /** On a white sheet (Beranda) the card is tinted; on the canvas it is white. */
+  /** On a white sheet (Beranda): a white card with a hairline, like the summary cards. */
   onWhite?: boolean;
 }) {
   const { t, lang } = useT();
@@ -40,14 +40,16 @@ export function AnnouncementRow({
       replace={replace}
       className={cn(
         "app-press block rounded-[22px] p-4 outline-none",
-        onWhite ? "bg-app-canvas" : "bg-app-surface shadow-app-card",
+        onWhite
+          ? "bg-app-surface shadow-[0_8px_20px_-14px_rgb(42_13_39/0.25)] ring-1 ring-app-line"
+          : "bg-app-surface shadow-app-card",
       )}
     >
       <div className="flex items-center gap-2">
         <span
           className={cn(
             "shrink-0 rounded-full px-2.5 py-0.5 text-[12px] leading-[18px] font-bold text-app-plum",
-            onWhite ? "bg-app-surface" : "bg-app-plum-tint",
+            "bg-app-plum-tint",
           )}
         >
           {t(`ann.${a.category}`)}
@@ -72,12 +74,12 @@ export function AnnouncementRow({
       <p className="mt-2.5 text-[17px] leading-[23px] font-bold tracking-[-0.01em] text-app-ink">
         {a.title[lang]}
       </p>
-      <p className="mt-1 line-clamp-2 text-app-subhead text-app-ink-2">{a.summary[lang]}</p>
+      <p className="mt-1 line-clamp-2 text-app-subhead text-app-ink-2">{a.body[lang][0]}</p>
       <div className="mt-3 flex items-center gap-2">
         <span
           className={cn(
             "flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
-            onWhite ? "bg-app-surface" : "bg-app-plum-tint",
+            "bg-app-plum-tint",
           )}
         >
           <img src="/brand/sbp-mark.png" alt="" className="h-3.5 w-3.5" />

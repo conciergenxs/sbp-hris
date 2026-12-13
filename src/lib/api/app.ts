@@ -20,6 +20,7 @@ import { FEATURED_ACCOUNTS, findEmployeeLogin } from "@/mocks/app/accounts";
 import { announcements, type Announcement } from "@/mocks/app/announcements";
 import { seedAppState } from "@/mocks/app/seed";
 import { liveDay } from "@/mocks/app/attendance";
+import { componentActive, rankOf } from "@/mocks/payroll/config";
 
 export type { Announcement, AnnouncementCategory } from "@/mocks/app/announcements";
 export { FEATURED_ACCOUNTS } from "@/mocks/app/accounts";
@@ -117,10 +118,20 @@ export interface TodayCard {
   /** When the clock-in window opens (2 hours before the shift). */
   windowOpensAt: string | null;
   lateMinutes: number;
+  /** Minutes after the shift start before a clock-in counts as late. */
+  graceIn: number;
   timeOffName: string | null;
   holidayName: string | null;
+  /**
+   * What a late day costs, as a share of the monthly attendance incentive (Junior
+   * Staff and Operators). Null when the incentive doesn't apply.
+   */
+  lateCut: number | null;
   nextShift: { date: string; name: string; start: string; end: string } | null;
 }
+
+/** The attendance incentive cut for a late day, in percent. */
+const LATE_CUT = 25;
 
 const at = (date: string, hhmm: string) => {
   const d = parseYmd(date);
@@ -175,8 +186,10 @@ export function todayCardSync(employeeId: string): TodayCard {
     clockOut: punchOf(rec?.clockOut ?? null, e.branchId),
     windowOpensAt: null,
     lateMinutes: rec?.lateMinutes ?? 0,
+    graceIn: shift.graceIn,
     timeOffName: rec?.timeOff?.name ?? null,
     holidayName: rec?.holiday ?? null,
+    lateCut: rankOf(e) >= 8 && componentActive("cmp-incentive") ? LATE_CUT : null,
     nextShift,
   };
 
@@ -207,7 +220,8 @@ export function todayCardSync(employeeId: string): TodayCard {
 }
 
 export function getTodayCard(employeeId: string): Promise<TodayCard> {
-  return mockRequest(() => todayCardSync(employeeId));
+  // No simulated delay: the card follows the clock and the presenter's scenes at once.
+  return mockRequest(() => todayCardSync(employeeId), -10_000);
 }
 
 // ── Requests ─────────────────────────────────────────────────────────────

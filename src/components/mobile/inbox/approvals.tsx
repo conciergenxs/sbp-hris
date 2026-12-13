@@ -425,7 +425,7 @@ function BulkSheet({
           <PillButton block loading={pending} onClick={onConfirm}>
             {t("appr.bulkAction", { n: g.items.length })}
           </PillButton>
-          <PillButton block variant="ghost" onClick={() => onOpenChange(false)}>
+          <PillButton block variant="secondary" onClick={() => onOpenChange(false)}>
             {t("common.cancel")}
           </PillButton>
         </div>

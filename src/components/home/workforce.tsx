@@ -13,6 +13,7 @@ import { departments, entities } from "@/mocks/data/company";
 import { CHART, axisProps } from "@/lib/chart-colors";
 import { num } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 const STATUS_COLOR: Record<string, string> = {
   Permanent: CHART.plum,
@@ -323,7 +324,7 @@ function Row({
         className="min-w-0 flex-1 truncate"
         title={typeof label === "string" ? label : undefined}
       >
-        {label}
+        {titleNode(label)}
       </span>
       <span className={cn("w-9 shrink-0 text-right tabular", strong && "font-semibold")}>
         {num(value)}

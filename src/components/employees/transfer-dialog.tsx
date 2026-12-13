@@ -51,6 +51,7 @@ import { useMutation } from "@/lib/use-api";
 import { Segmented } from "@/components/app/page";
 import { useSession } from "@/lib/session";
 import { day, parseYmd, ymd } from "@/mocks/dates";
+import { titleNode } from "@/lib/title-case";
 
 type Reach = "within" | "between";
 
@@ -311,7 +312,7 @@ export function TransferDialog({
           {to && employee && (reach === "within" || crossCompany) ? (
             <>
               <div className="border-t pt-4">
-                <p className="mb-3 text-[16px] font-semibold">New placement</p>
+                <p className="mb-3 text-[16px] font-semibold">New Placement</p>
                 <div className="grid gap-5 sm:grid-cols-2">
                   <Field label="Site" error={errors.site}>
                     <SelectField
@@ -414,7 +415,7 @@ export function TransferDialog({
                   <ul className="grid gap-1.5 text-sm">
                     {diff.map((d) => (
                       <li key={d.label} className="grid grid-cols-[8.5rem_1fr] items-start gap-2">
-                        <span className="text-muted-foreground">{d.label}</span>
+                        <span className="text-muted-foreground">{titleNode(d.label)}</span>
                         <span className="flex flex-wrap items-center gap-1.5">
                           <span className="text-muted-foreground line-through decoration-muted-foreground/50">
                             {d.from}
@@ -483,7 +484,7 @@ export function TransferDialog({
                 {carry.annualLeave > 0 ? (
                   <label className="flex items-center gap-2.5">
                     <Checkbox checked={carryLeave} onCheckedChange={(v) => setCarryLeave(!!v)} />
-                    Annual leave, {carry.annualLeave} days left
+                    Annual Leave, {carry.annualLeave} days left
                   </label>
                 ) : null}
                 {carry.reimbursement.map((x) => (
@@ -515,7 +516,7 @@ export function TransferDialog({
                     checked={notifyManager}
                     onCheckedChange={(v) => setNotifyManager(!!v)}
                   />
-                  Their manager
+                  Their Manager
                 </label>
                 <label className="flex items-center gap-2.5">
                   <Checkbox

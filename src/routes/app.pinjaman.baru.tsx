@@ -36,6 +36,7 @@ import {
   ReviewCard,
   loanArt,
 } from "@/components/mobile/requests";
+import { IconTile } from "@/components/mobile/icon-tile";
 
 export const Route = createFileRoute("/app/pinjaman/baru")({ component: LoanForm });
 
@@ -433,10 +434,6 @@ function Flow({ firstMonth }: { firstMonth?: string }) {
   );
 }
 
-function StepIcon({ icon: Icon }: { icon: typeof Wallet }) {
-  return (
-    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-app-plum-tint text-app-plum">
-      <Icon size={17} strokeWidth={2.2} />
-    </span>
-  );
+function StepIcon({ icon }: { icon: typeof Wallet }) {
+  return <IconTile icon={icon} size="sm" />;
 }

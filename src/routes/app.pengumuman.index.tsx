@@ -42,7 +42,7 @@ function Announcements() {
         (filter === "all" || a.category === filter) &&
         (!s ||
           a.title[lang].toLowerCase().includes(s) ||
-          a.summary[lang].toLowerCase().includes(s)),
+          a.body[lang].some((p) => p.toLowerCase().includes(s))),
     );
   }, [q.data, filter, query, lang]);
   const unread = (q.data ?? []).filter((a) => !read.has(a.id)).length;

@@ -9,11 +9,11 @@
  * so they land in the dashboard Inbox with the normal approval chain.
  */
 import { fail, mockRequest, must } from "@/mocks/runtime";
-import { attendanceNowMs, day, jumpDemoClock, parseYmd } from "@/mocks/dates";
+import { DEMO_START, attendanceNowMs, day, parseYmd, setDemoClock } from "@/mocks/dates";
 import { branchById } from "@/mocks/data/company";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import { deriveRecord, type CheckFlag, type Punch } from "@/mocks/time/attendance";
-import { putLivePunch } from "@/mocks/app/attendance";
+import { liveDays, putLivePunch } from "@/mocks/app/attendance";
 import { correctionRequests, shiftChangeRequests } from "@/mocks/time/requests";
 import { calcOvertime, overtimeRequests } from "@/mocks/time/overtime";
 import { overtimeEligible } from "@/mocks/time/overtime-source";
@@ -21,7 +21,7 @@ import { shiftByCode, shiftCodeFor, shiftFor, rosterOverrides } from "@/mocks/ti
 import { holidayOn } from "@/mocks/time/holidays";
 import { leaveOn } from "@/mocks/time/leave";
 import { checksFor, fixAt, mobileSetup, siteCenter, type GeoFix } from "@/mocks/time/geo";
-import { bumpVersion, rngFor } from "@/mocks/time/util";
+import { bumpVersion, hrApproverFor, rngFor } from "@/mocks/time/util";
 import { registerMockFile } from "@/mocks/files";
 import { appNow } from "@/lib/app/clock";
 import { todayCardSync, type TodayCard } from "@/lib/api/app";
@@ -128,13 +128,14 @@ function precheckSync(employeeId: string, forceOut = false): Precheck {
   let earlyMinutes = 0;
   let overtimeFrom: string | null = null;
   if (kind === "out") {
-    const end = atTime(card.date, shift.end).getTime();
+    // A late clock-in moves the end of the day back by the minutes late.
+    const end = atTime(card.date, shift.end).getTime() + card.lateMinutes * 60_000;
     const now = appNow().getTime();
     if (now > end + 4 * 3_600_000) return no("outClosed");
     const early = Math.round((end - now) / 60_000);
     if (early > shift.graceOut) earlyMinutes = early;
     if (!!card.clockIn && overtimeOpen(e, card.date) && now - end >= OT_MIN_MINUTES * 60_000)
-      overtimeFrom = shift.end;
+      overtimeFrom = hhmm(new Date(end));
   }
   return {
     ok: true,
@@ -202,7 +203,15 @@ export interface PunchInput {
    * from the shift end to the clock-out, with this reason. It goes through
    * the normal approval line; the day itself stays a plain clock-out.
    */
-  overtime?: { reason: string; attachmentName: string | null };
+  overtime?: ClockOutOvertime;
+}
+
+/** Overtime filed with a clock-out: it runs from `startTime` to the clock-out. */
+export interface ClockOutOvertime {
+  startTime: string;
+  breakMinutes: number;
+  reason: string;
+  attachmentName: string | null;
 }
 
 export interface PunchResult {
@@ -233,22 +242,15 @@ let punchSeq = 0;
  */
 export async function submitPunch(input: PunchInput): Promise<PunchResult> {
   const result = await recordPunch(input);
-  if (result.kind === "in") {
-    // Demo: straight on to a couple of hours past the shift end, so the
-    // presenter can clock out (with overtime) without waiting all day.
-    const end = atTime(day(0), result.shift.end).getTime();
-    jumpDemoClock(end + DEMO_OVERTIME_MS);
-    return result;
-  }
   if (!input.overtime) return result;
   const out = new Date(result.at);
   const r = await createOvertime(
     {
       employeeId: input.employeeId,
       date: day(0),
-      startTime: result.shift.end,
+      startTime: input.overtime.startTime,
       endTime: hhmm(out),
-      breakMinutes: 0,
+      breakMinutes: input.overtime.breakMinutes,
       reason: input.overtime.reason,
       attachmentName: input.overtime.attachmentName,
       approveNow: false,
@@ -256,6 +258,9 @@ export async function submitPunch(input: PunchInput): Promise<PunchResult> {
     input.employeeId,
   );
   const e = must(employeeById(input.employeeId), "Employee");
+  // Overtime claimed at clock-out goes to HR alone: the hours are already on record.
+  const live = overtimeRequests.find((x) => x.id === r.id);
+  if (live) live.steps = [{ approverId: hrApproverFor(e).id, status: "waiting" }];
   bumpVersion();
   return {
     ...result,
@@ -266,9 +271,6 @@ export async function submitPunch(input: PunchInput): Promise<PunchResult> {
     },
   };
 }
-
-/** How far past the shift end the demo clock lands after a clock-in. */
-const DEMO_OVERTIME_MS = (2 * 60 + 3) * 60_000;
 
 function recordPunch(input: PunchInput): Promise<PunchResult> {
   return mockRequest(() => {
@@ -330,6 +332,77 @@ function recordPunch(input: PunchInput): Promise<PunchResult> {
       overtime: null,
     };
   }, 1500);
+}
+
+// ── Presenter: scenes of the working day ──────────────────────────────────
+
+/**
+ * The points of the day the presenter can jump to: before the shift, late
+ * without a clock-in, working, past the end of the shift, clocked out.
+ */
+export type DemoScene = "before" | "late" | "working" | "over" | "done";
+
+export const DEMO_SCENES: DemoScene[] = ["before", "late", "working", "over", "done"];
+
+/**
+ * Puts today's attendance and the demo clock at a scene: the app's punches
+ * for today (and any overtime claimed with them) are replaced, then the
+ * clock is set. Clocked in 8 minutes before the shift in the later scenes.
+ */
+export function applyDemoScene(employeeId: string, scene: DemoScene) {
+  const e = must(employeeById(employeeId), "Employee");
+  const date = day(0);
+  const shift = shiftFor(e, date);
+  const start = atTime(date, shift.start).getTime();
+  let end = atTime(date, shift.end).getTime();
+  if (end <= start) end += 24 * 3_600_000;
+  const min = 60_000;
+  const site = checksFor(e.branchId);
+  const punch = (ms: number, n: number): Punch => ({
+    at: new Date(ms).toISOString(),
+    method: "GPS and selfie",
+    location: fixAt(e.branchId, site.radius * 0.3, 40 + n * 90, 8, n),
+    note: null,
+    device: null,
+    selfie: null,
+    faceMatch: null,
+    check: "passed",
+    flags: [],
+    review: null,
+  });
+  // Overtime claimed at a clock-out earlier in the demo goes with the punches.
+  for (let i = overtimeRequests.length - 1; i >= 0; i--) {
+    const r = overtimeRequests[i]!;
+    if (r.employeeId === e.id && r.date === date && r.filedBy === e.id)
+      overtimeRequests.splice(i, 1);
+  }
+  const inAt = start - 8 * min;
+  const live: { in: Punch | null; out: Punch | null } = { in: null, out: null };
+  let now: number;
+  switch (scene) {
+    case "before":
+      now = Math.min(atTime(date, DEMO_START).getTime(), start - 20 * min);
+      break;
+    case "late":
+      now = start + 42 * min;
+      break;
+    case "working":
+      live.in = punch(inAt, 0);
+      now = start + 195 * min;
+      break;
+    case "over":
+      live.in = punch(inAt, 0);
+      now = end + 123 * min;
+      break;
+    case "done":
+      live.in = punch(inAt, 0);
+      live.out = punch(end + 6 * min, 1);
+      now = end + 12 * min;
+      break;
+  }
+  liveDays.set(`${e.id}|${date}`, live);
+  setDemoClock(now);
+  bumpVersion();
 }
 
 // ── Attendance corrections ─────────────────────────────────────────────────

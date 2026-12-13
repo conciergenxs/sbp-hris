@@ -11,14 +11,16 @@ export type PillVariant =
   | "light"
   /** Frosted pill for dark surfaces, secondary to `light`. */
   | "glass"
-  /** No fill, a magenta stroke: a clear second action under a primary. */
+  /** The same as `secondary` (kept for older call sites). */
   | "outline";
 export type PillSize = "lg" | "md" | "sm";
 
 const VARIANTS: Record<PillVariant, string> = {
   primary:
     "bg-app-magenta text-white shadow-[0_1px_0_rgb(255_255_255/0.2)_inset,0_10px_20px_-10px_rgb(196_0_122/0.7)] active:bg-app-magenta-press",
-  secondary: "bg-app-magenta-tint text-app-magenta active:bg-[#f8d5e9]",
+  // Every second action looks the same: no fill, a magenta stroke.
+  secondary:
+    "bg-transparent text-app-magenta ring-[1.5px] ring-app-magenta/45 ring-inset active:bg-app-magenta-tint",
   ghost: "bg-transparent text-app-ink active:bg-app-sunken",
   destructive: "bg-app-danger-tint text-app-danger active:bg-[#fbdcd9]",
   light: "bg-white text-app-plum-night shadow-[0_10px_24px_-12px_rgb(0_0_0/0.5)]",

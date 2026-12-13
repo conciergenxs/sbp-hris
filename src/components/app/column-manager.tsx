@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { titleCase } from "@/lib/title-case";
 
 export interface ManagedColumn {
   key: string;
@@ -372,7 +373,7 @@ export function ColumnManager({
         >
           <GripVertical className="h-4 w-4" />
         </button>
-        <span className="min-w-0 flex-1 truncate">{c.label}</span>
+        <span className="min-w-0 flex-1 truncate">{titleCase(c.label)}</span>
         <button
           type="button"
           title={frozenIdx === i ? "Unfreeze" : "Freeze up to this column"}
@@ -450,7 +451,7 @@ export function ColumnManager({
                   onClick={api.showAll}
                   className="text-[12px] font-medium text-primary hover:underline"
                 >
-                  Show all
+                  Show All
                 </button>
               </div>
               <ul className="mt-1">
@@ -462,7 +463,7 @@ export function ColumnManager({
                       key={key}
                       className="flex h-9 items-center gap-2 rounded-md pl-2.5 pr-1 text-sm text-muted-foreground hover:bg-muted/60"
                     >
-                      <span className="min-w-0 flex-1 truncate">{c.label}</span>
+                      <span className="min-w-0 flex-1 truncate">{titleCase(c.label)}</span>
                       <button
                         type="button"
                         title="Show"

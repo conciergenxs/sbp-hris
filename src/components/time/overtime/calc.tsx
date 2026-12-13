@@ -2,24 +2,25 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { fmtDuration, idr, num } from "@/lib/format";
 import { OT_LIMITS, type OvertimeCalc } from "@/lib/api/time";
+import { titleNode } from "@/lib/title-case";
 
 /** Transparent PP 35/2021 calculation: wage base, hourly rate and each multiplier band. */
 export function CalcBreakdown({ calc, className }: { calc: OvertimeCalc; className?: string }) {
   return (
     <div className={cn("rounded-lg border", className)}>
       <div className="border-b px-4 py-3">
-        <p className="text-sm font-semibold">Overtime pay</p>
+        <p className="text-sm font-semibold">Overtime Pay</p>
         <p className="mt-0.5 text-xs text-muted-foreground">{calc.rule}</p>
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 text-sm">
-        <dt className="text-muted-foreground">Monthly wage base</dt>
+        <dt className="text-muted-foreground">Monthly Wage Base</dt>
         <dd className="text-right tabular">
           {idr(calc.wageBase)}
           <span className="block text-xs text-muted-foreground">{calc.wageNote}</span>
         </dd>
-        <dt className="text-muted-foreground">Hourly wage (1/173)</dt>
+        <dt className="text-muted-foreground">Hourly Wage (1/173)</dt>
         <dd className="text-right font-medium tabular">{idr(calc.hourlyRate)}</dd>
-        <dt className="text-muted-foreground">Day type</dt>
+        <dt className="text-muted-foreground">Day Type</dt>
         <dd className="text-right">
           {calc.dayType}
           {calc.dayType !== "Workday" ? (
@@ -41,7 +42,7 @@ export function CalcBreakdown({ calc, className }: { calc: OvertimeCalc; classNa
         <tbody>
           {calc.tiers.map((t) => (
             <tr key={t.label} className="border-t">
-              <td className="px-4 py-2">{t.label}</td>
+              <td className="px-4 py-2">{titleNode(t.label)}</td>
               <td className="px-2 py-2 text-right tabular">{num(t.hours, 2)}</td>
               <td className="px-2 py-2 text-right tabular">× {t.multiplier}</td>
               <td className="px-4 py-2 text-right tabular">{idr(t.amount)}</td>
@@ -81,7 +82,7 @@ export function LimitBars({
   const Bar = ({ label, used, max }: { label: string; used: number; max: number }) => (
     <div>
       <div className="mb-1 flex items-center justify-between text-xs">
-        <span className="text-muted-foreground">{label}</span>
+        <span className="text-muted-foreground">{titleNode(label)}</span>
         <span className={cn("font-medium tabular", used > max && "text-danger")}>
           {fmtDuration(used)} of {fmtDuration(max)}
         </span>

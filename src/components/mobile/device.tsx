@@ -86,7 +86,8 @@ function useFrameScale() {
   return scale;
 }
 
-export function DeviceFrame({ children }: { children: ReactNode }) {
+/** `aside`: presenter tools beside the phone (laptop only). */
+export function DeviceFrame({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   const isPhone = useIsPhone();
   const scale = useFrameScale();
   const [container, setContainer] = useState<HTMLElement | null>(null);
@@ -127,6 +128,7 @@ export function DeviceFrame({ children }: { children: ReactNode }) {
   return (
     <div className="relative flex h-dvh w-full items-center justify-center overflow-hidden bg-[#140611]">
       <Backdrop />
+      {aside}
       <div
         className="relative shrink-0"
         style={{
@@ -193,7 +195,8 @@ function Backdrop() {
 let press = 0;
 
 function StatusBar({ tone }: { tone: StatusBarTone }) {
-  const now = useAppNow(5_000);
+  // Every second: the presenter's scene switcher can move the clock at once.
+  const now = useAppNow(1_000);
   const color = tone === "light" ? "#ffffff" : "#1e1220";
   const time = `${now.getHours()}:${String(now.getMinutes()).padStart(2, "0")}`;
   return (

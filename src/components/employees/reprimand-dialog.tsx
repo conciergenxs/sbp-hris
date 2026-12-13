@@ -252,14 +252,14 @@ export function ReprimandDialog({
             <p className="text-xs font-medium">Email an update to</p>
             <label className="flex items-center gap-2.5 text-sm">
               <Checkbox checked={notifyManager} onCheckedChange={(v) => setNotifyManager(!!v)} />
-              Their manager
+              Their Manager
             </label>
             <label className="flex items-center gap-2.5 text-sm">
               <Checkbox
                 checked={notifyApprovers}
                 onCheckedChange={(v) => setNotifyApprovers(!!v)}
               />
-              Their approval line
+              Their Approval Line
             </label>
           </div>
 

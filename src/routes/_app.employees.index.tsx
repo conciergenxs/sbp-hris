@@ -3,26 +3,22 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   BadgeCheck,
   ArrowRightLeft,
-  CalendarDays,
   ChevronDown,
   ClipboardList,
-  Download,
   Eye,
   FileSpreadsheet,
   FileWarning,
-  Mail,
   Plus,
   RotateCcw,
   ShieldAlert,
   Trash2,
   Upload,
   UserMinus,
-  UserCog,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Metric, Panel, Segmented } from "@/components/app/page";
 import { DataTable, type Column, type Filter } from "@/components/app/data-table";
-import { companyColumn, companyName } from "@/components/app/company";
+import { companyColumn } from "@/components/app/company";
 import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
@@ -49,25 +45,21 @@ import { TransferDialog } from "@/components/employees/transfer-dialog";
 import { ResignDialog } from "@/components/employees/resign-dialog";
 import { EmploymentStatus, FilterChip, RowActions, RowMenu } from "@/components/employees/ui";
 import {
-  AssignManagerDialog,
   ContractActionDialog,
-  AssignScheduleDialog,
   RehireDialog,
   ReprimandDialog,
 } from "@/components/employees/action-dialogs";
-import { downloadCsv } from "@/components/employees/csv";
 import { errorMessage } from "@/components/employees/fields";
 import {
-  deleteEmployees,
-  listDirectory,
-  sendEssInvitations,
-  type DirectoryRow,
-} from "@/lib/api/employees";
+  MetricSheet,
+  type MetricKind,
+  type MetricSheetData,
+} from "@/components/employees/metric-sheet";
+import { deleteEmployees, listDirectory, type DirectoryRow } from "@/lib/api/employees";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
 import { departments, entities, EMPLOYMENT_STATUSES, jobLevels } from "@/mocks/data/company";
 import {
-  branchName,
   departmentName,
   levelName,
   personName,
@@ -104,16 +96,11 @@ function Page() {
     kind: "transfer" | "resign" | "reprimand" | "rehire" | "permanent";
     id: string;
   } | null>(null);
-  const [bulk, setBulk] = useState<{
-    kind: "schedule" | "manager";
-    ids: string[];
-    clear: () => void;
-  } | null>(null);
-  const invite = useMutation(sendEssInvitations);
   const remove = useMutation(deleteEmployees);
   const [deleting, setDeleting] = useState<{ rows: DirectoryRow[]; clear?: () => void } | null>(
     null,
   );
+  const [sheet, setSheet] = useState<MetricSheetData | null>(null);
 
   const visible = useMemo(
     () => (data ? data.filter((e) => scope.visibleEmployee(e)) : undefined),
@@ -134,13 +121,19 @@ function Page() {
       daysTo(r.endDate) >= 0 &&
       daysTo(r.endDate) <= 30 &&
       !r.resignDate;
+    const joinerRows = active.filter((e) => e.joinDate >= day(-30) && e.joinDate <= day(0));
+    const leavingRows = active.filter((e) => e.leaving);
+    const endingRows = active.filter(
+      (e) => endIn30(e, "Contract") || endIn30(e, "Apprentice") || endIn30(e, "Probation"),
+    );
     return {
       headcount: active.length,
-      joiners: active.filter((e) => e.joinDate >= day(-30) && e.joinDate <= day(0)).length,
+      joiners: joinerRows.length,
       contracts: active.filter((e) => endIn30(e, "Contract") || endIn30(e, "Apprentice")).length,
       probation: active.filter((e) => endIn30(e, "Probation")).length,
-      leaving: active.filter((e) => e.leaving).length,
+      leaving: leavingRows.length,
       pkwt: active.filter((e) => e.pkwtOver5).length,
+      rows: { joiners: joinerRows, leaving: leavingRows, ending: endingRows },
     };
   }, [active]);
 
@@ -486,7 +479,6 @@ function Page() {
         : focus === "joiners"
           ? active.filter((e) => e.joinDate >= day(-30) && e.joinDate <= day(0))
           : active;
-  const selectionIds = (rows: DirectoryRow[]) => rows.map((r) => r.id);
   const pick = (f: Focus) => {
     if (f === "ending" || f === "contract" || f === "probation") {
       const next = focus === f && view === "ending" ? null : f;
@@ -504,6 +496,7 @@ function Page() {
   };
   const cards: {
     key: Focus;
+    kind: MetricKind;
     label: string;
     foot: string;
     value: number;
@@ -511,6 +504,7 @@ function Page() {
   }[] = [
     {
       key: null,
+      kind: "headcount",
       label: "Total employees",
       foot:
         entityOpts.length > 1
@@ -521,6 +515,7 @@ function Page() {
     },
     {
       key: "joiners",
+      kind: "joiners",
       label: "New hires",
       foot: "Joined in the last 30 days",
       value: metrics.joiners,
@@ -528,6 +523,7 @@ function Page() {
     },
     {
       key: "leaving",
+      kind: "leaving",
       label: "Leaving",
       foot: "Resignation in process",
       value: metrics.leaving,
@@ -535,6 +531,7 @@ function Page() {
     },
     {
       key: "ending",
+      kind: "ending",
       label: "Contracts ending",
       foot: "Contract or probation, next 30 days",
       value: metrics.contracts + metrics.probation,
@@ -589,9 +586,31 @@ function Page() {
             tone={m.tone}
             onClick={() => (m.key ? pick(m.key) : (setFocus(null), setView("active")))}
             active={cardActive(m.key)}
+            onOpen={() =>
+              setSheet({
+                kind: m.kind,
+                title: m.label,
+                description: m.foot,
+                rows: m.kind === "headcount" ? active : metrics.rows[m.kind],
+              })
+            }
           />
         ))}
       </div>
+      <MetricSheet
+        data={sheet}
+        companies={entityOpts}
+        onClose={() => setSheet(null)}
+        onShowInList={(k) => {
+          if (k === "ending") {
+            setFocus("ending");
+            setView("ending");
+          } else {
+            setFocus(k === "headcount" ? null : k);
+            setView("active");
+          }
+        }}
+      />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Segmented
@@ -636,93 +655,78 @@ function Page() {
               navigate({ to: "/employees/$employeeId", params: { employeeId: r.id } })
             }
             selectable={canEdit}
-            bulkActions={(sel, clear) => (
-              <>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={invite.pending}
-                  onClick={async () => {
-                    try {
-                      const n = await invite.run(selectionIds(sel));
-                      toast.success(
-                        n
-                          ? `ESS invitation sent to ${n} employee${n === 1 ? "" : "s"}`
-                          : "Everyone selected already has ESS access",
-                      );
-                      clear();
-                    } catch (e) {
-                      toast.error(errorMessage(e));
-                    }
-                  }}
-                >
-                  <Mail /> Send ESS invitation
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setBulk({ kind: "schedule", ids: selectionIds(sel), clear })}
-                >
-                  <CalendarDays /> Assign schedule
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setBulk({ kind: "manager", ids: selectionIds(sel), clear })}
-                >
-                  <UserCog /> Set manager
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    downloadCsv(
-                      "employees-selected",
-                      [
-                        "Employee",
-                        "Employee ID",
-                        "Email",
-                        "Phone",
-                        "Position",
-                        "Department",
-                        "Site",
-                        "Company",
-                        "Level",
-                        "Status",
-                        "Join date",
-                        "End date",
-                        "Manager",
-                      ],
-                      sel.map((r) => [
-                        r.fullName,
-                        r.employeeId,
-                        r.email,
-                        r.phone,
-                        positionName(r.positionId),
-                        departmentName(r.departmentId),
-                        branchName(r.branchId),
-                        companyName(r.entityId),
-                        levelName(r.levelId),
-                        r.status,
-                        r.joinDate,
-                        r.endDate,
-                        personName(r.managerId),
-                      ]),
-                    )
-                  }
-                >
-                  <Download /> Export selected
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="text-danger hover:text-danger"
-                  onClick={() => setDeleting({ rows: sel, clear })}
-                >
-                  <Trash2 /> Delete
-                </Button>
-              </>
-            )}
+            bulkActions={(sel, clear) => {
+              // The same actions as each row's menu. Transfer and reprimand are decided per
+              // person (current placement, next warning level), so they need exactly one.
+              const one = sel.length === 1 ? sel[0] : null;
+              const canResign = sel.filter((r) => !r.resignDate);
+              return (
+                <>
+                  {one ? (
+                    <Button size="sm" variant="outline" asChild>
+                      <Link to="/employees/$employeeId" params={{ employeeId: one.id }}>
+                        <Eye /> View employee info
+                      </Link>
+                    </Button>
+                  ) : null}
+                  {one && canEdit ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!!one.resignDate}
+                        onClick={() => {
+                          setDialog({ kind: "transfer", id: one.id });
+                          clear();
+                        }}
+                      >
+                        <ArrowRightLeft /> Transfer
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setDialog({ kind: "reprimand", id: one.id });
+                          clear();
+                        }}
+                      >
+                        <ShieldAlert /> Issue reprimand
+                      </Button>
+                    </>
+                  ) : null}
+                  {canEdit && canResign.length ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-danger hover:text-danger"
+                      onClick={() => {
+                        if (canResign.length === 1)
+                          setDialog({ kind: "resign", id: canResign[0]!.id });
+                        else
+                          navigate({
+                            to: "/employees/mass-resign",
+                            search: { ids: canResign.map((r) => r.id).join(",") },
+                          });
+                        clear();
+                      }}
+                    >
+                      <UserMinus /> Resign
+                      {sel.length > 1 ? ` ${num(canResign.length)}` : ""}
+                    </Button>
+                  ) : null}
+                  {canEdit ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-danger hover:text-danger"
+                      onClick={() => setDeleting({ rows: sel, clear })}
+                    >
+                      <Trash2 /> Delete
+                    </Button>
+                  ) : null}
+                </>
+              );
+            }}
             exportName="employee-directory"
             initialSort={{ key: "name", dir: "asc" }}
             emptyTitle="No employees yet"
@@ -781,12 +785,6 @@ function Page() {
         onOpenChange={(v) => !v && setDialog(null)}
         employeeId={dialog?.kind === "rehire" ? dialog.id : null}
       />
-      <AssignScheduleDialog
-        open={bulk?.kind === "schedule"}
-        onOpenChange={(v) => !v && setBulk(null)}
-        employeeIds={bulk?.ids ?? []}
-        onDone={() => bulk?.clear()}
-      />
       <AlertDialog open={!!deleting} onOpenChange={(v) => !v && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -828,12 +826,6 @@ function Page() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <AssignManagerDialog
-        open={bulk?.kind === "manager"}
-        onOpenChange={(v) => !v && setBulk(null)}
-        employeeIds={bulk?.ids ?? []}
-        onDone={() => bulk?.clear()}
-      />
     </div>
   );
 }

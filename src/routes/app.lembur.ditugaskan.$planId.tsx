@@ -169,12 +169,12 @@ function ClaimForm() {
             <PillButton block icon={Timer} loading={claim.pending} onClick={submit}>
               {t("ot.claimAction")}
             </PillButton>
-            <PillButton block variant="ghost" onClick={() => setDecline(true)}>
+            <PillButton block variant="secondary" onClick={() => setDecline(true)}>
               {t("ot.declineAction")}
             </PillButton>
           </>
         ) : a.state === "upcoming" ? (
-          <PillButton block variant="ghost" onClick={() => setDecline(true)}>
+          <PillButton block variant="secondary" onClick={() => setDecline(true)}>
             {t("ot.declineAction")}
           </PillButton>
         ) : undefined

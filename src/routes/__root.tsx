@@ -25,7 +25,7 @@ function NotFoundComponent() {
     <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
       <div className="max-w-md text-center">
         <img src="/brand/sbp-mark.png" alt="" className="mx-auto h-14 w-14" />
-        <h1 className="mt-6 text-2xl font-bold">We couldn't find that page</h1>
+        <h1 className="mt-6 text-2xl font-bold">We Couldn't Find That Page</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           The link may be outdated, or the page was moved.
         </p>
@@ -48,7 +48,7 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   return (
     <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold">This page didn't load</h1>
+        <h1 className="text-xl font-semibold">This Page Didn't Load</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Reload the page. If it happens again, contact your HR system administrator.
         </p>
@@ -59,7 +59,7 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
           }}
           className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-white"
         >
-          Reload page
+          Reload Page
         </button>
       </div>
     </div>

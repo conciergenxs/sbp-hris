@@ -21,6 +21,7 @@ import {
   SkeletonCard,
   TextField,
   appToast,
+  pillButtonClass,
 } from "@/components/mobile";
 import { LoadError, Note } from "@/components/mobile/account/bits";
 import { valueT } from "@/components/mobile/account/text";
@@ -96,7 +97,7 @@ function Contacts() {
             >
               {t("common.delete")}
             </PillButton>
-            <PillButton block variant="ghost" onClick={() => setRemove(null)}>
+            <PillButton block variant="secondary" onClick={() => setRemove(null)}>
               {t("common.cancel")}
             </PillButton>
           </>
@@ -153,7 +154,7 @@ function ContactCard({
       <div className="mt-4 flex gap-2.5">
         <a
           href={`tel:${c.phone}`}
-          className="app-press flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-app-magenta-tint text-[15px] font-semibold text-app-magenta"
+          className={pillButtonClass({ variant: "secondary", size: "md", className: "flex-1" })}
         >
           <Phone size={17} />
           {t("ec.call")}
@@ -162,7 +163,11 @@ function ContactCard({
           href={wa}
           target="_blank"
           rel="noreferrer"
-          className="app-press flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-app-success-tint text-[15px] font-semibold text-app-success"
+          className={pillButtonClass({
+            variant: "secondary",
+            size: "md",
+            className: "flex-1 text-app-success ring-app-success/40 active:bg-app-success-tint",
+          })}
         >
           <MessageCircle size={17} />
           WhatsApp

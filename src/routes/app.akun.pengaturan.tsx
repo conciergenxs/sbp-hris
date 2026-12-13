@@ -305,7 +305,7 @@ function SettingsScreen() {
             >
               {t("account.signOut")}
             </PillButton>
-            <PillButton block variant="ghost" onClick={close}>
+            <PillButton block variant="secondary" onClick={close}>
               {t("common.cancel")}
             </PillButton>
           </>

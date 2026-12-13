@@ -143,7 +143,7 @@ export function CareersError({ message }: { message: string }) {
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-magenta-soft text-primary">
         <AlertCircle className="h-6 w-6" />
       </div>
-      <h1 className="mt-4 text-xl font-bold">This link isn't available</h1>
+      <h1 className="mt-4 text-xl font-bold">This Link Isn't Available</h1>
       <p className="mt-2 text-sm text-muted-foreground">{message}</p>
     </div>
   );

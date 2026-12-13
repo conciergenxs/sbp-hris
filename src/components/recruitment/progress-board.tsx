@@ -122,13 +122,13 @@ function CandidateCard({ c, onOpen }: { c: Candidate; onOpen: () => void }) {
       {/* Terms */}
       <dl className="mx-4 mt-3.5 grid grid-cols-2 gap-3 border-t pt-3 text-xs">
         <div className="min-w-0">
-          <dt className="text-muted-foreground">Expected salary</dt>
+          <dt className="text-muted-foreground">Expected Salary</dt>
           <dd className="mt-0.5 truncate font-medium tabular">
             {c.expectedSalary ? idr(c.expectedSalary) : "-"}
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-muted-foreground">Can join</dt>
+          <dt className="text-muted-foreground">Can Join</dt>
           <dd className="mt-0.5 truncate font-medium tabular">
             {c.expectedJoin ? fmtDate(c.expectedJoin) : "-"}
           </dd>

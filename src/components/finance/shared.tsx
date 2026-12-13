@@ -27,6 +27,7 @@ import { invalidate } from "@/lib/use-api";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { EXPENSE_LINE_TYPES, type ExpenseLine } from "@/lib/api/finance";
+import { titleNode } from "@/lib/title-case";
 
 /** Dialog that asks for a note before a consequential action. */
 export function ReasonDialog({
@@ -64,12 +65,12 @@ export function ReasonDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle>{titleNode(title)}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
           <label htmlFor="reason-note" className="text-sm font-medium">
-            {label}
+            {titleNode(label)}
             {required ? null : (
               <span className="font-normal text-muted-foreground"> (optional)</span>
             )}
@@ -386,7 +387,7 @@ export function DetailSheet({
       >
         <div className="border-b px-6 py-5 pr-12">
           <SheetTitle className="flex flex-wrap items-center gap-2 text-lg">
-            {title} {status}
+            {titleNode(title)} {status}
           </SheetTitle>
           {description ? (
             <SheetDescription className="mb-0 mt-1">{description}</SheetDescription>
@@ -415,7 +416,7 @@ export function FactList({ items }: { items: { label: string; value: ReactNode }
     <dl className="divide-y rounded-lg border text-sm">
       {items.map((it) => (
         <div key={it.label} className="flex items-start justify-between gap-6 px-3 py-2">
-          <dt className="shrink-0 text-muted-foreground">{it.label}</dt>
+          <dt className="shrink-0 text-muted-foreground">{titleNode(it.label)}</dt>
           <dd className="min-w-0 text-right text-foreground">{it.value ?? "-"}</dd>
         </div>
       ))}

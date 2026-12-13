@@ -52,6 +52,7 @@ import { fmtDate, fmtDateTime, fmtMonth, idr, idrShort, num, plural } from "@/li
 import { entities, entityById } from "@/mocks/data/company";
 import { departmentName } from "@/mocks/employees/labels";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 type V = "a" | "b" | "c";
 type View = "landing" | "run";
@@ -251,7 +252,7 @@ function Checklist({
     <div className="space-y-5">
       <div className={only === "included" ? "hidden" : undefined}>
         <div className="mb-2 flex items-baseline justify-between gap-3">
-          <h3 className="text-sm font-semibold">To check first</h3>
+          <h3 className="text-sm font-semibold">To Check First</h3>
           <span className="text-[13px] text-muted-foreground">{plural(open, "item")}</span>
         </div>
         <ul className="divide-y rounded-lg border">
@@ -262,7 +263,7 @@ function Checklist({
       </div>
       <div className={only === "todo" ? "hidden" : undefined}>
         <div className="mb-2 flex items-baseline justify-between gap-3">
-          <h3 className="text-sm font-semibold">Included automatically</h3>
+          <h3 className="text-sm font-semibold">Included Automatically</h3>
           <span className="text-[13px] text-muted-foreground">Cut-off 21 Nov to 20 Dec</span>
         </div>
         <ul className="divide-y rounded-lg border">
@@ -295,7 +296,7 @@ function CheckRow({ c, compact }: { c: CheckItem; compact?: boolean }) {
           )}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{c.label}</span>
+          <span className="block truncate font-medium">{titleNode(c.label)}</span>
           {compact ? null : (
             <span className="block truncate text-[12px] text-muted-foreground">{c.note}</span>
           )}
@@ -380,14 +381,14 @@ function PeriodWorkspace({ runs }: { runs: RunSummary[] }) {
   return (
     <div className="space-y-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[28px] font-bold leading-tight tracking-[-0.02em]">Payroll runs</h1>
+        <h1 className="text-[28px] font-bold leading-tight tracking-[-0.02em]">Payroll Runs</h1>
         <Button variant="outline">Off-cycle run</Button>
       </div>
 
       <section className={CARD}>
         <div className="flex flex-wrap items-start justify-between gap-4 border-b px-6 py-5">
           <div>
-            <h2 className="text-lg font-semibold">December 2026 payroll</h2>
+            <h2 className="text-lg font-semibold">December 2026 Payroll</h2>
             <p className="text-sm text-muted-foreground">
               Payday Thu, 24 Dec, in 13 days. Attendance cut-off 21 Nov to 20 Dec.
             </p>
@@ -457,7 +458,7 @@ function PeriodWorkspace({ runs }: { runs: RunSummary[] }) {
                   <TableHead className="w-10 pl-5" />
                   <TableHead>Company</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Net pay</TableHead>
+                  <TableHead className="text-right">Net Pay</TableHead>
                   <TableHead className="w-px pr-5" />
                 </TableRow>
               </TableHeader>
@@ -510,14 +511,14 @@ function PeriodWorkspace({ runs }: { runs: RunSummary[] }) {
             </Table>
             <div className="border-t px-5 py-4">
               <div className="mb-2 flex items-baseline justify-between gap-3">
-                <h3 className="text-sm font-semibold">Included automatically</h3>
+                <h3 className="text-sm font-semibold">Included Automatically</h3>
                 <span className="text-[13px] text-muted-foreground">Cut-off 21 Nov to 20 Dec</span>
               </div>
               <ul className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
                 {INCLUDED.map((c) => (
                   <li key={c.label} className="flex items-center gap-2">
                     <Check className="h-3.5 w-3.5 shrink-0 text-success" strokeWidth={3} />
-                    <span className="min-w-0 flex-1 truncate">{c.label}</span>
+                    <span className="min-w-0 flex-1 truncate">{titleNode(c.label)}</span>
                     <span className="tabular text-muted-foreground">{c.value}</span>
                   </li>
                 ))}
@@ -548,7 +549,7 @@ function ClosedPeriods({ runs }: { runs: RunSummary[] }) {
   return (
     <section className={CARD}>
       <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
-        <h2 className="text-[16px] font-semibold">Closed periods</h2>
+        <h2 className="text-[16px] font-semibold">Closed Periods</h2>
         <Button size="sm" variant="outline">
           <Download /> Export
         </Button>
@@ -559,9 +560,9 @@ function ClosedPeriods({ runs }: { runs: RunSummary[] }) {
             <TableHead className="pl-5">Period</TableHead>
             <TableHead>Companies</TableHead>
             <TableHead className="text-right">Employees</TableHead>
-            <TableHead className="text-right">Net pay</TableHead>
-            <TableHead className="text-right">Employer cost</TableHead>
-            <TableHead>Paid on</TableHead>
+            <TableHead className="text-right">Net Pay</TableHead>
+            <TableHead className="text-right">Employer Cost</TableHead>
+            <TableHead>Paid On</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="w-px pr-5" />
           </TableRow>
@@ -617,7 +618,7 @@ function RunList({ runs }: { runs: RunSummary[] }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[28px] font-bold leading-tight tracking-[-0.02em]">Payroll runs</h1>
+        <h1 className="text-[28px] font-bold leading-tight tracking-[-0.02em]">Payroll Runs</h1>
         <Button>
           <Calculator /> Run payroll
         </Button>
@@ -645,7 +646,7 @@ function RunList({ runs }: { runs: RunSummary[] }) {
               <TableHead>Company</TableHead>
               <TableHead>Step</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="text-right">Net pay</TableHead>
+              <TableHead className="text-right">Net Pay</TableHead>
               <TableHead>Payday</TableHead>
               <TableHead className="w-px pr-5" />
             </TableRow>
@@ -850,12 +851,12 @@ function ReviewTable({
                 <TableHead className="text-right">Deduction</TableHead>
               </>
             ) : (
-              <TableHead className="text-right">One-off bonus</TableHead>
+              <TableHead className="text-right">One-off Bonus</TableHead>
             )}
             <TableHead className="text-right">
               <Pph21Head />
             </TableHead>
-            <TableHead className="text-right">Net pay</TableHead>
+            <TableHead className="text-right">Net Pay</TableHead>
             <TableHead className="pr-5 text-right">vs Nov</TableHead>
           </TableRow>
         </TableHeader>
@@ -952,7 +953,7 @@ function RunTitle({ actions }: { actions?: ReactNode }) {
       <div>
         <p className="text-[13px] text-muted-foreground">Payroll runs › December 2026, SBP</p>
         <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-[-0.02em]">
-          December 2026 payroll
+          December 2026 Payroll
         </h1>
         <p className="text-sm text-muted-foreground">
           PT Sumber Bintang Perkasa, payday Thu, 24 Dec 2026
@@ -983,7 +984,7 @@ function PayStep({ net, count }: { net: number; count: number }) {
   return (
     <div className="space-y-4">
       <div className="rounded-lg border p-4">
-        <p className="text-sm font-semibold">Bank transfer</p>
+        <p className="text-sm font-semibold">Bank Transfer</p>
         <p className="mt-0.5 text-sm text-muted-foreground">
           BCA bulk transfer file, {plural(count, "transfer")}, {idr(net)}
         </p>
@@ -1072,7 +1073,7 @@ function RunTabs({ payslips, prev }: { payslips: PayslipRow[]; prev: PayslipRow[
           ] as const
         ).map(([k, label]) => (
           <button key={k} type="button" className={tabItem(tab === k)} onClick={() => setTab(k)}>
-            {label}
+            {titleNode(label)}
           </button>
         ))}
       </div>
@@ -1186,7 +1187,7 @@ function GuidedRun({
                         states[i] === "todo" && "text-muted-foreground",
                       )}
                     >
-                      {label}
+                      {titleNode(label)}
                     </span>
                     <span className="block truncate text-[12px] text-muted-foreground">
                       {meta[i]}
@@ -1332,7 +1333,7 @@ function HybridRun({ payslips, prev }: { payslips: PayslipRow[]; prev: PayslipRo
                   states[i] === "todo" && "text-muted-foreground",
                 )}
               >
-                {label}
+                {titleNode(label)}
               </span>
             </button>
           </li>

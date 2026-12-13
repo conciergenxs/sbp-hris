@@ -229,9 +229,7 @@ function LeaveContext({ c }: { c: Extract<RequestContext, { kind: "leave" }> }) 
           </ListGroup>
         ) : (
           <Card className="flex items-center gap-3 p-4">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-app-success-tint text-app-success">
-              <CircleCheck size={20} strokeWidth={2.2} />
-            </span>
+            <IconTile icon={CircleCheck} />
             <p className="flex-1 text-app-callout font-medium text-app-ink">
               {t("ctx.whoOffNone")}
             </p>

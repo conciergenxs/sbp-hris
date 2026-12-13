@@ -3,12 +3,13 @@
  * (reimburse, kasbon settlement).
  */
 import { useId, useRef, useState } from "react";
-import { Camera, FileText, ImagePlus, Plus, ScanLine, X } from "lucide-react";
+import { Camera, FileText, ImagePlus, Plus, X } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { haptic } from "@/components/mobile/haptics";
 import type { Attachment } from "@/components/mobile/fields";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
 
 const MAX_MB = 10;
 
@@ -101,9 +102,7 @@ export function ReceiptCapture({
           )}
         >
           <div className="flex flex-col items-center pt-3 pb-1 text-center">
-            <span className="relative flex h-[72px] w-[72px] items-center justify-center rounded-[24px] bg-app-magenta-tint text-app-magenta">
-              <ScanLine size={34} strokeWidth={1.8} />
-            </span>
+            <IllustratedTile name="reimburse" size={72} />
             <p className="mt-4 text-app-headline text-app-ink">{t("req.receipt.title")}</p>
             <p className="mt-1 max-w-[260px] text-app-subhead text-app-ink-2">
               {t("req.receipt.body")}

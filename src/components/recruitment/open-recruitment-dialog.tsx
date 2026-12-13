@@ -27,6 +27,7 @@ import {
   type RecruitmentRow,
 } from "@/lib/api/recruitment";
 import { EcommurzMark, JobStreetMark, LinkedInMark, ThreadsMark } from "./shared";
+import { titleNode } from "@/lib/title-case";
 
 /** An approved headcount request (Manpower planning) the dialog opens pre-filled for. */
 export interface RecruitmentPrefill {
@@ -146,7 +147,7 @@ export function OpenRecruitmentDialog({
           {role ? (
             <div className="space-y-1.5">
               <label className="text-sm font-medium" htmlFor="open-rec-site">
-                Company and site
+                Company and Site
               </label>
               <Select value={branchId} onValueChange={setBranchId}>
                 <SelectTrigger id="open-rec-site" aria-label="Company and site">
@@ -155,7 +156,7 @@ export function OpenRecruitmentDialog({
                 <SelectContent>
                   {role.sites.map((site) => (
                     <SelectItem key={site.branchId} value={site.branchId}>
-                      {site.label}
+                      {titleNode(site.label)}
                     </SelectItem>
                   ))}
                 </SelectContent>

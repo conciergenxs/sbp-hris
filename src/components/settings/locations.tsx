@@ -45,6 +45,7 @@ import { ConfirmDialog, Field, attempt } from "@/components/settings/shared";
 import { SiteMap } from "@/components/geo/site-map";
 import { siteCenter } from "@/mocks/time/geo";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 const KIND_LABEL = {
   office: "Office",
@@ -148,7 +149,7 @@ export function LocationsPage() {
                     <dd className="mt-0.5 font-medium">{b.meta.attendance}</dd>
                   </div>
                   <div className="min-w-0">
-                    <dt className="text-xs text-muted-foreground">Attendance area</dt>
+                    <dt className="text-xs text-muted-foreground">Attendance Area</dt>
                     <dd className="mt-0.5 font-medium tabular">{b.checks.radius} m radius</dd>
                   </div>
                 </dl>
@@ -347,7 +348,7 @@ function LocationSheet({ row, onClose }: { row: LocationRow | "new" | null; onCl
               <div className="grid gap-1.5">
                 <div className="flex items-baseline justify-between">
                   <label htmlFor="loc-radius" className="text-[0.875rem] font-medium">
-                    Attendance radius
+                    Attendance Radius
                   </label>
                   <span className="text-sm font-semibold tabular">{form.radius} m</span>
                 </div>
@@ -439,7 +440,7 @@ function MobileSetupCard() {
       className={cn("flex items-start justify-between gap-6 py-3.5", disabled && "opacity-60")}
     >
       <span>
-        <span className="block text-sm font-medium">{label}</span>
+        <span className="block text-sm font-medium">{titleNode(label)}</span>
         <span className="mt-0.5 block text-[13px] text-muted-foreground">{hint}</span>
       </span>
       <Switch

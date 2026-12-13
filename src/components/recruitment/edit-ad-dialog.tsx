@@ -32,6 +32,7 @@ import {
   type AdInput,
   type RecruitmentRow,
 } from "@/lib/api/recruitment";
+import { titleNode } from "@/lib/title-case";
 
 const SUMMARY_MAX = 150;
 
@@ -256,7 +257,7 @@ export function EditAdDialog({
                     )}
                   >
                     <span className="flex items-center justify-between font-medium">
-                      {t.label}
+                      {titleNode(t.label)}
                       {on ? <Check className="h-4 w-4 text-primary" /> : null}
                     </span>
                     <span className="block text-[13px] text-muted-foreground">{t.detail}</span>

@@ -33,6 +33,7 @@ import {
 import { branchById } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
 import { fmtDistance } from "@/mocks/time/geo";
+import { titleNode } from "@/lib/title-case";
 
 /** A day's attendance under review: one decision covers both punches. */
 export interface ClockInEntry {
@@ -188,7 +189,7 @@ export function PunchBlock({
       <dl className="grid grid-cols-[5.75rem_minmax(0,1fr)] gap-x-3 sm:grid-cols-[5.75rem_minmax(0,1fr)_5.75rem_minmax(0,1fr)] gap-y-1.5 border-t pt-3 text-[13px]">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
-            <dt className="text-muted-foreground">{label}</dt>
+            <dt className="text-muted-foreground">{titleNode(label)}</dt>
             <dd className="min-w-0 break-words">{value}</dd>
           </div>
         ))}

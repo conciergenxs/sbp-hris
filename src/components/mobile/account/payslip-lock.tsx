@@ -204,7 +204,7 @@ function PinLock({ backTo, onUnlock }: { backTo: string; onUnlock: () => void })
             <PillButton block onClick={leave}>
               {t("payslip.lock.signInAgain")}
             </PillButton>
-            <PillButton block variant="ghost" onClick={() => setForgot(false)}>
+            <PillButton block variant="secondary" onClick={() => setForgot(false)}>
               {t("common.cancel")}
             </PillButton>
           </>

@@ -163,10 +163,6 @@ export function FlowList({ steps }: { steps: { lead: ReactNode; title: string; s
   );
 }
 
-export function FlowIcon({ icon: Icon }: { icon: LucideIcon }) {
-  return (
-    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-app-plum-tint text-app-plum">
-      <Icon size={17} strokeWidth={2.2} />
-    </span>
-  );
+export function FlowIcon({ icon }: { icon: LucideIcon }) {
+  return <IconTile icon={icon} size="sm" />;
 }

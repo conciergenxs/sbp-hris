@@ -29,6 +29,7 @@ import {
   TextAreaField,
   appToast,
   type Attachment,
+  pillButtonClass,
 } from "@/components/mobile";
 import { IllustratedTile } from "@/components/mobile/illustrated-icons";
 import {
@@ -285,7 +286,7 @@ function ReimburseForm() {
                   }
                   openSheet(null);
                 }}
-                className="app-press flex h-11 w-full items-center justify-center gap-2 rounded-full bg-app-sunken text-[15px] font-semibold text-app-magenta outline-none"
+                className={pillButtonClass({ variant: "secondary", size: "md", block: true })}
               >
                 <Plus size={18} strokeWidth={2.4} />
                 {t("re.addItem")}

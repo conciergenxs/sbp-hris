@@ -142,7 +142,7 @@ export function NewComponentDialog({
               Taxable <Switch checked={taxable} onCheckedChange={setTaxable} />
             </label>
             <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm">
-              Prorate joiners and leavers <Switch checked={prorate} onCheckedChange={setProrate} />
+              Prorate Joiners and Leavers <Switch checked={prorate} onCheckedChange={setProrate} />
             </label>
           </div>
         </div>

@@ -33,6 +33,7 @@ import { fmtDate, fmtTenure } from "@/lib/format";
 import { day } from "@/mocks/dates";
 import { branchName, departmentName, entityName, positionName } from "@/mocks/employees/labels";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 type V = "1" | "2" | "3";
 
@@ -172,7 +173,7 @@ function SideMenu({ ctx }: { ctx: ProfileTabContext }) {
         <dl className="space-y-2.5 px-5 py-4 text-[14px]">
           {facts(p).map((f) => (
             <div key={f.label} className="flex items-baseline justify-between gap-4">
-              <dt className="shrink-0 text-[13px] text-muted-foreground">{f.label}</dt>
+              <dt className="shrink-0 text-[13px] text-muted-foreground">{titleNode(f.label)}</dt>
               <dd className="min-w-0 truncate text-right">{f.value}</dd>
             </div>
           ))}
@@ -181,7 +182,7 @@ function SideMenu({ ctx }: { ctx: ProfileTabContext }) {
         <nav className="p-2">
           {tabs.map((t) => (
             <MenuItem key={t.key} on={t.key === tab.key} onClick={() => setKey(t.key)}>
-              {t.label}
+              {titleNode(t.label)}
             </MenuItem>
           ))}
         </nav>
@@ -189,7 +190,7 @@ function SideMenu({ ctx }: { ctx: ProfileTabContext }) {
 
       <div className="min-w-0">
         <ProfileAttention profile={p} canEdit={ctx.canEdit} onAction={() => {}} compact />
-        <h2 className="mb-4 text-xl font-semibold tracking-[-0.01em]">{tab.label}</h2>
+        <h2 className="mb-4 text-xl font-semibold tracking-[-0.01em]">{titleNode(tab.label)}</h2>
         <Content tab={tab} ctx={ctx} />
       </div>
     </div>
@@ -208,7 +209,7 @@ function HeaderAndMenu({ ctx }: { ctx: ProfileTabContext }) {
         <nav className="lg:sticky lg:top-6">
           {tabs.map((t) => (
             <MenuItem key={t.key} on={t.key === tab.key} onClick={() => setKey(t.key)}>
-              {t.label}
+              {titleNode(t.label)}
             </MenuItem>
           ))}
         </nav>
@@ -287,7 +288,7 @@ function HeaderCard({ ctx, footer }: { ctx: ProfileTabContext; footer?: ReactNod
       >
         {list.map((f, i) => (
           <div key={f.label} className={cn("min-w-0", i > 0 && "border-l pl-5")}>
-            <dt className="text-[13px] text-muted-foreground">{f.label}</dt>
+            <dt className="text-[13px] text-muted-foreground">{titleNode(f.label)}</dt>
             <dd className="mt-0.5 truncate text-[14px] font-medium">{f.value}</dd>
           </div>
         ))}

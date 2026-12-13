@@ -23,6 +23,7 @@ import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import { positionById } from "@/mocks/data/company";
 import { useScope } from "@/lib/session";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 /** Label + control + validation message. */
 export function Field({
@@ -49,7 +50,7 @@ export function Field({
   return (
     <div className={cn("grid min-w-0 content-start gap-1.5", className)}>
       <Label htmlFor={id} className="text-xs font-medium text-foreground">
-        {label}
+        {titleNode(label)}
         {required ? <span className="ml-0.5 text-danger">*</span> : null}
       </Label>
       {child && !child.props.id ? cloneElement(child, { id }) : children}
@@ -89,7 +90,7 @@ export function SelectField({
       <SelectContent className="max-h-72">
         {options.map((o) => (
           <SelectItem key={o.value} value={o.value}>
-            {o.label}
+            {titleNode(o.label)}
           </SelectItem>
         ))}
       </SelectContent>

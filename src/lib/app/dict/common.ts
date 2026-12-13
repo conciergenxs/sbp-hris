@@ -5,13 +5,15 @@ export default defineDict({
   id: {
     "tab.home": "Beranda",
     "tab.attendance": "Kehadiran",
+    "tab.chat": "Chat",
     "tab.request": "Ajukan",
-    "tab.inbox": "Inbox",
+    "tab.inbox": "Notifikasi",
     "tab.account": "Akun",
     "tab.nav": "Navigasi utama",
     "tab.attendanceFlagged": "clock in sedang ditinjau HR",
 
     "common.back": "Kembali",
+    "common.gotIt": "Mengerti",
     "common.close": "Tutup",
     "common.cancel": "Batal",
     "common.save": "Simpan",
@@ -112,13 +114,15 @@ export default defineDict({
   en: {
     "tab.home": "Home",
     "tab.attendance": "Time",
+    "tab.chat": "Chat",
     "tab.request": "Request",
-    "tab.inbox": "Inbox",
+    "tab.inbox": "Notifications",
     "tab.account": "Account",
     "tab.nav": "Main navigation",
     "tab.attendanceFlagged": "clock-in under HR review",
 
     "common.back": "Back",
+    "common.gotIt": "Got it",
     "common.close": "Close",
     "common.cancel": "Cancel",
     "common.save": "Save",

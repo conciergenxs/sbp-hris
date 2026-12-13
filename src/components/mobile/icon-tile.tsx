@@ -1,5 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/app/cn";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
+import { artFor } from "@/components/mobile/illustrated-map";
 
 /**
  * Tinted icon tiles. Each request type and menu item has a fixed tone so
@@ -23,10 +25,10 @@ export const TILE_TONES = {
 export type TileTone = keyof typeof TILE_TONES;
 
 const SIZES = {
-  sm: { box: "h-8 w-8 rounded-[10px]", icon: 16 },
-  md: { box: "h-10 w-10 rounded-[12px]", icon: 20 },
-  lg: { box: "h-[52px] w-[52px] rounded-[16px]", icon: 24 },
-  xl: { box: "h-16 w-16 rounded-[20px]", icon: 30 },
+  sm: { box: "h-8 w-8", px: 32, icon: 16 },
+  md: { box: "h-10 w-10", px: 40, icon: 20 },
+  lg: { box: "h-[52px] w-[52px]", px: 52, icon: 24 },
+  xl: { box: "h-16 w-16", px: 64, icon: 30 },
 } as const;
 
 export function IconTile({
@@ -41,11 +43,14 @@ export function IconTile({
   className?: string;
 }) {
   const s = SIZES[size];
+  // The illustrated version when there is one, as on Beranda's quick tools.
+  const art = artFor(Icon);
+  if (art) return <IllustratedTile name={art} size={s.px} className={className} />;
   return (
     <span
       aria-hidden
       className={cn(
-        "inline-flex shrink-0 items-center justify-center",
+        "inline-flex shrink-0 items-center justify-center rounded-full shadow-[inset_0_1px_0_rgb(255_255_255/0.9)]",
         s.box,
         TILE_TONES[tone],
         className,

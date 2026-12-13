@@ -259,7 +259,7 @@ function EditCompanySheet({
         {form ? (
           <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
             <section className="grid gap-5">
-              <h3 className="text-sm font-semibold">Legal entity</h3>
+              <h3 className="text-sm font-semibold">Legal Entity</h3>
               <Field
                 label="Legal name"
                 htmlFor="c-legal"
@@ -382,7 +382,7 @@ function EditCompanySheet({
               </div>
             </section>
             <section className="grid gap-5">
-              <h3 className="text-sm font-semibold">BPJS and payroll</h3>
+              <h3 className="text-sm font-semibold">BPJS and Payroll</h3>
               <div className="grid gap-5 sm:grid-cols-2">
                 <Field label="NPP BPJS Ketenagakerjaan" htmlFor="c-npp" hint="8 digits">
                   <Input

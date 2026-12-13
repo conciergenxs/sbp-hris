@@ -20,6 +20,7 @@ import { createPayrollRun, previewRun, type RunSummary } from "@/lib/api/payroll
 import { monthKey } from "@/mocks/dates";
 import { CompanySelect, Field, MonthSelect, entityName } from "@/components/payroll/common";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 const STEPS = ["Select", "Review", "Run"];
 
@@ -116,7 +117,7 @@ export function RunPayrollDialog({
                   i === step ? "text-foreground" : "text-muted-foreground",
                 )}
               >
-                {label}
+                {titleNode(label)}
               </span>
               {i < STEPS.length - 1 ? <span className="h-px w-6 bg-border" /> : null}
             </li>
@@ -264,7 +265,7 @@ export function RunPayrollDialog({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-4 px-3 py-2">
-      <dt className="text-muted-foreground">{label}</dt>
+      <dt className="text-muted-foreground">{titleNode(label)}</dt>
       <dd className="font-medium text-foreground tabular">{value}</dd>
     </div>
   );

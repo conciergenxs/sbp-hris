@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/app/page";
 import type { Session } from "@/lib/session";
 import type { EmployeeProfile } from "@/lib/api/employees";
+import { titleNode } from "@/lib/title-case";
 
 export interface ProfileTabContext {
   profile: EmployeeProfile;
@@ -94,7 +95,7 @@ export function EditSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
         <SheetHeader className="border-b px-6 py-4">
-          <SheetTitle>{title}</SheetTitle>
+          <SheetTitle>{titleNode(title)}</SheetTitle>
           {description ? <SheetDescription>{description}</SheetDescription> : null}
         </SheetHeader>
         <form

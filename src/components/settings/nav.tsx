@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/app/page";
+import { titleNode } from "@/lib/title-case";
 
 export const SETTINGS_SECTIONS: { to: string; label: string; icon: LucideIcon; group: string }[] = [
   { to: "/settings", label: "Company profile", icon: Building2, group: "Company" },
@@ -55,7 +56,7 @@ export function SettingsNav() {
                   : "bg-card text-muted-foreground hover:text-foreground",
               )}
             >
-              {s.label}
+              {titleNode(s.label)}
             </Link>
           );
         })}
@@ -81,7 +82,7 @@ export function SettingsNav() {
                             : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
                         )}
                       >
-                        {s.label}
+                        {titleNode(s.label)}
                       </Link>
                     </li>
                   );
@@ -132,7 +133,7 @@ export function SettingRow({
       )}
     >
       <div className="min-w-0 sm:max-w-lg">
-        <div className="text-sm font-medium text-foreground">{title}</div>
+        <div className="text-sm font-medium text-foreground">{titleNode(title)}</div>
         {description ? (
           <div className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</div>
         ) : null}

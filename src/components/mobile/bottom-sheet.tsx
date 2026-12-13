@@ -32,6 +32,7 @@ export function BottomSheet({
   children,
   className,
   bodyClassName,
+  descriptionClassName,
   label,
 }: {
   open: boolean;
@@ -48,6 +49,8 @@ export function BottomSheet({
   children?: ReactNode;
   className?: string;
   bodyClassName?: string;
+  /** Extra classes for the description, e.g. a wider measure for a text-only sheet. */
+  descriptionClassName?: string;
 }) {
   const { container } = useAppViewport();
   const { t } = useT();
@@ -148,7 +151,12 @@ export function BottomSheet({
                 {title}
               </Dialog.Title>
               {description && (
-                <Dialog.Description className="mt-2 max-w-[300px] text-[15px] leading-[22px] text-app-ink-2">
+                <Dialog.Description
+                  className={cn(
+                    "mt-2 max-w-[300px] text-[15px] leading-[22px] text-app-ink-2",
+                    descriptionClassName,
+                  )}
+                >
                   {description}
                 </Dialog.Description>
               )}
@@ -162,7 +170,12 @@ export function BottomSheet({
                 {title}
               </Dialog.Title>
               {description && (
-                <Dialog.Description className="mt-1.5 max-w-[300px] text-[15px] leading-[22px] text-app-ink-2">
+                <Dialog.Description
+                  className={cn(
+                    "mt-1.5 max-w-[300px] text-[15px] leading-[22px] text-app-ink-2",
+                    descriptionClassName,
+                  )}
+                >
                   {description}
                 </Dialog.Description>
               )}
@@ -183,7 +196,7 @@ export function BottomSheet({
           </div>
 
           {footer && (
-            <div className="shrink-0 px-5 pt-3 pb-[calc(max(var(--app-sab)_-_8px,0px)_+_18px)]">
+            <div className="flex shrink-0 flex-col gap-2.5 px-5 pt-3 pb-[calc(max(var(--app-sab)_-_8px,0px)_+_18px)]">
               {footer}
             </div>
           )}

@@ -10,6 +10,7 @@ import { CHART } from "@/lib/chart-colors";
 import { TEXT } from "@/components/reports/chart-theme";
 import { Segmented } from "@/components/app/page";
 import type { Period } from "@/lib/api/reports";
+import { titleNode } from "@/lib/title-case";
 
 export interface TipRow {
   key: string;
@@ -23,7 +24,7 @@ export interface TipRow {
 export function TooltipCard({ title, rows }: { title: string; rows: TipRow[] }) {
   return (
     <div className="pointer-events-none min-w-[10rem] rounded-lg border bg-card px-3 py-2 text-xs shadow-md">
-      <div className="mb-1 text-muted-foreground">{title}</div>
+      <div className="mb-1 text-muted-foreground">{titleNode(title)}</div>
       <ul className="space-y-0.5">
         {rows.map((r) => (
           <li key={r.key} className="flex items-center gap-2 whitespace-nowrap">
@@ -34,7 +35,7 @@ export function TooltipCard({ title, rows }: { title: string; rows: TipRow[] }) 
               />
             ) : null}
             <span className="font-semibold text-foreground tabular-nums">{r.value}</span>
-            <span className="text-muted-foreground">{r.label}</span>
+            <span className="text-muted-foreground">{titleNode(r.label)}</span>
           </li>
         ))}
       </ul>
@@ -63,7 +64,7 @@ export function ChartLegend({
             className={i.shape === "line" ? "h-0.5 w-3.5 rounded" : "h-2.5 w-2.5 rounded-[3px]"}
             style={{ background: i.color }}
           />
-          {i.label}
+          {titleNode(i.label)}
         </li>
       ))}
     </ul>
@@ -118,7 +119,7 @@ export function RankedBars({
             )}
             style={{ ["--lw" as string]: labelWidth }}
           >
-            <span className="truncate text-[14px] text-foreground">{r.label}</span>
+            <span className="truncate text-[14px] text-foreground">{titleNode(r.label)}</span>
             <span className="order-last col-span-2 h-3 sm:order-none sm:col-span-1">
               <span
                 className="block h-full rounded-r-[4px] transition-opacity"

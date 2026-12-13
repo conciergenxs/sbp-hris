@@ -598,11 +598,11 @@ function ReprimandDetail({
             <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
               <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
                 <div>
-                  <dt className="text-[12px] text-muted-foreground">Effective date</dt>
+                  <dt className="text-[12px] text-muted-foreground">Effective Date</dt>
                   <dd className="mt-0.5">{fmtDate(r.effectiveDate)}</dd>
                 </div>
                 <div>
-                  <dt className="text-[12px] text-muted-foreground">End date</dt>
+                  <dt className="text-[12px] text-muted-foreground">End Date</dt>
                   <dd className="mt-0.5">
                     {fmtDate(r.endDate)}
                     {r.status === "Active" ? (
@@ -625,7 +625,7 @@ function ReprimandDetail({
                 ) : null}
                 {r.cancelled ? (
                   <div className="col-span-2">
-                    <dt className="text-[12px] text-muted-foreground">Cancellation reason</dt>
+                    <dt className="text-[12px] text-muted-foreground">Cancellation Reason</dt>
                     <dd className="mt-0.5">{r.cancelledReason || "-"}</dd>
                   </div>
                 ) : null}
@@ -637,7 +637,7 @@ function ReprimandDetail({
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[12px] text-muted-foreground">Emailed to</dt>
+                  <dt className="text-[12px] text-muted-foreground">Emailed To</dt>
                   <dd className="mt-0.5">
                     {[
                       x.notifyManager ? "Manager" : null,
@@ -744,7 +744,7 @@ function ReprimandDetail({
 
               <section>
                 <h3 className="mb-2 text-sm font-semibold">
-                  Other reprimands for {e.fullName.split(" ")[0]}
+                  Other Reprimands for {e.fullName.split(" ")[0]}
                 </h3>
                 {others.length ? (
                   <ul className="divide-y rounded-lg border text-sm">

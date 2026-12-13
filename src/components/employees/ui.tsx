@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 /**
  * Employment status as a badge, every status alike so a column of them reads
@@ -133,7 +134,7 @@ export function StatStrip({
     >
       {items.map((it) => (
         <div key={it.label} className="min-w-0 px-6 py-3">
-          <div className="truncate text-[14px] text-muted-foreground">{it.label}</div>
+          <div className="truncate text-[14px] text-muted-foreground">{titleNode(it.label)}</div>
           <div className="mt-0.5 flex items-baseline gap-2">
             <span className="text-lg font-semibold tabular">{it.value}</span>
             {it.foot ? (

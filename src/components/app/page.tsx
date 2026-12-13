@@ -1,7 +1,8 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Loader2, type LucideIcon } from "lucide-react";
+import { ArrowRight, ChevronRight, Loader2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { titleCase, titleNode } from "@/lib/title-case";
 
 /** Page title block: breadcrumb, title, description, actions on the right. */
 export function PageHeader({
@@ -27,17 +28,17 @@ export function PageHeader({
                 {i > 0 ? <ChevronRight className="h-3 w-3" /> : null}
                 {b.to ? (
                   <Link to={b.to} className="hover:text-foreground">
-                    {b.label}
+                    {titleCase(b.label)}
                   </Link>
                 ) : (
-                  <span>{b.label}</span>
+                  <span>{titleCase(b.label)}</span>
                 )}
               </span>
             ))}
           </nav>
         ) : null}
         <h1 className="text-2xl font-bold leading-tight tracking-[-0.02em] text-foreground">
-          {title}
+          {titleNode(title)}
         </h1>
         {description ? (
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>
@@ -96,7 +97,7 @@ export function Panel({
         >
           <div className="min-w-0">
             {title ? (
-              <h2 className="text-[1.0625rem] font-semibold text-foreground">{title}</h2>
+              <h2 className="text-[1.0625rem] font-semibold text-foreground">{titleNode(title)}</h2>
             ) : null}
             {description ? (
               <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
@@ -123,6 +124,7 @@ export function Metric({
   tone = "default",
   onClick,
   active,
+  onOpen,
   className,
 }: {
   label: string;
@@ -135,6 +137,8 @@ export function Metric({
   /** Makes the metric a filter toggle for the content below. */
   onClick?: () => void;
   active?: boolean;
+  /** Adds an arrow button (top right) that opens the metric's breakdown. */
+  onOpen?: () => void;
   className?: string;
 }) {
   const marker = {
@@ -145,7 +149,7 @@ export function Metric({
     success: null,
   }[tone];
   const Comp = onClick ? "button" : "div";
-  return (
+  const card = (
     <Comp
       type={onClick ? "button" : undefined}
       onClick={onClick}
@@ -158,13 +162,28 @@ export function Metric({
     >
       <div className="flex items-center gap-1.5 text-[14px] text-muted-foreground">
         {marker ? <span className={cn("h-1.5 w-1.5 rounded-full", marker)} /> : null}
-        <span className="truncate">{label}</span>
+        <span className="truncate">{titleCase(label)}</span>
       </div>
       <div className="mt-1.5 text-[1.625rem] font-semibold leading-tight tracking-[-0.02em] text-foreground tabular">
         {value}
       </div>
       {foot ? <div className="mt-1 truncate text-xs text-muted-foreground">{foot}</div> : null}
     </Comp>
+  );
+  if (!onOpen) return card;
+  return (
+    <div className="relative [&>:first-child]:h-full [&>:first-child]:w-full [&>:first-child>:first-child]:pr-10">
+      {card}
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`${label} breakdown`}
+        title="See breakdown"
+        className="absolute right-3.5 top-3.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border bg-card text-muted-foreground transition-colors hover:border-primary/40 hover:bg-magenta-soft/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <ArrowRight className="h-4 w-4" />
+      </button>
+    </div>
   );
 }
 
@@ -190,7 +209,7 @@ export function EmptyState({
           <Icon className="h-5 w-5" />
         </div>
       ) : null}
-      <p className="text-sm font-semibold text-foreground">{title}</p>
+      <p className="text-sm font-semibold text-foreground">{titleCase(title)}</p>
       {description ? (
         <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>
       ) : null}
@@ -214,7 +233,7 @@ export function LoadingBlock({
       )}
     >
       <Loader2 className="h-4 w-4 animate-spin" />
-      {label}
+      {titleNode(label)}
     </div>
   );
 }
@@ -243,7 +262,7 @@ export function DetailList({
     >
       {items.map((it, i) => (
         <div key={i} className="min-w-0">
-          <dt className="text-xs text-muted-foreground">{it.label}</dt>
+          <dt className="text-xs text-muted-foreground">{titleCase(it.label)}</dt>
           <dd className="mt-0.5 break-words text-sm font-medium text-foreground">
             {it.value ?? "-"}
           </dd>
@@ -317,7 +336,7 @@ export function SubTabs<T extends string>({
                 : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
             )}
           >
-            {o.label}
+            {titleNode(o.label)}
             {o.count !== undefined ? (
               <span
                 className={cn(
@@ -361,7 +380,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             className={tabItem(on)}
           >
-            {o.label}
+            {titleNode(o.label)}
             {o.count !== undefined ? <TabCount on={on}>{o.count}</TabCount> : null}
           </button>
         );

@@ -1,47 +1,25 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import {
-  BriefcaseBusiness,
-  Camera,
-  ChevronRight,
-  DoorOpen,
-  FileWarning,
-  FolderOpen,
-  GraduationCap,
-  Landmark,
-  LifeBuoy,
-  LogOut,
-  Mail,
-  MessageCircle,
-  PhoneCall,
-  QrCode,
-  Rocket,
-  Settings,
-  UserRound,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { Camera, ChevronRight, LogOut, Rocket } from "lucide-react";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useAppSession, useMe } from "@/lib/app/session";
 import { useApi } from "@/lib/use-api";
-import { companyOf, positionOf, siteOf } from "@/lib/api/app";
+import { positionOf, siteOf } from "@/lib/api/app";
+import { entityById } from "@/mocks/data/company";
 import {
   isNewJoiner,
   kindOf,
   myDataChanges,
   myOnboarding,
   myReprimands,
-  reviewerFor,
   tenureOf,
-  workEmailOf,
 } from "@/lib/api/app-account";
 import {
-  AppLink,
   Avatar,
   BottomSheet,
   Card,
-  IconButton,
+  Header,
   IconTile,
   ListGroup,
   ListRow,
@@ -49,10 +27,11 @@ import {
   PillButton,
   Screen,
   ScreenBody,
-  SheetOption,
 } from "@/components/mobile";
-import { Qr } from "@/components/mobile/account/bits";
+import { IllustratedTile, type IllustratedKey } from "@/components/mobile/illustrated-icons";
 import { maskTail } from "@/components/mobile/account/text";
+import { PhotoSheet } from "@/components/mobile/account/photo-sheet";
+import { PlumCard } from "@/components/mobile/requests";
 
 export const Route = createFileRoute("/app/akun/")({
   component: Account,
@@ -66,24 +45,25 @@ function Account() {
   const changes = useApi(() => myDataChanges(me.id), [me.id]);
   const sp = useApi(() => myReprimands(me.id), [me.id]);
   const joiner = useMemo(() => isNewJoiner(me), [me]);
-  const [qr, setQr] = useState(false);
-  const [help, setHelp] = useState(false);
   const [leave, setLeave] = useState(false);
+  const [photo, setPhoto] = useState(false);
 
   const pending = (changes.data ?? []).filter((c) => c.status === "pending");
   const activeSp = (sp.data ?? []).filter((r) => r.status === "Active").length;
 
   return (
-    <Screen onRefresh={() => Promise.all([changes.reload(), sp.reload()])}>
-      <ScreenBody className="pt-[calc(var(--app-sat)+8px)]">
-        <IdCard onQr={() => setQr(true)} />
+    <Screen
+      header={<Header large back={false} title={t("tab.account")} />}
+      onRefresh={() => Promise.all([changes.reload(), sp.reload()])}
+    >
+      <ScreenBody>
+        <ProfileHeader onPhoto={() => setPhoto(true)} />
 
         {joiner && <OnboardingCard />}
 
-        <ListGroup title={t("account.profile")}>
+        <ListGroup title={t("account.profile")} divider="text">
           <ListRow
-            icon={UserRound}
-            tone="plum"
+            leading={<Art name="profile" />}
             title={t("screen.profil.pribadi")}
             to="/app/profil/pribadi"
             meta={
@@ -93,34 +73,29 @@ function Account() {
             }
           />
           <ListRow
-            icon={BriefcaseBusiness}
-            tone="blue"
+            leading={<Art name="job" />}
             title={t("screen.profil.pekerjaan")}
             subtitle={`${positionOf(me)}`}
             to="/app/profil/pekerjaan"
           />
           <ListRow
-            icon={Users}
-            tone="teal"
+            leading={<Art name="family" />}
             title={t("screen.profil.keluarga")}
             to="/app/profil/keluarga"
           />
           <ListRow
-            icon={GraduationCap}
-            tone="violet"
+            leading={<Art name="education" />}
             title={t("screen.profil.pendidikan")}
             to="/app/profil/pendidikan"
           />
           <ListRow
-            icon={PhoneCall}
-            tone="orange"
+            leading={<Art name="emergency" />}
             title={t("screen.profil.kontak-darurat")}
             subtitle={me.emergencyContact.name}
             to="/app/profil/kontak-darurat"
           />
           <ListRow
-            icon={Landmark}
-            tone="slate"
+            leading={<Art name="bank" />}
             title={t("screen.profil.gaji")}
             subtitle={`${me.bank.name} ${maskTail(me.bank.accountNumber)}`}
             to="/app/profil/gaji"
@@ -132,32 +107,32 @@ function Account() {
           />
         </ListGroup>
 
-        <ListGroup title={t("account.docs")}>
-          <ListRow icon={Wallet} tone="magenta" title={t("screen.slip-gaji")} to="/app/slip-gaji" />
-          <ListRow icon={FolderOpen} tone="blue" title={t("account.myDocs")} to="/app/dokumen" />
+        <ListGroup title={t("account.docs")} divider="text">
           <ListRow
-            icon={FileWarning}
-            tone="rose"
+            leading={<Art name="payslip" />}
+            title={t("screen.slip-gaji")}
+            to="/app/slip-gaji"
+          />
+          <ListRow
+            leading={<Art name="documents" />}
+            title={t("account.myDocs")}
+            to="/app/dokumen"
+          />
+          <ListRow
+            leading={<Art name="warning" />}
             title={t("screen.akun.surat-peringatan")}
             subtitle={activeSp ? t("account.spActive", { n: activeSp }) : t("account.spNone")}
             to="/app/akun/surat-peringatan"
           />
         </ListGroup>
 
-        <ListGroup title={t("account.more")}>
+        <ListGroup title={t("account.more")} divider="text">
           <ListRow
-            icon={Settings}
-            tone="slate"
+            leading={<Art name="settings" />}
             title={t("screen.akun.pengaturan")}
             to="/app/akun/pengaturan"
           />
-          <ListRow
-            icon={LifeBuoy}
-            tone="green"
-            title={t("account.help")}
-            onClick={() => setHelp(true)}
-          />
-          <ListRow icon={DoorOpen} tone="rose" title={t("request.resign")} to="/app/resign" />
+          <ListRow leading={<Art name="resign" />} title={t("request.resign")} to="/app/resign" />
         </ListGroup>
 
         <ListGroup>
@@ -175,8 +150,7 @@ function Account() {
         </p>
       </ScreenBody>
 
-      <QrSheet open={qr} onOpenChange={setQr} />
-      <HelpSheet open={help} onOpenChange={setHelp} />
+      <PhotoSheet open={photo} onOpenChange={setPhoto} />
       <BottomSheet
         open={leave}
         onOpenChange={setLeave}
@@ -197,7 +171,7 @@ function Account() {
             >
               {t("account.signOut")}
             </PillButton>
-            <PillButton block variant="ghost" onClick={() => setLeave(false)}>
+            <PillButton block variant="secondary" onClick={() => setLeave(false)}>
               {t("common.cancel")}
             </PillButton>
           </>
@@ -207,59 +181,57 @@ function Account() {
   );
 }
 
-// ── Digital ID card ─────────────────────────────────────────────────────────
+// ── Profile header ──────────────────────────────────────────────────────────
 
-function IdCard({ onQr }: { onQr: () => void }) {
+/** The menu icons, in the same illustrated style as Beranda's quick tools. */
+function Art({ name }: { name: IllustratedKey }) {
+  return <IllustratedTile name={name} size={40} />;
+}
+
+/**
+ * Who you are, on the plum card the other summaries use (Cuti, Lembur,
+ * Pinjaman): photo (tap the camera to change it), name, job and site, then
+ * the three numbers people look up here in a frosted strip.
+ */
+/** The group's name, shown in full for every entity. */
+const GROUP = entityById("ent-sbp")?.shortName ?? "";
+
+function ProfileHeader({ onPhoto }: { onPhoto: () => void }) {
   const me = useMe();
   const { t } = useT();
   const f = useFmt();
   const ten = tenureOf(me);
   return (
-    <section className="app-hero-surface relative isolate overflow-hidden rounded-app-hero p-5 text-white shadow-app-hero">
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent"
-      />
-      <svg
-        aria-hidden
-        viewBox="0 0 200 200"
-        className="pointer-events-none absolute -right-16 -bottom-20 h-[260px] w-[260px] text-white/[0.05]"
-      >
-        <circle cx="100" cy="100" r="98" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        <circle cx="100" cy="100" r="72" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        <circle cx="100" cy="100" r="46" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      </svg>
-      <div className="flex items-center gap-2.5">
-        <img src="/brand/sbp-mark.png" alt="" className="h-7 w-7" />
-        <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-white/75">
-          {companyOf(me)}
-        </p>
-        <IconButton icon={QrCode} label={t("account.qrTitle")} tone="glass" onClick={onQr} />
-      </div>
-      <div className="mt-5 flex items-center gap-4">
-        <AppLink
-          to="/app/profil/foto"
-          aria-label={t("screen.profil.foto")}
-          className="app-press relative shrink-0 rounded-full"
+    <PlumCard>
+      <div className="flex items-center gap-4 px-5 pt-5 pb-4">
+        <button
+          type="button"
+          onClick={onPhoto}
+          aria-label={t("photo.title")}
+          className="app-press relative shrink-0 rounded-full outline-none"
         >
-          <Avatar employee={me} size={76} className="ring-[3px] ring-white/25" />
-          <span className="absolute -right-0.5 -bottom-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-white text-app-plum-night shadow-app-raised">
-            <Camera size={14} strokeWidth={2.4} />
+          <Avatar employee={me} size={68} className="ring-2 ring-white/40" />
+          <span className="absolute -right-1 -bottom-1 flex h-7 w-7 items-center justify-center rounded-full bg-white text-app-plum shadow-app-card">
+            <Camera size={14} strokeWidth={2.3} />
           </span>
-        </AppLink>
+        </button>
         <div className="min-w-0 flex-1">
-          <h1 className="text-app-title2 text-white">{me.fullName}</h1>
-          <p className="mt-0.5 truncate text-[15px] font-medium text-white/70">{positionOf(me)}</p>
-          <p className="truncate text-[14px] text-white/55">{siteOf(me)}</p>
+          <h2 className="truncate text-[20px] leading-[26px] font-bold tracking-[-0.02em] text-white">
+            {me.fullName}
+          </h2>
+          <p className="mt-0.5 truncate text-[14px] leading-5 text-white/75">{positionOf(me)}</p>
+          <p className="truncate text-[14px] leading-5 text-white/75">{siteOf(me)}</p>
+          <p className="mt-1.5 flex items-center gap-1.5 text-[12.5px] font-semibold text-white/60">
+            <img src="/brand/sbp-mark.png" alt="" className="h-3.5 w-3.5 brightness-0 invert" />
+            <span className="truncate">{GROUP}</span>
+          </p>
         </div>
       </div>
-      <div className="mt-5 grid grid-cols-[1.15fr_1fr_1.2fr] rounded-[20px] bg-white/[0.08] py-3 backdrop-blur-sm">
+      <div className="mx-3 mb-3 flex rounded-[18px] bg-white/12">
         <Cell label={t("account.id")} value={me.employeeId} />
-        <Cell
-          label={t("account.joined")}
-          value={f.date(me.joinDate).replace(/^\d+ /, "")}
-          divider
-        />
+        <span aria-hidden className="my-3.5 w-px shrink-0 bg-white/18" />
+        <Cell label={t("account.joined")} value={f.date(me.joinDate).replace(/^\d+ /, "")} />
+        <span aria-hidden className="my-3.5 w-px shrink-0 bg-white/18" />
         <Cell
           label={t("account.tenure")}
           value={
@@ -267,23 +239,16 @@ function IdCard({ onQr }: { onQr: () => void }) {
               ? t("account.tenureYm", { y: ten.years, m: ten.months })
               : t("account.tenureM", { m: ten.months })
           }
-          divider
         />
       </div>
-    </section>
+    </PlumCard>
   );
 }
 
-function Cell({ label, value, divider }: { label: string; value: string; divider?: boolean }) {
+function Cell({ label, value }: { label: string; value: string }) {
   return (
-    <div
-      className={
-        divider
-          ? "relative min-w-0 px-1.5 text-center before:absolute before:top-1 before:bottom-1 before:left-0 before:w-px before:bg-white/15"
-          : "min-w-0 px-1.5 text-center"
-      }
-    >
-      <p className="truncate text-[12px] leading-4 font-semibold text-white/55">{label}</p>
+    <div className="min-w-0 flex-1 px-2 py-3 text-center">
+      <p className="truncate text-[12px] leading-4 font-semibold text-white/65">{label}</p>
       <p className="mt-1 truncate text-[15px] leading-5 font-bold text-white tabular-nums">
         {value}
       </p>
@@ -325,59 +290,3 @@ function OnboardingCard() {
 }
 
 // ── Sheets ──────────────────────────────────────────────────────────────────
-
-function QrSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const me = useMe();
-  const { t } = useT();
-  return (
-    <BottomSheet open={open} onOpenChange={onOpenChange} title={t("account.qrTitle")}>
-      <div className="flex flex-col items-center pt-2 pb-4 text-center">
-        <div className="rounded-[28px] bg-app-surface p-5 shadow-app-raised ring-1 ring-app-line">
-          <Qr value={`SBP-EMP:${me.employeeId}`} size={200} />
-        </div>
-        <div className="mt-5 flex items-center gap-3">
-          <Avatar employee={me} size={40} />
-          <div className="text-left">
-            <p className="text-app-headline text-app-ink">{me.fullName}</p>
-            <p className="text-app-subhead text-app-ink-2 tabular-nums">{me.employeeId}</p>
-          </div>
-        </div>
-        <p className="mt-4 max-w-[280px] text-app-callout text-app-ink-2">{t("account.qrBody")}</p>
-      </div>
-    </BottomSheet>
-  );
-}
-
-function HelpSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const me = useMe();
-  const { t } = useT();
-  const hr = useMemo(() => reviewerFor(me.id), [me.id]);
-  const wa = `https://wa.me/62${hr.phone.replace(/^0/, "").replace(/\D/g, "")}`;
-  return (
-    <BottomSheet
-      open={open}
-      onOpenChange={onOpenChange}
-      icon={LifeBuoy}
-      tone="green"
-      title={t("account.helpTitle")}
-      description={t("account.helpBody", { name: hr.fullName })}
-    >
-      <div className="-mx-2 mt-2 flex flex-col gap-0.5">
-        <SheetOption
-          leading={<Avatar employee={hr} size={40} />}
-          title={t("account.helpWa", { name: hr.firstName })}
-          hint={t("account.helpWaHint")}
-          onClick={() => window.open(wa, "_blank", "noopener")}
-          trailing={<MessageCircle size={20} className="shrink-0 text-app-success" />}
-        />
-        <SheetOption
-          icon={Mail}
-          tone="blue"
-          title={t("account.helpEmail")}
-          hint={workEmailOf(hr)}
-          onClick={() => window.open(`mailto:${workEmailOf(hr)}`, "_self")}
-        />
-      </div>
-    </BottomSheet>
-  );
-}

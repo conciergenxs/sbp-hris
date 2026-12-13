@@ -64,6 +64,7 @@ import { AdjustmentDialog } from "@/components/payroll/adjustment-dialog";
 import { ConfirmDialog, DecisionDialog } from "@/components/payroll/decision-dialog";
 import { departmentById, departments, entityById } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
+import { titleNode } from "@/lib/title-case";
 
 export const Route = createFileRoute("/_app/payroll/run/$runId")({
   component: Page,
@@ -566,7 +567,7 @@ function Page() {
                 header: "Description",
                 cell: (a) => (
                   <span className="block max-w-[22rem] truncate" title={a.note || undefined}>
-                    {a.label}
+                    {titleNode(a.label)}
                     {a.note ? <span className="text-muted-foreground">, {a.note}</span> : null}
                   </span>
                 ),
@@ -647,7 +648,7 @@ function Page() {
                   key={label as string}
                   className="flex items-center justify-between gap-4 border-b px-6 py-2.5 text-sm"
                 >
-                  <dt className="text-muted-foreground">{label}</dt>
+                  <dt className="text-muted-foreground">{titleNode(label)}</dt>
                   <dd className="font-medium text-foreground tabular">{idr(v as number)}</dd>
                 </div>
               ))}
@@ -759,7 +760,7 @@ function Page() {
           <Panel title="KlikBCA Bisnis bulk file">
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Debit account</dt>
+                <dt className="text-muted-foreground">Debit Account</dt>
                 <dd className="text-foreground">BCA {ent.code} payroll</dd>
               </div>
               <div className="flex justify-between gap-4">
@@ -767,7 +768,7 @@ function Page() {
                 <dd className="font-medium text-foreground tabular">{idr(t?.net ?? 0)}</dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Last generated</dt>
+                <dt className="text-muted-foreground">Last Generated</dt>
                 <dd className="text-foreground">
                   {r.bankFileGeneratedAt ? fmtDateTime(r.bankFileGeneratedAt) : "-"}
                 </dd>

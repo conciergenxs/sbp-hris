@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/employees/fields";
+import { titleNode } from "@/lib/title-case";
 
 /** Asks for a note before approving, rejecting or cancelling. */
 export function DecisionDialog({
@@ -62,7 +63,7 @@ export function DecisionDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle>{titleNode(title)}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>
         <Field label={noteLabel} required={noteRequired} error={error}>

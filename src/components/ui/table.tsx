@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
   ({ className, ...props }, ref) => (
@@ -59,7 +60,7 @@ TableRow.displayName = "TableRow";
 const TableHead = React.forwardRef<
   HTMLTableCellElement,
   React.ThHTMLAttributes<HTMLTableCellElement>
->(({ className, ...props }, ref) => (
+>(({ className, children, ...props }, ref) => (
   <th
     ref={ref}
     className={cn(
@@ -67,7 +68,9 @@ const TableHead = React.forwardRef<
       className,
     )}
     {...props}
-  />
+  >
+    {titleNode(children)}
+  </th>
 ));
 TableHead.displayName = "TableHead";
 

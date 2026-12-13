@@ -15,6 +15,7 @@ import {
   type Source,
   type Stage,
 } from "@/lib/api/recruitment";
+import { titleNode } from "@/lib/title-case";
 
 /** Background recruitment events (AI drafts, bookings, signatures) as toasts. */
 export function useRecruitmentLive() {
@@ -179,7 +180,7 @@ export function CandidatePhoto({
 export function InfoRow({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-3 text-sm">
-      <span className="shrink-0 text-muted-foreground">{label}</span>
+      <span className="shrink-0 text-muted-foreground">{titleNode(label)}</span>
       <span className="min-w-0 break-words text-right text-foreground">{value}</span>
     </div>
   );
@@ -201,7 +202,7 @@ export function Block({
     <section className={cn("space-y-3 border-t pt-5 first:border-t-0 first:pt-0", className)}>
       {title || actions ? (
         <div className="flex min-h-6 items-center justify-between gap-3">
-          {title ? <h3 className="text-[16px] font-semibold">{title}</h3> : <span />}
+          {title ? <h3 className="text-[16px] font-semibold">{titleNode(title)}</h3> : <span />}
           {actions}
         </div>
       ) : null}

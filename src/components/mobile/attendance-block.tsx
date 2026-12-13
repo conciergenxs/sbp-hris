@@ -1,16 +1,33 @@
 /**
- * Today's attendance, for dark surfaces (/board/absen-4, option 2, styled as
- * /board/absen option 1): the date, a live clock, a status line that says where the day stands (starts in 8 min, 12 min late, worked
- * 5 h 41 m and 2 h 25 m to go, 25 min past the end time, done), a hairline
- * shift bar, and two buttons, Clock in and Clock out (as in Talenta), the
- * next one filled. Shared by Beranda (on its dark top) and the Kehadiran tab.
+ * Today's attendance on the dark top of Beranda, in a glass card with a
+ * gradient edge, one state at a time:
  *
- * Clock out before any clock-in asks first; "Clock out anyway" records a
- * clock-out only.
+ * - Not clocked in: the time, large, and Clock in. Top right, when to be in;
+ *   past the start (plus grace), how late instead.
+ * - Clocked in: since when, the time worked, large, a bar through the shift,
+ *   and Clock out. Top right, when to go home: a late start moves it back by
+ *   the minutes late (the sheet behind the chip says so).
+ * - Past the end of the shift: the full day, small, the bar full, and the
+ *   time beyond it, large.
+ * - Clocked out: the time worked and the two punches.
+ *
+ * One button: the next thing to do. The chip top right holds the one shift
+ * time that matters now (none once the day is full); a late one explains
+ * itself on tap.
+ * Times are written "06.50", durations "3j 05m" with units the figure's
+ * own size.
  */
-import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { CalendarDays, Check, FilePenLine, LogIn, LogOut, TriangleAlert } from "lucide-react";
+import { useState } from "react";
+import {
+  AlarmClock,
+  CalendarDays,
+  Check,
+  BriefcaseBusiness,
+  FilePenLine,
+  Info,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
@@ -18,27 +35,22 @@ import { useAppNow } from "@/lib/app/clock";
 import { holidayName } from "@/lib/app/describe";
 import type { TodayCard } from "@/lib/api/app";
 import { parseYmd } from "@/mocks/dates";
-import { BottomSheet } from "@/components/mobile/bottom-sheet";
 import { PillButton } from "@/components/mobile/pill-button";
 import { Skeleton } from "@/components/mobile/skeleton";
 import { haptic } from "@/components/mobile/haptics";
+import { BottomSheet } from "@/components/mobile/bottom-sheet";
+import { HomeFilled } from "@/components/mobile/home-icon";
+
+/** Clock in and Clock out, everywhere they appear: off to work, home. */
+export const ClockInIcon = BriefcaseBusiness;
+export const ClockOutIcon = HomeFilled;
 
 const btn =
-  "app-press flex h-[50px] min-w-0 items-center justify-center gap-2 rounded-full px-3 text-[16px] whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-white/30";
+  "app-press flex h-[52px] w-full min-w-0 items-center justify-center gap-2 rounded-full px-3 text-[16px] whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-white/30";
 const btnFilled =
   "bg-[linear-gradient(180deg,#e8389f,#c4007a)] font-bold text-white shadow-[0_14px_30px_-12px_rgb(232_56_159/0.85),inset_0_1px_0_rgb(255_255_255/0.3)]";
-const btnQuiet =
-  "bg-white/[0.07] font-semibold text-white ring-1 ring-white/[0.12] shadow-[inset_0_1px_0_rgb(255_255_255/0.15)] backdrop-blur-xl active:bg-white/15";
-const btnDone = "bg-white/[0.06] font-semibold text-white/65";
-const btnOff = "bg-white/[0.04] font-semibold text-white/35 ring-1 ring-white/[0.08]";
-
-type Tone = "amber" | "red" | "green" | "plain";
-const TONES: Record<Tone, { chip: string; dot: string }> = {
-  amber: { chip: "bg-[#ffc53d]/15 text-[#ffd76a]", dot: "#ffc53d" },
-  red: { chip: "bg-[#ff5a6e]/15 text-[#ff9aa8]", dot: "#ff5a6e" },
-  green: { chip: "bg-[#2fb27f]/20 text-[#7fe0b6]", dot: "#4fd69c" },
-  plain: { chip: "bg-white/10 text-white/85", dot: "" },
-};
+const btnLight = "bg-white font-bold text-[#3a0f36] shadow-[0_14px_30px_-14px_rgb(0_0_0/0.6)]";
+const btnOff = "bg-white/[0.06] font-semibold text-white/40";
 
 /** The shift's start and end as dates (an end before the start is next day). */
 function shiftBounds(card: TodayCard) {
@@ -54,331 +66,403 @@ function shiftBounds(card: TodayCard) {
   return { start, end };
 }
 
-const mins = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / 60_000);
+const mins = (a: Date, b: Date) => Math.max(0, Math.floor((b.getTime() - a.getTime()) / 60_000));
 
-/**
- * Where a work day stands, as one short status and an optional second part:
- * before the start, late, working (and time left), past the end time, done.
- */
-function useDayStatus(card: TodayCard, now: Date) {
-  const { t } = useT();
+export function AttendanceBlock({ card }: { card: TodayCard }) {
+  const { t, lang } = useT();
   const f = useFmt();
-  const dur = (m: number) => (Math.abs(m) < 60 ? f.durationLong(m) : f.duration(m));
+  const now = useAppNow(1_000);
+  const isWork = card.shift.kind === "work" && !["leave", "off", "holiday"].includes(card.state);
   const { start, end } = shiftBounds(card);
-  const schedule = `${t("home.schedule")} ${card.shift.start} – ${card.shift.end}`;
   const inAt = card.clockIn ? new Date(card.clockIn.at) : null;
   const outAt = card.clockOut ? new Date(card.clockOut.at) : null;
 
-  let lead: string;
-  let tail: string | null = schedule;
-  let tone: Tone;
-  if (card.state === "done") {
-    tone = "plain";
-    tail = null;
-    lead =
-      inAt && outAt
-        ? t("today.smart.done", { dur: dur(mins(inAt, outAt)) })
-        : t("today.outOnly", { out: outAt ? f.time(outAt) : "" });
-  } else if (card.state === "missed") {
-    tone = "red";
-    lead = t("today.state.missed");
-  } else if (inAt) {
-    const worked = mins(inAt, now);
-    if (now < end) {
-      tone = "green";
-      lead = worked < 1 ? t("today.smart.justIn") : t("today.smart.working", { dur: dur(worked) });
-      tail = t("today.smart.left", { dur: dur(mins(now, end)) });
-    } else {
-      tone = "amber";
-      lead = t("today.smart.over", { dur: dur(mins(end, now)) });
-      tail = worked < 1 ? t("today.smart.justIn") : t("today.smart.working", { dur: dur(worked) });
-    }
-  } else if (now < start) {
-    tone = "amber";
-    lead = t("today.smart.startsIn", { dur: dur(mins(now, start)) });
-  } else if (now < end) {
-    tone = "red";
-    lead = t("today.late", { time: dur(mins(start, now)) });
-  } else {
-    // The shift is over without a clock-in: no running lateness count.
-    tone = "red";
-    lead = t("today.state.open");
+  // A day off, time off or a holiday: what the day is, the time, the calendar.
+  if (!isWork) {
+    const what =
+      card.state === "leave"
+        ? (card.timeOffName ?? t("today.state.leave"))
+        : card.state === "holiday"
+          ? card.holidayName
+            ? holidayName(card.holidayName, t)
+            : t("today.state.holiday")
+          : t("today.state.off");
+    return (
+      <Glass label={what}>
+        <Figure className="mt-4">{dotted(f.time(now))}</Figure>
+        <Actions card={card} />
+      </Glass>
+    );
   }
 
-  const span = end.getTime() - start.getTime();
-  const p = (now.getTime() - start.getTime()) / span;
-  return {
-    lead,
-    tail,
-    tone,
-    /** Share of the shift elapsed (clamped), and whether the end has passed. */
-    progress: card.state === "done" ? 1 : Math.max(0, Math.min(1, p)),
-    over: !!inAt && card.state !== "done" && p > 1,
-    startLabel: inAt ? t("home.inAt", { time: f.time(inAt) }) : card.shift.start,
-    endLabel: outAt ? t("home.outAt", { time: f.time(outAt) }) : card.shift.end,
+  /**
+   * The sheet behind a late chip: the minutes late move the end of the day back,
+   * and the attendance incentive takes a cut (where it applies).
+   */
+  const lateSheet = (minutes: number, clockedIn: boolean): LateSheet => {
+    const late = f.durationLong(minutes);
+    const due = f.time(later(end, minutes));
+    const pct = card.lateCut;
+    return clockedIn
+      ? {
+          icon: ClockOutIcon,
+          title: t("late.dueTitle", { due }),
+          body: pct ? t("late.dueBodyCut", { late, pct }) : t("late.dueBody", { late }),
+        }
+      : {
+          icon: AlarmClock,
+          title: t("late.title", { late }),
+          body: pct ? t("late.openBodyCut", { due, pct }) : t("late.openBody", { due }),
+        };
   };
+
+  // Clocked out: the day's hours and the two punches.
+  if (card.state === "done") {
+    const worked = inAt && outAt ? mins(inAt, outAt) : 0;
+    return (
+      <Glass label={outAt ? t("clock.outAt", { time: f.time(outAt) }) : t("today.state.done")}>
+        <Figure className="mt-4">
+          {inAt ? <Duration minutes={worked} /> : dotted(f.time(now))}
+        </Figure>
+        <Bar progress={1} tone="done" className="mt-5" />
+        <p className="mt-3.5 flex items-center gap-2 text-[14px] font-semibold text-white/75">
+          <Check size={16} strokeWidth={2.8} className="text-[#7fe0b6]" />
+          {inAt && outAt
+            ? t("today.doneLine", { in: f.time(inAt), out: f.time(outAt) })
+            : t("today.outOnly", { out: outAt ? f.time(outAt) : "" })}
+        </p>
+      </Glass>
+    );
+  }
+
+  // Clocked in: the time worked, or past the end, the time beyond it.
+  if (inAt) {
+    const flagged = card.state === "flagged";
+    // A late start moves the end back by as much: the day is full at `due`.
+    const due = later(end, card.lateMinutes);
+    if (now >= due) {
+      const full = mins(start, end);
+      return (
+        <Glass label={t("clock.inAt", { time: f.time(inAt) })}>
+          <p className="mt-4 text-[20px] leading-6 font-bold tracking-[-0.02em] text-white/75 tabular-nums">
+            <Duration minutes={full} />
+          </p>
+          <Bar progress={1} tone="full" className="mt-3" />
+          <div className="mt-4 flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2 text-[14px] font-semibold text-white/90">
+              <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#3ddc97] text-[#0b3b2a]">
+                <Check size={12} strokeWidth={3.4} />
+              </span>
+              {t("clock.full")}
+            </span>
+            <Figure size={34}>
+              <Duration minutes={mins(due, now)} plus />
+            </Figure>
+          </div>
+          <Actions card={card} />
+        </Glass>
+      );
+    }
+    const late = card.lateMinutes;
+    const from = later(start, late);
+    return (
+      <Glass
+        label={t("clock.inAt", { time: f.time(inAt) })}
+        aside={
+          <Chip tone={late ? "amber" : "plain"} more={late ? lateSheet(late, true) : undefined}>
+            {t("clock.endsAt", { time: f.time(due) })}
+          </Chip>
+        }
+      >
+        <Figure className="mt-4">
+          <Duration minutes={mins(inAt, now)} />
+        </Figure>
+        {flagged && <Badge tone="amber">{t("today.state.flagged")}</Badge>}
+        <Bar
+          progress={(now.getTime() - from.getTime()) / (due.getTime() - from.getTime())}
+          tone="working"
+          className="mt-5"
+        />
+        <Actions card={card} />
+      </Glass>
+    );
+  }
+
+  // Not clocked in: the time. Top right, when to be in, or once late, by how much,
+  // with what it moves and costs on tap.
+  const lateBy = card.state === "open" && now > start ? mins(start, now) : 0;
+  const late = lateBy > 0 && now < end && lateBy > card.graceIn;
+  const missed = card.state === "missed";
+  return (
+    <Glass
+      label={missed ? t("today.state.missed") : t("today.state.open")}
+      aside={
+        missed ? null : late ? (
+          <Chip tone="red" more={lateSheet(lateBy, false)}>
+            {t("today.late", { time: short(lateBy, lang) })}
+          </Chip>
+        ) : (
+          <Chip tone="plain">{t("clock.startsAt", { time: card.shift.start })}</Chip>
+        )
+      }
+    >
+      <Figure className="mt-4">{dotted(f.time(now))}</Figure>
+      <Actions card={card} />
+    </Glass>
+  );
 }
 
-export function AttendanceBlock({ card }: { card: TodayCard }) {
-  const { t } = useT();
-  const f = useFmt();
-  const now = useAppNow(5_000);
-  const isWork = card.shift.kind === "work" && !["leave", "off", "holiday"].includes(card.state);
-  const day = useDayStatus(card, now);
+/** A short duration for a badge: "2j 15m", or "42m" under an hour. */
+const short = (minutes: number, lang: string) => {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h ? `${h}${lang === "id" ? "j" : "h"} ${String(m).padStart(2, "0")}m` : `${m}m`;
+};
 
-  const dayStatus =
-    card.state === "leave"
-      ? (card.timeOffName ?? t("today.state.leave"))
-      : card.state === "holiday"
-        ? card.holidayName
-          ? holidayName(card.holidayName, t)
-          : t("today.state.holiday")
-        : t("today.state.off");
+/** A time some minutes after another. */
+const later = (d: Date, minutes: number) => new Date(d.getTime() + minutes * 60_000);
 
+/** "06:50" → "06.50": the clock's own way of writing the time. */
+const dotted = (time: string) => time.replace(":", ".");
+
+/**
+ * The glass card: a lightly blurred dark tint over the dark top, an edge that runs from
+ * pink to nothing, the label (and the chip on the right), then the state.
+ */
+function Glass({
+  label,
+  aside,
+  children,
+}: {
+  label: string;
+  aside?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
-    <div>
-      <div className="flex flex-col items-center text-center">
-        <span className="text-[14px] font-semibold text-white/70">{f.weekdayDate(card.date)}</span>
-        <BigClock time={f.time(now)} />
-        <div className="@container mt-3 flex w-full justify-center">
-          {isWork ? (
-            <StatusPill tone={day.tone} lead={day.lead} tail={day.tail} />
-          ) : (
-            <span className="text-[14px] font-semibold text-white/75">{dayStatus}</span>
-          )}
+    <div className="relative rounded-[26px] bg-[#4a1745]/40 p-6 shadow-[inset_0_1px_0_rgb(255_255_255/0.1),0_24px_40px_-24px_rgb(0_0_0/0.7)] backdrop-blur-[10px]">
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 rounded-[26px] p-px [background:linear-gradient(160deg,#ff6cc1,rgb(190_90_220/0.55)_40%,rgb(255_255_255/0.08)_80%)] [mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)]"
+      />
+      <div className="relative flex flex-col">
+        <div className="flex items-center justify-between gap-3">
+          <p className="truncate text-[15px] font-semibold text-white/80">{label}</p>
+          {aside}
         </div>
+        {children}
       </div>
+    </div>
+  );
+}
 
-      {isWork && card.state !== "missed" ? (
-        <ShiftBar
-          progress={day.progress}
-          over={day.over}
-          done={card.state === "done"}
-          late={day.tone === "red"}
-          start={day.startLabel}
-          end={day.endLabel}
-        />
-      ) : (
-        <div className="h-6" />
+/** The big figure: a time or a duration. */
+function Figure({
+  size = 42,
+  className,
+  children,
+}: {
+  size?: number;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <p
+      role="timer"
+      className={cn("font-bold tracking-[-0.035em] text-white tabular-nums", className)}
+      style={{ fontSize: size, lineHeight: 1 }}
+    >
+      {children}
+    </p>
+  );
+}
+
+/** "3j 05m": units the figure's own size; `plus` for time beyond the shift. */
+function Duration({ minutes, plus }: { minutes: number; plus?: boolean }) {
+  const { lang } = useT();
+  const h = Math.floor(minutes / 60);
+  const m = String(minutes % 60).padStart(2, "0");
+  return (
+    <>
+      {plus && <span className="text-[#7fe0b6]">+</span>}
+      {h}
+      {lang === "id" ? "j" : "h"}
+      <span className="inline-block w-[0.28em]" />
+      {m}m
+    </>
+  );
+}
+
+type LateSheet = { icon: LucideIcon; title: string; body: string };
+
+/**
+ * The chip top right: one shift time, or how late. With `more` it is a button that
+ * opens a sheet saying what the lateness changes today.
+ */
+function Chip({
+  tone,
+  more,
+  children,
+}: {
+  tone: "plain" | "amber" | "red";
+  more?: LateSheet;
+  children: React.ReactNode;
+}) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const look = cn(
+    "flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[12.5px] font-semibold whitespace-nowrap tabular-nums",
+    tone === "red"
+      ? "bg-[#ff5a6e]/18 text-[#ffb0ba]"
+      : tone === "amber"
+        ? "bg-[#ffc53d]/14 text-[#ffd27a]"
+        : "bg-white/12 text-white/85",
+  );
+  if (!more) return <span className={look}>{children}</span>;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          haptic();
+          setOpen(true);
+        }}
+        className={cn(look, "outline-none focus-visible:ring-2 focus-visible:ring-white/40")}
+      >
+        {children}
+        <Info size={13} strokeWidth={2.4} className="opacity-80" />
+      </button>
+      <BottomSheet
+        open={open}
+        onOpenChange={setOpen}
+        icon={more.icon}
+        tone={tone === "red" ? "rose" : "amber"}
+        title={more.title}
+        description={more.body}
+        // The full width of the sheet, lines filled, no word left alone on the last.
+        descriptionClassName="max-w-none text-pretty"
+        // Text only: no body, so the gap to the button is the header's and the footer's.
+        bodyClassName="hidden"
+        footer={
+          <PillButton block onClick={() => setOpen(false)}>
+            {t("late.ok")}
+          </PillButton>
+        }
+      />
+    </>
+  );
+}
+
+function Badge({ tone, children }: { tone: "red" | "amber"; children: React.ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "mt-3.5 inline-flex max-w-full items-center gap-1.5 self-start rounded-full px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap",
+        tone === "red" ? "bg-[#ff5a6e]/18 text-[#ffb0ba]" : "bg-[#ffc53d]/14 text-[#ffd27a]",
       )}
+    >
+      <AlarmClock size={14} strokeWidth={2.4} className="shrink-0" />
+      <span className="min-w-0 truncate">{children}</span>
+    </span>
+  );
+}
 
+/** A slim bar through the shift: pink while working, green once the day is full. */
+function Bar({
+  progress,
+  tone,
+  className,
+}: {
+  progress: number;
+  tone: "working" | "full" | "done";
+  className?: string;
+}) {
+  const p = Math.max(0, Math.min(1, progress));
+  return (
+    <div className={cn("h-1.5 rounded-full bg-white/12", className)} aria-hidden>
+      <div
+        className={cn(
+          "h-full rounded-full transition-[width] duration-700",
+          tone === "full"
+            ? "bg-[#3ddc97] shadow-[0_0_12px_rgb(61_220_151/0.6)]"
+            : tone === "done"
+              ? "bg-white/40"
+              : "bg-[linear-gradient(90deg,#ff6cc1,#ffc53d)] shadow-[0_0_12px_rgb(255_108_193/0.5)]",
+        )}
+        style={{ width: `${Math.max(p, tone === "working" ? 0.02 : 0) * 100}%` }}
+      />
+    </div>
+  );
+}
+
+/** The one next step: Clock in, Clock out, a correction, or the calendar. */
+function Actions({ card }: { card: TodayCard }) {
+  return (
+    <div className="mt-6">
       <AttendanceActions card={card} />
     </div>
   );
 }
 
-/** The time, large, with a pink colon. */
-function BigClock({ time }: { time: string }) {
-  const [h, m] = time.split(":");
-  const digits = "bg-gradient-to-b from-white to-white/75 bg-clip-text text-transparent";
-  return (
-    <p
-      role="timer"
-      aria-label={time}
-      className="mt-1 flex items-center text-[44px] leading-[48px] font-bold tracking-[-0.04em] tabular-nums"
-    >
-      <span className={digits}>{h}</span>
-      <span aria-hidden className="mx-[2px] -mt-1 text-[#ff6cc1]">
-        :
-      </span>
-      <span className={digits}>{m}</span>
-    </p>
-  );
-}
-
-/** The day's status as a tinted chip, then a quiet second part: no container. */
-function StatusPill({ tone, lead, tail }: { tone: Tone; lead: string; tail: string | null }) {
-  const c = TONES[tone];
-  return (
-    <span
-      className={cn(
-        "inline-flex max-w-full items-center gap-2.5 text-[13px] font-semibold whitespace-nowrap",
-      )}
-    >
-      <span className={cn("flex items-center gap-1.5 rounded-full px-2.5 py-0.5", c.chip)}>
-        {tone === "plain" ? (
-          <Check size={13} strokeWidth={2.8} className="text-[#7fe0b6]" />
-        ) : (
-          <span className="relative flex h-1.5 w-1.5">
-            <span
-              className="absolute inset-0 animate-ping rounded-full opacity-70"
-              style={{ background: c.dot }}
-            />
-            <span
-              className="relative h-1.5 w-1.5 rounded-full"
-              style={{ background: c.dot, boxShadow: `0 0 8px ${c.dot}` }}
-            />
-          </span>
-        )}
-        {lead}
-      </span>
-      {/* Narrow phones drop the second part so the pill keeps one line. */}
-      {tail && <span className="hidden truncate text-white/60 @[20rem]:inline">{tail}</span>}
-    </span>
-  );
-}
-
-/** A hairline shift bar: elapsed time, a glowing tip, start and end below. */
-function ShiftBar({
-  progress,
-  over,
-  done,
-  late,
-  start,
-  end,
-}: {
-  progress: number;
-  over: boolean;
-  done: boolean;
-  late: boolean;
-  start: string;
-  end: string;
-}) {
-  return (
-    <div className="mt-5 mb-4 px-1" aria-hidden>
-      <div className="relative h-[3px] rounded-full bg-white/12">
-        <div
-          className={cn(
-            "absolute inset-y-0 left-0 rounded-full transition-[width] duration-700",
-            done
-              ? "bg-white/45"
-              : late
-                ? "bg-[#ff5a6e]"
-                : "bg-[linear-gradient(90deg,#ff6cc1,#ffc53d)]",
-          )}
-          style={{ width: `${progress * 100}%` }}
-        />
-        {!done && (
-          <span
-            className={cn(
-              "absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full transition-[left] duration-700",
-              over
-                ? "bg-[#ffc53d] shadow-[0_0_10px_#ffc53d]"
-                : "bg-white shadow-[0_0_10px_rgb(255_108_193/0.9)]",
-            )}
-            style={{ left: `${progress * 100}%` }}
-          />
-        )}
-      </div>
-      <div className="mt-1.5 flex justify-between text-[12px] font-semibold text-white/45 tabular-nums">
-        <span>{start}</span>
-        <span>{end}</span>
-      </div>
-    </div>
-  );
-}
-
 /**
- * Clock in / Clock out as two equal buttons (or the one action of a day off
- * or a missed day), with the "clock out before clock in" confirmation.
- * For dark surfaces. Used by the attendance block and the Kehadiran top.
+ * The next attendance action as one button: Clock in before the clock-in,
+ * Clock out after it; a correction for a missed day, the calendar on a day
+ * off. For dark surfaces (Beranda and the Kehadiran top).
  */
 export function AttendanceActions({ card }: { card: TodayCard }) {
   const { t } = useT();
-  const f = useFmt();
   const navigate = useNavigate();
-  const [confirm, setConfirm] = useState(false);
   const isWork = card.shift.kind === "work" && !["leave", "off", "holiday"].includes(card.state);
-  const clockedIn = !!card.clockIn;
   const go = (to: string) => {
     haptic();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     navigate({ to: to as any });
   };
+  if (!isWork)
+    return (
+      <PillButton
+        block
+        size="md"
+        variant="glass"
+        icon={CalendarDays}
+        onClick={() => go("/app/kalender")}
+      >
+        {t("today.schedule")}
+      </PillButton>
+    );
+  if (card.state === "missed")
+    return (
+      <PillButton
+        block
+        size="md"
+        variant="light"
+        icon={FilePenLine}
+        onClick={() => go("/app/kehadiran/koreksi/baru")}
+      >
+        {t("today.correction")}
+      </PillButton>
+    );
+  if (card.state === "done") return null;
+  if (card.clockIn)
+    return (
+      <button
+        type="button"
+        onClick={() => go("/app/kehadiran/lokasi")}
+        className={cn(btn, btnLight)}
+      >
+        <ClockOutIcon size={19} strokeWidth={2.3} />
+        {t("today.clockOut")}
+      </button>
+    );
   return (
-    <>
-      {isWork && card.state !== "missed" ? (
-        <div className="grid grid-cols-2 gap-2.5">
-          {card.clockIn ? (
-            <span className={cn(btn, btnDone)}>
-              <Check size={16} strokeWidth={2.6} />
-              {t("home.inAt", { time: f.time(card.clockIn.at) })}
-            </span>
-          ) : card.state === "done" ? (
-            <span className={cn(btn, btnOff)}>{t("home.noIn")}</span>
-          ) : (
-            <button
-              type="button"
-              disabled={card.state === "scheduled"}
-              onClick={() => go("/app/kehadiran/lokasi")}
-              className={cn(btn, card.state === "scheduled" ? btnOff : btnFilled)}
-            >
-              <LogIn size={17} strokeWidth={2.3} />
-              {t("today.clockIn")}
-            </button>
-          )}
-          {card.clockOut ? (
-            <span className={cn(btn, btnDone)}>
-              <Check size={16} strokeWidth={2.6} />
-              {t("home.outAt", { time: f.time(card.clockOut.at) })}
-            </span>
-          ) : (
-            <button
-              type="button"
-              disabled={card.state === "scheduled"}
-              onClick={() => {
-                if (card.state === "open") {
-                  haptic();
-                  setConfirm(true);
-                } else go("/app/kehadiran/lokasi");
-              }}
-              className={cn(
-                btn,
-                card.state === "scheduled" ? btnOff : clockedIn ? btnFilled : btnQuiet,
-              )}
-            >
-              <LogOut size={17} strokeWidth={2.2} />
-              {t("today.clockOut")}
-            </button>
-          )}
-        </div>
-      ) : card.state === "missed" ? (
-        <PillButton
-          block
-          size="md"
-          variant="light"
-          icon={FilePenLine}
-          onClick={() => go("/app/kehadiran/koreksi/baru")}
-        >
-          {t("today.correction")}
-        </PillButton>
-      ) : (
-        <PillButton
-          block
-          size="md"
-          variant="glass"
-          icon={CalendarDays}
-          onClick={() => go("/app/kalender")}
-        >
-          {t("today.schedule")}
-        </PillButton>
-      )}
-
-      <BottomSheet
-        open={confirm}
-        onOpenChange={setConfirm}
-        icon={TriangleAlert}
-        tone="amber"
-        title={t("home.confirmOut.title")}
-        description={t("home.confirmOut.body")}
-        footer={
-          <div className="grid grid-cols-2 gap-3">
-            <PillButton block variant="secondary" onClick={() => setConfirm(false)}>
-              {t("common.cancel")}
-            </PillButton>
-            <PillButton
-              block
-              onClick={() => {
-                setConfirm(false);
-                go("/app/kehadiran/lokasi?out=1");
-              }}
-            >
-              {t("home.confirmOut.go")}
-            </PillButton>
-          </div>
-        }
-      />
-    </>
+    <button
+      type="button"
+      disabled={card.state === "scheduled"}
+      onClick={() => go("/app/kehadiran/lokasi")}
+      className={cn(btn, card.state === "scheduled" ? btnOff : btnFilled)}
+    >
+      <ClockInIcon size={19} strokeWidth={2.3} />
+      {t("today.clockIn")}
+    </button>
   );
 }
 
@@ -410,15 +494,13 @@ export function LiveBadge({ on, children }: { on: boolean; children: React.React
 export function AttendanceBlockSkeleton() {
   const sk = "bg-none bg-white/12 [animation:none]";
   return (
-    <div className="flex flex-col items-center">
-      <Skeleton className={cn("h-7 w-40 rounded-full", sk)} />
-      <Skeleton className={cn("mt-3 h-[56px] w-36", sk)} />
-      <Skeleton className={cn("mt-3 h-8 w-64 rounded-full", sk)} />
-      <Skeleton className={cn("mt-6 h-[3px] w-full", sk)} />
-      <div className="mt-9 grid w-full grid-cols-2 gap-2.5">
-        <Skeleton className={cn("h-[50px] rounded-full", sk)} />
-        <Skeleton className={cn("h-[50px] rounded-full", sk)} />
+    <div className="flex flex-col rounded-[26px] bg-[#4a1745]/40 p-6">
+      <div className="flex justify-between">
+        <Skeleton className={cn("h-5 w-32 rounded-full", sk)} />
+        <Skeleton className={cn("h-5 w-24 rounded-full", sk)} />
       </div>
+      <Skeleton className={cn("mt-4 h-[42px] w-36", sk)} />
+      <Skeleton className={cn("mt-6 h-[52px] w-full rounded-full", sk)} />
     </div>
   );
 }

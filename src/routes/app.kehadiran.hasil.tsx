@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Clock3 } from "lucide-react";
+import { Clock3, Timer } from "lucide-react";
 import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
@@ -222,17 +222,26 @@ function Result() {
           <p className="mt-0.5 text-[60px] leading-[64px] font-[750] tracking-[-0.045em] tabular-nums">
             {f.time(result.at)}
           </p>
-          {chip && (
-            <span className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-full bg-white/18 px-3.5 text-[14px] font-semibold backdrop-blur-sm">
-              <span
-                className={cn(
-                  "h-2 w-2 rounded-full",
-                  chip.tone === "ok" ? "bg-[#7ef0bd]" : "bg-[#ffd27a]",
-                )}
-              />
-              {chip.text}
-            </span>
-          )}
+          <div className="mt-2 flex flex-wrap justify-center gap-2">
+            {chip && (
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/18 px-3.5 text-[14px] font-semibold backdrop-blur-sm">
+                <span
+                  className={cn(
+                    "h-2 w-2 rounded-full",
+                    chip.tone === "ok" ? "bg-[#7ef0bd]" : "bg-[#ffd27a]",
+                  )}
+                />
+                {chip.text}
+              </span>
+            )}
+            {/* Clocked out with an overtime claim: say so up here too. */}
+            {result.overtime && (
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3.5 text-[14px] font-bold text-app-magenta">
+                <Timer size={15} strokeWidth={2.5} />
+                {t("result.otClaimed", { dur: f.duration(result.overtime.minutes) })}
+              </span>
+            )}
+          </div>
           {flagged && (
             <p className="mt-2 max-w-[320px] text-[15px] leading-[21px] text-white/85">
               {t(

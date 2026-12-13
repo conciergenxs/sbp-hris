@@ -36,6 +36,7 @@ import { day, monthKey } from "@/mocks/dates";
 import { entities } from "@/mocks/data/company";
 import { CHART, axisProps } from "@/lib/chart-colors";
 import { fmtDateDay, fmtDayMonth, idr, idrShort, num } from "@/lib/format";
+import { titleNode } from "@/lib/title-case";
 
 export const Route = createFileRoute("/_app/")({
   component: HomePage,
@@ -249,15 +250,15 @@ function Shortcuts({
         </Link>
       ) : null}
       <button type="button" className={SHORTCUT} onClick={onTimeOff}>
-        Request time off
+        Request Time Off
       </button>
       <button type="button" className={SHORTCUT} onClick={onOvertime}>
-        Request overtime
+        Request Overtime
       </button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button type="button" className={SHORTCUT}>
-            More requests <ChevronDown className="h-4 w-4 opacity-70" />
+            More Requests <ChevronDown className="h-4 w-4 opacity-70" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
@@ -450,7 +451,7 @@ function HeroTile({ label, value, foot, tone, onClick }: HeroTileProps) {
             )}
           />
         ) : null}
-        <span className="truncate">{label}</span>
+        <span className="truncate">{titleNode(label)}</span>
         <ArrowUpRight className="ml-auto h-3.5 w-3.5 shrink-0 text-white/0 transition-colors group-hover:text-white/60" />
       </span>
       <span className="mt-2 truncate text-[1.5rem] leading-none font-semibold tracking-[-0.02em] tabular sm:text-[1.75rem]">

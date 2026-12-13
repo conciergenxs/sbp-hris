@@ -78,7 +78,7 @@ export function NotificationsPage() {
                   <thead>
                     <tr className="border-b bg-muted/30 text-xs text-muted-foreground">
                       <th className="px-6 py-2.5 text-left font-medium">Event</th>
-                      <th className="px-3 py-2.5 text-left font-medium">Who is notified</th>
+                      <th className="px-3 py-2.5 text-left font-medium">Who Is Notified</th>
                       <th className="px-2 py-2.5 text-center font-medium">Email</th>
                       <th className="px-2 py-2.5 text-center font-medium">App</th>
                       <th className="px-2 py-2.5 text-center font-medium">WhatsApp</th>

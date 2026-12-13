@@ -55,6 +55,7 @@ import {
 } from "@/lib/api/time";
 import { employeeById } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
+import { titleNode } from "@/lib/title-case";
 
 function punchSpan(a: string | null | undefined, b: string | null | undefined) {
   if (a && b) return `${a}–${b}`;
@@ -290,7 +291,7 @@ function RequestDetail({
                   key={label}
                   className="grid grid-cols-[6rem_minmax(0,1fr)_20px_minmax(0,1fr)] items-center gap-x-3 px-4 py-3 text-sm"
                 >
-                  <span className="text-muted-foreground">{label}</span>
+                  <span className="text-muted-foreground">{titleNode(label)}</span>
                   <span className="text-muted-foreground tabular">{from ?? "Not recorded"}</span>
                   <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
                   <span className={cn("tabular", from !== to && "font-semibold")}>{to ?? "-"}</span>

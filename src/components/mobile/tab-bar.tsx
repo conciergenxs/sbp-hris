@@ -5,12 +5,13 @@ import { employeeById } from "@/mocks/data/employees";
 import { Avatar } from "@/components/mobile/avatar";
 import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
-import { useAttendanceDot, useInboxBadge } from "@/lib/app/badges";
+import { useInboxBadge } from "@/lib/app/badges";
 import { AppLink } from "@/components/mobile/app-link";
 import { RequestSheet } from "@/components/mobile/request-sheet";
 import { haptic } from "@/components/mobile/haptics";
+import { HOME_FILLED, HOME_OUTLINE } from "@/components/mobile/home-icon";
 
-export const TAB_ROOTS = ["/app", "/app/kehadiran", "/app/kotak-masuk", "/app/akun"];
+export const TAB_ROOTS = ["/app", "/app/chat", "/app/kotak-masuk", "/app/akun"];
 
 /** True on the four tab roots, where the tab bar shows. */
 export function isTabRoot(pathname: string) {
@@ -20,7 +21,7 @@ export function isTabRoot(pathname: string) {
 
 // ── Tab icons: outlined when idle, filled when active (as in GoPay) ────────
 
-type TabIcon = (p: { active: boolean }) => ReactNode;
+export type TabIcon = (p: { active: boolean }) => ReactNode;
 
 const svg = {
   width: 24,
@@ -37,46 +38,32 @@ const line = {
 } as const;
 
 /** A soft-cornered house with an arched door. */
-const HomeIcon: TabIcon = ({ active }) =>
+export const HomeIcon: TabIcon = ({ active }) =>
   active ? (
     <svg {...svg}>
-      <path
-        fill="currentColor"
-        fillRule="evenodd"
-        d="M11.06 3.53a1.5 1.5 0 0 1 1.88 0l7.5 6.06c.35.29.56.72.56 1.17V19a2.5 2.5 0 0 1-2.5 2.5H5.5A2.5 2.5 0 0 1 3 19v-8.24c0-.45.2-.88.56-1.17l7.5-6.06ZM12 14.2a2.3 2.3 0 0 0-2.3 2.3v5h4.6v-5a2.3 2.3 0 0 0-2.3-2.3Z"
-      />
+      <path fill="currentColor" fillRule="evenodd" d={HOME_FILLED} />
     </svg>
   ) : (
     <svg {...svg}>
-      <path
-        {...line}
-        d="M3.9 10.6c0-.3.13-.58.37-.77l7.1-5.74a1 1 0 0 1 1.26 0l7.1 5.74c.24.19.37.47.37.77V19a1.6 1.6 0 0 1-1.6 1.6H5.5A1.6 1.6 0 0 1 3.9 19v-8.4Z"
-      />
-      <path {...line} d="M9.8 20.6v-4.1a2.2 2.2 0 0 1 4.4 0v4.1" />
+      <path {...line} d={HOME_OUTLINE} />
     </svg>
   );
 
-/** A calendar page with a tick. */
-const AttendanceIcon: TabIcon = ({ active }) =>
-  active ? (
-    <svg {...svg}>
-      <path {...line} d="M8 3v3.5M16 3v3.5" />
-      <path
-        fill="currentColor"
-        d="M3.5 8.5a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3v9.5a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3V8.5Z"
-      />
-      <path {...line} stroke="white" strokeWidth={2} d="m8.8 14.3 2.2 2.2 4.2-4.3" />
-    </svg>
-  ) : (
-    <svg {...svg}>
-      <path {...line} d="M8 3v3.5M16 3v3.5" />
-      <rect {...line} x="3.9" y="5.5" width="16.2" height="15.1" rx="2.8" />
-      <path {...line} d="m8.8 14.3 2.2 2.2 4.2-4.3" />
-    </svg>
-  );
+/** A speech bubble with three dots (the Chat tab). */
+const CHAT_BUBBLE =
+  "M12 3.9c4.75 0 8.4 3.27 8.4 7.4s-3.65 7.4-8.4 7.4c-1 0-1.96-.14-2.85-.41l-3.7 1.86a.6.6 0 0 1-.85-.66l.62-3.08C3.9 15.07 3.6 13.24 3.6 11.3c0-4.13 3.65-7.4 8.4-7.4Z";
+
+export const ChatIcon: TabIcon = ({ active }) => (
+  <svg {...svg}>
+    <path {...(active ? { fill: "currentColor" } : line)} d={CHAT_BUBBLE} />
+    {[8.4, 12, 15.6].map((x) => (
+      <circle key={x} cx={x} cy={11.3} r={1.15} fill={active ? "white" : "currentColor"} />
+    ))}
+  </svg>
+);
 
 /** An inbox tray. */
-const InboxIcon: TabIcon = ({ active }) =>
+export const InboxIcon: TabIcon = ({ active }) =>
   active ? (
     <svg {...svg}>
       <path
@@ -165,7 +152,6 @@ export function TabBar({ employeeId }: { employeeId: string }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname }).replace(/\/+$/, "");
   const [open, setOpen] = useState(false);
   const badge = useInboxBadge(employeeId);
-  const flagged = useAttendanceDot(employeeId);
   const me = employeeById(employeeId);
   const onAccount = pathname === "/app/akun";
   return (
@@ -177,12 +163,10 @@ export function TabBar({ employeeId }: { employeeId: string }) {
         <div className="flex h-[62px] items-start px-1">
           <Tab to="/app" icon={HomeIcon} label={t("tab.home")} active={pathname === "/app"} />
           <Tab
-            to="/app/kehadiran"
-            icon={AttendanceIcon}
-            label={t("tab.attendance")}
-            active={pathname === "/app/kehadiran"}
-            dot={flagged}
-            dotLabel={t("tab.attendanceFlagged")}
+            to="/app/chat"
+            icon={ChatIcon}
+            label={t("tab.chat")}
+            active={pathname === "/app/chat"}
           />
           <div className="flex min-w-0 flex-1 flex-col items-center gap-1 pt-2">
             {/*

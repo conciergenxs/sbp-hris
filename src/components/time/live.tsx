@@ -23,6 +23,7 @@ import {
 import { companyOptions } from "@/components/app/company";
 import { employeeById } from "@/mocks/data/employees";
 import { attendanceNowMs, day } from "@/mocks/dates";
+import { titleNode } from "@/lib/title-case";
 
 function waitingLabel(iso: string): string {
   const min = Math.max(1, Math.round((attendanceNowMs() - new Date(iso).getTime()) / 60_000));
@@ -207,7 +208,7 @@ function LocationCell({ label, punch }: { label: string; punch: Punch | null | u
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
       <span className="w-[4.5rem] tabular">
-        {label} {timeOf(punch.at)}
+        {titleNode(label)} {timeOf(punch.at)}
       </span>
       {punch.location.inside ? (
         <span className="text-muted-foreground tabular">{locationText(punch)}</span>

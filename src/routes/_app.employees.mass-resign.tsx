@@ -4,8 +4,8 @@
  * one list either by picking them or by importing a spreadsheet; the list is
  * then adjusted per row or with Batch fill, and submitted together.
  */
-import { useCallback, useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   CalendarClock,
   CircleAlert,
@@ -72,8 +72,13 @@ import { positionName } from "@/mocks/employees/labels";
 import { day } from "@/mocks/dates";
 import { fmtDate, idr, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 export const Route = createFileRoute("/_app/employees/mass-resign")({
+  // `ids`: employees selected on the employee list (comma separated), loaded into the batch.
+  validateSearch: (s: Record<string, unknown>): { ids?: string } => ({
+    ids: typeof s.ids === "string" && s.ids ? s.ids : undefined,
+  }),
   component: Page,
 });
 
@@ -168,6 +173,22 @@ function Page() {
       ),
     [eligible, scope],
   );
+
+  // People picked on the employee list arrive in the URL once; load them, then clear it.
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  useEffect(() => {
+    if (!search.ids) return;
+    const ids = search.ids.split(",").filter((id) => {
+      const e = employeeById(id);
+      return !!e && eligible(e);
+    });
+    setDrafts((cur) => [
+      ...cur.filter((d) => !ids.includes(d.employeeId)),
+      ...ids.map((id) => draftFor(employeeById(id)!)),
+    ]);
+    navigate({ search: {}, replace: true });
+  }, [search.ids, eligible, navigate]);
 
   const setPicked = (ids: string[]) => {
     setDrafts((cur) =>
@@ -269,7 +290,7 @@ function Page() {
             </div>
 
             <div className="flex items-center gap-2">
-              <h2 className="text-[1.0625rem] font-semibold">Resigned employees</h2>
+              <h2 className="text-[1.0625rem] font-semibold">Resigned Employees</h2>
               <span className="rounded-full bg-magenta-soft px-2 py-0.5 text-[12px] font-semibold text-primary tabular">
                 {num(drafts.length)}
               </span>
@@ -312,7 +333,7 @@ function Page() {
                 onClick={() => setSelected(new Set())}
                 className="ml-auto text-[13px] font-medium text-primary hover:underline"
               >
-                Untick all
+                Untick All
               </button>
             </div>
           ) : null}
@@ -334,16 +355,16 @@ function Page() {
                       Employee name
                     </span>
                   </th>
-                  <th className={th}>Join date</th>
-                  <th className={th}>Resign date</th>
-                  <th className={th}>Resign reason</th>
-                  <th className={cn(th, "text-right")}>Merit pay</th>
+                  <th className={th}>Join Date</th>
+                  <th className={th}>Resign Date</th>
+                  <th className={th}>Resign Reason</th>
+                  <th className={cn(th, "text-right")}>Merit Pay</th>
                   <th className={cn(th, "text-right")}>Severance</th>
-                  <th className={cn(th, "text-right")}>Compensation pay</th>
-                  <th className={th}>Time off balance</th>
-                  <th className={cn(th, "text-right")}>Amount per day</th>
-                  <th className={cn(th, "text-right")}>Time off compensation</th>
-                  <th className={th}>Pay period</th>
+                  <th className={cn(th, "text-right")}>Compensation Pay</th>
+                  <th className={th}>Time Off Balance</th>
+                  <th className={cn(th, "text-right")}>Amount per Day</th>
+                  <th className={cn(th, "text-right")}>Time Off Compensation</th>
+                  <th className={th}>Pay Period</th>
                   <th className={th}>Offboarding</th>
                   <th className={th}>Notes</th>
                   <th className="w-14 py-3 pr-6" />
@@ -519,7 +540,7 @@ function Page() {
               <span className="flex h-12 w-12 items-center justify-center rounded-full bg-magenta-soft text-primary">
                 <Users className="h-6 w-6" />
               </span>
-              <p className="mt-4 font-semibold">No employee selected</p>
+              <p className="mt-4 font-semibold">No Employee Selected</p>
               <p className="mt-1 max-w-md text-sm text-muted-foreground">
                 People you pick to resign show up here. Set their resign date and reason per row, or
                 use Batch fill for everyone at once.
@@ -828,7 +849,7 @@ function ImportMethod({
           </summary>
           <ul className="mt-2 grid gap-x-6 gap-y-1 text-muted-foreground sm:grid-cols-2">
             {TERMINATION_REASONS.map((r) => (
-              <li key={r.key}>{r.label}</li>
+              <li key={r.key}>{titleNode(r.label)}</li>
             ))}
           </ul>
         </details>

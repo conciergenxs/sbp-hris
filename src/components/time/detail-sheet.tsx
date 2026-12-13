@@ -10,6 +10,7 @@ import { AlertTriangle, Check, Clock, Info, X } from "lucide-react";
 import { PersonAvatar } from "@/components/app/person";
 import { SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { titleCase } from "@/lib/title-case";
 import { entityById } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
 
@@ -109,7 +110,7 @@ export function Section({
   return (
     <section>
       <div className="mb-2.5 flex items-baseline justify-between gap-3">
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h3 className="text-sm font-semibold">{titleCase(title)}</h3>
         {aside ? <span className="text-[13px] text-muted-foreground">{aside}</span> : null}
       </div>
       {children}
@@ -134,7 +135,7 @@ export function Facts({
     >
       {items.map((i) => (
         <div key={i.label} className={cn("min-w-0", i.wide && "col-span-2")}>
-          <dt className="text-[12px] text-muted-foreground">{i.label}</dt>
+          <dt className="text-[12px] text-muted-foreground">{titleCase(i.label)}</dt>
           <dd className="mt-0.5">{i.value}</dd>
         </div>
       ))}
@@ -161,7 +162,7 @@ export function StatGrid({
     <div className={cn("grid gap-3", columns === 3 ? "grid-cols-3" : "grid-cols-2")}>
       {items.map((x) => (
         <div key={x.label} className="min-w-0 rounded-lg border px-3.5 py-3">
-          <p className="text-[12px] text-muted-foreground">{x.label}</p>
+          <p className="text-[12px] text-muted-foreground">{titleCase(x.label)}</p>
           <p
             className={cn(
               "mt-0.5 text-lg font-semibold tabular",

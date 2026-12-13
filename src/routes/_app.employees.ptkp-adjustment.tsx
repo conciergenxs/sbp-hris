@@ -132,7 +132,7 @@ function Page() {
     {
       key: "period",
       header: "Period",
-      cell: (p) => <span className="font-semibold">Tax year {p.year}</span>,
+      cell: (p) => <span className="font-semibold">Tax Year {p.year}</span>,
       sort: (p) => p.year,
       csv: (p) => p.year,
     },

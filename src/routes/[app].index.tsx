@@ -73,10 +73,10 @@ function Home() {
         await today.reload();
       }}
     >
-      <div className="relative overflow-hidden bg-[#1f0b1d] pb-12">
+      <div className="relative overflow-hidden bg-[#1f0b1d] pb-14">
         <AttendanceBackdrop />
         <HomeHeader />
-        <div className="relative mt-7 px-5">
+        <div className="relative mt-6 px-5">
           {today.data ? <AttendanceBlock card={today.data} /> : <AttendanceBlockSkeleton />}
         </div>
       </div>
@@ -120,13 +120,13 @@ function QuickActions() {
   const { t } = useT();
   const [all, setAll] = useState(false);
   const items: { key: IllustratedKey; to?: string }[] = [
+    { key: "history", to: "/app/kehadiran/riwayat" },
     { key: "leave", to: "/app/cuti" },
     { key: "overtime", to: "/app/lembur" },
-    { key: "reimburse", to: "/app/reimburse" },
     { key: "payslip", to: "/app/slip-gaji" },
+    { key: "reimburse", to: "/app/reimburse" },
     { key: "loan", to: "/app/pinjaman" },
-    { key: "colleagues", to: "/app/org/rekan-kerja" },
-    { key: "correction", to: "/app/kehadiran/koreksi" },
+    { key: "calendar", to: "/app/kalender" },
     // "Semua" opens every shortcut in a sheet rather than a new page.
     { key: "all" },
   ];
@@ -339,7 +339,7 @@ function PaydayCard({
   return (
     <AppLink
       to="/app/slip-gaji"
-      className="app-press relative block overflow-hidden rounded-[24px] p-5 text-white shadow-[0_18px_34px_-20px_rgb(101_39_97/0.9)] outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/20"
+      className="app-press relative block overflow-hidden rounded-[24px] p-5 text-white outline-none focus-visible:ring-4 focus-visible:ring-app-magenta/20"
       style={{
         background: [
           "radial-gradient(90% 120% at 100% 0%, rgb(236 74 166 / 0.55) 0%, transparent 60%)",
@@ -356,7 +356,7 @@ function PaydayCard({
       />
       <p className="relative text-[14px] font-semibold text-white/75">{t("home.payday")}</p>
       <p className="relative mt-1 text-[28px] leading-8 font-bold tracking-[-0.03em]">
-        {f.weekday(date)}, {f.dayMonth(date)}
+        {f.weekday(date)}, {f.date(date)}
       </p>
       <div className="relative mt-4 flex items-center justify-between gap-3">
         <span className="text-[14px] font-medium text-white/75">

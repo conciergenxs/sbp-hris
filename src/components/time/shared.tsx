@@ -58,6 +58,7 @@ import { employees, employeeById, type Employee } from "@/mocks/data/employees";
 import { addDays, monthKey, parseYmd, ymd, day } from "@/mocks/dates";
 import { shiftByCode, type AttStatus } from "@/lib/api/time";
 import type { InboxStatus, InboxStep } from "@/mocks/inbox";
+import { titleNode } from "@/lib/title-case";
 
 /**
  * A shift on one line: a colour dot, the shift name and its hours. Codes stay
@@ -190,7 +191,7 @@ export function HeaderActions({
               return (
                 <DropdownMenuItem key={m.label} onSelect={m.onClick}>
                   {I ? <I className="text-muted-foreground" /> : null}
-                  {m.label}
+                  {titleNode(m.label)}
                 </DropdownMenuItem>
               );
             })}
@@ -199,7 +200,7 @@ export function HeaderActions({
       ) : null}
       <Button onClick={primary.onClick}>
         {P ? <P /> : null}
-        {primary.label}
+        {titleNode(primary.label)}
       </Button>
     </div>
   );
@@ -276,7 +277,7 @@ export function ReviewButton({
         onClick();
       }}
     >
-      {label}
+      {titleNode(label)}
     </Button>
   );
 }
@@ -558,7 +559,7 @@ export function FilterSelect({
         <SelectItem value="all">{allLabel}</SelectItem>
         {options.map((o) => (
           <SelectItem key={o.value} value={o.value}>
-            {o.label}
+            {titleNode(o.label)}
           </SelectItem>
         ))}
       </SelectContent>
@@ -686,7 +687,7 @@ export function DecisionDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle>{titleNode(title)}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>
         <div className="space-y-1.5">
@@ -778,7 +779,7 @@ export function Legend({ items }: { items: { color: string; label: string }[] })
       {items.map((i) => (
         <span key={i.label} className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full" style={{ background: i.color }} />
-          {i.label}
+          {titleNode(i.label)}
         </span>
       ))}
     </div>

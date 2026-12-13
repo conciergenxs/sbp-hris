@@ -20,6 +20,7 @@ import { IconButton, PillButton } from "@/components/mobile/pill-button";
 import { Skeleton } from "@/components/mobile/skeleton";
 import { appToast } from "@/components/mobile/toast";
 import { haptic } from "@/components/mobile/haptics";
+import { IconTile } from "@/components/mobile/icon-tile";
 
 export function DocViewerProvider({ children }: { children: ReactNode }) {
   const [doc, setDoc] = useState<DocToOpen | null>(null);
@@ -114,9 +115,7 @@ function ViewerBody({ doc, onClose }: { doc: DocToOpen; onClose: () => void }) {
         ) : (
           <div className="flex h-full flex-col gap-3 p-6">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-app-plum-tint text-app-plum">
-                <FileText size={20} />
-              </span>
+              <IconTile icon={FileText} />
               <Skeleton className="h-4 w-40" />
             </div>
             <Skeleton className="mt-4 h-3.5 w-full" />

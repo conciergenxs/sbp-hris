@@ -23,6 +23,7 @@ import { employeeAttendance, employeeTimeOffBalances } from "@/lib/api/time";
 import { employeePayslips } from "@/lib/api/payroll";
 import { fmtDate, fmtDateDay, fmtDuration, fmtMonth, fmtTime, idr, num, pct } from "@/lib/format";
 import { day, monthKey } from "@/mocks/dates";
+import { titleNode } from "@/lib/title-case";
 
 const ATT_TONE: Record<string, "success" | "warning" | "danger" | "neutral" | "info" | "plum"> = {
   "On time": "success",
@@ -96,8 +97,8 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
                 <TableRow className="hover:bg-transparent">
                   <TableHead>Date</TableHead>
                   <TableHead>Shift</TableHead>
-                  <TableHead>Clock in</TableHead>
-                  <TableHead>Clock out</TableHead>
+                  <TableHead>Clock In</TableHead>
+                  <TableHead>Clock Out</TableHead>
                   <TableHead>Status</TableHead>
                 </TableRow>
               </TableHeader>
@@ -241,10 +242,10 @@ export function EmployeePayslipsTab({ profile }: ProfileTabContext) {
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>Period</TableHead>
-                <TableHead>Payment date</TableHead>
+                <TableHead>Payment Date</TableHead>
                 <TableHead className="text-right">Earnings</TableHead>
                 <TableHead className="text-right">Deductions</TableHead>
-                <TableHead className="text-right">Net pay</TableHead>
+                <TableHead className="text-right">Net Pay</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead />
               </TableRow>
@@ -258,7 +259,7 @@ export function EmployeePayslipsTab({ profile }: ProfileTabContext) {
                       params={{ runId: p.runId }}
                       className="hover:text-primary"
                     >
-                      {p.label}
+                      {titleNode(p.label)}
                     </Link>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{fmtDate(p.paymentDate)}</TableCell>

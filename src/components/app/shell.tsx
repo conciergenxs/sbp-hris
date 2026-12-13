@@ -37,6 +37,7 @@ import { NotificationBell } from "@/components/app/notifications";
 import { accounts, roleByKey } from "@/mocks/data/users";
 import { employeeById } from "@/mocks/data/employees";
 import { positionById } from "@/mocks/data/company";
+import { titleNode } from "@/lib/title-case";
 
 const SIDEBAR_KEY = "sbp.sidebar.collapsed";
 const W_OPEN = 248;
@@ -82,7 +83,7 @@ function isChildActive(pathname: string, to: string, also?: string[]) {
 }
 
 const itemBase =
-  "group flex h-9 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium transition-colors duration-200";
+  "group flex h-10 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium transition-colors duration-200";
 
 /** Expanded sidebar row: a link, or a group that opens as an accordion. */
 function SidebarGroup({
@@ -110,7 +111,7 @@ function SidebarGroup({
         className={cn(itemBase, tone, active ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60")}
       >
         <Icon className="h-[18px] w-[18px] shrink-0" />
-        <span className="flex-1 truncate">{group.label}</span>
+        <span className="flex-1 truncate">{titleNode(group.label)}</span>
       </Link>
     );
   }
@@ -124,7 +125,7 @@ function SidebarGroup({
         className={cn(itemBase, tone, "hover:bg-sidebar-accent/60")}
       >
         <Icon className="h-[18px] w-[18px] shrink-0" />
-        <span className="flex-1 truncate text-left">{group.label}</span>
+        <span className="flex-1 truncate text-left">{titleNode(group.label)}</span>
         <ChevronDown
           className={cn(
             "h-4 w-4 shrink-0 opacity-60 transition-transform duration-300 ease-out",
@@ -140,7 +141,7 @@ function SidebarGroup({
         )}
       >
         <div className="overflow-hidden">
-          <div className="mb-1 ml-[1.15rem] mt-0.5 border-l border-sidebar-border pl-3">
+          <div className="mb-2 ml-[1.15rem] mt-1 space-y-1 border-l border-sidebar-border pl-3">
             {group.children!.map((c) => {
               const on = isChildActive(pathname, c.to, c.also);
               return (
@@ -150,7 +151,7 @@ function SidebarGroup({
                   tabIndex={open ? 0 : -1}
                   onClick={onNavigate}
                   className={cn(
-                    "relative block truncate rounded-md px-3 py-1.5 text-[0.875rem] transition-colors duration-200",
+                    "relative block truncate rounded-md px-3 py-[7px] text-[0.875rem] transition-colors duration-200",
                     on
                       ? "bg-sidebar-accent font-semibold text-amber"
                       : "text-sidebar-muted hover:text-white",
@@ -159,7 +160,7 @@ function SidebarGroup({
                   {on ? (
                     <span className="absolute -left-[13px] top-1/2 h-4 w-[2px] -translate-y-1/2 rounded bg-amber" />
                   ) : null}
-                  {c.label}
+                  {titleNode(c.label)}
                 </Link>
               );
             })}
@@ -188,7 +189,7 @@ function CollapsedItem({ group, pathname }: { group: NavGroup; pathname: string 
             <Icon className="h-[18px] w-[18px]" />
           </Link>
         </TooltipTrigger>
-        <TooltipContent side="right">{group.label}</TooltipContent>
+        <TooltipContent side="right">{titleNode(group.label)}</TooltipContent>
       </Tooltip>
     );
   }
@@ -201,7 +202,7 @@ function CollapsedItem({ group, pathname }: { group: NavGroup; pathname: string 
       </DropdownMenuTrigger>
       <DropdownMenuContent side="right" align="start" sideOffset={10} className="w-52">
         <DropdownMenuLabel className="text-xs text-muted-foreground">
-          {group.label}
+          {titleNode(group.label)}
         </DropdownMenuLabel>
         {group.children!.map((c) => (
           <DropdownMenuItem key={c.to} asChild>
@@ -209,7 +210,7 @@ function CollapsedItem({ group, pathname }: { group: NavGroup; pathname: string 
               to={c.to}
               className={cn(isChildActive(pathname, c.to, c.also) && "font-semibold text-primary")}
             >
-              {c.label}
+              {titleNode(c.label)}
             </Link>
           </DropdownMenuItem>
         ))}
@@ -304,7 +305,7 @@ function Sidebar({
         {/* Full navigation (mobile drawer, and desktop when expanded). */}
         <nav
           className={cn(
-            "scrollbar-thin flex-1 space-y-0.5 overflow-y-auto px-3 pb-4 pt-3 [scrollbar-color:#5c2557_transparent]",
+            "scrollbar-thin flex-1 space-y-1.5 overflow-y-auto px-3 pb-4 pt-4 [scrollbar-color:#5c2557_transparent]",
             slim && "lg:hidden",
           )}
         >
@@ -322,7 +323,7 @@ function Sidebar({
 
         {/* Icon-only navigation (desktop, collapsed). */}
         {slim ? (
-          <nav className="hidden flex-1 flex-col gap-1 overflow-y-auto py-3 lg:flex">
+          <nav className="hidden flex-1 flex-col gap-2 overflow-y-auto py-4 lg:flex">
             {main.map((g) => (
               <CollapsedItem key={g.key} group={g} pathname={pathname} />
             ))}
@@ -331,7 +332,7 @@ function Sidebar({
 
         {/* Settings sits alone at the bottom. */}
         {pinned.length ? (
-          <div className="shrink-0 space-y-0.5 border-t border-sidebar-border px-3 py-3">
+          <div className="shrink-0 space-y-1.5 border-t border-sidebar-border px-3 py-3">
             {pinned.map((g) => (
               <div key={g.key}>
                 <div className={cn(slim && "lg:hidden")}>
@@ -446,7 +447,7 @@ function QuickActions() {
       <DropdownMenuContent align="end" className="w-56">
         {visible.map((i) => (
           <DropdownMenuItem key={i.label} onClick={() => navigate({ to: i.to })}>
-            {i.label}
+            {titleNode(i.label)}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

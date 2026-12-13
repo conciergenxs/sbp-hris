@@ -46,6 +46,7 @@ import { departmentName, entityName, positionName } from "@/mocks/employees/labe
 import { fmtDate, fmtTenure } from "@/lib/format";
 import { day, today } from "@/mocks/dates";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 export type HeaderAction =
   "edit" | "transfer" | "resign" | "reprimand" | "renew" | "permanent" | "rehire";
@@ -147,7 +148,7 @@ function Meta({
 }) {
   return (
     <div className="flex items-center gap-2" title={label}>
-      <dt className="sr-only">{label}</dt>
+      <dt className="sr-only">{titleNode(label)}</dt>
       <Icon className="h-4 w-4 shrink-0 text-muted-foreground/70" />
       <dd className="whitespace-nowrap">{children}</dd>
     </div>
@@ -273,7 +274,7 @@ export function ProfileAttention({
   const end = e.status === "Probation" ? e.probationEnd : e.contractEnd;
   const link = (to: string, label: string, search?: Record<string, string>) => (
     <Link to={to} search={search} className="text-[13px] font-medium text-primary hover:underline">
-      {label}
+      {titleNode(label)}
     </Link>
   );
   const button = (label: string, a: HeaderAction) =>
@@ -283,7 +284,7 @@ export function ProfileAttention({
         onClick={() => onAction(a)}
         className="text-[13px] font-medium text-primary hover:underline"
       >
-        {label}
+        {titleNode(label)}
       </button>
     ) : null;
 
@@ -435,7 +436,7 @@ export function ProfileAttention({
   return (
     <section className={className ?? "mb-6"} aria-label="Needs attention">
       <h2 className="mb-2.5 flex items-center gap-2 text-sm font-semibold">
-        Needs attention
+        Needs Attention
         <span className="rounded-full bg-magenta-soft px-1.5 text-[12px] font-semibold text-primary tabular">
           {items.length}
         </span>

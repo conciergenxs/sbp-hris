@@ -23,6 +23,7 @@ import { recruitmentSummary, type HiringTodo } from "@/lib/api/recruitment";
 import { employeeById } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
 import { fmtRelative, fmtTime, num } from "@/lib/format";
+import { titleNode } from "@/lib/title-case";
 
 type Tab = "approvals" | "reviews" | "hiring";
 
@@ -213,7 +214,7 @@ function List({
     <>
       <ul className={LIST}>{children}</ul>
       <CardFoot to={more.to} search={more.search}>
-        {more.label}
+        {titleNode(more.label)}
       </CardFoot>
     </>
   );

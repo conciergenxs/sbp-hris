@@ -678,7 +678,7 @@ function TransferDetail({
               </div>
 
               <section>
-                <h3 className="mb-2.5 text-sm font-semibold">What changes</h3>
+                <h3 className="mb-2.5 text-sm font-semibold">What Changes</h3>
                 <div className="overflow-hidden rounded-lg border">
                   <div className="grid grid-cols-[minmax(0,1fr)_20px_minmax(0,1fr)] gap-x-3 border-b bg-muted/45 px-4 py-2 text-[12px] font-medium text-muted-foreground">
                     <span>Now</span>
@@ -709,7 +709,7 @@ function TransferDetail({
                 <section className="rounded-xl border border-plum/20 bg-plum/[0.04] p-4">
                   <h3 className="flex items-center gap-2 text-sm font-semibold">
                     <Building2 className="h-4 w-4 text-plum" />
-                    Between companies
+                    Between Companies
                   </h3>
                   <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
                     <div>
@@ -735,7 +735,7 @@ function TransferDetail({
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[12px] text-muted-foreground">Join date</dt>
+                      <dt className="text-[12px] text-muted-foreground">Join Date</dt>
                       <dd className="mt-0.5">
                         {extras?.keepJoinDate === false
                           ? `Restarts on ${fmtDate(t.effectiveDate)}`
@@ -743,7 +743,7 @@ function TransferDetail({
                       </dd>
                     </div>
                     <div className="col-span-2">
-                      <dt className="text-[12px] text-muted-foreground">Carried over</dt>
+                      <dt className="text-[12px] text-muted-foreground">Carried Over</dt>
                       <dd className="mt-0.5">
                         {extras
                           ? [
@@ -779,7 +779,7 @@ function TransferDetail({
                 <h3 className="mb-2.5 text-sm font-semibold">Details</h3>
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
                   <div>
-                    <dt className="text-[12px] text-muted-foreground">Effective date</dt>
+                    <dt className="text-[12px] text-muted-foreground">Effective Date</dt>
                     <dd className="mt-0.5">
                       {fmtDate(t.effectiveDate)}{" "}
                       <span className="text-muted-foreground">({relative(t.effectiveDate)})</span>
@@ -796,7 +796,7 @@ function TransferDetail({
                   </div>
                   {t.previousEmployeeId ? (
                     <div>
-                      <dt className="text-[12px] text-muted-foreground">Previous employee ID</dt>
+                      <dt className="text-[12px] text-muted-foreground">Previous Employee ID</dt>
                       <dd className="mt-0.5 tabular">{t.previousEmployeeId}</dd>
                     </div>
                   ) : null}
@@ -862,7 +862,7 @@ function TransferDetail({
                       onClick={() => setNoteOpen(true)}
                       className="text-sm font-medium text-primary hover:underline"
                     >
-                      Add a note
+                      Add a Note
                     </button>
                   )
                 }

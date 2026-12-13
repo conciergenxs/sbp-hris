@@ -180,7 +180,7 @@ export function ConfirmSheet({
           >
             {confirmLabel}
           </PillButton>
-          <PillButton block variant="ghost" onClick={() => onOpenChange(false)}>
+          <PillButton block variant="secondary" onClick={() => onOpenChange(false)}>
             {t("req.keep")}
           </PillButton>
         </div>
@@ -506,8 +506,8 @@ export function PhotoSheet({
 // ── Info tip ──────────────────────────────────────────────────────────────
 
 /**
- * A small (i) after a label that opens a short explanation in a bubble
- * under it; a tap anywhere else closes it.
+ * A small (i) after a label that opens a short explanation in a drawer,
+ * titled with `label`.
  */
 export function InfoTip({
   label,
@@ -518,40 +518,34 @@ export function InfoTip({
   onDark?: boolean;
   children: ReactNode;
 }) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, [open]);
   return (
-    <span ref={ref} className="relative inline-flex align-middle">
+    <>
       <button
         type="button"
         aria-label={label}
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => setOpen(true)}
         className={cn(
-          "app-press -m-1.5 flex h-7 w-7 items-center justify-center rounded-full outline-none",
+          "app-press -m-1.5 inline-flex h-7 w-7 items-center justify-center rounded-full align-middle outline-none",
           onDark ? "text-white/70" : "text-app-ink-3",
         )}
       >
         <Info size={15} strokeWidth={2.2} />
       </button>
-      {open && (
-        <span
-          role="tooltip"
-          className="absolute top-full -right-3 z-40 mt-2 w-[250px] rounded-[14px] bg-app-ink px-3.5 py-2.5 text-[13px] leading-[18px] font-medium text-white shadow-[0_10px_30px_-8px_rgb(42_13_39/0.45)]"
-        >
-          <span className="absolute -top-1 right-[17px] h-2.5 w-2.5 rotate-45 rounded-[2px] bg-app-ink" />
-          <span className="relative">{children}</span>
-        </span>
-      )}
-    </span>
+      <BottomSheet
+        open={open}
+        onOpenChange={setOpen}
+        title={label}
+        footer={
+          <PillButton block onClick={() => setOpen(false)}>
+            {t("common.gotIt")}
+          </PillButton>
+        }
+      >
+        <p className="text-center text-app-body text-app-ink-2">{children}</p>
+      </BottomSheet>
+    </>
   );
 }
 

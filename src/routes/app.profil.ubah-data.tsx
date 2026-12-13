@@ -31,6 +31,7 @@ import {
 } from "@/components/mobile";
 import { Note } from "@/components/mobile/account/bits";
 import { maskTail, valueT } from "@/components/mobile/account/text";
+import { PhotoSheet } from "@/components/mobile/account/photo-sheet";
 
 /**
  * Ubah data, as plain as Talenta's: pick the data, type what it should be,
@@ -155,6 +156,7 @@ function ChangeData() {
     jenis ? startOf(me, JENIS[jenis]).bank : null,
   );
   const [files, setFiles] = useState<Attachment[]>([]);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
@@ -275,7 +277,7 @@ function ChangeData() {
       header={<Header title={t("screen.profil.ubah-data")} backTo="/app/akun" />}
       footer={
         photo ? (
-          <PillButton block icon={Camera} onClick={() => navigate({ to: "/app/profil/foto" })}>
+          <PillButton block icon={Camera} onClick={() => setPhotoOpen(true)}>
             {t("change.photoOpen")}
           </PillButton>
         ) : (
@@ -333,6 +335,7 @@ function ChangeData() {
           </>
         )}
       </ScreenBody>
+      <PhotoSheet open={photoOpen} onOpenChange={setPhotoOpen} />
     </Screen>
   );
 }

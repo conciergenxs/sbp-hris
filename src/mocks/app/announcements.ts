@@ -60,7 +60,7 @@ export const announcements: Announcement[] = [
     category: "payroll",
     pinned: false,
     publishedAt: at(-2, 14, 30),
-    author: "Payroll",
+    author: "Human Capital",
     branchIds: [],
     attachment: null,
     title: {
@@ -87,7 +87,7 @@ export const announcements: Announcement[] = [
     category: "safety",
     pinned: false,
     publishedAt: at(-4, 8, 0),
-    author: "K3 Gudang Dadap",
+    author: "Human Capital",
     branchIds: ["br-cikupa", "br-cikarang"],
     attachment: { name: "SOP APD area plating.pdf", path: "/docs/announcement/ann-ppe-plating" },
     title: {
@@ -170,7 +170,7 @@ export const announcements: Announcement[] = [
     category: "general",
     pinned: false,
     publishedAt: at(-12, 9, 0),
-    author: "General Affairs",
+    author: "Human Capital",
     branchIds: [],
     attachment: null,
     title: {

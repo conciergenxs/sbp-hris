@@ -39,6 +39,7 @@ import {
   niceTicks,
   foldTail,
 } from "@/components/reports/chart-theme";
+import { titleNode } from "@/lib/title-case";
 
 /** Stacked series of employer cost, in fixed categorical order. */
 const COST_SERIES = [
@@ -451,7 +452,7 @@ function StatutoryTable({
     {
       key: "label",
       header: "Program",
-      cell: (x) => <span className="whitespace-nowrap text-foreground">{x.label}</span>,
+      cell: (x) => <span className="whitespace-nowrap text-foreground">{titleNode(x.label)}</span>,
       sort: (x) => x.label,
     },
     {
@@ -553,7 +554,8 @@ function Breakdown({ view, rows, month }: { view: View; rows: BreakdownRow[]; mo
       header: VIEW_LABEL[view],
       cell: (x) => (
         <span className="whitespace-nowrap text-foreground">
-          {x.label} {x.sub ? <span className="text-muted-foreground">{x.sub}</span> : null}
+          {titleNode(x.label)}{" "}
+          {x.sub ? <span className="text-muted-foreground">{x.sub}</span> : null}
         </span>
       ),
       sort: (x) => x.label,

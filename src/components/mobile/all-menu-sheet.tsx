@@ -17,7 +17,6 @@ export const MENU_GROUPS: { key: string; manager?: boolean; items: Item[] }[] = 
   {
     key: "attendance",
     items: [
-      ["clock", "clock", "/app/kehadiran/lokasi"],
       ["history", "history", "/app/kehadiran/riwayat"],
       ["correction", "correction", "/app/kehadiran/koreksi"],
     ],
@@ -41,7 +40,6 @@ export const MENU_GROUPS: { key: string; manager?: boolean; items: Item[] }[] = 
   {
     key: "company",
     items: [
-      ["task", "task", "/app/tugas"],
       ["announcements", "announcements", "/app/pengumuman"],
       ["calendar", "calendar", "/app/kalender"],
       ["colleagues", "colleagues", "/app/org/rekan-kerja"],

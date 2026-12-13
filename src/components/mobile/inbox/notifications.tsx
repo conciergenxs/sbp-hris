@@ -35,6 +35,7 @@ import {
   ListGroup,
   SkeletonList,
   type TileTone,
+  PillButton,
 } from "@/components/mobile";
 import { ago, dayBucket, shortWhat } from "@/components/mobile/inbox/describe";
 
@@ -216,13 +217,9 @@ export function NotificationFeed({
         icon={BellRing}
         title={t("common.loadFailed")}
         action={
-          <button
-            type="button"
-            onClick={onRetry}
-            className="app-press h-12 rounded-full bg-app-magenta-tint px-5 text-[16px] font-semibold text-app-magenta"
-          >
+          <PillButton variant="secondary" size="md" onClick={onRetry}>
             {t("common.retry")}
-          </button>
+          </PillButton>
         }
       />
     );

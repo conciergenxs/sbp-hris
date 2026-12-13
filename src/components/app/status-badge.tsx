@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { titleCase } from "@/lib/title-case";
 
 export type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "brand" | "plum";
 
@@ -76,7 +77,7 @@ export function StatusBadge({
       )}
     >
       {dot ? <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80" /> : null}
-      {children}
+      {titleCase(children)}
     </span>
   );
 }

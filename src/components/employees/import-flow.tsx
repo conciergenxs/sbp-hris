@@ -23,6 +23,7 @@ import { downloadCsv } from "@/components/employees/csv";
 import { errorMessage } from "@/components/employees/fields";
 import { num } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 export interface ImportColumn {
   key: string;
@@ -194,7 +195,7 @@ export function ImportFlow<T>({
         <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 rounded-lg bg-muted/40 px-4 py-3 text-[13px]">
           {columns.map((c) => (
             <span key={c.key} className="whitespace-nowrap">
-              <span className="font-medium">{c.label}</span>
+              <span className="font-medium">{titleNode(c.label)}</span>
               {c.required ? <span className="text-danger">*</span> : null}
               {c.hint ? <span className="text-muted-foreground">: {c.hint}</span> : null}
             </span>
@@ -282,7 +283,7 @@ export function ImportFlow<T>({
                   className="font-medium text-primary hover:underline"
                   onClick={() => load(`${templateName}-sample.csv`, [header, ...sampleRows])}
                 >
-                  Use a sample file
+                  Use a Sample File
                 </button>
               </p>
             ) : null}
@@ -311,7 +312,7 @@ export function ImportFlow<T>({
               {bad.length ? (
                 <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
                   <Switch checked={onlyErrors} onCheckedChange={setOnlyErrors} />
-                  Show rows with problems only
+                  Show Rows with Problems Only
                 </label>
               ) : null}
             </div>
@@ -322,7 +323,7 @@ export function ImportFlow<T>({
                     <th className="px-4 py-2.5 font-medium">Row</th>
                     {previewColumns.map((c) => (
                       <th key={c.key} className="whitespace-nowrap px-4 py-2.5 font-medium">
-                        {c.label}
+                        {titleNode(c.label)}
                       </th>
                     ))}
                     <th className="min-w-[260px] px-4 py-2.5 font-medium">Check</th>
@@ -418,7 +419,7 @@ export function Step({
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">{title}</h2>
+            <h2 className="font-semibold">{titleNode(title)}</h2>
             {action}
           </div>
           <div className="mt-2">

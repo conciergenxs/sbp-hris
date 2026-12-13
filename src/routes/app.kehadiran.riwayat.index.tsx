@@ -105,7 +105,7 @@ function AttendanceLog() {
 
   return (
     <Screen
-      header={<Header large title={t("log.title")} backTo="/app/kehadiran" />}
+      header={<Header large title={t("log.title")} backTo="/app" />}
       onRefresh={async () => {
         invalidate();
         await q.reload();

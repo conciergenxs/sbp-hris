@@ -85,7 +85,7 @@ export function AnnouncementHero({
             )}
           </div>
           <h2 className="mt-4 text-app-title2 text-white">{a.title[lang]}</h2>
-          <p className="mt-1.5 line-clamp-2 text-app-subhead text-white/75">{a.summary[lang]}</p>
+          <p className="mt-1.5 line-clamp-2 text-app-subhead text-white/75">{a.body[lang][0]}</p>
         </div>
         <div className="m-3 mt-4 flex items-center justify-between gap-3 rounded-[18px] bg-white/12 px-3.5 py-3">
           <Sender a={a} />
@@ -98,7 +98,7 @@ export function AnnouncementHero({
   );
 }
 
-/** The plum top of an announcement: category, headline, summary and sender. */
+/** The plum top of an announcement: category, title and sender. The text follows below. */
 export function AnnouncementTop({ a }: { a: Announcement }) {
   const { lang } = useT();
   return (
@@ -106,7 +106,6 @@ export function AnnouncementTop({ a }: { a: Announcement }) {
       <div className="px-5 pt-5">
         <CategoryChip a={a} pinned={a.pinned} />
         <h1 className="mt-4 text-app-title2 text-white">{a.title[lang]}</h1>
-        <p className="mt-1.5 text-app-subhead text-white/80">{a.summary[lang]}</p>
       </div>
       <div className="m-3 mt-4 rounded-[18px] bg-white/12 px-3.5 py-3">
         <Sender a={a} />
@@ -144,7 +143,7 @@ export function AnnouncementItem({
           {a.title[lang]}
         </span>
         <span className="mt-0.5 line-clamp-1 text-app-subhead text-app-ink-2">
-          {a.summary[lang]}
+          {a.body[lang][0]}
         </span>
         <span className="mt-1 block text-app-footnote text-app-ink-3">
           {t(`ann.${a.category}`)} · {f.relative(a.publishedAt)}

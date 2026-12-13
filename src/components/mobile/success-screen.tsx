@@ -107,7 +107,7 @@ function SuccessBody({
           {primary.label}
         </PillButton>
         {secondary && (
-          <PillButton block variant="ghost" onClick={secondary.onClick}>
+          <PillButton block variant="secondary" onClick={secondary.onClick}>
             {secondary.label}
           </PillButton>
         )}

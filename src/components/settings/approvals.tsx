@@ -60,6 +60,7 @@ import {
 import { SettingsHeader } from "@/components/settings/nav";
 import { ConfirmDialog, EmployeePicker, Field, attempt } from "@/components/settings/shared";
 import { cn } from "@/lib/utils";
+import { titleCase, titleNode } from "@/lib/title-case";
 
 const GROUPS: { label: string; types: RequestType[] }[] = [
   { label: "Time", types: ["Time off", "Overtime", "Attendance correction", "Change shift"] },
@@ -152,7 +153,7 @@ export function ApprovalRulesPage() {
                           : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
                       )}
                     >
-                      {t}
+                      {titleCase(t)}
                       <span className="text-xs text-muted-foreground tabular">
                         {counts.get(t) ?? 0}
                       </span>
@@ -179,7 +180,7 @@ export function ApprovalRulesPage() {
               onClick={() => setEditing("new")}
               className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed py-4 text-sm font-medium text-muted-foreground hover:border-primary/40 hover:text-primary"
             >
-              <Plus className="h-4 w-4" /> Add another {type.toLowerCase()} rule
+              <Plus className="h-4 w-4" /> Add Another {titleCase(type)} Rule
             </button>
           </div>
         </div>
@@ -249,7 +250,7 @@ function RuleCard({
       <div className="flex flex-wrap items-start justify-between gap-3 px-6 pt-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-[16px] font-semibold">{r.name}</h3>
+            <h3 className="text-[16px] font-semibold">{titleCase(r.name)}</h3>
             {!r.active ? <StatusBadge tone="neutral">Paused</StatusBadge> : null}
           </div>
           <p
@@ -477,7 +478,7 @@ function RuleSheet({
                   checked={form.entityIds === "all"}
                   onCheckedChange={(v) => set("entityIds", v ? "all" : [])}
                 />{" "}
-                All companies
+                All Companies
               </label>
               {form.entityIds !== "all"
                 ? entities.map((e) => (
@@ -502,7 +503,7 @@ function RuleSheet({
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-sm font-semibold">Approval layers</h3>
+              <h3 className="text-sm font-semibold">Approval Layers</h3>
               <Button
                 variant="outline"
                 size="sm"
@@ -544,7 +545,7 @@ function RuleSheet({
                     <SelectContent>
                       {APPROVER_KINDS.map((k) => (
                         <SelectItem key={k.key} value={k.key}>
-                          {k.label}
+                          {titleNode(k.label)}
                         </SelectItem>
                       ))}
                     </SelectContent>

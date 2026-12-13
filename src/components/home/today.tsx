@@ -17,6 +17,7 @@ import { employeeById } from "@/mocks/data/employees";
 import { addDays, day, today, ymd } from "@/mocks/dates";
 import { CHART } from "@/lib/chart-colors";
 import { fmtDateDay, num } from "@/lib/format";
+import { titleNode } from "@/lib/title-case";
 
 export function TodayPanel() {
   const scope = useScope();
@@ -186,7 +187,7 @@ export function ComingUpPanel() {
                     ? "Tomorrow"
                     : fmtDateDay(u.date).replace(/ \d{4}$/, "")}
               </span>
-              <span className="min-w-0 flex-1 truncate">{u.label}</span>
+              <span className="min-w-0 flex-1 truncate">{titleNode(u.label)}</span>
               {u.warn ? (
                 <StatusBadge tone="warning">{u.warn}</StatusBadge>
               ) : (

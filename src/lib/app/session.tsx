@@ -14,6 +14,35 @@ import { employeeById, type Employee } from "@/mocks/data/employees";
 const SESSION_KEY = "sbp.app.session";
 const UNLOCK_KEY = "sbp.app.unlocked";
 
+/**
+ * Demo: the app opens straight on this employee's Beranda, with no sign-in
+ * and no PIN (Wulan Santoso, office staff). Set to null to bring back the
+ * sign-in and PIN screens. Signing out still reaches the account picker;
+ * a reload comes back to this employee.
+ */
+const DEMO_EMPLOYEE: string | null = "emp-007";
+
+function demoSession(): StoredAppSession | null {
+  if (!DEMO_EMPLOYEE || !employeeById(DEMO_EMPLOYEE)) return null;
+  const prev = read();
+  const s: StoredAppSession =
+    prev?.employeeId === DEMO_EMPLOYEE
+      ? prev
+      : {
+          employeeId: DEMO_EMPLOYEE,
+          pin: null,
+          biometric: false,
+          signedInAt: new Date().toISOString(),
+        };
+  write(s);
+  try {
+    sessionStorage.setItem(UNLOCK_KEY, DEMO_EMPLOYEE);
+  } catch {
+    /* ignore */
+  }
+  return s;
+}
+
 export interface StoredAppSession {
   employeeId: string;
   pin: string | null;
@@ -66,7 +95,7 @@ function readUnlocked(id: string | undefined): boolean {
 
 export function AppSessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<StoredAppSession | null>(() =>
-    typeof window === "undefined" ? null : read(),
+    typeof window === "undefined" ? null : (demoSession() ?? read()),
   );
   const [unlocked, setUnlocked] = useState(() =>
     typeof window === "undefined" ? false : readUnlocked(read()?.employeeId),

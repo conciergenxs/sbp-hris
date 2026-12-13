@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { age } from "@/lib/format";
 import { SOURCE_LABEL, type Candidate, type Source } from "@/lib/api/recruitment";
 import { needsHr } from "./shared";
+import { titleNode } from "@/lib/title-case";
 
 interface Range {
   id: string;
@@ -147,7 +148,7 @@ function MultiFilter({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-52">
         <DropdownMenuLabel className="flex items-baseline justify-between gap-3 font-normal">
-          <span className="text-sm font-medium">{label}</span>
+          <span className="text-sm font-medium">{titleNode(label)}</span>
           {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
@@ -160,7 +161,7 @@ function MultiFilter({
             }
             onSelect={(e) => e.preventDefault()}
           >
-            {o.label}
+            {titleNode(o.label)}
           </DropdownMenuCheckboxItem>
         ))}
         <DropdownMenuSeparator />
@@ -170,7 +171,7 @@ function MultiFilter({
           onClick={() => onChange([])}
           className="w-full rounded-sm px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-40"
         >
-          Clear selection
+          Clear Selection
         </button>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -203,7 +204,7 @@ function ChipGroup({
                 : "bg-card text-muted-foreground hover:text-foreground",
             )}
           >
-            {o.label}
+            {titleNode(o.label)}
           </button>
         );
       })}
@@ -273,7 +274,7 @@ export function CandidateFilters({
             type="button"
             className={cn(TRIGGER, moreCount && "border-primary/40 bg-magenta-soft/40")}
           >
-            <SlidersHorizontal className="h-4 w-4 text-muted-foreground" /> More filters
+            <SlidersHorizontal className="h-4 w-4 text-muted-foreground" /> More Filters
             {moreCount ? (
               <span className="rounded-full bg-primary px-1.5 text-[12px] font-semibold text-white tabular">
                 {moreCount}

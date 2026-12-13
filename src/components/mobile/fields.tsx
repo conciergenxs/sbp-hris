@@ -37,6 +37,7 @@ import { BottomSheet, SheetOption } from "@/components/mobile/bottom-sheet";
 import { PillButton } from "@/components/mobile/pill-button";
 import type { TileTone } from "@/components/mobile/icon-tile";
 import { haptic } from "@/components/mobile/haptics";
+import { IllustratedTile } from "@/components/mobile/illustrated-icons";
 
 // ── Shell ───────────────────────────────────────────────────────────────────
 
@@ -569,7 +570,10 @@ function CalendarPicker(
   const f = useFmt();
   const initial = props.range ? props.value?.start : props.value;
   const [cursor, setCursor] = useState(() => {
-    const d = initial ? parseYmd(initial) : parseYmd(day(0));
+    // With nothing picked, open on today, or on the first month with a
+    // date that can be picked.
+    const from = props.min && props.min > day(0) ? props.min : day(0);
+    const d = parseYmd(initial ?? from);
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
   const [draft, setDraft] = useState<{ start: string | null; end: string | null }>(() =>
@@ -791,13 +795,13 @@ export function AttachField({
             key={a.id}
             className="flex min-h-[64px] items-center gap-3 rounded-[18px] border border-app-line bg-app-surface py-2.5 pr-2 pl-2.5"
           >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-app-magenta-tint text-app-magenta">
-              {a.type.startsWith("image/") ? (
+            {a.type.startsWith("image/") ? (
+              <span className="flex h-11 w-11 shrink-0 overflow-hidden rounded-[12px]">
                 <img src={a.url} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <FileText size={22} />
-              )}
-            </span>
+              </span>
+            ) : (
+              <IllustratedTile name="documents" size={44} />
+            )}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px] font-semibold text-app-ink">
                 {a.name}

@@ -25,6 +25,7 @@ import { PersonAvatar } from "@/components/app/person";
 import { cn } from "@/lib/utils";
 import { employees, type Employee } from "@/mocks/data/employees";
 import { entityById, positionById } from "@/mocks/data/company";
+import { titleNode } from "@/lib/title-case";
 
 /** Searchable employee combobox. */
 export function EmployeePicker({
@@ -137,7 +138,7 @@ export function Field({
   return (
     <div className={cn("grid gap-1.5", className)}>
       <Label htmlFor={htmlFor} className="text-[0.875rem] font-medium">
-        {label}
+        {titleNode(label)}
         {optional ? (
           <span className="ml-1 font-normal text-muted-foreground">(optional)</span>
         ) : null}
@@ -289,7 +290,7 @@ export function ConfirmDialog({
     <AlertDialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogTitle>{titleNode(title)}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="text-sm text-muted-foreground">{description}</div>
           </AlertDialogDescription>

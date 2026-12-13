@@ -50,6 +50,7 @@ import {
 import { branches, branchById, entityById } from "@/mocks/data/company";
 import { employeeById, employees } from "@/mocks/data/employees";
 import { addDays, day, monthEnd, monthKey, parseYmd, ymd } from "@/mocks/dates";
+import { titleNode } from "@/lib/title-case";
 
 type Kind = CalendarEvent["kind"];
 type Layer = Kind | "off";
@@ -379,7 +380,7 @@ export function CalendarPage({
                 <span
                   className={cn("h-2 w-2 rounded-full", on ? l.dot : "bg-muted-foreground/40")}
                 />
-                {l.label}
+                {titleNode(l.label)}
               </button>
             );
           })}
@@ -543,7 +544,7 @@ export function CalendarPage({
               {sel.off.length > 0 ? (
                 <div>
                   <p className="mb-2 text-sm font-semibold">
-                    Off this day{" "}
+                    Off This Day{" "}
                     <span className="font-normal text-muted-foreground">({sel.off.length})</span>
                   </p>
                   <ul>
@@ -675,7 +676,9 @@ export function CalendarPage({
                             {fmtDayMonth(x.date)}
                           </span>
                           <span className={cn("h-2 w-2 shrink-0 rounded-full", x.dot)} />
-                          <span className="min-w-0 flex-1 truncate text-sm">{x.label}</span>
+                          <span className="min-w-0 flex-1 truncate text-sm">
+                            {titleNode(x.label)}
+                          </span>
                           {x.extra ? (
                             <span className="shrink-0 text-xs text-muted-foreground">
                               {x.extra}
@@ -880,7 +883,7 @@ function EventDialog({
           {kind === "event" ? (
             <div className="space-y-2">
               <label className="flex items-center gap-2 text-sm">
-                <Checkbox checked={allDay} onCheckedChange={(v) => setAllDay(v === true)} /> All day
+                <Checkbox checked={allDay} onCheckedChange={(v) => setAllDay(v === true)} /> All Day
               </label>
               {!allDay ? (
                 <div className="grid grid-cols-2 gap-3">
@@ -910,7 +913,7 @@ function EventDialog({
             <Label>Sites</Label>
             <label className="flex items-center gap-2 text-sm">
               <Checkbox checked={allSites} onCheckedChange={(v) => setAllSites(v === true)} /> All
-              sites
+              Sites
             </label>
             {!allSites ? (
               <div className="grid max-h-40 gap-1.5 overflow-y-auto rounded-md border p-2.5 sm:grid-cols-2">
@@ -945,7 +948,7 @@ function EventDialog({
           </div>
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={notify} onCheckedChange={(v) => setNotify(v === true)} /> Email the
-            employees it applies to
+            Employees It Applies to
           </label>
           {error ? <p className="text-sm text-danger">{error}</p> : null}
         </div>

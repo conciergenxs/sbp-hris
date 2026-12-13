@@ -39,6 +39,7 @@ import {
 import { employeeById, employees } from "@/mocks/data/employees";
 import { num } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 export const Route = createFileRoute("/_app/employees/prorate")({
   component: Page,
@@ -78,7 +79,7 @@ function Section({
 }) {
   return (
     <section>
-      <h2 className="text-[1.0625rem] font-semibold">{title}</h2>
+      <h2 className="text-[1.0625rem] font-semibold">{titleNode(title)}</h2>
       {description ? <p className="mt-0.5 text-sm text-muted-foreground">{description}</p> : null}
       <div className="mt-3">{children}</div>
     </section>
@@ -213,7 +214,7 @@ function Page() {
               <CircleCheck className="h-6 w-6" />
             </span>
             <p className="mt-4 text-lg font-semibold">
-              Prorate updated for {num(done)} {done === 1 ? "employee" : "employees"}
+              Prorate Updated for {num(done)} {done === 1 ? "employee" : "employees"}
             </p>
             <p className="mt-1 max-w-md text-sm text-muted-foreground">
               The new setting shows on each employee&apos;s payroll info and applies from the next
@@ -253,7 +254,7 @@ function Page() {
                       reset();
                     }}
                   />
-                  Select all employees ({num(everyone.length)})
+                  Select All Employees ({num(everyone.length)})
                 </label>
               </div>
               {people.length && !all ? (
@@ -375,7 +376,7 @@ function Page() {
                         className="font-medium text-primary hover:underline"
                         onClick={() => check([HEADER, ...sample()], `${TEMPLATE}-sample.csv`)}
                       >
-                        Use a sample file
+                        Use a Sample File
                       </button>
                     </p>
                   ) : null}
@@ -401,7 +402,7 @@ function Page() {
                       <thead className="sticky top-0 bg-[#f8f5f8] text-left text-[13px] text-muted-foreground">
                         <tr>
                           <th className="px-4 py-2.5 font-medium">Employee</th>
-                          <th className="px-4 py-2.5 font-medium">New prorate</th>
+                          <th className="px-4 py-2.5 font-medium">New Prorate</th>
                           <th className="px-4 py-2.5 font-medium">Check</th>
                         </tr>
                       </thead>

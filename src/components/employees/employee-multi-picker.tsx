@@ -30,6 +30,7 @@ import { departments, entities, entityById } from "@/mocks/data/company";
 import { positionName } from "@/mocks/employees/labels";
 import { cn } from "@/lib/utils";
 import { num } from "@/lib/format";
+import { titleNode } from "@/lib/title-case";
 
 const ALL = "__all";
 
@@ -91,7 +92,7 @@ export function EmployeeMultiPicker({
     >
       <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-[880px]">
         <SheetHeader className="border-b px-6 py-5">
-          <SheetTitle>{title}</SheetTitle>
+          <SheetTitle>{titleNode(title)}</SheetTitle>
           <SheetDescription>
             {description ?? "Pick people on the left. They move to Assigned employees."}
           </SheetDescription>
@@ -111,7 +112,7 @@ export function EmployeeMultiPicker({
                   disabled={!left.length}
                   onClick={() => setDraft((d) => [...d, ...left.map((e) => e.id)])}
                 >
-                  Add all
+                  Add All
                 </button>
               </div>
               <SearchBox value={q} onChange={setQ} placeholder="Search name or ID" />
@@ -170,7 +171,7 @@ export function EmployeeMultiPicker({
             <div className="space-y-2.5 border-b px-5 py-4">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-semibold">
-                  Assigned employees{" "}
+                  Assigned Employees{" "}
                   <span className="font-normal text-muted-foreground">{num(draft.length)}</span>
                 </p>
                 <button
@@ -179,7 +180,7 @@ export function EmployeeMultiPicker({
                   disabled={!draft.length}
                   onClick={() => setDraft([])}
                 >
-                  Clear selection
+                  Clear Selection
                 </button>
               </div>
               <SearchBox value={qPicked} onChange={setQPicked} placeholder="Search assigned" />

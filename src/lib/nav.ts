@@ -31,8 +31,9 @@ export interface NavGroup {
   headerOnly?: boolean;
 }
 
-/** Pages that belong to Employee list (its org chart view, add/import and profiles). */
+/** Pages that belong to Employee List (its org chart view, add/import and profiles). */
 export const EMPLOYEE_LIST_PAGES = [
+  "/employees/mass-resign",
   "/employees/org-chart",
   "/employees/new",
   "/employees/import",
@@ -46,14 +47,14 @@ export const NAV: NavGroup[] = [
   { key: "inbox", label: "Inbox", icon: Inbox, to: "/inbox", headerOnly: true },
   {
     key: "employees",
-    label: "Employees",
+    label: "Employee 360",
     icon: Users,
     children: [
-      { label: "Employee list", to: "/employees", also: EMPLOYEE_LIST_PAGES },
-      { label: "Employee transfer", to: "/employees/transfers" },
-      { label: "Mass resignation", to: "/employees/mass-resign" },
-      { label: "Import/export prorate", to: "/employees/prorate" },
-      { label: "PTKP status adjustment", to: "/employees/ptkp-adjustment" },
+      { label: "Employee List", to: "/employees", also: EMPLOYEE_LIST_PAGES },
+      { label: "Employee Transfer", to: "/employees/transfers" },
+      // Mass resignation is reached from the employee list (select people, Resign).
+      { label: "Import/Export Prorate", to: "/employees/prorate" },
+      { label: "PTKP Status Adjustment", to: "/employees/ptkp-adjustment" },
       // Manpower planning is hidden for now (page still at /employees/manpower-planning).
       { label: "Onboarding", to: "/employees/onboarding" },
       { label: "Offboarding", to: "/employees/offboarding" },
@@ -69,9 +70,9 @@ export const NAV: NavGroup[] = [
       { label: "Schedules", to: "/time/schedules" },
       { label: "Overtime", to: "/time/overtime" },
       // Overtime planning is hidden for now (page still at /time/overtime-planning).
-      { label: "Time off requests", to: "/time/time-off" },
-      { label: "Time off transaction", to: "/time/time-off/transactions" },
-      { label: "Balance history", to: "/time/time-off/balance-history" },
+      { label: "Time Off Requests", to: "/time/time-off" },
+      { label: "Time Off Transaction", to: "/time/time-off/transactions" },
+      { label: "Balance History", to: "/time/time-off/balance-history" },
       // Roster leave is hidden for now (page still at /time/time-off/roster-leave).
       { label: "Calendar", to: "/time/calendar" },
     ],
@@ -81,8 +82,8 @@ export const NAV: NavGroup[] = [
     label: "Payroll",
     icon: Wallet,
     children: [
-      { label: "Payroll runs", to: "/payroll" },
-      { label: "Salary & components", to: "/payroll/components" },
+      { label: "Payroll Runs", to: "/payroll" },
+      { label: "Salary & Components", to: "/payroll/components" },
       { label: "THR", to: "/payroll/thr" },
       { label: "Tax & BPJS", to: "/payroll/compliance" },
     ],
@@ -101,17 +102,17 @@ export const NAV: NavGroup[] = [
     label: "Recruitment",
     icon: BriefcaseBusiness,
     children: [
-      { label: "Hiring end to end", to: "/recruitment" },
+      { label: "Hiring End to End", to: "/recruitment" },
       { label: "SBP Database", to: "/recruitment/candidates" },
     ],
   },
   {
     key: "productivity",
-    label: "Forms & letters",
+    label: "Forms & Letters",
     icon: FileStack,
     children: [
-      { label: "Forms & surveys", to: "/forms" },
-      { label: "Document templates", to: "/document-templates" },
+      { label: "Forms & Surveys", to: "/forms" },
+      { label: "Document Templates", to: "/document-templates" },
     ],
   },
   { key: "reports", label: "Reports", icon: ChartColumn, to: "/reports" },

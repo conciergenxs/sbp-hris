@@ -48,6 +48,7 @@ import {
 } from "@/lib/api/employees";
 import { useApi, useMutation } from "@/lib/use-api";
 import { age, fmtDate } from "@/lib/format";
+import { titleNode } from "@/lib/title-case";
 
 const EDU_LEVELS = ["SD", "SMP", "SMA", "SMK", "D3", "D4", "S1", "S2", "S3"];
 
@@ -62,7 +63,7 @@ export function BackgroundTab({ profile, canEdit }: ProfileTabContext) {
   const addBtn = (kind: "family" | "education" | "experience", label: string) =>
     canEdit ? (
       <Button size="sm" variant="ghost" onClick={() => setDialog(kind)}>
-        <Plus /> {label}
+        <Plus /> {titleNode(label)}
       </Button>
     ) : null;
   return (
@@ -75,7 +76,7 @@ export function BackgroundTab({ profile, canEdit }: ProfileTabContext) {
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="pl-5">Name</TableHead>
                   <TableHead>Relation</TableHead>
-                  <TableHead>Birth date</TableHead>
+                  <TableHead>Birth Date</TableHead>
                   <TableHead className="hidden md:table-cell">NIK</TableHead>
                   <TableHead className="hidden md:table-cell">Occupation</TableHead>
                   <TableHead>BPJS Kesehatan</TableHead>

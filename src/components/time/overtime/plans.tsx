@@ -428,7 +428,7 @@ export function PlansView({
                 />
                 <div>
                   <p className="mb-2 text-sm font-semibold">
-                    Assigned employees{" "}
+                    Assigned Employees{" "}
                     <span className="font-normal text-muted-foreground">
                       {open.employeeIds.length}
                     </span>
@@ -469,7 +469,7 @@ export function PlansView({
                   ) : null}
                 </div>
                 <div>
-                  <p className="mb-2 text-sm font-semibold">Planning approval</p>
+                  <p className="mb-2 text-sm font-semibold">Planning Approval</p>
                   <ApprovalTimeline steps={open.steps} submittedAt={open.submittedAt} />
                 </div>
               </div>
@@ -723,7 +723,7 @@ function PlanSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <p className="text-sm font-semibold">
-                  Send plan details to{" "}
+                  Send Plan Details to{" "}
                   <span className="font-normal text-muted-foreground">up to 5 people</span>
                 </p>
                 <Button size="sm" variant="ghost" onClick={() => setPicking("notify")}>

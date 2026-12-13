@@ -56,6 +56,7 @@ import { Label } from "@/components/ui/label";
 import { SettingRow, SettingsHeader } from "@/components/settings/nav";
 import { ConfirmDialog, attempt, errorMessage } from "@/components/settings/shared";
 import { cn } from "@/lib/utils";
+import { titleCase, titleNode } from "@/lib/title-case";
 
 type View = "policies" | "protection" | "sessions" | "history";
 
@@ -231,7 +232,7 @@ function PosturePanel({
               className="flex h-12 min-w-0 items-center gap-2.5 bg-card px-6 text-sm"
             >
               <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
-              <span className="truncate">{c.label}</span>
+              <span className="truncate">{titleNode(c.label)}</span>
             </li>
           ))}
       </ul>
@@ -264,7 +265,7 @@ function ProtectionSummary({ platform }: { platform: Platform }) {
       <dl className="grid gap-px overflow-hidden rounded-b-xl bg-border sm:grid-cols-2 lg:grid-cols-3">
         {facts.map(([k, v, sub]) => (
           <div key={k} className="bg-card px-6 py-4">
-            <dt className="text-xs text-muted-foreground">{k}</dt>
+            <dt className="text-xs text-muted-foreground">{titleCase(k)}</dt>
             <dd className="mt-1 text-sm font-medium">{v}</dd>
             <dd className="mt-0.5 text-xs text-muted-foreground">{sub}</dd>
           </div>
@@ -391,7 +392,7 @@ function Policies({
                   }
                 />
                 <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-                {label}
+                {titleNode(label)}
               </label>
             ))}
           </div>
@@ -534,7 +535,7 @@ function Policies({
                   checked={p.password[k]}
                   onCheckedChange={(v) => apply("password", { [k]: v === true })}
                 />
-                {label}
+                {titleNode(label)}
               </label>
             ))}
           </div>
@@ -679,7 +680,7 @@ function IpAllowlist({ policy: p }: { policy: SecurityPolicy }) {
         {p.ipAllowlist.rules.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center gap-3 px-6 py-2.5">
             <span className="w-40 font-mono text-sm">{r.cidr}</span>
-            <span className="min-w-0 flex-1 text-sm">{r.label}</span>
+            <span className="min-w-0 flex-1 text-sm">{titleNode(r.label)}</span>
             <span className="text-xs text-muted-foreground">
               Added by {employeeById(r.addedById)?.fullName ?? "-"}, {fmtDate(r.addedAt)}
             </span>
@@ -872,7 +873,7 @@ function Protection({
           {platform.compliance.map((c) => (
             <li key={c.label} className="flex h-12 items-center gap-3 px-6 text-sm">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
-              <span className="shrink-0 font-medium">{c.label}</span>
+              <span className="shrink-0 font-medium">{titleNode(c.label)}</span>
               <span
                 className="hidden min-w-0 flex-1 truncate text-muted-foreground md:block"
                 title={c.note}

@@ -57,6 +57,7 @@ import { departments } from "@/mocks/data/company";
 import { positionName } from "@/mocks/employees/labels";
 import { employeeById } from "@/mocks/data/employees";
 import { day, parseYmd } from "@/mocks/dates";
+import { titleNode } from "@/lib/title-case";
 
 const policyOf = (id: string) => leavePolicies.find((p) => p.id === id);
 
@@ -798,7 +799,7 @@ function BalanceSheet({ employeeId, onClose }: { employeeId: string | null; onCl
             ) : null}
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <p className="text-sm font-semibold">Annual leave history</p>
+                <p className="text-sm font-semibold">Annual Leave History</p>
                 <Button size="sm" variant="outline" onClick={() => setAdjust(true)}>
                   <SlidersHorizontal /> Adjust balance
                 </Button>
@@ -820,7 +821,7 @@ function BalanceSheet({ employeeId, onClose }: { employeeId: string | null; onCl
                         <tr key={i} className="border-b last:border-b-0">
                           <td className="whitespace-nowrap py-2 pr-2 tabular">{fmtDate(l.date)}</td>
                           <td className="truncate py-2 pr-2" title={l.source}>
-                            {l.label}
+                            {titleNode(l.label)}
                           </td>
                           <td className="py-2 text-right tabular">
                             {l.days > 0 ? "+" : ""}
@@ -837,7 +838,7 @@ function BalanceSheet({ employeeId, onClose }: { employeeId: string | null; onCl
               )}
             </div>
             <div>
-              <p className="mb-2 text-sm font-semibold">Other policies</p>
+              <p className="mb-2 text-sm font-semibold">Other Policies</p>
               <ul className="divide-y border-y">
                 {data.others.map((o) => (
                   <li

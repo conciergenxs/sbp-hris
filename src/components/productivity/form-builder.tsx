@@ -52,6 +52,7 @@ import { branches } from "@/mocks/data/company";
 import { employees } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
 import { num } from "@/lib/format";
+import { titleNode } from "@/lib/title-case";
 
 export type FormTemplate = (typeof FORM_TEMPLATES)[number];
 
@@ -118,7 +119,7 @@ function GalleryCard({
       onClick={onClick}
       className="group flex cursor-pointer flex-col rounded-2xl border border-border/70 bg-card p-6 text-left shadow-[0_1px_3px_rgba(58,18,54,0.05)] transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-[0_8px_24px_-14px_rgba(58,18,54,0.35)]"
     >
-      <span className="text-base font-semibold">{title}</span>
+      <span className="text-base font-semibold">{titleNode(title)}</span>
       <span className="mt-1 text-sm text-muted-foreground">{description}</span>
       <span className="mt-5 flex-1 rounded-xl bg-muted/50 p-4">
         {blank ? (
@@ -353,7 +354,7 @@ export function FormBuilder({
                 <DateField value={deadline} onChange={setDeadline} min={day(0)} />
               </div>
               <label className="flex cursor-pointer items-center justify-between gap-4 text-sm font-medium">
-                Answers need approval
+                Answers Need Approval
                 <Switch checked={approval} onCheckedChange={setApproval} />
               </label>
             </div>
@@ -504,7 +505,7 @@ function QuestionCard({
                   onClick={() => onChange({ options: [...options, ""] })}
                   className="mt-1 flex cursor-pointer items-center gap-3 text-sm font-medium text-primary hover:underline"
                 >
-                  <Plus className="h-4 w-4" /> Add option
+                  <Plus className="h-4 w-4" /> Add Option
                 </button>
               </li>
             </ul>

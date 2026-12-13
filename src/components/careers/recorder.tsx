@@ -257,7 +257,7 @@ export function AnswerRecorder({
               <RotateCcw /> Try the camera again
             </Button>
             <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted">
-              <Upload className="h-4 w-4" /> Upload a video
+              <Upload className="h-4 w-4" /> Upload a Video
               <input
                 type="file"
                 accept="video/*"

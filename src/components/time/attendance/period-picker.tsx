@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtDateDay, fmtMonth } from "@/lib/format";
 import { addDays, day, daysBetween, parseYmd, ymd } from "@/mocks/dates";
+import { titleNode } from "@/lib/title-case";
 
 export interface Period {
   from: string;
@@ -138,7 +139,7 @@ export function PeriodPicker({
                   sameAs(p.period) && "bg-accent font-medium",
                 )}
               >
-                {p.label}
+                {titleNode(p.label)}
               </button>
             ))}
           </div>

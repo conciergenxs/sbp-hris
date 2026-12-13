@@ -355,7 +355,7 @@ function QuestionSummary({
           onClick={onAll}
           className="mt-3 cursor-pointer text-sm font-medium text-primary hover:underline"
         >
-          See all {num(answered.length)} answers
+          See All {num(answered.length)} answers
         </button>
       ) : null}
     </Panel>

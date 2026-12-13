@@ -4,7 +4,7 @@ export default defineDict({
   id: {
     "menu.pay": "Gaji",
     "menu.clock": "Absen",
-    "menu.history": "Riwayat",
+    "menu.history": "Absensi",
     "menu.correction": "Koreksi",
     "menu.task": "Tugas",
     "menu.shift": "Tukar shift",
@@ -27,7 +27,7 @@ export default defineDict({
   en: {
     "menu.pay": "Pay",
     "menu.clock": "Clock in",
-    "menu.history": "History",
+    "menu.history": "Attendance",
     "menu.correction": "Correction",
     "menu.task": "Tasks",
     "menu.shift": "Change shift",

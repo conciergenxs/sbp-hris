@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { titleNode } from "@/lib/title-case";
 
 /** Approve or reject with a note; a reason is required to reject. */
 export function DecisionDialog({
@@ -116,7 +117,7 @@ export function ConfirmDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogTitle>{titleNode(title)}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div>{description}</div>
           </AlertDialogDescription>

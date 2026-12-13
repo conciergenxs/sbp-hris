@@ -43,6 +43,7 @@ import {
 import { fmtDate, idr } from "@/lib/format";
 import { day, parseYmd, ymd } from "@/mocks/dates";
 import { cn } from "@/lib/utils";
+import { titleCase } from "@/lib/title-case";
 
 export const Route = createFileRoute("/_app/employees/new")({
   component: Page,
@@ -269,7 +270,7 @@ function Page() {
               >
                 {i < step ? <Check className="h-3.5 w-3.5" /> : i + 1}
               </span>
-              <span className={cn(i !== step && "hidden sm:inline")}>{s}</span>
+              <span className={cn(i !== step && "hidden sm:inline")}>{titleCase(s)}</span>
             </button>
           </li>
         ))}

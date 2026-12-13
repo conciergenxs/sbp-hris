@@ -49,6 +49,7 @@ import {
 } from "@/lib/api/recruitment";
 import { AdStatusBadge, JobStreetMark, LinkedInMark, PostStatusBadge, ThreadsMark } from "./shared";
 import { EditAdDialog } from "./edit-ad-dialog";
+import { titleNode } from "@/lib/title-case";
 
 export type PostPlatform = "jobstreet" | "linkedin" | "threads";
 type Social = "linkedin" | "threads";
@@ -162,7 +163,7 @@ function adBanner(ad: JobStreetAd): { tone: BannerTone; text: string } {
 function StatTile({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
     <div className="bg-card px-3 py-2.5">
-      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="text-xs text-muted-foreground">{titleNode(label)}</div>
       <div className="mt-0.5 text-xl font-semibold tabular">{value}</div>
       {detail ? <div className="text-xs text-muted-foreground">{detail}</div> : null}
     </div>

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/app/cn";
-import { TILE_TONES, type TileTone } from "@/components/mobile/icon-tile";
+import { IconTile, type TileTone } from "@/components/mobile/icon-tile";
 
 /**
  * Empty state with small layered "icon art": a soft halo, a floating tile and
@@ -24,15 +24,7 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("flex flex-col items-center px-8 py-12 text-center", className)}>
-      <span
-        aria-hidden
-        className={cn(
-          "mb-4 flex h-14 w-14 items-center justify-center rounded-[18px]",
-          TILE_TONES[tone],
-        )}
-      >
-        <Icon size={26} strokeWidth={1.9} />
-      </span>
+      <IconTile icon={Icon} tone={tone} size="xl" className="mb-4" />
       <h3 className="text-[17px] leading-6 font-semibold text-app-ink">{title}</h3>
       {body && <p className="mt-1 max-w-[260px] text-app-subhead text-app-ink-2">{body}</p>}
       {action && <div className="mt-5">{action}</div>}

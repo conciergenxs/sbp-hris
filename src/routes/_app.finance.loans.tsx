@@ -469,7 +469,7 @@ function LoanSheet({
                         <tr className="border-b">
                           <th className="h-9 px-4 text-left font-medium">Payroll</th>
                           <th className="h-9 px-3 text-right font-medium">Installment</th>
-                          <th className="h-9 px-3 text-right font-medium">Balance after</th>
+                          <th className="h-9 px-3 text-right font-medium">Balance After</th>
                           <th className="h-9 px-4 text-right font-medium">Status</th>
                         </tr>
                       </thead>

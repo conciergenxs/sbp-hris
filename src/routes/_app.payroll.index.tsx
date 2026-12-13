@@ -256,7 +256,7 @@ function CurrentRuns({
           ))}
           <TableHead className="md:hidden">Status</TableHead>
           <TableHead className="hidden text-right lg:table-cell">Employees</TableHead>
-          <TableHead className="hidden text-right sm:table-cell">Net pay</TableHead>
+          <TableHead className="hidden text-right sm:table-cell">Net Pay</TableHead>
           <TableHead className="w-44 pr-5 text-right">
             <span className="sr-only">Next step</span>
           </TableHead>

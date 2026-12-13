@@ -49,6 +49,7 @@ import {
 import { employeeById, type Employee } from "@/mocks/data/employees";
 import { entityById, positionById } from "@/mocks/data/company";
 import { fmtDate, fmtRelative, num } from "@/lib/format";
+import { titleNode } from "@/lib/title-case";
 
 const CATEGORIES: TemplateCategory[] = ["Employee", "Overtime request", "Employee transfer"];
 const FILE_CATEGORIES: DocTemplate["fileCategory"][] = ["Certificate", "Decree (SK)", "Other"];
@@ -334,13 +335,13 @@ function Fact({ label, value, stack }: { label: string; value: ReactNode; stack?
   if (stack)
     return (
       <div className="py-3">
-        <dt className="text-muted-foreground">{label}</dt>
+        <dt className="text-muted-foreground">{titleNode(label)}</dt>
         <dd className="mt-0.5 font-medium tabular">{value}</dd>
       </div>
     );
   return (
     <div className="flex items-center justify-between gap-4 py-3">
-      <dt className="shrink-0 whitespace-nowrap text-muted-foreground">{label}</dt>
+      <dt className="shrink-0 whitespace-nowrap text-muted-foreground">{titleNode(label)}</dt>
       <dd className="min-w-0 truncate text-right font-medium whitespace-nowrap tabular">{value}</dd>
     </div>
   );
@@ -770,7 +771,7 @@ export function TemplateEditor({ template }: { template?: DocTemplate }) {
                       onClick={() => insert(c.code)}
                       className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-1.5 text-left text-sm transition-colors hover:bg-muted"
                     >
-                      <span>{c.label}</span>
+                      <span>{titleNode(c.label)}</span>
                       <span className="font-mono text-[11px] text-muted-foreground">
                         [{c.code}]
                       </span>

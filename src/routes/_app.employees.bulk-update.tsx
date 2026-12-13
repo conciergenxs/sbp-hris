@@ -42,6 +42,7 @@ import { useScope } from "@/lib/session";
 import { employees, type Employee } from "@/mocks/data/employees";
 import { num } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 export const Route = createFileRoute("/_app/employees/bulk-update")({
   component: Page,
@@ -257,7 +258,7 @@ function Page() {
   if (done && category) {
     return (
       <div className="mx-auto max-w-5xl">
-        {header}
+        {titleNode(header)}
         <Panel>
           <div className="flex items-start gap-4">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-success/10 text-success">
@@ -308,7 +309,7 @@ function Page() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      {header}
+      {titleNode(header)}
 
       <Step
         n={1}
@@ -428,7 +429,7 @@ function Page() {
                     onClick={() => setOnlySome(o.v)}
                     className={tabItem(onlySome === o.v)}
                   >
-                    {o.label}
+                    {titleNode(o.label)}
                   </button>
                 ))}
               </div>
@@ -456,7 +457,7 @@ function Page() {
                             })
                           }
                         />
-                        {f.label}
+                        {titleNode(f.label)}
                       </label>
                     );
                   })}
@@ -494,7 +495,7 @@ function Page() {
                   {problems.length ? (
                     <label className="ml-auto flex items-center gap-2 text-muted-foreground">
                       <Switch checked={onlyProblems} onCheckedChange={setOnlyProblems} />
-                      Show rows with problems only
+                      Show Rows with Problems Only
                     </label>
                   ) : null}
                 </div>
@@ -601,7 +602,7 @@ function ReviewTable({ rows, multi }: { rows: Checked[]; multi: boolean }) {
             <th className="w-14 px-4 py-2.5 font-medium">Row</th>
             <th className="px-4 py-2.5 font-medium">Employee</th>
             {multi ? <th className="px-4 py-2.5 font-medium">Record</th> : null}
-            <th className="px-4 py-2.5 font-medium">What changes</th>
+            <th className="px-4 py-2.5 font-medium">What Changes</th>
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -650,7 +651,9 @@ function ReviewTable({ rows, multi }: { rows: Checked[]; multi: boolean }) {
                   <ul className="space-y-1">
                     {r.changes.map((c) => (
                       <li key={c.key} className="flex flex-wrap items-center gap-x-2 text-[13px]">
-                        <span className="w-32 shrink-0 text-muted-foreground">{c.label}</span>
+                        <span className="w-32 shrink-0 text-muted-foreground">
+                          {titleNode(c.label)}
+                        </span>
                         {c.before ? (
                           <span className="text-muted-foreground line-through decoration-muted-foreground/50">
                             {c.before}
@@ -753,7 +756,7 @@ function DropZone({
           className="font-medium text-primary hover:underline"
           onClick={onSample}
         >
-          Use a sample of edits
+          Use a Sample of Edits
         </button>
       </p>
     </>

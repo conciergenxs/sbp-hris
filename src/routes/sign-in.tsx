@@ -99,7 +99,7 @@ function SignIn() {
             <img src="/brand/sbp-mark.png" alt="" className="h-9 w-9" />
             <span className="text-lg font-bold">SBP People</span>
           </div>
-          <h2 className="text-2xl font-bold tracking-[-0.02em]">Sign in</h2>
+          <h2 className="text-2xl font-bold tracking-[-0.02em]">Sign In</h2>
           <p className="mt-1.5 text-sm text-muted-foreground">Use your SBP Group work email.</p>
 
           <form onSubmit={submit} className="mt-8 space-y-5">
@@ -152,7 +152,7 @@ function SignIn() {
             </div>
             <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
               <Checkbox checked={remember} onCheckedChange={(v) => setRemember(Boolean(v))} />
-              Remember my email on this device
+              Remember My Email on This Device
             </label>
             {error ? (
               <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>

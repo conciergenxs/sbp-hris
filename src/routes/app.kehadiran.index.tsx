@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { LogIn, LogOut } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { holidayName } from "@/lib/app/describe";
 import { useApi, invalidate } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
@@ -9,6 +9,7 @@ import { day } from "@/mocks/dates";
 import { getTodayCard, type TodayCard } from "@/lib/api/app";
 import { getAttendance } from "@/lib/api/time";
 import {
+  IconButton,
   IconTile,
   ListGroup,
   ListRow,
@@ -16,10 +17,13 @@ import {
   ScreenBody,
   SectionTitle,
   Skeleton,
+  useGoBack,
 } from "@/components/mobile";
 import {
   AttendanceBackdrop,
   AttendanceActions,
+  ClockInIcon,
+  ClockOutIcon,
   AttendanceBlockSkeleton,
   LiveBadge,
 } from "@/components/mobile/attendance-block";
@@ -41,6 +45,7 @@ function Attendance() {
   const me = useMe();
   const { t } = useT();
   const today = useApi(() => getTodayCard(me.id), [me.id]);
+  const goBack = useGoBack("/app");
   return (
     <Screen
       statusBar="light"
@@ -52,7 +57,8 @@ function Attendance() {
     >
       <div className="relative overflow-hidden bg-[#1f0b1d] pb-12">
         <AttendanceBackdrop />
-        <header className="relative flex items-center justify-between gap-3 px-5 pt-[calc(max(var(--app-sat),12px)+10px)]">
+        <header className="relative flex items-center gap-3 px-5 pt-[calc(max(var(--app-sat),12px)+10px)]">
+          <IconButton icon={ChevronLeft} label={t("common.back")} tone="glass" onClick={goBack} />
           <h1 className="text-[22px] leading-7 font-bold tracking-[-0.02em] text-white">
             {t("screen.kehadiran")}
           </h1>
@@ -149,7 +155,7 @@ function TodayLog() {
                   p.selfie ? (
                     <StoredPhoto path={p.selfie} alt="" className="h-11 w-11 rounded-[12px]" />
                   ) : (
-                    <IconTile icon={kind === "in" ? LogIn : LogOut} tone="plum" />
+                    <IconTile icon={kind === "in" ? ClockInIcon : ClockOutIcon} tone="plum" />
                   )
                 }
                 title={t(kind === "in" ? "today.clockIn" : "today.clockOut")}

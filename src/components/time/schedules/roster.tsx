@@ -41,6 +41,7 @@ import { branches, departments } from "@/mocks/data/company";
 import { SCHEDULES, employeeById } from "@/mocks/data/employees";
 import { addDays, day, parseYmd, weekStart, ymd } from "@/mocks/dates";
 import { calendarEvents } from "@/mocks/time/holidays";
+import { titleNode } from "@/lib/title-case";
 
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const PAGE = 30;
@@ -527,7 +528,7 @@ function AssignDialog({
                 className="cursor-pointer text-xs text-primary hover:underline"
                 onClick={() => setSelected(new Set(list.map((r) => r.employeeId)))}
               >
-                Select all shown
+                Select All Shown
               </button>
             </div>
             <Input
@@ -603,7 +604,7 @@ function WeekPicker({
           className="inline-flex h-9 cursor-pointer items-center gap-2 border-x px-3 text-sm font-medium hover:bg-accent data-[state=open]:bg-accent"
         >
           <CalendarRange className="h-4 w-4 text-muted-foreground" />
-          {label}
+          {titleNode(label)}
           <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
         </button>
       </PopoverTrigger>

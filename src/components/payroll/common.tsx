@@ -40,6 +40,7 @@ import { useSession } from "@/lib/session";
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import { entities, positionById } from "@/mocks/data/company";
 import type { InboxStep } from "@/mocks/inbox";
+import { titleNode } from "@/lib/title-case";
 
 const STATUS_TONE: Record<string, Tone> = {
   Draft: "neutral",
@@ -254,7 +255,7 @@ export function RowMenu({
         {list.map((it) =>
           it.href ? (
             <DropdownMenuItem key={it.label} asChild disabled={it.disabled}>
-              <a href={it.href}>{it.label}</a>
+              <a href={it.href}>{titleNode(it.label)}</a>
             </DropdownMenuItem>
           ) : (
             <DropdownMenuItem
@@ -263,7 +264,7 @@ export function RowMenu({
               onSelect={it.onSelect}
               className={it.destructive ? "text-danger focus:text-danger" : undefined}
             >
-              {it.label}
+              {titleNode(it.label)}
             </DropdownMenuItem>
           ),
         )}
@@ -515,7 +516,7 @@ export function Field({
   return (
     <div className={cn("space-y-1.5", className)}>
       <label htmlFor={htmlFor} className="text-sm font-medium text-foreground">
-        {label}
+        {titleNode(label)}
       </label>
       {children}
       {error ? (

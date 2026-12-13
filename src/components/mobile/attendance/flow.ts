@@ -3,7 +3,7 @@
  * steps: location → selfie (and note) → submit → result. Kept in memory for
  * the tab; a screen opened without the step before it goes back to location.
  */
-import type { PunchResult, SiteArea } from "@/lib/api/app-attendance";
+import type { ClockOutOvertime, PunchResult, SiteArea } from "@/lib/api/app-attendance";
 import type { GeoFix } from "@/mocks/time/geo";
 
 export interface Selfie {
@@ -22,7 +22,7 @@ export interface ClockFlow {
   selfie: Selfie | null;
   note: string;
   /** Clock out with overtime: the punch also files overtime from the shift end. */
-  overtime: { reason: string; attachmentName: string | null } | null;
+  overtime: ClockOutOvertime | null;
   result: PunchResult | null;
 }
 

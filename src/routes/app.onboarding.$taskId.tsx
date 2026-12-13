@@ -294,7 +294,7 @@ function JoinerTaskScreen({ task }: { task: JoinerTask }) {
               ))}
             </ListGroup>
             <PillButton
-              variant="ghost"
+              variant="secondary"
               size="md"
               icon={UserPen}
               className="-mt-3 self-center"

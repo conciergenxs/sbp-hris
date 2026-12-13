@@ -5,8 +5,6 @@ import {
   Check,
   Clock3,
   LocateFixed,
-  LogIn,
-  LogOut,
   MapPin,
   NotebookPen,
   ShieldCheck,
@@ -19,10 +17,16 @@ import { useFmt } from "@/lib/app/format";
 import { useAppNow } from "@/lib/app/clock";
 import { useMe } from "@/lib/app/session";
 import { photoOf } from "@/lib/api/app";
-import { clockPrecheck, locateMe, type Precheck } from "@/lib/api/app-attendance";
+import {
+  clockPrecheck,
+  locateMe,
+  type ClockOutOvertime,
+  type Precheck,
+} from "@/lib/api/app-attendance";
 import { previewOvertime } from "@/lib/api/app-requests";
 import type { GeoFix } from "@/mocks/time/geo";
 import {
+  AttachField,
   BottomSheet,
   IconButton,
   PillButton,
@@ -30,11 +34,14 @@ import {
   haptic,
   useGoBack,
   useStatusBar,
+  type Attachment,
 } from "@/components/mobile";
+import { ClockInIcon, ClockOutIcon } from "@/components/mobile/attendance-block";
 import { ClockErrorSheet, type FlowError } from "@/components/mobile/attendance/error-sheet";
 import { startFlow, updateFlow } from "@/components/mobile/attendance/flow";
 import { usePunchSubmit } from "@/components/mobile/attendance/submit";
 import { SiteMap } from "@/components/geo/site-map";
+import { Note } from "@/components/mobile/requests";
 import "@/components/mobile/attendance/attendance.css";
 
 /**
@@ -132,23 +139,23 @@ function Lokasi() {
   };
 
   /** To the camera: required by Mobile set up, or the employee chose to add one. */
-  const toSelfie = () => {
+  const toSelfie = (overtime: ClockOutOvertime | null = null) => {
     if (!pre?.ok || !fix) return false;
     haptic();
     startFlow(pre.kind, pre.site, fix);
-    updateFlow({ note });
+    updateFlow({ note, overtime });
     navigate({ to: "/app/kehadiran/selfie", replace: true });
   };
 
   /** Without a selfie (optional, as in Talenta): straight to the result. */
-  const sendNow = (withNote = note) => {
+  const sendNow = (withNote = note, overtime: ClockOutOvertime | null = null) => {
     if (!pre?.ok || !fix) return false;
     if (!fix.inside && !withNote.trim()) {
       openNote("send");
       return false;
     }
     startFlow(pre.kind, pre.site, fix);
-    updateFlow({ note: withNote });
+    updateFlow({ note: withNote, overtime });
     void submit.send();
   };
 
@@ -353,7 +360,7 @@ function Lokasi() {
           className="mt-4"
           disabled={!ready}
           loading={submit.sending}
-          icon={selfieRequired ? Camera : kind === "in" ? LogIn : LogOut}
+          icon={selfieRequired ? Camera : kind === "in" ? ClockInIcon : ClockOutIcon}
           onClick={() =>
             askOvertime(selfieRequired ? "selfie" : "send") ||
             (selfieRequired ? toSelfie() : sendNow())
@@ -404,23 +411,24 @@ function Lokasi() {
           from={pre.overtimeFrom}
           now={now}
           onOpenChange={(o) => !o && setOtAsk(null)}
-          onChoose={(ot) => {
+          selfieNext={otAsk === "selfie"}
+          sending={submit.sending}
+          onPlain={() => {
             const then = otAsk;
             setOtAsk(null);
-            if (ot && fix) {
-              // The overtime form fills in what the system knows; the punch
-              // goes from there (or on to the selfie).
-              startFlow(pre.kind, pre.site, fix);
-              updateFlow({ note });
-              navigate({
-                to: "/app/kehadiran/lembur",
-                search: then === "selfie" ? { next: "selfie" } : {},
-              });
-              return;
-            }
             setPlainOut(true);
             if (then === "selfie") toSelfie();
             else sendNow();
+          }}
+          onClaim={(overtime) => {
+            const then = otAsk;
+            // Outside the area a note is required: the overtime reason says why.
+            const withNote = note.trim() ? note : overtime.reason;
+            if (then === "selfie") {
+              setOtAsk(null);
+              setNote(withNote);
+              toSelfie(overtime);
+            } else sendNow(withNote, overtime);
           }}
         />
       )}
@@ -444,7 +452,7 @@ function Lokasi() {
               >
                 {t("loc.earlyYes")}
               </PillButton>
-              <PillButton block variant="ghost" onClick={goBack}>
+              <PillButton block variant="secondary" onClick={goBack}>
                 {t("common.cancel")}
               </PillButton>
             </div>
@@ -481,30 +489,111 @@ function Lokasi() {
 }
 
 /**
- * Past the shift end: claim the extra time as overtime, or just clock out.
- * The time and what it would pay, at a glance; the form comes next.
+ * Past the shift end, on the clock-out: claim the extra time as overtime or
+ * just clock out. Claiming stays in this sheet: the time and the estimate
+ * are known, the employee adds the reason (and an attachment), and the
+ * clock-out and the claim go together.
  */
 function OvertimeSheet({
   open,
   date,
   from,
   now,
+  selfieNext,
+  sending,
   onOpenChange,
-  onChoose,
+  onPlain,
+  onClaim,
 }: {
   open: boolean;
   date: string;
   from: string;
   now: Date;
+  selfieNext: boolean;
+  sending: boolean;
   onOpenChange: (o: boolean) => void;
-  onChoose: (overtime: boolean) => void;
+  onPlain: () => void;
+  onClaim: (overtime: ClockOutOvertime) => void;
 }) {
   const { t } = useT();
   const f = useFmt();
   const me = useMe();
+  const [step, setStep] = useState<"ask" | "claim">("ask");
+  const [reason, setReason] = useState("");
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setStep("ask");
+      setError(null);
+    }
+  }
   const to = f.time(now);
   const p = previewOvertime(me.id, date, from, to, 0);
   const minutes = p?.minutes ?? 0;
+  const pay = f.money(p?.calc.total ?? 0);
+
+  const claim = () => {
+    if (!reason.trim()) {
+      setError(t("req.err.reason"));
+      return;
+    }
+    onClaim({
+      startTime: from,
+      breakMinutes: 0,
+      reason: reason.trim(),
+      attachmentName: files[0]?.name ?? null,
+    });
+  };
+
+  if (step === "claim")
+    return (
+      <BottomSheet
+        open={open}
+        onOpenChange={onOpenChange}
+        title={t("clockOt.claimTitle", { dur: f.duration(minutes) })}
+        description={`${from} – ${to} · ${t("clockOt.est", { pay })}`}
+        footer={
+          <div className="flex flex-col gap-2.5">
+            <PillButton
+              block
+              icon={selfieNext ? Camera : ClockOutIcon}
+              loading={sending}
+              onClick={claim}
+            >
+              {selfieNext ? t("loc.next") : t("clockOt.submit")}
+            </PillButton>
+            <PillButton block variant="outline" onClick={() => setStep("ask")}>
+              {t("common.back")}
+            </PillButton>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <TextAreaField
+            label={t("req.reason")}
+            placeholder={t("clockOt.reasonPh")}
+            value={reason}
+            onChange={(e) => {
+              setReason(e.target.value.slice(0, 200));
+              if (error) setError(null);
+            }}
+            maxLength={200}
+            error={error}
+          />
+          <AttachField
+            label={t("req.attachment")}
+            optional
+            value={files}
+            onChange={setFiles}
+            max={1}
+          />
+        </div>
+      </BottomSheet>
+    );
+
   return (
     <BottomSheet
       open={open}
@@ -514,10 +603,10 @@ function OvertimeSheet({
       description={t("clockOt.line")}
       footer={
         <div className="flex flex-col gap-2.5">
-          <PillButton block icon={Timer} onClick={() => onChoose(true)}>
+          <PillButton block icon={Timer} onClick={() => setStep("claim")}>
             {t("clockOt.with")}
           </PillButton>
-          <PillButton block variant="secondary" onClick={() => onChoose(false)}>
+          <PillButton block variant="outline" onClick={onPlain}>
             {t("clockOt.without")}
           </PillButton>
         </div>
@@ -532,15 +621,12 @@ function OvertimeSheet({
         </div>
         <div className="border-l border-app-line px-4">
           <p className="text-[13px] text-app-ink-2">{t("clockOt.pay")}</p>
-          <p className="mt-0.5 text-[17px] font-bold text-app-ink tabular-nums">
-            {f.money(p?.calc.total ?? 0)}
-          </p>
+          <p className="mt-0.5 text-[17px] font-bold text-app-ink tabular-nums">{pay}</p>
         </div>
       </div>
-      <p className="mt-3 flex items-center justify-center gap-1.5 text-[13.5px] text-app-ink-2">
-        <ShieldCheck size={15} strokeWidth={2.2} className="text-app-ink-3" />
-        {t("clockOt.approvalShort")}
-      </p>
+      <Note icon={ShieldCheck} tone="info" className="mt-3">
+        {t("clockOt.approval")}
+      </Note>
     </BottomSheet>
   );
 }

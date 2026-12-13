@@ -94,6 +94,7 @@ import { entityById } from "@/mocks/data/company";
 import { fmtDate, fmtDateTime, fmtTenure, idr, num } from "@/lib/format";
 import { today } from "@/mocks/dates";
 import { cn } from "@/lib/utils";
+import { titleNode } from "@/lib/title-case";
 
 type View = "requests" | "Ready to offboard" | "In progress" | "Completed" | "Cancelled";
 
@@ -292,7 +293,7 @@ function Page() {
       const off = r.offboarding;
       const primary = (label: string, onClick: () => void, disabled = false) => (
         <Button size="sm" variant="outline" className="h-8" onClick={onClick} disabled={disabled}>
-          {label}
+          {titleNode(label)}
         </Button>
       );
       return (
@@ -521,7 +522,7 @@ function Section({
   return (
     <section>
       <div className="mb-2.5 flex min-h-6 items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h3 className="text-sm font-semibold">{titleNode(title)}</h3>
         {aside}
       </div>
       {children}
@@ -532,7 +533,7 @@ function Section({
 function Fact({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
     <div className={cn(wide && "col-span-2")}>
-      <dt className="text-[12px] text-muted-foreground">{label}</dt>
+      <dt className="text-[12px] text-muted-foreground">{titleNode(label)}</dt>
       <dd className="mt-0.5 text-sm leading-snug">{children}</dd>
     </div>
   );
@@ -774,7 +775,7 @@ function OffboardingSheet({
                           }
                           className="ml-auto inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline"
                         >
-                          <BellRing className="h-3.5 w-3.5" /> Send reminder
+                          <BellRing className="h-3.5 w-3.5" /> Send Reminder
                         </button>
                       ) : null}
                     </div>
@@ -848,7 +849,7 @@ function OffboardingSheet({
                       onClick={() => setNoteOpen(true)}
                       className="text-sm font-medium text-primary hover:underline"
                     >
-                      Add a note
+                      Add a Note
                     </button>
                   )
                 }

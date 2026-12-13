@@ -52,7 +52,7 @@ export function RejectSheet({
           <PillButton block variant="destructive" loading={pending} onClick={submit}>
             {t("appr.rejectSend")}
           </PillButton>
-          <PillButton block variant="ghost" onClick={() => onOpenChange(false)}>
+          <PillButton block variant="secondary" onClick={() => onOpenChange(false)}>
             {t("common.cancel")}
           </PillButton>
         </div>

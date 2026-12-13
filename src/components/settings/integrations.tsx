@@ -49,6 +49,7 @@ import {
 } from "@/components/ui/dialog";
 import { SettingsHeader } from "@/components/settings/nav";
 import { ConfirmDialog, Field, attempt } from "@/components/settings/shared";
+import { titleCase, titleNode } from "@/lib/title-case";
 
 const ICONS: Record<string, LucideIcon> = {
   "int-jobstreet": BriefcaseBusiness,
@@ -98,7 +99,7 @@ export function IntegrationsPage() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="truncate text-[16px] font-semibold">{i.name}</h3>
+                        <h3 className="truncate text-[16px] font-semibold">{titleCase(i.name)}</h3>
                         {i.status === "Needs attention" ? (
                           <StatusBadge tone="warning">Needs attention</StatusBadge>
                         ) : (
@@ -119,12 +120,12 @@ export function IntegrationsPage() {
                       </div>
                       {i.details.map((d) => (
                         <div key={d.label} className="flex justify-between gap-3">
-                          <dt className="text-muted-foreground">{d.label}</dt>
+                          <dt className="text-muted-foreground">{titleNode(d.label)}</dt>
                           <dd className="text-right">{d.value}</dd>
                         </div>
                       ))}
                       <div className="flex justify-between gap-3">
-                        <dt className="text-muted-foreground">Last sync</dt>
+                        <dt className="text-muted-foreground">Last Sync</dt>
                         <dd className="text-right">
                           {i.lastSyncAt ? fmtRelative(i.lastSyncAt) : "-"}
                         </dd>

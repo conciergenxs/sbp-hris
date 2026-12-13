@@ -255,8 +255,8 @@ function ScreenFooter({
 
 /**
  * Stack header: back button, centred title, optional action on the right.
- * `large` shows a big title under the bar that collapses into the bar on
- * scroll (use it on tab roots and list screens; plain on forms and details).
+ * `large` with `back={false}` (tab roots) shows the big title on the left
+ * with the actions in the same row instead.
  */
 export function Header({
   title,
@@ -284,13 +284,49 @@ export function Header({
   /** "light" for headers over a dark (night/hero) background. */
   tone?: "default" | "light";
 }) {
-  const { scrolled, pastTitle } = useContext(ScrollContext);
+  const { scrolled } = useContext(ScrollContext);
   const { t } = useT();
   const goBack = useGoBack(backTo);
-  // Screens with a back button always use the compact bar (title centred
-  // beside the button); only tab roots keep the large title.
+  // Screens with a back button use the compact bar (title centred beside
+  // the button); tab roots get the large title row below.
   const isLarge = large && !back;
-  const showInline = !isLarge || pastTitle;
+  // Tab roots: the big title on the left and the actions on the right, in
+  // one row that stays at the top (frosted once content scrolls under it).
+  if (isLarge)
+    return (
+      <>
+        <header
+          className={cn(
+            "sticky top-0 z-30 pt-[var(--app-sat)] transition-[background-color,box-shadow,backdrop-filter] duration-300",
+            scrolled && tone === "default"
+              ? "bg-app-canvas/80 shadow-[0_1px_0_var(--color-app-line)] backdrop-blur-xl backdrop-saturate-150"
+              : "bg-transparent",
+          )}
+        >
+          <div className="flex h-[60px] items-center gap-3 px-5">
+            <h1
+              className={cn(
+                "min-w-0 flex-1 truncate text-app-title1",
+                tone === "light" ? "text-white" : "text-app-ink",
+              )}
+            >
+              {title}
+            </h1>
+            {action && <div className="-mr-1 flex shrink-0 items-center gap-2">{action}</div>}
+          </div>
+        </header>
+        {subtitle && (
+          <p
+            className={cn(
+              "-mt-1.5 px-5 pb-3 text-app-callout",
+              tone === "light" ? "text-white/70" : "text-app-ink-2",
+            )}
+          >
+            {subtitle}
+          </p>
+        )}
+      </>
+    );
   return (
     <>
       <header
@@ -312,12 +348,7 @@ export function Header({
               />
             )}
           </div>
-          <div
-            className={cn(
-              "min-w-0 flex-1 text-center transition-all duration-300",
-              showInline ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0",
-            )}
-          >
+          <div className={cn("min-w-0 flex-1 text-center")}>
             {title && (
               <h1
                 className={cn(
@@ -328,7 +359,7 @@ export function Header({
                 {title}
               </h1>
             )}
-            {subtitle && !isLarge && (
+            {subtitle && (
               <p
                 className={cn(
                   "truncate text-[13px] font-medium",
@@ -342,29 +373,6 @@ export function Header({
           <div className="flex min-w-12 shrink-0 justify-end gap-2">{action}</div>
         </div>
       </header>
-      {isLarge && title && (
-        <div className="px-5 pt-1 pb-4">
-          <h1
-            className={cn(
-              "text-app-title1 transition-opacity duration-200",
-              tone === "light" ? "text-white" : "text-app-ink",
-              pastTitle && "opacity-0",
-            )}
-          >
-            {title}
-          </h1>
-          {subtitle && (
-            <p
-              className={cn(
-                "mt-1 text-app-callout",
-                tone === "light" ? "text-white/70" : "text-app-ink-2",
-              )}
-            >
-              {subtitle}
-            </p>
-          )}
-        </div>
-      )}
     </>
   );
 }

@@ -31,6 +31,7 @@ import { whosOff } from "@/lib/api/time";
 import { employeeById } from "@/mocks/data/employees";
 import { addDays, day, weekStart, ymd } from "@/mocks/dates";
 import { fmtDayMonth, num } from "@/lib/format";
+import { titleNode } from "@/lib/title-case";
 
 const OFF_ROWS = 8;
 
@@ -192,7 +193,7 @@ function LinkList({ items }: { items: LinkItem[] }) {
               className={`group ${ROW_LINK} h-11`}
             >
               <l.icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate">{l.label}</span>
+              <span className="min-w-0 flex-1 truncate">{titleNode(l.label)}</span>
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/0 transition-colors group-hover:text-muted-foreground" />
             </Link>
           </li>
