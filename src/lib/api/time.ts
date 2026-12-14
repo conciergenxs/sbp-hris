@@ -67,6 +67,7 @@ import {
 import {
   patterns,
   rosterOverrides,
+  customShift,
   setRosterShift,
   shiftByCode,
   shiftCodeFor,
@@ -536,11 +537,13 @@ export function reviewClockIn(
 
 export function listShifts() {
   return mockRequest(() =>
-    shifts.map((s) => ({
-      ...s,
-      employeesToday: employees.filter((e) => e.active && shiftCodeFor(e, day(0)) === s.code)
-        .length,
-    })),
+    shifts
+      .filter((s) => !s.custom)
+      .map((s) => ({
+        ...s,
+        employeesToday: employees.filter((e) => e.active && shiftCodeFor(e, day(0)) === s.code)
+          .length,
+      })),
   );
 }
 
@@ -624,22 +627,43 @@ function ymdAdd(date: string, n: number) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function assignShift(employeeIds: string[], dates: string[], code: string, by: string) {
-  return mockRequest(() => {
-    const s = must(shiftByCode(code), "Shift");
-    if (!s.active) fail("This shift is inactive.");
-    if (!employeeIds.length || !dates.length) fail("Pick at least one employee and one date.");
-    let n = 0;
-    for (const id of employeeIds) {
-      for (const d of dates) {
-        if (d < day(0)) continue;
-        if (attendanceOverrides.has(`${id}|${d}`)) continue;
-        setRosterShift(id, d, code, by, "Assigned in scheduler");
-        n++;
-      }
+function assignRoster(employeeIds: string[], dates: string[], code: string, by: string) {
+  const s = must(shiftByCode(code), "Shift");
+  if (!s.active) fail("This shift is inactive.");
+  if (!employeeIds.length || !dates.length) fail("Pick at least one employee and one date.");
+  let n = 0;
+  for (const id of employeeIds) {
+    for (const d of dates) {
+      if (d < day(0)) continue;
+      if (attendanceOverrides.has(`${id}|${d}`)) continue;
+      setRosterShift(id, d, code, by, "Assigned in scheduler");
+      n++;
     }
-    if (!n) fail("Past dates keep the shift they were worked on. Pick today or a later date.");
-    return n;
+  }
+  if (!n) fail("Past dates keep the shift they were worked on. Pick today or a later date.");
+  return n;
+}
+
+export function assignShift(employeeIds: string[], dates: string[], code: string, by: string) {
+  return mockRequest(() => assignRoster(employeeIds, dates, code, by));
+}
+
+/** Hours typed in by HR (e.g. a livestream slot), for the ticked days. */
+export function assignCustomShift(
+  employeeIds: string[],
+  dates: string[],
+  start: string,
+  end: string,
+  by: string,
+) {
+  return mockRequest(() => {
+    const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (!hhmm.test(start) || !hhmm.test(end)) fail("Enter the start and end time.");
+    let span = toMin(end) - toMin(start);
+    if (span <= 0) span += 1440;
+    if (span < 60) fail("A shift is at least 1 hour.");
+    if (span > 12 * 60) fail("A shift is at most 12 hours.");
+    return assignRoster(employeeIds, dates, customShift(start, end).code, by);
   });
 }
 

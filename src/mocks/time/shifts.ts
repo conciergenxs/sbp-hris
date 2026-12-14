@@ -27,6 +27,8 @@ export interface Shift {
   color: string;
   description: string;
   active: boolean;
+  /** Hours typed in for particular days (e.g. livestream slots); kept out of the catalogue. */
+  custom?: boolean;
 }
 
 const W = (
@@ -146,6 +148,34 @@ export const shifts: Shift[] = [
 
 export function shiftByCode(code: string): Shift | undefined {
   return shifts.find((s) => s.code === code);
+}
+
+/**
+ * The shift for hours typed in by hand ("Custom, 19:00–03:00"). The same hours
+ * reuse the same shift, so the roster, attendance and overtime treat it like
+ * any other; it may run past midnight.
+ */
+export function customShift(start: string, end: string): Shift {
+  const code = `CUS-${start.replace(":", "")}-${end.replace(":", "")}`;
+  const found = shiftByCode(code);
+  if (found) return found;
+  const s: Shift = {
+    code,
+    name: "Custom",
+    kind: "work",
+    start,
+    end,
+    breakStart: null,
+    breakEnd: null,
+    graceIn: 5,
+    graceOut: 5,
+    color: "#9B5C8F",
+    description: "Hours set by HR for particular days.",
+    active: true,
+    custom: true,
+  };
+  shifts.push(s);
+  return s;
 }
 
 /** Scheduled minutes from shift start to end (overnight aware). */

@@ -37,7 +37,8 @@ import { DetailBody, DetailHeader, Section } from "@/components/time/detail-shee
 import { EmployeeMultiPicker } from "@/components/employees/employee-multi-picker";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
-import { assignShift, shiftOn } from "@/lib/api/time";
+import { assignCustomShift, assignShift, shiftByCode, shiftOn, toMin } from "@/lib/api/time";
+import { Input } from "@/components/ui/input";
 import {
   assignSchedulePattern,
   listScheduleIndex,
@@ -55,7 +56,81 @@ import { fmtDate, fmtDateDay, fmtDayMonth, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const shiftOptions = () => shifts.filter((s) => s.active && s.kind !== "holiday");
+const shiftOptions = () => shifts.filter((s) => s.active && s.kind !== "holiday" && !s.custom);
+
+/** Picks "Custom hours…" in a shift dropdown. */
+const CUSTOM = "__custom";
+
+/** The shift dropdown, plus "Custom hours…" for times typed in by hand. */
+function ShiftSelect({
+  value,
+  onChange,
+  placeholder,
+  className,
+}: {
+  value: string;
+  onChange: (code: string) => void;
+  placeholder?: string;
+  className?: string;
+}) {
+  const current = value ? shiftByCode(value) : undefined;
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className={className}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        {shiftOptions().map((x) => (
+          <SelectItem key={x.code} value={x.code}>
+            {x.name}
+            {x.kind === "work" ? `, ${x.start}–${x.end}` : ""}
+          </SelectItem>
+        ))}
+        {current?.custom ? (
+          <SelectItem value={current.code}>
+            Custom, {current.start}–{current.end}
+          </SelectItem>
+        ) : null}
+        <SelectItem value={CUSTOM}>Custom hours…</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** From and to times; a "to" earlier than "from" ends the next day. */
+function CustomHours({
+  start,
+  end,
+  onStart,
+  onEnd,
+}: {
+  start: string;
+  end: string;
+  onStart: (v: string) => void;
+  onEnd: (v: string) => void;
+}) {
+  const overnight = !!start && !!end && toMin(end) <= toMin(start);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Input
+        type="time"
+        value={start}
+        onChange={(ev) => onStart(ev.target.value)}
+        aria-label="From"
+        className="h-9 w-28"
+      />
+      <span className="text-sm text-muted-foreground">to</span>
+      <Input
+        type="time"
+        value={end}
+        onChange={(ev) => onEnd(ev.target.value)}
+        aria-label="To"
+        className="h-9 w-28"
+      />
+      {overnight ? <span className="text-[13px] text-muted-foreground">next day</span> : null}
+    </div>
+  );
+}
 
 /** Monday to Sunday of the current week. */
 function thisWeek(): string[] {
@@ -300,6 +375,10 @@ function EmployeeSchedule({
   );
   const remove = useMutation(removeFutureSchedule);
   const assign = useMutation(assignShift);
+  const assignCustom = useMutation(assignCustomShift);
+  /** The day whose custom hours are being typed in, with the draft times. */
+  const [custom, setCustom] = useState<{ date: string; start: string; end: string } | null>(null);
+  useEffect(() => setCustom(null), [employeeId]);
   const currentId = data?.find((a) => a.effectiveDate <= day(0))?.id;
   const future = data?.filter((a) => a.effectiveDate > day(0)) ?? [];
   const days = Array.from({ length: 14 }, (_, i) => day(i));
@@ -362,40 +441,72 @@ function EmployeeSchedule({
                 <ul className="divide-y rounded-lg border">
                   {days.map((d) => {
                     const s = shiftOn(e, d);
+                    const sc = shiftByCode(s.code);
                     return (
-                      <li key={d} className="flex items-center gap-3 px-4 py-2">
-                        <span className="w-28 shrink-0 text-sm tabular">
-                          {d === day(0) ? "Today" : fmtDateDay(d).replace(/ \d{4}$/, "")}
-                        </span>
-                        {canEdit && s.kind !== "holiday" ? (
-                          <Select
-                            value={s.code}
-                            onValueChange={(code) =>
-                              assign
-                                .run([e.id], [d], code, session.employee.id)
-                                .then(() => toast.success(`Shift changed for ${fmtDate(d)}`))
-                                .catch((err: unknown) =>
-                                  toast.error(err instanceof Error ? err.message : "Failed"),
-                                )
-                            }
-                          >
-                            <SelectTrigger className="h-9 flex-1 text-sm">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {shiftOptions().map((x) => (
-                                <SelectItem key={x.code} value={x.code}>
-                                  {x.name}
-                                  {x.kind === "work" ? `, ${x.start}–${x.end}` : ""}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        ) : (
-                          <span className="min-w-0 flex-1">
-                            <ShiftChip code={s.code} />
+                      <li key={d} className="px-4 py-2">
+                        <div className="flex items-center gap-3">
+                          <span className="w-28 shrink-0 text-sm tabular">
+                            {d === day(0) ? "Today" : fmtDateDay(d).replace(/ \d{4}$/, "")}
                           </span>
-                        )}
+                          {canEdit && s.kind !== "holiday" ? (
+                            <ShiftSelect
+                              value={s.code}
+                              className="h-9 flex-1 text-sm"
+                              onChange={(code) =>
+                                code === CUSTOM
+                                  ? setCustom({
+                                      date: d,
+                                      start: sc?.custom ? sc.start : "09:00",
+                                      end: sc?.custom ? sc.end : "17:00",
+                                    })
+                                  : assign
+                                      .run([e.id], [d], code, session.employee.id)
+                                      .then(() => toast.success(`Shift changed for ${fmtDate(d)}`))
+                                      .catch((err: unknown) =>
+                                        toast.error(err instanceof Error ? err.message : "Failed"),
+                                      )
+                              }
+                            />
+                          ) : (
+                            <span className="min-w-0 flex-1">
+                              <ShiftChip code={s.code} />
+                            </span>
+                          )}
+                        </div>
+                        {custom?.date === d ? (
+                          <div className="mt-2 flex flex-wrap items-center gap-2 pl-[124px]">
+                            <CustomHours
+                              start={custom.start}
+                              end={custom.end}
+                              onStart={(v) => setCustom({ ...custom, start: v })}
+                              onEnd={(v) => setCustom({ ...custom, end: v })}
+                            />
+                            <div className="ml-auto flex gap-2">
+                              <Button variant="ghost" size="sm" onClick={() => setCustom(null)}>
+                                Cancel
+                              </Button>
+                              <Button
+                                size="sm"
+                                disabled={assignCustom.pending}
+                                onClick={() =>
+                                  assignCustom
+                                    .run([e.id], [d], custom.start, custom.end, session.employee.id)
+                                    .then(() => {
+                                      toast.success(
+                                        `${custom.start}–${custom.end} set for ${fmtDate(d)}`,
+                                      );
+                                      setCustom(null);
+                                    })
+                                    .catch((err: unknown) =>
+                                      toast.error(err instanceof Error ? err.message : "Failed"),
+                                    )
+                                }
+                              >
+                                Save
+                              </Button>
+                            </div>
+                          </div>
+                        ) : null}
                       </li>
                     );
                   })}
@@ -450,13 +561,18 @@ function SetShiftDialog({
 }) {
   const session = useSession();
   const m = useMutation(assignShift);
+  const mc = useMutation(assignCustomShift);
   const [code, setCode] = useState("");
+  const [start, setStart] = useState("09:00");
+  const [end, setEnd] = useState("17:00");
   const [from, setFrom] = useState(day(1));
   const [to, setTo] = useState(day(1));
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!target) return;
     setCode("");
+    setStart("09:00");
+    setEnd("17:00");
     setFrom(day(1));
     setTo(day(1));
     setError(null);
@@ -468,7 +584,10 @@ function SetShiftDialog({
     const dates: string[] = [];
     for (let d = parseYmd(from); ymd(d) <= to; d = addDays(d, 1)) dates.push(ymd(d));
     try {
-      const n = await m.run(target.ids, dates, code, session.employee.id);
+      const n =
+        code === CUSTOM
+          ? await mc.run(target.ids, dates, start, end, session.employee.id)
+          : await m.run(target.ids, dates, code, session.employee.id);
       toast.success(`${num(n)} ${n === 1 ? "day" : "days"} updated`);
       target.clear?.();
       onClose();
@@ -489,19 +608,12 @@ function SetShiftDialog({
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label>Shift</Label>
-            <Select value={code} onValueChange={setCode}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select shift" />
-              </SelectTrigger>
-              <SelectContent>
-                {shiftOptions().map((x) => (
-                  <SelectItem key={x.code} value={x.code}>
-                    {x.name}
-                    {x.kind === "work" ? `, ${x.start}–${x.end}` : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <ShiftSelect value={code} onChange={setCode} placeholder="Select shift" />
+            {code === CUSTOM ? (
+              <div className="pt-1">
+                <CustomHours start={start} end={end} onStart={setStart} onEnd={setEnd} />
+              </div>
+            ) : null}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
@@ -519,8 +631,8 @@ function SetShiftDialog({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={submit} disabled={m.pending}>
-            {m.pending ? <Loader2 className="animate-spin" /> : null}
+          <Button onClick={submit} disabled={m.pending || mc.pending}>
+            {m.pending || mc.pending ? <Loader2 className="animate-spin" /> : null}
             Set shift
           </Button>
         </DialogFooter>
