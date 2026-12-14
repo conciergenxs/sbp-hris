@@ -821,8 +821,7 @@ export interface DatabaseRow extends Candidate {
 
 export interface DatabaseQuery {
   q?: string;
-  /** A pipeline stage, or "pool" for profiles not in any recruitment. */
-  stage?: Stage | "pool";
+  stage?: Stage;
   source?: Source;
   city?: string;
   sort: "applied-desc" | "applied-asc" | "name-asc" | "name-desc";
@@ -849,13 +848,7 @@ export function searchDatabase(
           [c.name, c.email, c.appliedFor].some((v) => v?.toLowerCase().includes(q)) ||
           (digits.length >= 3 && (c.phone ?? "").replace(/\D/g, "").includes(digits)),
       )
-      .filter((c) =>
-        !query.stage
-          ? true
-          : query.stage === "pool"
-            ? c.recruitmentId === null
-            : c.recruitmentId !== null && c.stage === query.stage,
-      )
+      .filter((c) => !query.stage || (c.recruitmentId !== null && c.stage === query.stage))
       .filter((c) => !query.source || c.source === query.source)
       .filter(
         (c) =>
@@ -887,198 +880,6 @@ export function searchDatabase(
       }),
     };
   });
-}
-
-export type ImportRowStatus = "new" | "duplicate" | "invalid";
-export interface ImportRow {
-  rowNumber: number;
-  name: string;
-  email: string | null;
-  phone: string | null;
-  appliedFor: string;
-  city: string | null;
-  expectedSalary: number | null;
-  appliedAt: string | null;
-  status: ImportRowStatus;
-  reason: string | null;
-}
-export interface ImportResult {
-  fileName: string;
-  totalRows: number;
-  newCount: number;
-  duplicateCount: number;
-  invalidCount: number;
-  importedCount: number;
-  rows: ImportRow[];
-}
-
-function parseCsvLine(line: string): string[] {
-  const out: string[] = [];
-  let cur = "";
-  let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]!;
-    if (ch === '"') {
-      if (quoted && line[i + 1] === '"') {
-        cur += '"';
-        i++;
-      } else quoted = !quoted;
-    } else if ((ch === "," || ch === ";") && !quoted) {
-      out.push(cur.trim());
-      cur = "";
-    } else cur += ch;
-  }
-  out.push(cur.trim());
-  return out;
-}
-
-function normDate(s: string | null): string | null {
-  if (!s) return null;
-  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
-  const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-  if (dmy) return `${dmy[3]}-${dmy[2]!.padStart(2, "0")}-${dmy[1]!.padStart(2, "0")}`;
-  return null;
-}
-
-/** Reads a candidate CSV; with `dryRun` it only reports what would happen. */
-export async function importCandidateCsv(file: File, dryRun: boolean): Promise<ImportResult> {
-  const text = await file.text();
-  return mockRequest(
-    () => {
-      const lines = text.split(/\r?\n/).filter((l) => l.trim());
-      if (lines.length < 2) fail("The CSV has no rows under its header.");
-      const header = parseCsvLine(lines[0]!).map((h) => h.toLowerCase());
-      const col = (...names: string[]) => header.findIndex((h) => names.some((n) => h.includes(n)));
-      const iName = col("name", "nama");
-      const iEmail = col("email");
-      const iPhone = col("phone", "telp", "whatsapp", "hp");
-      const iRole = col("position", "applied", "role", "posisi");
-      const iCity = col("city", "kota", "domisili");
-      const iSalary = col("expected", "salary", "gaji");
-      const iDate = col("date", "tanggal");
-      if (iName < 0) fail("Couldn't find a Name column in the CSV header.");
-      const seenEmail = new Set(
-        db.candidates.map((c) => (c.email ?? "").toLowerCase()).filter(Boolean),
-      );
-      const seenPhone = new Set(
-        db.candidates.map((c) => (c.phone ?? "").replace(/\D/g, "")).filter(Boolean),
-      );
-      const rows: ImportRow[] = lines.slice(1).map((line, idx) => {
-        const cells = parseCsvLine(line);
-        const get = (i: number) => (i >= 0 ? cells[i]?.trim() || null : null);
-        const name = get(iName) ?? "";
-        const email = get(iEmail);
-        const phone = get(iPhone);
-        const salary = Number((get(iSalary) ?? "").replace(/[^0-9]/g, "")) || null;
-        let status: ImportRowStatus = "new";
-        let reason: string | null = null;
-        if (!name) {
-          status = "invalid";
-          reason = "Missing name";
-        } else if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-          status = "invalid";
-          reason = "Email isn't valid";
-        } else if (email && seenEmail.has(email.toLowerCase())) {
-          status = "duplicate";
-          reason = "Email already in the SBP Database";
-        } else if (phone && seenPhone.has(phone.replace(/\D/g, ""))) {
-          status = "duplicate";
-          reason = "Phone already in the SBP Database";
-        }
-        if (status === "new") {
-          if (email) seenEmail.add(email.toLowerCase());
-          if (phone) seenPhone.add(phone.replace(/\D/g, ""));
-        }
-        return {
-          rowNumber: idx + 2,
-          name,
-          email,
-          phone,
-          appliedFor: get(iRole) ?? "",
-          city: get(iCity),
-          expectedSalary: salary,
-          appliedAt: normDate(get(iDate)),
-          status,
-          reason,
-        };
-      });
-      let importedCount = 0;
-      if (!dryRun) {
-        const r = createRng(rows.length * 131 + text.length);
-        for (const ir of rows.filter((x) => x.status === "new")) {
-          const pos = jobPositions.find(
-            (p) => p.name.toLowerCase() === ir.appliedFor.toLowerCase(),
-          );
-          // Imported profiles join the SBP Database pool; a recruitment that
-          // searches the SBP Database pulls them in on launch or sync.
-          const appliedAt = ir.appliedAt ? `${ir.appliedAt}T09:00:00.000Z` : nowIso();
-          const c: Candidate = {
-            id: nextCandidateId(),
-            recruitmentId: null,
-            positionId: pos?.id ?? "",
-            appliedFor: pos?.name ?? (ir.appliedFor || "Not specified"),
-            name: ir.name,
-            email: ir.email,
-            phone: ir.phone ?? phoneNumber(r),
-            city: ir.city,
-            area: null,
-            birthDate: null,
-            gender: null,
-            source: "import",
-            linkedinUrl: null,
-            importFile: file.name,
-            databaseOrigin: null,
-            appliedAt,
-            firstOpenedAt: null,
-            employmentStatus: "Open to work",
-            currentCompany: null,
-            currentRole: null,
-            yearsExperience: 0,
-            education: "SMA/SMK",
-            skills: [],
-            currentSalary: null,
-            expectedSalary: ir.expectedSalary,
-            expectedJoin: null,
-            photoUrl: null,
-            hue: r.int(0, 359),
-            cv: null,
-            cvMatch: null,
-            analyzing: false,
-            stage: "sourced",
-            stageAt: appliedAt,
-            excluded: false,
-            rejectionFeedback: null,
-            rejectionEmailSentAt: null,
-            rejectedAt: null,
-            intake: null,
-            assessment: null,
-            interview: null,
-            offer: null,
-            onboarding: null,
-          };
-          db.candidates.push(c);
-          importedCount++;
-        }
-        log(
-          "Imported to SBP Database",
-          `${importedCount} candidates from ${file.name}`,
-          null,
-          null,
-        );
-      }
-      return {
-        fileName: file.name,
-        totalRows: rows.length,
-        newCount: rows.filter((x) => x.status === "new").length,
-        duplicateCount: rows.filter((x) => x.status === "duplicate").length,
-        invalidCount: rows.filter((x) => x.status === "invalid").length,
-        importedCount,
-        rows,
-      };
-    },
-    dryRun ? 500 : 900,
-  );
 }
 
 // ── Home ───────────────────────────────────────────────────────────────────

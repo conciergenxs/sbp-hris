@@ -14,7 +14,7 @@ import {
   STAGES,
   type DatabaseRow,
 } from "@/lib/api/recruitment";
-import { DatabaseDetailDialog, ImportCsvButton } from "@/components/recruitment/database";
+import { DatabaseDetailDialog } from "@/components/recruitment/database";
 import { CandidatePhoto, SourceIcon, sourceDetail } from "@/components/recruitment/shared";
 
 export const Route = createFileRoute("/_app/recruitment/candidates")({
@@ -58,12 +58,8 @@ function Page() {
     {
       key: "stage",
       label: "Stages",
-      options: [
-        { value: "pool", label: "Not in a recruitment" },
-        ...STAGES.map((st) => ({ value: st, label: STAGE_LABEL[st] })),
-      ],
-      match: (c, v) =>
-        v === "pool" ? c.recruitmentId === null : c.recruitmentId !== null && c.stage === v,
+      options: STAGES.map((st) => ({ value: st, label: STAGE_LABEL[st] })),
+      match: (c, v) => c.recruitmentId !== null && c.stage === v,
     },
     {
       key: "source",
@@ -104,7 +100,7 @@ function Page() {
       header: "Stage",
       cell: (c) =>
         c.recruitmentId === null ? (
-          <span className="whitespace-nowrap text-muted-foreground">Not in a recruitment</span>
+          <span className="text-muted-foreground">-</span>
         ) : c.excluded ? (
           <StatusBadge tone="danger">{`Rejected, ${STAGE_LABEL[c.stage].toLowerCase()}`}</StatusBadge>
         ) : (
@@ -167,7 +163,6 @@ function Page() {
       <PageHeader
         title="SBP Database"
         description="Every candidate SBP Group has recorded. Recruitments search it for matches."
-        actions={<ImportCsvButton />}
       />
 
       <DataTable
@@ -183,7 +178,7 @@ function Page() {
         initialSort={{ key: "applied", dir: "desc" }}
         exportName="sbp-database"
         emptyTitle="No candidates yet"
-        emptyDescription="Import a CSV or open a recruitment to start filling the database."
+        emptyDescription="Candidates appear here once a recruitment opens."
       />
 
       <DatabaseDetailDialog c={selected} onClose={() => setSelected(null)} />
