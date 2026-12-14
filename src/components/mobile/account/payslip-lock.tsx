@@ -6,18 +6,15 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, KeyRound, LockKeyhole, ScanFace } from "lucide-react";
-import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
 import { useAppSession } from "@/lib/app/session";
 import { Header, Screen } from "@/components/mobile/screen";
 import { PinDots, PinPad } from "@/components/mobile/pin-pad";
 import { BottomSheet } from "@/components/mobile/bottom-sheet";
 import { PillButton } from "@/components/mobile/pill-button";
-import { appToast } from "@/components/mobile/toast";
 import { haptic } from "@/components/mobile/haptics";
 
 const BACKGROUND_LIMIT_MS = 5 * 60_000;
-const MAX_TRIES = 3;
 
 let unlocked = false;
 let mounted = 0;
@@ -77,9 +74,6 @@ function PinLock({ backTo, onUnlock }: { backTo: string; onUnlock: () => void })
   const { session, signOut } = useAppSession();
   const navigate = useNavigate();
   const [value, setValue] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [shake, setShake] = useState(0);
-  const [tries, setTries] = useState(0);
   const [scan, setScan] = useState<"idle" | "scan" | "ok">("idle");
   const [forgot, setForgot] = useState(false);
 
@@ -104,31 +98,17 @@ function PinLock({ backTo, onUnlock }: { backTo: string; onUnlock: () => void })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const check = (pin: string) => {
-    if (pin === session?.pin) {
-      haptic("success");
-      onUnlock();
-      return;
-    }
-    const used = tries + 1;
-    setTries(used);
-    haptic("error");
-    if (used >= MAX_TRIES) {
-      appToast.error(t("payslip.lock.locked"));
-      leave();
-      return;
-    }
-    setError(t("payslip.lock.wrong", { n: MAX_TRIES - used }));
-    setShake((n) => n + 1);
-    window.setTimeout(() => setValue(""), 380);
-  };
-
   const onDigit = (d: string) => {
     if (value.length >= 6 || scan !== "idle" || forgot) return;
-    setError(null);
     const v = value + d;
     setValue(v);
-    if (v.length === 6) window.setTimeout(() => check(v), 120);
+    // Demo: any six digits unlock the payslips, there's no stored PIN to match.
+    if (v.length === 6) {
+      window.setTimeout(() => {
+        haptic("success");
+        onUnlock();
+      }, 120);
+    }
   };
 
   return (
@@ -146,19 +126,10 @@ function PinLock({ backTo, onUnlock }: { backTo: string; onUnlock: () => void })
         <p className="mt-2 max-w-[280px] text-center text-[15px] leading-[21px] text-white/65">
           {t("payslip.lock.body")}
         </p>
-        <div className="mt-8" key={shake}>
-          <PinDots filled={value.length} error={!!error} />
+        <div className="mt-8">
+          <PinDots filled={value.length} />
         </div>
-        <p
-          role="alert"
-          className={cn(
-            "mt-4 h-5 text-center text-[14px] font-semibold text-[#ff9b93] transition-opacity",
-            error ? "opacity-100" : "opacity-0",
-          )}
-        >
-          {error}
-        </p>
-        <div className="mt-auto pt-4">
+        <div className="mt-auto pt-9">
           <PinPad
             onDigit={onDigit}
             onDelete={() => setValue((v) => v.slice(0, -1))}
