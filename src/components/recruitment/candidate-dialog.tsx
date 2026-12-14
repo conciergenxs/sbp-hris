@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
-  Lock,
   Copy,
   ExternalLink,
   FileText,
@@ -76,6 +75,7 @@ import {
   Note,
   SourceIcon,
   ActionBar,
+  STICKY_BAR,
   Waiting,
   cardStatus,
   scoreBar,
@@ -150,25 +150,29 @@ export function CandidateDialog({
     <Dialog open={!!c} onOpenChange={(v) => !v && onClose()}>
       <DialogContent
         onOpenAutoFocus={(e) => e.preventDefault()}
-        className="max-h-[88vh] max-w-3xl gap-5 overflow-y-auto overflow-x-hidden p-5 sm:p-6"
+        className="flex max-h-[min(46rem,90vh)] max-w-3xl flex-col gap-0 overflow-hidden p-0"
       >
         {c ? (
-          <>
-            <DialogHeader className="flex-row items-center gap-3 space-y-0 text-left">
-              <CandidatePhoto c={c} round className="h-11 w-11 shrink-0 text-sm" />
-              <div className="min-w-0 flex-1 pr-6">
-                <div className="flex flex-wrap items-center gap-2">
-                  <DialogTitle className="truncate text-lg">{c.name}</DialogTitle>
-                  <StatusBadge tone="neutral">{STAGE_LABEL[c.stage]}</StatusBadge>
+          <Tabs
+            key={c.id}
+            defaultValue={STAGE_TAB[c.stage]}
+            className="flex min-h-0 w-full min-w-0 flex-col"
+          >
+            <div className="space-y-4 px-6 pt-6">
+              <DialogHeader className="flex-row items-center gap-3 space-y-0 text-left">
+                <CandidatePhoto c={c} round className="h-11 w-11 shrink-0 text-sm" />
+                <div className="min-w-0 flex-1 pr-6">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <DialogTitle className="truncate text-lg">{c.name}</DialogTitle>
+                    <StatusBadge tone="neutral">{STAGE_LABEL[c.stage]}</StatusBadge>
+                  </div>
+                  <DialogDescription className="truncate">
+                    {c.appliedFor}, via {sourceDetail(c)}
+                  </DialogDescription>
                 </div>
-                <DialogDescription className="truncate">
-                  {c.appliedFor}, via {sourceDetail(c)}
-                </DialogDescription>
-              </div>
-            </DialogHeader>
-            <NextStep c={c} />
-            <Tabs key={c.id} defaultValue={STAGE_TAB[c.stage]} className="w-full min-w-0">
-              <TabsList className="grid h-auto w-full grid-cols-5 gap-0">
+              </DialogHeader>
+              <NextStep c={c} />
+              <TabsList className="-mx-6 grid h-auto w-[calc(100%+3rem)] max-w-none grid-cols-5 gap-0 px-6">
                 {TABS.map((t, i) => {
                   const current = TABS.findIndex((x) => x.key === STAGE_TAB[c.stage]);
                   const locked = i > current;
@@ -183,51 +187,86 @@ export function CandidateDialog({
                           ? `Opens when the candidate reaches ${t.label.toLowerCase()}`
                           : undefined
                       }
-                      className="flex min-w-0 items-center justify-center gap-1.5 h-9 rounded-lg px-2 text-[14px] font-medium text-muted-foreground hover:bg-card/60 hover:text-foreground focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-[0_1px_2px_rgba(58,18,54,0.12)]"
+                      className="min-w-0 gap-2 px-2 disabled:opacity-100"
                     >
+                      {/* Stages run in order: done ones get a check, the rest their number. */}
                       {done ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />
-                      ) : locked ? (
-                        <Lock className="h-3 w-3 shrink-0" />
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
                       ) : (
-                        <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-white">
+                        <span
+                          className={cn(
+                            "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold tabular",
+                            locked
+                              ? "border border-border text-muted-foreground/60"
+                              : "bg-primary text-white",
+                          )}
+                        >
                           {i + 1}
                         </span>
                       )}
-                      <span className="truncate">{t.short}</span>
+                      <span className={cn("truncate", locked && "text-muted-foreground/60")}>
+                        {t.short}
+                      </span>
                     </TabsTrigger>
                   );
                 })}
               </TabsList>
-              <TabsContent value="personal" className="mt-5 space-y-5">
-                <PersonalTab
-                  c={c}
-                  rec={rec}
-                  rejectOpen={rejectOpen}
-                  setRejectOpen={setRejectOpen}
-                />
+            </div>
+            {/* Each stage scrolls on its own; its decision bar stays pinned at the bottom. */}
+            {(
+              [
+                [
+                  "personal",
+                  <PersonalTab
+                    key="p"
+                    c={c}
+                    rec={rec}
+                    rejectOpen={rejectOpen}
+                    setRejectOpen={setRejectOpen}
+                  />,
+                ],
+                [
+                  "assessment",
+                  <AssessmentTab
+                    key="a"
+                    c={c}
+                    rejectOpen={rejectOpen}
+                    setRejectOpen={setRejectOpen}
+                  />,
+                ],
+                [
+                  "interview",
+                  <InterviewTab
+                    key="i"
+                    c={c}
+                    rec={rec}
+                    rejectOpen={rejectOpen}
+                    setRejectOpen={setRejectOpen}
+                    offerOpen={offerOpen}
+                    setOfferOpen={setOfferOpen}
+                  />,
+                ],
+                [
+                  "offering",
+                  <OfferingTab
+                    key="o"
+                    c={c}
+                    rejectOpen={rejectOpen}
+                    setRejectOpen={setRejectOpen}
+                  />,
+                ],
+                ["onboarding", <OnboardingTab key="n" c={c} />],
+              ] as const
+            ).map(([value, body]) => (
+              <TabsContent
+                key={value}
+                value={value}
+                className="mt-0 min-h-0 overflow-y-auto overflow-x-hidden data-[state=inactive]:hidden"
+              >
+                <div className="flex min-h-full flex-col gap-5 px-6 pb-6 pt-5">{body}</div>
               </TabsContent>
-              <TabsContent value="assessment" className="mt-5 space-y-5">
-                <AssessmentTab c={c} rejectOpen={rejectOpen} setRejectOpen={setRejectOpen} />
-              </TabsContent>
-              <TabsContent value="interview" className="mt-5 space-y-5">
-                <InterviewTab
-                  c={c}
-                  rec={rec}
-                  rejectOpen={rejectOpen}
-                  setRejectOpen={setRejectOpen}
-                  offerOpen={offerOpen}
-                  setOfferOpen={setOfferOpen}
-                />
-              </TabsContent>
-              <TabsContent value="offering" className="mt-5 space-y-5">
-                <OfferingTab c={c} rejectOpen={rejectOpen} setRejectOpen={setRejectOpen} />
-              </TabsContent>
-              <TabsContent value="onboarding" className="mt-5 space-y-5">
-                <OnboardingTab c={c} />
-              </TabsContent>
-            </Tabs>
-          </>
+            ))}
+          </Tabs>
         ) : null}
       </DialogContent>
     </Dialog>
@@ -239,7 +278,7 @@ function NextStep({ c }: { c: Candidate }) {
   const st = cardStatus(c);
   if (c.excluded)
     return (
-      <div className="flex items-center gap-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
+      <div className="flex items-center gap-2 text-sm font-medium text-danger">
         <UserX className="h-4 w-4 shrink-0" />
         Rejected
         {c.rejectionEmailSentAt ? ", rejection email sent" : ". You can still undo this."}
@@ -249,8 +288,8 @@ function NextStep({ c }: { c: Candidate }) {
   return (
     <div
       className={cn(
-        "flex items-center gap-2 rounded-lg px-3 py-2 text-sm",
-        st.hr ? "bg-magenta-soft text-primary" : "bg-muted/60 text-muted-foreground",
+        "flex items-center gap-2 text-sm",
+        st.hr ? "font-medium text-primary" : "text-muted-foreground",
       )}
     >
       {st.hr ? (
@@ -260,9 +299,7 @@ function NextStep({ c }: { c: Candidate }) {
       ) : (
         <Check className="h-4 w-4 shrink-0" />
       )}
-      <span className={cn("min-w-0", st.hr && "font-medium")}>
-        {st.hr ? `Your next step: ${lowerFirst(st.text)}` : st.text}
-      </span>
+      <span className="min-w-0">{st.hr ? `Next: ${lowerFirst(st.text)}` : st.text}</span>
     </div>
   );
 }
@@ -782,7 +819,7 @@ function RejectConfirm({
   const [feedback, setFeedback] = useState("");
   const act = useAct();
   return (
-    <div className="space-y-3 rounded-lg border border-danger/25 p-4">
+    <div className={cn(STICKY_BAR, "!mt-auto space-y-3")}>
       <div className="text-[16px] font-semibold">Reject {c.name}?</div>
       <div className="space-y-1.5">
         <label htmlFor="reject-feedback" className="text-sm font-medium">
@@ -903,19 +940,9 @@ function StageReject({ c, rejectOpen, setRejectOpen }: { c: Candidate } & Reject
       />
     );
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed px-4 py-2.5">
-      <span className="text-sm text-muted-foreground">
-        Not moving forward with {c.name.split(" ")[0]}?
-      </span>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="text-muted-foreground hover:bg-danger-soft hover:text-danger"
-        onClick={() => setRejectOpen(true)}
-      >
-        <UserX /> Reject candidate
-      </Button>
-    </div>
+    <ActionBar prompt={`Not moving forward with ${c.name.split(" ")[0]}?`}>
+      <RejectButton onClick={() => setRejectOpen(true)} label="Reject candidate" />
+    </ActionBar>
   );
 }
 
@@ -1591,8 +1618,10 @@ function OfferingTab({ c, rejectOpen, setRejectOpen }: { c: Candidate } & Reject
               </Button>
             </div>
           </div>
-        ) : (
+        ) : rejectOpen ? null : (
+          // One bar for the decision: reject sits beside approve, like every other stage.
           <ActionBar prompt="Check the letter, then send it for signature.">
+            <RejectButton onClick={() => setRejectOpen(true)} />
             <Button variant="outline" disabled={act.pending} onClick={() => setFeedbackOpen(true)}>
               <RotateCcw /> Ask AI to revise
             </Button>
@@ -1645,7 +1674,11 @@ function OfferingTab({ c, rejectOpen, setRejectOpen }: { c: Candidate } & Reject
         </Block>
       ) : null}
 
-      {c.stage === "offer" ? (
+      {c.stage === "offer" &&
+      (rejectOpen ||
+        c.excluded ||
+        feedbackOpen ||
+        !(o.status === "awaiting-hr" && o.revision >= minRevision)) ? (
         <StageReject c={c} rejectOpen={rejectOpen} setRejectOpen={setRejectOpen} />
       ) : null}
     </>

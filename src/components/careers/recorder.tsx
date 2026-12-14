@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, CameraOff, Circle, Loader2, RotateCcw, Square, Upload, Video } from "lucide-react";
+import { Camera, CameraOff, Loader2, RotateCcw, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { resolveMockFileUrl } from "@/mocks/files";
@@ -172,6 +172,15 @@ export function AnswerRecorder({
 
   const left = seconds - elapsed;
 
+  const hint =
+    phase === "ready" && !noCamera
+      ? `Start recording when you're ready to answer. You have up to ${Math.round(seconds / 60)} minutes.`
+      : phase === "recording"
+        ? "Stop recording when you've finished your answer. You can watch it and record again before saving."
+        : phase === "review"
+          ? "Watch your answer. Re-record to try again, or save it to go to the next question."
+          : null;
+
   return (
     <div className="space-y-3">
       <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-plum-900 sm:aspect-video">
@@ -274,16 +283,15 @@ export function AnswerRecorder({
         {phase === "ready" ? (
           <Button
             size="lg"
-            className="h-12 flex-1"
+            className="h-12 w-full sm:flex-1"
             disabled={asking || (!stream && !cameraError)}
             onClick={begin}
           >
-            {noCamera ? <Video /> : <Circle className="fill-current" />}
             {noCamera ? "Answer without camera" : "Start recording"}
           </Button>
         ) : null}
         {phase === "countdown" ? (
-          <Button size="lg" variant="outline" className="h-12 flex-1" disabled>
+          <Button size="lg" variant="outline" className="h-12 w-full sm:flex-1" disabled>
             Recording starts in {count}
           </Button>
         ) : null}
@@ -291,11 +299,11 @@ export function AnswerRecorder({
           <Button
             size="lg"
             variant="outline"
-            className="h-12 flex-1 border-danger/30 text-danger hover:text-danger"
+            className="h-12 w-full sm:flex-1 border-danger/30 text-danger hover:text-danger"
             disabled={elapsed < 2}
             onClick={finish}
           >
-            <Square className="fill-current" /> Stop recording
+            Stop recording
           </Button>
         ) : null}
         {phase === "review" ? (
@@ -303,15 +311,15 @@ export function AnswerRecorder({
             <Button
               size="lg"
               variant="outline"
-              className="h-12 flex-1"
+              className="h-12 w-full sm:flex-1"
               disabled={saving}
               onClick={() => setPhase("ready")}
             >
-              <RotateCcw /> Re-record
+              Re-record
             </Button>
             <Button
               size="lg"
-              className="h-12 flex-1"
+              className="h-12 w-full sm:flex-1"
               disabled={!result || saving}
               onClick={() => result && onSave(result)}
             >
@@ -320,6 +328,8 @@ export function AnswerRecorder({
           </>
         ) : null}
       </div>
+      {/* What the button does, for someone who has never recorded an answer before. */}
+      {hint ? <p className="text-center text-sm text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }

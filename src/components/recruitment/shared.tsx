@@ -212,9 +212,21 @@ export function Block({
 }
 
 /** The decision row at the end of a tab: what HR is deciding on the left, the buttons on the right. */
+/** STICKY_BAR pins a block to the bottom of the candidate dialog's scrolling body. */
+export const STICKY_BAR = "sticky bottom-0 z-10 -mx-6 -mb-6 border-t bg-background px-6 py-4";
+
+/**
+ * The decision row of a stage. It sits at the bottom of the dialog and stays in view
+ * while the content above scrolls, so the next step is always one click away.
+ */
 export function ActionBar({ prompt, children }: { prompt?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+    <div
+      className={cn(
+        STICKY_BAR,
+        "!mt-auto flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between",
+      )}
+    >
       {prompt ? (
         <p className="min-w-0 text-sm text-muted-foreground">{prompt}</p>
       ) : (
