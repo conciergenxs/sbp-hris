@@ -32,7 +32,7 @@ import {
 import { UploadBox, type Uploaded } from "@/components/careers/upload";
 
 export const Route = createFileRoute("/careers/onboarding/$token")({
-  head: () => ({ meta: [{ title: "Onboarding form, SBP Careers" }] }),
+  head: () => ({ meta: [{ title: "Employee data form, SBP Careers" }] }),
   component: Page,
 });
 
@@ -51,7 +51,7 @@ function Page() {
         <CareersLoading />
       ) : (
         <>
-          <RoleHero eyebrow="Onboarding form" role={d.role} company={d.company} site={d.site} />
+          <RoleHero eyebrow="Employee data form" role={d.role} company={d.company} site={d.site} />
           {d.status === "submitted" ? (
             <Done icon={<CheckCircle2 />} title="You're all set">
               <p>
@@ -114,7 +114,7 @@ function FormBody({ d, token }: { d: OnboardingFormView; token: string }) {
           url: docs[x.key]!.url,
         })),
       });
-      toast.success("Onboarding form sent");
+      toast.success("Employee data form sent");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       setError((err as Error).message);
@@ -125,8 +125,22 @@ function FormBody({ d, token }: { d: OnboardingFormView; token: string }) {
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       <p className="text-sm text-foreground/85">
         Welcome aboard, {d.firstName}. HR uses this form to set up your employee profile, salary
-        payments, BPJS and tax. It takes about ten minutes.
+        payments, BPJS and tax. What we already have from your application is filled in, so it takes
+        about five minutes.
       </p>
+      <CareersCard
+        title="From your application"
+        description="Already on file. Tell HR if anything here is wrong."
+      >
+        <dl className="grid gap-x-5 gap-y-3 text-sm sm:grid-cols-2">
+          {d.known.map((k) => (
+            <div key={k.label} className="min-w-0">
+              <dt className="text-xs text-muted-foreground">{k.label}</dt>
+              <dd className="truncate font-medium">{k.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </CareersCard>
       {sections.map((section) => (
         <CareersCard key={section} title={section}>
           <div className="grid gap-5 sm:grid-cols-2">
@@ -202,7 +216,7 @@ function FormBody({ d, token }: { d: OnboardingFormView; token: string }) {
         </p>
       ) : null}
       <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={submit.pending}>
-        {submit.pending ? <Loader2 className="animate-spin" /> : <Send />} Submit onboarding form
+        {submit.pending ? <Loader2 className="animate-spin" /> : <Send />} Submit employee data form
       </Button>
     </form>
   );

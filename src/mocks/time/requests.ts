@@ -196,22 +196,28 @@ export function applyCorrection(c: CorrectionRequest, by: string) {
 
 function seedShiftChanges(): ShiftChangeRequest[] {
   const rng = createRng(9191);
-  // Everyone works days, so a change is a half day on a weekday, or a full
-  // Saturday to make up hours. Days with overtime on file are left alone.
+  // Factory and warehouse staff move a day to another of the three shifts.
+  // Days with overtime on file are left alone.
   const pool = employees.filter(
-    (e) => e.active && (e.scheduleId === "sch-factory-day" || e.scheduleId === "sch-office-sat"),
+    (e) =>
+      e.active &&
+      (e.scheduleId === "sch-morning" ||
+        e.scheduleId === "sch-afternoon" ||
+        e.scheduleId === "sch-night"),
   );
   const out: ShiftChangeRequest[] = [];
-  const shortDay = [
-    "Taking my child to the puskesmas in the afternoon.",
-    "Accompanying my wife to her check-up.",
-    "Moving house on this day.",
-    "Family event in the afternoon.",
+  const toLater = [
+    "Taking my child to the puskesmas in the morning.",
+    "Accompanying my wife to her morning check-up.",
+    "Moving house in the morning.",
+    "Family event in the morning.",
   ];
-  const fullSaturday = [
-    "Making up the hours from my half day last week.",
-    "Covering the Saturday stock count.",
+  const toEarlier = [
+    "Family event in the evening.",
+    "Evening class at the training centre.",
+    "Picking up my parents from the station at night.",
   ];
+  const ORDER = ["PG", "SG", "ML"];
   let tries = 0;
   while (out.length < 14 && tries++ < 400) {
     const e = rng.pick(pool);
@@ -224,24 +230,15 @@ function seedShiftChanges(): ShiftChangeRequest[] {
     )
       continue;
     const from = shiftCodeFor(e, date);
-    const half = e.scheduleId === "sch-factory-day" ? "FDS" : "OSAT";
-    const full = e.scheduleId === "sch-factory-day" ? "FD" : "OF6";
-    let to: string;
-    let reason: string;
-    if (from === full) {
-      to = half;
-      reason = rng.pick(shortDay);
-    } else if (from === half) {
-      to = full;
-      reason = rng.pick(fullSaturday);
-    } else continue;
+    const at0 = ORDER.indexOf(from);
+    if (at0 < 0) continue;
+    // Morning moves later, night moves earlier, afternoon either way.
+    const later = at0 === 0 || (at0 === 1 && rng.chance(0.5));
+    const to = ORDER[later ? at0 + 1 : at0 - 1]!;
+    const reason = rng.pick(later ? toLater : toEarlier);
     const swap = rng.chance(0.4)
       ? (pool.find(
-          (x) =>
-            x.id !== e.id &&
-            x.branchId === e.branchId &&
-            x.scheduleId === e.scheduleId &&
-            shiftCodeFor(x, date) === to,
+          (x) => x.id !== e.id && x.branchId === e.branchId && shiftCodeFor(x, date) === to,
         ) ?? null)
       : null;
     const past = offset < 0;

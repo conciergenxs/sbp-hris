@@ -42,12 +42,13 @@ export function PersonAvatar({
   const [failed, setFailed] = useState(false);
   const e = (id ? employeeById(id) : undefined) ?? employeeNamed(name);
   const style = { width: size, height: size };
-  if (e && !failed)
+  const src = e ? profilePhoto(e.id, e.gender) : "";
+  if (src && !failed)
     return (
       <img
         aria-hidden
         alt=""
-        src={profilePhoto(e.id, e.gender)}
+        src={src}
         onError={() => setFailed(true)}
         loading="lazy"
         className={cn("shrink-0 rounded-full bg-muted object-cover", className)}

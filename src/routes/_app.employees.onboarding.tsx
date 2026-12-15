@@ -22,8 +22,11 @@ import {
   Play,
   Plus,
   Sparkles,
+  Upload,
   UserPlus,
 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { PageHeader, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
@@ -67,11 +70,13 @@ import {
 } from "@/lib/api/employees";
 import {
   addOnboardingItem,
+  uploadOnboardingDocument,
   defaultPics,
   getOnboardingDetail,
   getOnboardingFormAnswers,
   markOnboardingDocumentSigned,
   ONBOARDING_TEMPLATES,
+  RECRUITMENT_FORM_ID,
   onboardingCatalog,
   removeOnboardingItem,
   sendOnboardingReminder,
@@ -792,6 +797,7 @@ function OnboardingSheet({
   const add = useMutation(addOnboardingTask);
   const remove = useMutation(removeOnboardingTask);
   const addItem = useMutation(addOnboardingItem);
+  const upload = useMutation(uploadOnboardingDocument);
   const removeItem = useMutation(removeOnboardingItem);
   const sign = useMutation(markOnboardingDocumentSigned);
   const detail = useApi(() => (p ? getOnboardingDetail(p.id) : Promise.resolve(null)), [p?.id]);
@@ -807,8 +813,14 @@ function OnboardingSheet({
   const allDone = p ? p.tasks.every((t) => t.status === "Done") : false;
   const editable = canEdit && p?.status !== "Completed";
   const removable = canEdit && p?.status === "Not started";
-  const formName = (id: string) => catalog.forms.find((f) => f.id === id)?.name ?? id;
-  const docName = (id: string) => catalog.documents.find((d) => d.id === id)?.name ?? id;
+  const formName = (id: string) =>
+    id === RECRUITMENT_FORM_ID
+      ? "Employee data form"
+      : (catalog.forms.find((f) => f.id === id)?.name ?? id);
+  const docName = (id: string) =>
+    x?.documents.find((d) => d.templateId === id)?.name ??
+    catalog.documents.find((d) => d.id === id)?.name ??
+    id;
   const template = ONBOARDING_TEMPLATES.find((t) => t.key === x?.templateKey);
 
   return (
@@ -831,6 +843,16 @@ function OnboardingSheet({
                   {daysTo(e.joinDate) > 0 ? "Starts" : "Joined"} {fmtDate(e.joinDate)}
                   {template ? `, ${template.name.toLowerCase()} template` : ""}
                 </span>
+                {x?.fromRecruitment ? (
+                  <Link
+                    to="/recruitment/jobs/$jobId"
+                    params={{ jobId: x.fromRecruitment.recruitmentId }}
+                    search={{ candidate: x.fromRecruitment.candidateId }}
+                    className="font-medium text-primary hover:underline"
+                  >
+                    Hired through Recruitment
+                  </Link>
+                ) : null}
                 <SheetDescription className="sr-only">
                   Tasks, forms, documents and work location for {e.fullName}
                 </SheetDescription>
@@ -855,8 +877,9 @@ function OnboardingSheet({
                 </div>
               ) : p.status === "Not started" ? (
                 <div className="mb-5 rounded-lg bg-muted/60 px-3.5 py-3 text-sm text-muted-foreground">
-                  Review the list below. Starting onboarding sends the forms and documents; after
-                  that nothing can be removed.
+                  {x?.fromRecruitment
+                    ? `Picks up from Recruitment: the employee data form, signed offer letter, KTP and KK are already in. Starting onboarding sends what's left.`
+                    : "Review the list below. Starting onboarding sends the forms and documents; after that nothing can be removed."}
                 </div>
               ) : null}
 
@@ -912,11 +935,13 @@ function OnboardingSheet({
                           ? "info"
                           : "neutral",
                     meta:
-                      f.status === "Submitted"
-                        ? `Answered ${ago(f.at!)}`
-                        : f.status === "Sent"
-                          ? `Sent ${ago(f.at!)}, waiting for answers`
-                          : "Sent to the app when onboarding starts",
+                      f.status === "Submitted" && f.formId === RECRUITMENT_FORM_ID
+                        ? `Filled in during Recruitment, ${ago(f.at!)}`
+                        : f.status === "Submitted"
+                          ? `Answered ${ago(f.at!)}`
+                          : f.status === "Sent"
+                            ? `Sent ${ago(f.at!)}, waiting for answers`
+                            : "Sent to the app when onboarding starts",
                     action:
                       f.status === "Submitted" ? (
                         <button
@@ -949,15 +974,16 @@ function OnboardingSheet({
                     name: docName(d.templateId),
                     status: d.status,
                     tone:
-                      d.status === "Signed"
+                      d.status === "Signed" || d.status === "Uploaded"
                         ? "success"
                         : d.status === "Sent for signing"
                           ? "info"
                           : "neutral",
-                    meta:
-                      d.status === "Not sent"
+                    meta: d.templateId.startsWith("recruit-")
+                      ? `From Recruitment, uploaded ${ago(d.at!)}`
+                      : d.status === "Not sent"
                         ? "Generated and sent when onboarding starts"
-                        : `${d.status === "Signed" ? "Signed" : "Sent"} ${ago(d.at!)}`,
+                        : `${d.status === "Signed" ? "Signed" : d.status === "Uploaded" ? "Uploaded" : "Sent"} ${ago(d.at!)}`,
                     action: (
                       <span className="flex items-center gap-3">
                         {d.path ? (
@@ -995,7 +1021,7 @@ function OnboardingSheet({
                       : undefined
                   }
                   onAdd={editable ? () => setAdding("document") : undefined}
-                  addLabel="Add document"
+                  addLabel="Upload document"
                 />
               ) : null}
 
@@ -1077,18 +1103,21 @@ function OnboardingSheet({
             ) : null}
 
             <AddItemDialog
-              kind={adding}
+              kind={adding === "form" ? "form" : null}
               onClose={() => setAdding(null)}
-              options={(adding === "form" ? catalog.forms : catalog.documents).filter(
-                (o) =>
-                  !(adding === "form"
-                    ? x?.forms.some((f) => f.formId === o.id)
-                    : x?.documents.some((d) => d.templateId === o.id)),
-              )}
+              options={catalog.forms.filter((o) => !x?.forms.some((f) => f.formId === o.id))}
               onAdd={async (id) => {
-                if (!adding) return;
-                await addItem.run(p.id, adding, id);
-                toast.success(`${adding === "form" ? formName(id) : docName(id)} added`);
+                await addItem.run(p.id, "form", id);
+                toast.success(`${formName(id)} added`);
+              }}
+            />
+            {/* Documents are uploaded as files; there's no template to pick. */}
+            <UploadDocumentDialog
+              open={adding === "document"}
+              onClose={() => setAdding(null)}
+              onUpload={async (input) => {
+                await upload.run(p.id, input);
+                toast.success(`${input.name} uploaded`);
               }}
             />
             <FormAnswersDialog
@@ -1213,6 +1242,95 @@ function ItemList({
         </Button>
       ) : null}
     </div>
+  );
+}
+
+function UploadDocumentDialog({
+  open,
+  onClose,
+  onUpload,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onUpload: (input: {
+    name: string;
+    fileName: string;
+    bytes: number;
+    url: string;
+  }) => Promise<void>;
+}) {
+  const [name, setName] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setName("");
+      setFile(null);
+    }
+  }, [open]);
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Upload document</DialogTitle>
+          <DialogDescription>
+            Filed with this onboarding, for example a signed agreement or a certificate.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4">
+          <div className="grid gap-1.5">
+            <Label htmlFor="onb-doc-name">Document name</Label>
+            <Input
+              id="onb-doc-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="For example Signed employment agreement"
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="onb-doc-file">File</Label>
+            <Input
+              id="onb-doc-file"
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png"
+              onChange={(e) => {
+                const f = e.target.files?.[0] ?? null;
+                setFile(f);
+                if (f && !name.trim()) setName(f.name.replace(/\.[^.]+$/, ""));
+              }}
+            />
+            <p className="text-[13px] text-muted-foreground">PDF or image, up to 10 MB.</p>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            disabled={!file || !name.trim() || busy}
+            onClick={async () => {
+              if (!file) return;
+              setBusy(true);
+              try {
+                await onUpload({
+                  name,
+                  fileName: file.name,
+                  bytes: file.size,
+                  url: URL.createObjectURL(file),
+                });
+                onClose();
+              } catch (e) {
+                toast.error(errorMessage(e));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {busy ? <Loader2 className="animate-spin" /> : <Upload />} Upload
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

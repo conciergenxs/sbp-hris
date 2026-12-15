@@ -3,7 +3,6 @@ import { useState } from "react";
 import {
   Banknote,
   BriefcaseBusiness,
-  AtSign,
   Calculator,
   CheckCircle2,
   Fingerprint,
@@ -16,7 +15,6 @@ import {
   RotateCw,
   ScanFace,
   Share2,
-  ShoppingBag,
   type LucideIcon,
 } from "lucide-react";
 import { useApi, useMutation } from "@/lib/use-api";
@@ -54,10 +52,8 @@ import { titleCase, titleNode } from "@/lib/title-case";
 const ICONS: Record<string, LucideIcon> = {
   "int-jobstreet": BriefcaseBusiness,
   "int-linkedin": Share2,
-  "int-threads": AtSign,
-  "int-ecommurz": ShoppingBag,
   "int-devices": ScanFace,
-  "int-bca": Banknote,
+  "int-xendit": Banknote,
   "int-erp": Calculator,
   "int-ebupot": Landmark,
   "int-google": KeyRound,

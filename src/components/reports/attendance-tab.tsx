@@ -14,18 +14,39 @@ import {
 import { CalendarClock } from "lucide-react";
 import { EmptyState, LoadingBlock, Metric, Panel, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
-import { useApi } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
 import { idr, idrShort, num, pct } from "@/lib/format";
 import { CHART } from "@/lib/chart-colors";
+import { wholeMonthsNote } from "@/components/reports/date-filter";
 import {
   attendanceReport,
   type AttendanceMonth,
   type OvertimeMonth,
-  type Period,
   type SiteRow,
 } from "@/lib/api/reports";
-import { RankedBars, Refetching, ReportToolbar, TooltipCard } from "@/components/reports/chart-kit";
+import {
+  RankedBars,
+  Refetching,
+  ReportToolbar,
+  TooltipCard,
+  useReport,
+  type ReportFilter,
+} from "@/components/reports/chart-kit";
+
+/** Attendance over several closed months: rate weighted by people, counts summed. */
+function attendanceTotals(ms: AttendanceMonth[]) {
+  const people = ms.reduce((s, m) => s + m.employees, 0);
+  return {
+    rate: people ? ms.reduce((s, m) => s + m.rate * m.employees, 0) / people : 0,
+    late: ms.reduce((s, m) => s + m.lateCount, 0),
+    absent: ms.reduce((s, m) => s + m.absentDays, 0),
+  };
+}
+const overtimeTotals = (ms: OvertimeMonth[]) =>
+  ms.reduce((s, m) => ({ hours: s.hours + m.hours, cost: s.cost + m.cost }), {
+    hours: 0,
+    cost: 0,
+  });
 import {
   BAR_CURSOR,
   BAR_MAX,
@@ -53,18 +74,11 @@ const span = (rows: { fullLabel: string }[]) =>
     ? `${rows[0]!.fullLabel.split(" ")[0]} to ${rows[rows.length - 1]!.fullLabel}`
     : (rows[0]?.fullLabel ?? "");
 
-export function AttendanceTab({
-  period,
-  onPeriod,
-}: {
-  period: Period;
-  onPeriod: (p: Period) => void;
-}) {
+export function AttendanceTab(f: ReportFilter) {
   const scope = useScope();
-  const { data: r, loading } = useApi(
-    () => attendanceReport(period, scope.entityIds),
-    [period, scope.entityIds.join()],
-  );
+  const { data: r, loading } = useReport((p) => attendanceReport(p, scope.entityIds), f, [
+    scope.entityIds.join(),
+  ]);
   const [att, setAtt] = useState<AttMetric>("rate");
   const [ot, setOt] = useState<OtMetric>("cost");
   const [otBy, setOtBy] = useState<"company" | "department">("department");
@@ -72,62 +86,39 @@ export function AttendanceTab({
   const busy = loading && !!r;
   const months = r?.attendanceMonths ?? [];
   const latest = months[months.length - 1];
-  const prior = months[months.length - 2];
-  const otTotal = (r?.overtimeMonths ?? []).reduce(
-    (s, m) => ({ hours: s.hours + m.hours, cost: s.cost + m.cost }),
-    { hours: 0, cost: 0 },
-  );
+  const totals = attendanceTotals(months);
+  const otTotal = overtimeTotals(r?.overtimeMonths ?? []);
   const otRows = r ? (otBy === "company" ? r.overtimeBySite : r.overtimeByDepartment) : [];
 
   return (
     <div className="space-y-6">
-      <ReportToolbar
-        period={period}
-        onPeriod={onPeriod}
-        note={months.length ? `Attendance covers closed months, ${span(months)}` : undefined}
-      />
+      <ReportToolbar note={wholeMonthsNote(f.period, "Attendance and overtime")} />
       {!r ? (
         <LoadingBlock label="Loading attendance report" />
       ) : !latest ? (
         <EmptyState
           icon={CalendarClock}
           title="No closed attendance months yet"
-          description="Attendance figures appear once a month is closed."
+          description="Attendance figures appear once a month is closed. Pick a period with a closed month."
         />
       ) : (
         <Refetching busy={busy}>
           <div className="space-y-6">
             <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
-              <Metric
-                label={`Attendance rate, ${latest.label}`}
-                value={pct(latest.rate)}
-                foot={
-                  prior
-                    ? `${pct(prior.rate)} in ${prior.label}`
-                    : `${num(latest.employees)} employees`
-                }
-              />
-              <Metric
-                label={`Late arrivals, ${latest.label}`}
-                value={num(latest.lateCount)}
-                foot={prior ? `${num(prior.lateCount)} in ${prior.label}` : undefined}
-              />
-              <Metric
-                label={`Absent days, ${latest.label}`}
-                value={num(latest.absentDays)}
-                foot={prior ? `${num(prior.absentDays)} in ${prior.label}` : undefined}
-              />
+              <Metric label="Attendance rate" value={pct(totals.rate)} foot={span(months)} />
+              <Metric label="Late arrivals" value={num(totals.late)} foot={span(months)} />
+              <Metric label="Absent days" value={num(totals.absent)} foot={span(months)} />
               <Metric
                 label="Overtime cost"
                 value={idrShort(otTotal.cost)}
-                foot={`${fmtHours(otTotal.hours)}, last ${period} months`}
+                foot={`${fmtHours(otTotal.hours)} in this period`}
               />
             </div>
 
             <div className="grid gap-5 lg:grid-cols-2">
               <Panel
                 title="Attendance by month"
-                description="Present ÷ scheduled days, less approved time off"
+                description="Share of working days people came in, not counting approved leave"
                 actions={
                   <Segmented
                     variant="pill"
@@ -145,7 +136,7 @@ export function AttendanceTab({
               </Panel>
               <Panel
                 title="Overtime cost by"
-                description={`Last ${period} months`}
+                description="In this period"
                 actions={
                   <Segmented
                     variant="pill"
@@ -188,7 +179,7 @@ export function AttendanceTab({
 
             <Panel
               title="Overtime by month"
-              description="Approved overtime, paid at PP 35/2021 rates"
+              description="Approved overtime hours and what they cost"
               actions={
                 <Segmented
                   variant="pill"
@@ -206,10 +197,10 @@ export function AttendanceTab({
 
             <Panel
               title="By company"
-              description={`Attendance for ${span(months)}; overtime for the last ${period} months`}
+              description={`Attendance for ${span(months)} (closed months); overtime for the whole period`}
               flush
             >
-              <SiteTable rows={r.sites} period={period} />
+              <SiteTable rows={r.sites} />
             </Panel>
           </div>
         </Refetching>
@@ -390,7 +381,7 @@ function OvertimeChart({ rows, metric }: { rows: OvertimeMonth[]; metric: OtMetr
   );
 }
 
-function SiteTable({ rows, period }: { rows: SiteRow[]; period: Period }) {
+function SiteTable({ rows }: { rows: SiteRow[] }) {
   const columns: Column<SiteRow>[] = [
     {
       key: "name",
@@ -463,7 +454,7 @@ function SiteTable({ rows, period }: { rows: SiteRow[]; period: Period }) {
       rows={rows}
       columns={columns}
       rowKey={(s) => s.id}
-      exportName={`attendance-overtime-by-site-${period}m`}
+      exportName="attendance-overtime-by-site"
       initialSort={{ key: "otc", dir: "desc" }}
     />
   );

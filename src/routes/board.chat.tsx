@@ -1,11 +1,11 @@
 /**
  * Design board: the Chat tab (replacing Kehadiran in the bottom bar), where
- * employees ask Sabi about leave, pay, schedules and the rules, in free text
+ * employees ask Sabrina about leave, pay, schedules and the rules, in free text
  * or from templates.
  *
- * Sabi is the SBP butterfly drawn as four brush strokes (see `sabi-glyph`).
- * Every answer is a chat bubble: the person's in magenta, Sabi's in one of
- * the tones explored here. Sabi answers and points the way; it does not do the work. When a
+ * Sabrina is the SBP butterfly drawn as four brush strokes (see `sabi-glyph`).
+ * Every answer is a chat bubble: the person's in magenta, Sabrina's in one of
+ * the tones explored here. Sabrina answers and points the way; it does not do the work. When a
  * question leads to something to do (request leave, overtime), the bubble
  * carries a button that opens that menu.
  */
@@ -36,7 +36,7 @@ import {
   type SabiTone,
 } from "@/components/mobile/chat/sabi-chat";
 
-/** The colour of Sabi's bubbles in the phones below. */
+/** The colour of Sabrina's bubbles in the phones below. */
 const Tone = createContext<SabiTone>(SABI_TONE);
 
 export const Route = createFileRoute("/board/chat")({
@@ -46,17 +46,25 @@ export const Route = createFileRoute("/board/chat")({
 // ── Board ─────────────────────────────────────────────────────────────────
 
 const SCREENS = [
-  ["1", "Sambutan", "Sabi menyapa. Pilih pertanyaan atau ketik sendiri."],
+  ["1", "Sambutan", "Sabrina menyapa. Pilih pertanyaan atau ketik sendiri."],
   ["2", "Jawaban dari data Anda", "Sisa cuti dari saldo sendiri, dengan tombol ke menu Cuti."],
-  ["3", "Sabi sedang mencari", "Sabi menyebut apa yang sedang dicek, lalu jawabannya ditulis."],
-  ["4", "Mengarahkan ke menu", "Sabi tidak mengerjakan pengajuan. Ia memberi tombol ke menunya."],
+  [
+    "3",
+    "Sabrina sedang mencari",
+    "Sabrina menyebut apa yang sedang dicek, lalu jawabannya ditulis.",
+  ],
+  [
+    "4",
+    "Mengarahkan ke menu",
+    "Sabrina tidak mengerjakan pengajuan. Ia memberi tombol ke menunya.",
+  ],
 ] as const;
 
 const TONE_NOTES: Record<SabiTone, string> = {
   white: "Bersih dan tenang. Magenta jadi satu-satunya warna kuat.",
   blush: "Lembut dan masih SBP, tapi sekeluarga dengan bubble Anda.",
-  plum: "Tegas, senada dengan ikon Sabi. Dua bubble gelap terasa berat.",
-  peach: "Hangat, mengambil warna kupu-kupu Sabi, tanpa gradasi tajam.",
+  plum: "Tegas, senada dengan ikon Sabrina. Dua bubble gelap terasa berat.",
+  peach: "Hangat, mengambil warna kupu-kupu Sabrina, tanpa gradasi tajam.",
 };
 
 function Board() {
@@ -65,7 +73,7 @@ function Board() {
       <div className="mx-auto max-w-[1560px] px-10 pt-14">
         <img src="/brand/sbp-logo.png" alt="SBP" className="h-8" />
         <h1 className="mt-6 text-[40px] leading-[44px] font-bold tracking-[-0.03em]">
-          Chat: tanya Sabi
+          Chat: tanya Sabrina
         </h1>
         <p className="mt-3 max-w-[900px] text-[17px] leading-[26px] text-app-ink-2">
           Tab Kehadiran di nav bawah diganti Chat. Karyawan bertanya soal cuti, gaji, jadwal atau
@@ -77,7 +85,7 @@ function Board() {
         <section className="mt-12 border-t border-black/5 pt-10">
           <p className="text-[15px] font-bold text-app-magenta">Warna</p>
           <p className="mt-1 text-[28px] leading-8 font-bold tracking-[-0.02em]">
-            Warna jawaban Sabi
+            Warna jawaban Sabrina
           </p>
           <p className="mt-3 max-w-[900px] text-[15px] leading-[23px] text-app-ink-2">
             Tombol di bawah jawaban ikut warna bubble-nya. Sekarang app memakai{" "}
@@ -108,7 +116,7 @@ function Board() {
             Semua jawaban berupa gelembung chat
           </p>
           <p className="mt-3 max-w-[900px] text-[15px] leading-[23px] text-app-ink-2">
-            Chat baru mulai dari atas. Pertanyaan Anda di gelembung magenta, jawaban Sabi di
+            Chat baru mulai dari atas. Pertanyaan Anda di gelembung magenta, jawaban Sabrina di
             bawahnya. Kalau ada yang bisa dilakukan, ada tombol ke menunya.
           </p>
           <div className="mt-8 grid grid-cols-4 gap-6">
@@ -141,11 +149,11 @@ function Board() {
   );
 }
 
-/** Sabi, as chosen: the tile, in colour, in the header and in the tab bar. */
+/** Sabrina, as chosen: the tile, in colour, in the header and in the tab bar. */
 function SabiStage() {
   return (
     <section className="mt-12 border-t border-black/5 pt-10">
-      <p className="text-[15px] font-bold text-app-magenta">Sabi</p>
+      <p className="text-[15px] font-bold text-app-magenta">Sabrina</p>
       <p className="mt-1 text-[28px] leading-8 font-bold tracking-[-0.02em]">Kupu pusaran</p>
       <div className="mt-8 flex gap-6">
         <div className="flex h-[260px] w-[260px] items-center justify-center rounded-[28px] bg-[#12040f]">
@@ -164,7 +172,7 @@ function SabiStage() {
           <Usage label="Header chat">
             <span className="flex items-center gap-2">
               <SabiGlyph size={34} />
-              <span className="text-[18px] font-bold">Sabi</span>
+              <span className="text-[18px] font-bold">Sabrina</span>
             </span>
           </Usage>
           <Usage label="Tab">
@@ -220,7 +228,7 @@ function Phone({ children }: { children: ReactNode }) {
 
 // ── The chat screen ───────────────────────────────────────────────────────
 
-/** The warm light behind Sabi: amber into pink, very soft. */
+/** The warm light behind Sabrina: amber into pink, very soft. */
 function Glow({ className }: { className?: string }) {
   return (
     <span
@@ -258,12 +266,12 @@ function StatusBar() {
   );
 }
 
-/** Header once a conversation is going: Sabi and its name. */
+/** Header once a conversation is going: Sabrina and its name. */
 function Header() {
   return (
     <div className="relative flex h-14 shrink-0 items-center gap-2.5 px-5">
       <SabiGlyph size={34} />
-      <p className="text-[18px] font-bold tracking-[-0.01em]">Sabi</p>
+      <p className="text-[18px] font-bold tracking-[-0.01em]">Sabrina</p>
     </div>
   );
 }
@@ -290,7 +298,7 @@ function Composer({ chips }: { chips?: boolean }) {
         </div>
       )}
       <div className="mx-4 flex h-14 items-center gap-2 rounded-full bg-white pr-2 pl-5 shadow-app-raised ring-1 ring-app-line">
-        <span className="flex-1 truncate text-[16px] text-app-ink-3">Tanya Sabi…</span>
+        <span className="flex-1 truncate text-[16px] text-app-ink-3">Tanya Sabrina…</span>
         <span className="flex h-10 w-10 items-center justify-center rounded-full bg-app-sunken text-app-ink-3">
           <ArrowUp size={20} strokeWidth={2.6} />
         </span>
@@ -360,8 +368,8 @@ function Mine({ children }: { children: ReactNode }) {
   );
 }
 
-/** Sabi's answer, in the board's tone, with a button to the menu when there is one. */
-function Sabi({ children, action }: { children: ReactNode; action?: string }) {
+/** Sabrina's answer, in the board's tone, with a button to the menu when there is one. */
+function Sabrina({ children, action }: { children: ReactNode; action?: string }) {
   const tone = useContext(Tone);
   return (
     <div className="flex flex-col items-start gap-2 pr-10">
@@ -398,10 +406,10 @@ function Welcome() {
         <div className="flex flex-col items-center px-6 pt-12 text-center">
           <SabiGlyph size={100} />
           <p className="mt-5 text-[28px] leading-[34px] font-[750] tracking-[-0.03em] text-balance">
-            Mau tanya apa ke Sabi?
+            Mau tanya apa ke Sabrina?
           </p>
           <p className="mt-2 text-[16px] leading-6 text-balance text-app-ink-2">
-            Sabi menjawab dari data kerja Anda dan peraturan perusahaan.
+            Sabrina menjawab dari data kerja Anda dan peraturan perusahaan.
           </p>
         </div>
         <div className="mt-auto mb-1 overflow-hidden rounded-[24px] bg-white shadow-app-card">
@@ -428,16 +436,16 @@ function AnswerData() {
       <Header />
       <Thread>
         <Mine>Sisa cuti saya berapa?</Mine>
-        <Sabi action="Ajukan cuti">
+        <Sabrina action="Ajukan cuti">
           Cuti tahunan Anda tinggal <b className="font-bold">8 hari</b>.
-        </Sabi>
+        </Sabrina>
       </Thread>
       <Composer chips />
     </Screen>
   );
 }
 
-// ── 3. Sabi looking for the answer ────────────────────────────────────────
+// ── 3. Sabrina looking for the answer ────────────────────────────────────────
 
 function Searching() {
   return (
@@ -445,10 +453,10 @@ function Searching() {
       <Header />
       <Thread>
         <Mine>Kalau telat 10 menit gimana?</Mine>
-        <Sabi>
+        <Sabrina>
           Menurut Peraturan Perusahaan, ada toleransi 5 menit. Lebih dari itu dihitung terlambat,
           dan insentif kehadiran bulan itu dipotong 25%.
-        </Sabi>
+        </Sabrina>
         <Mine>Berarti hari ini saya pulang jam berapa?</Mine>
         <SabiGenerating label="Mengecek jadwal Anda…" />
       </Thread>
@@ -459,20 +467,20 @@ function Searching() {
 
 // ── Tone samples ──────────────────────────────────────────────────────────
 
-/** One conversation, to compare Sabi's tones side by side. */
+/** One conversation, to compare Sabrina's tones side by side. */
 function ToneSample() {
   return (
     <Screen>
       <Header />
       <Thread>
         <Mine>Sisa cuti saya berapa?</Mine>
-        <Sabi action="Ajukan cuti">
+        <Sabrina action="Ajukan cuti">
           Cuti tahunan Anda tinggal <b className="font-bold">8 hari</b>.
-        </Sabi>
+        </Sabrina>
         <Mine>Kalau telat 10 menit gimana?</Mine>
-        <Sabi>
+        <Sabrina>
           Menurut Peraturan Perusahaan, ada toleransi 5 menit. Lebih dari itu dihitung terlambat.
-        </Sabi>
+        </Sabrina>
         <Mine>Kapan gajian bulan ini?</Mine>
         <SabiGenerating label="Mengecek jadwal gajian…" />
       </Thread>
@@ -489,9 +497,9 @@ function PointTheWay() {
       <Header />
       <Thread>
         <Mine>Saya mau cuti tanggal 22 sampai 23 Desember, pulang kampung</Mine>
-        <Sabi action="Ajukan cuti">
+        <Sabrina action="Ajukan cuti">
           Bisa. Sisa cuti Anda masih 8 hari, cukup untuk 22–23 Desember.
-        </Sabi>
+        </Sabrina>
       </Thread>
       <Composer chips />
     </Screen>

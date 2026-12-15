@@ -16,10 +16,7 @@ type Item = [key: string, art: IllustratedKey, to: string];
 export const MENU_GROUPS: { key: string; manager?: boolean; items: Item[] }[] = [
   {
     key: "attendance",
-    items: [
-      ["history", "history", "/app/kehadiran/riwayat"],
-      ["correction", "correction", "/app/kehadiran/koreksi"],
-    ],
+    items: [["history", "history", "/app/kehadiran/riwayat"]],
   },
   {
     key: "leaveOt",

@@ -34,7 +34,6 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DateField, ShiftChip } from "@/components/time/shared";
 import { DetailBody, DetailHeader, Section } from "@/components/time/detail-sheet";
-import { EmployeeMultiPicker } from "@/components/employees/employee-multi-picker";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
 import { assignCustomShift, assignShift, shiftByCode, shiftOn, toMin } from "@/lib/api/time";
@@ -56,6 +55,11 @@ import { fmtDate, fmtDateDay, fmtDayMonth, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/**
+ * The shifts HR assigns: Office, the morning, afternoon and night rotations,
+ * a day off, and any shift added in Settings. Older seeded shifts still show
+ * where they're already in a schedule, but aren't offered for new days.
+ */
 const shiftOptions = () => shifts.filter((s) => s.active && s.kind !== "holiday" && !s.custom);
 
 /** Picks "Custom hours…" in a shift dropdown. */
@@ -180,13 +184,7 @@ function WeekStrip({ employeeId }: { employeeId: string }) {
   );
 }
 
-export function ScheduleIndexView({
-  pickOpen,
-  onPickOpenChange,
-}: {
-  pickOpen?: boolean;
-  onPickOpenChange?: (o: boolean) => void;
-}) {
+export function ScheduleIndexView() {
   const scope = useScope();
   const session = useSession();
   const canEdit = session.role.key === "super-admin" || session.role.key === "hr-admin";
@@ -307,7 +305,6 @@ export function ScheduleIndexView({
               </Button>
             </>
           )}
-          exportName="schedules"
           initialSort={{ key: "employee", dir: "asc" }}
         />
       </div>
@@ -320,42 +317,11 @@ export function ScheduleIndexView({
       />
       <AssignScheduleDialog target={assign} onClose={() => setAssign(null)} />
       <SetShiftDialog target={setShift} onClose={() => setSetShift(null)} />
-      {onPickOpenChange ? (
-        <PickThenAssign
-          open={!!pickOpen}
-          onOpenChange={onPickOpenChange}
-          onPicked={(ids) => setAssign({ ids })}
-        />
-      ) : null}
     </>
   );
 }
 
-/** The header's "Change schedule": pick the employees, then the schedule. */
-function PickThenAssign({
-  open,
-  onOpenChange,
-  onPicked,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  onPicked: (ids: string[]) => void;
-}) {
-  return (
-    <EmployeeMultiPicker
-      open={open}
-      onOpenChange={onOpenChange}
-      value={[]}
-      title="Change schedule"
-      description="Pick the employees, then the schedule they follow."
-      onChange={(ids) => {
-        if (ids.length) onPicked(ids);
-      }}
-    />
-  );
-}
-
-/** One employee: their schedule pattern, the next two weeks day by day, and the history. */
+/** One employee: their schedule pattern, the coming week day by day, and the history. */
 function EmployeeSchedule({
   employeeId,
   canEdit,
@@ -381,7 +347,7 @@ function EmployeeSchedule({
   useEffect(() => setCustom(null), [employeeId]);
   const currentId = data?.find((a) => a.effectiveDate <= day(0))?.id;
   const future = data?.filter((a) => a.effectiveDate > day(0)) ?? [];
-  const days = Array.from({ length: 14 }, (_, i) => day(i));
+  const days = Array.from({ length: 7 }, (_, i) => day(i));
   return (
     <Sheet open={!!employeeId} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
@@ -437,7 +403,7 @@ function EmployeeSchedule({
                 </div>
               </Section>
 
-              <Section title="Next two weeks">
+              <Section title="Next 7 days">
                 <ul className="divide-y rounded-lg border">
                   {days.map((d) => {
                     const s = shiftOn(e, d);

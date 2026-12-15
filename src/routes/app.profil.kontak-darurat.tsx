@@ -23,7 +23,7 @@ import {
   appToast,
   pillButtonClass,
 } from "@/components/mobile";
-import { LoadError, Note } from "@/components/mobile/account/bits";
+import { LoadError } from "@/components/mobile/account/bits";
 import { valueT } from "@/components/mobile/account/text";
 
 export const Route = createFileRoute("/app/profil/kontak-darurat")({
@@ -61,19 +61,18 @@ function Contacts() {
             body={t("ec.emptyBody")}
           />
         ) : (
-          q.data.map((c) => (
-            <ContactCard
-              key={c.id}
-              c={c}
-              onEdit={() => setEdit(c)}
-              onRemove={c.primary ? undefined : () => setRemove(c)}
-            />
-          ))
+          q.data.map((c) => <ContactCard key={c.id} c={c} onEdit={() => setEdit(c)} />)
         )}
-        <Note className="mt-3">{t("ec.note")}</Note>
       </ScreenBody>
 
-      <EditSheet value={edit} onClose={() => setEdit(null)} />
+      <EditSheet
+        value={edit}
+        onClose={() => setEdit(null)}
+        onRemove={(c) => {
+          setEdit(null);
+          setRemove(c);
+        }}
+      />
 
       <BottomSheet
         open={!!remove}
@@ -107,15 +106,7 @@ function Contacts() {
   );
 }
 
-function ContactCard({
-  c,
-  onEdit,
-  onRemove,
-}: {
-  c: EmergencyContact;
-  onEdit: () => void;
-  onRemove?: () => void;
-}) {
+function ContactCard({ c, onEdit }: { c: EmergencyContact; onEdit: () => void }) {
   const { t } = useT();
   const wa = `https://wa.me/62${c.phone.replace(/^\+?62|^0/, "")}`;
   return (
@@ -172,27 +163,20 @@ function ContactCard({
           <MessageCircle size={17} />
           WhatsApp
         </a>
-        {onRemove && (
-          <button
-            type="button"
-            onClick={onRemove}
-            aria-label={t("common.delete")}
-            className="app-press flex h-11 w-11 items-center justify-center rounded-full bg-app-danger-tint text-app-danger"
-          >
-            <Trash2 size={17} />
-          </button>
-        )}
       </div>
     </section>
   );
 }
 
+/** Add or edit a contact; an existing one that isn't the main contact can be deleted here. */
 function EditSheet({
   value,
   onClose,
+  onRemove,
 }: {
   value: Partial<EmergencyContact> | null;
   onClose: () => void;
+  onRemove: (c: EmergencyContact) => void;
 }) {
   const me = useMe();
   const { t } = useT();
@@ -239,9 +223,22 @@ function EditSheet({
       onOpenChange={(o) => !o && onClose()}
       title={value?.id ? t("ec.edit") : t("ec.add")}
       footer={
-        <PillButton block loading={save.pending} onClick={submit}>
-          {t("common.save")}
-        </PillButton>
+        <>
+          <PillButton block loading={save.pending} onClick={submit}>
+            {t("common.save")}
+          </PillButton>
+          {value?.id && !value.primary && (
+            <PillButton
+              block
+              variant="ghost"
+              icon={Trash2}
+              className="text-app-danger active:bg-app-danger-tint"
+              onClick={() => onRemove(value as EmergencyContact)}
+            >
+              {t("ec.removeAction")}
+            </PillButton>
+          )}
+        </>
       }
     >
       <div className="flex flex-col gap-4 pb-2">

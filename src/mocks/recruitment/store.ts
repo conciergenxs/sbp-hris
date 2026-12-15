@@ -18,7 +18,6 @@ import {
   assessmentResult,
   cvMatchFor,
   draftLinkedInPost,
-  draftThreadsPost,
   intakeMessage,
   interviewReviewFor,
   linkedInPosters,
@@ -67,7 +66,6 @@ export const TIMING = {
   aiReview: 6000,
   offerDraft: 5000,
   offerRevise: 4000,
-  offerAutoSign: 60000,
   onboardingForm: 3000,
   onboardingAuto: 60000,
   welcomeAll: 4000,
@@ -136,8 +134,8 @@ export function setStage(c: Candidate, stage: Candidate["stage"]) {
   c.stageAt = nowIso();
 }
 
-// ── LinkedIn and Threads posts ─────────────────────────────────────────────
-const POST_NAME: Record<PostPlatform, string> = { linkedin: "LinkedIn", threads: "Threads" };
+// ── LinkedIn posts ─────────────────────────────────────────────────────────
+const POST_NAME: Record<PostPlatform, string> = { linkedin: "LinkedIn" };
 
 /** AI drafts (or redrafts after feedback) the post, then waits for HR. */
 export function generatePost(rec: Recruitment, platform: PostPlatform, ms: number) {
@@ -147,12 +145,8 @@ export function generatePost(rec: Recruitment, platform: PostPlatform, ms: numbe
   const revision = post.revision;
   later(ms, () => {
     if (post.status !== "generating" || post.revision !== revision) return;
-    post.content =
-      platform === "linkedin"
-        ? draftLinkedInPost(rec, revision - 1, post.lastFeedback, post.applyUrl)
-        : draftThreadsPost(rec, revision - 1, post.lastFeedback, post.applyUrl);
-    post.posterUrls =
-      platform === "linkedin" ? linkedInPosters(rec) : linkedInPosters(rec).slice(0, 1);
+    post.content = draftLinkedInPost(rec, revision - 1, post.lastFeedback, post.applyUrl);
+    post.posterUrls = linkedInPosters(rec);
     post.status = "awaiting-approval";
     log(
       `Generated ${POST_NAME[platform]} post`,
@@ -174,12 +168,8 @@ export function publishPost(rec: Recruitment, platform: PostPlatform) {
   if (!post) return;
   post.status = "live";
   post.postedAt = nowIso();
-  post.url =
-    platform === "linkedin"
-      ? `https://www.linkedin.com/feed/update/urn:li:activity:72${liSim.int(100_000_000, 999_999_999)}`
-      : `https://www.threads.net/@sbpgroup.id/post/C${liSim.int(100_000, 999_999)}sbp`;
+  post.url = `https://www.linkedin.com/feed/update/urn:li:activity:72${liSim.int(100_000_000, 999_999_999)}`;
   log(`Published ${POST_NAME[platform]} post`, rec.role, rec.id, null);
-  if (platform !== "linkedin") return;
   later(TIMING.postStats, () => {
     if (post.status !== "live" || post.engagement) return;
     const e = buildEngagement(liSim, rec, post.postedAt!, 1, 0);
@@ -189,69 +179,12 @@ export function publishPost(rec: Recruitment, platform: PostPlatform) {
   });
 }
 
-/** Takes the posts down when the recruitment closes; fetching stops. */
+/** Takes the post down when the recruitment closes; fetching stops. */
 export function deletePosts(rec: Recruitment) {
-  for (const post of [rec.linkedin, rec.threads]) {
-    if (!post || post.status !== "live") continue;
-    post.status = "deleted";
-    post.deletedAt = nowIso();
-  }
-}
-
-/** New applications from the Threads post's link. Comments never become candidates. */
-export function pullThreadsApplicants(rec: Recruitment): Candidate[] {
-  const count = liSim.int(1, 2);
-  const added: Candidate[] = [];
-  for (let i = 0; i < count; i++) {
-    const c = makeApplicant(liSim, rec, nextCandidateId(), nowIso(), "threads");
-    c.firstOpenedAt = null;
-    c.appliedAt = new Date(Date.now() - liSim.int(10, 600) * 60_000).toISOString();
-    c.stageAt = c.appliedAt;
-    candidates.push(c);
-    added.push(c);
-  }
-  rec.threadsComments.unshift({
-    username: added[0]!.name.toLowerCase().replace(/[^a-z]+/g, "."),
-    text: "Udah daftar ya kak 🙏",
-    postedAt: nowIso(),
-  });
-  rec.lastThreadsSyncAt = nowIso();
-  added.forEach((c, i) =>
-    analyzeCv(c, TIMING.cvAnalyze + i * 400, SHORTLIST_SCORES[(i + 2) % SHORTLIST_SCORES.length]),
-  );
-  return added;
-}
-
-/**
- * Ecommurz search results: profiles with a name and a LinkedIn link only, so
- * there's no CV to score until they fill in the intake form.
- */
-export function pullFromEcommurz(rec: Recruitment, limit: number): Candidate[] {
-  const added: Candidate[] = [];
-  for (let i = 0; i < limit; i++) {
-    const c = makeApplicant(liSim, rec, nextCandidateId(), nowIso(), "ecommurz", { hasCv: false });
-    asEcommurz(c);
-    c.firstOpenedAt = null;
-    candidates.push(c);
-    added.push(c);
-  }
-  rec.lastEcommurzSyncAt = nowIso();
-  return added;
-}
-
-/** Strips what an Ecommurz profile doesn't have: anything but a name, a city and a LinkedIn link. */
-export function asEcommurz(c: Candidate) {
-  c.source = "ecommurz";
-  c.linkedinUrl = linkedInProfile(c.name);
-  c.email = null;
-  c.phone = null;
-  c.cv = null;
-  c.cvMatch = null;
-  c.currentSalary = null;
-  c.expectedSalary = null;
-  c.expectedJoin = null;
-  c.birthDate = null;
-  c.databaseOrigin = null;
+  const post = rec.linkedin;
+  if (!post || post.status !== "live") return;
+  post.status = "deleted";
+  post.deletedAt = nowIso();
 }
 
 /** New applications from the post's link, plus fresh engagement with AI replies. */
@@ -411,10 +344,10 @@ export function pullFromDatabase(
   const now = nowIso();
   let analyzing = 0;
   for (const c of added) {
-    if (c.source === "import" || !c.databaseOrigin)
+    if (!c.databaseOrigin)
       c.databaseOrigin = {
-        kind: "csv-import",
-        label: c.importFile ? `CSV import, ${c.importFile}` : "CSV import",
+        kind: "past-applicant",
+        label: `Past applicant, ${c.appliedFor} ${c.appliedAt.slice(0, 4)}`,
         recordedAt: c.appliedAt,
       };
     c.source = "database";
@@ -480,30 +413,6 @@ export function shortlist(c: Candidate) {
     submittedAt: null,
     answers: [],
   };
-  if (c.source === "ecommurz") {
-    // No email or phone on file: HR sends the message by LinkedIn DM.
-    c.intake.status = "sent";
-    log(
-      "First-contact message ready",
-      `${label(c)}, to send by LinkedIn DM`,
-      c.recruitmentId,
-      c.id,
-    );
-    later(TIMING.intakeAuto * 2, () => {
-      if (c.stage !== "shortlisted" || c.excluded || c.intake?.token !== token) return;
-      if (c.intake.openedAt || c.intake.status !== "sent") return;
-      const slug = c.name.toLowerCase().replace(/[^a-z]+/g, ".");
-      submitIntake(c, answersFromProfile(c), {
-        email: `${slug}@gmail.com`,
-        phone: `08${String(Math.abs(c.hue * 7919) % 10 ** 9).padStart(9, "1")}`,
-        cv: {
-          fileName: `CV_${c.name.replace(/\s+/g, "_")}.pdf`,
-          url: `/docs/recruitment-cv/${c.id}`,
-        },
-      });
-    });
-    return;
-  }
   later(TIMING.welcome, () => {
     if (c.intake?.token !== token || c.intake.status !== "sending") return;
     c.intake.status = "sent";
@@ -546,8 +455,6 @@ export function submitIntake(
     if (v !== undefined && v !== null && v !== "") (c as unknown as Record<string, unknown>)[k] = v;
   }
   log("Intake form submitted", label(c), c.recruitmentId, c.id);
-  // Ecommurz profiles had no CV to score until now.
-  if (c.source === "ecommurz" && c.cv && !c.cvMatch) analyzeCv(c, TIMING.cvAnalyze);
   emit({
     title: `${c.name} submitted the intake form`,
     description: "AI is sending the video assessment.",
@@ -702,21 +609,15 @@ export function draftOffer(c: Candidate, ms: number) {
   });
 }
 
-export function awaitSignature(c: Candidate) {
-  const token = c.offer!.token;
-  later(TIMING.offerAutoSign, () => {
-    const o = c.offer;
-    if (!o || o.token !== token || o.status !== "sent" || o.openedAt || c.excluded) return;
-    signOffer(c, { name: c.name, imageUrl: null });
-  });
-}
-
-/** Signing the offer moves the candidate to Onboarding. */
-export function signOffer(c: Candidate, signature: { name: string; imageUrl: string | null }) {
+/**
+ * HR uploaded the offer letter the candidate signed outside the system: the
+ * candidate moves to Onboarding and gets the employee data form.
+ */
+export function receiveSignedOffer(c: Candidate, file: { fileName: string; url: string }) {
   const o = c.offer!;
   o.status = "signed";
   o.signedAt = nowIso();
-  o.signature = signature;
+  o.signedFile = file;
   setStage(c, "onboarding");
   const formToken = newToken();
   c.onboarding = {
@@ -736,10 +637,10 @@ export function signOffer(c: Candidate, signature: { name: string; imageUrl: str
     welcomeSent: false,
     completedAt: null,
   };
-  log("Offer signed", label(c), c.recruitmentId, c.id);
+  log("Signed offer letter uploaded", label(c), c.recruitmentId, c.id);
   emit({
-    title: `${c.name} signed the offer`,
-    description: "Moved to Onboarding. AI is sending the onboarding form.",
+    title: `${c.name}'s signed offer is in`,
+    description: "Moved to Onboarding. AI is sending the employee data form.",
     candidateId: c.id,
     recruitmentId: c.recruitmentId,
   });
@@ -748,7 +649,7 @@ export function signOffer(c: Candidate, signature: { name: string; imageUrl: str
     if (!ob || ob.formToken !== formToken) return;
     ob.formSent = true;
     ob.formSentAt = nowIso();
-    log("Sent onboarding form", label(c), c.recruitmentId, c.id);
+    log("Sent employee data form", label(c), c.recruitmentId, c.id);
     later(TIMING.onboardingAuto, () => {
       const x = c.onboarding;
       if (!x || x.formToken !== formToken || x.formOpenedAt || x.formSubmittedAt) return;
@@ -762,7 +663,7 @@ export function signOffer(c: Candidate, signature: { name: string; imageUrl: str
         },
         { key: "kk", fileName: `KK_${firstName(c)}.pdf`, url: `/docs/recruitment-doc/${c.id}-kk` },
       ];
-      log("Onboarding form submitted", label(c), c.recruitmentId, c.id);
+      log("Employee data form submitted", label(c), c.recruitmentId, c.id);
     });
   });
 }
@@ -850,7 +751,7 @@ addMockFileDescriber((path) => {
     return {
       kind: "pdf",
       title: `${kind}, ${c?.name ?? ""}`,
-      subtitle: "Uploaded on the onboarding form",
+      subtitle: "Uploaded on the employee data form",
       sections: [
         {
           lines: [

@@ -49,14 +49,6 @@ export const REQUEST_TYPES: RequestType[] = [
     group: "main",
   },
   {
-    key: "correction",
-    icon: CalendarClock,
-    art: "correction",
-    tone: "orange",
-    to: "/app/kehadiran/koreksi/baru",
-    group: "main",
-  },
-  {
     key: "shift",
     icon: Repeat2,
     art: "shift",

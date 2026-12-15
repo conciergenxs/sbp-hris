@@ -87,8 +87,8 @@ function Intro({
         <div className="space-y-4 text-sm text-foreground/85">
           <p>
             You'll answer {d.total} short questions on video, one at a time. You see each question
-            only when you start it, and you have up to 2 minutes to answer. You can watch your
-            answer and record it again before saving.
+            only when you start it, and you have up to 2 minutes to answer. You get one take for
+            each question: your answer is saved as soon as you stop recording.
           </p>
           <ul className="space-y-2.5">
             <li className="flex gap-2.5">
@@ -175,8 +175,10 @@ function Question({
                 const res = await save.run(token, { index: q.index, ...a });
                 toast.success(res.done ? "All answers saved" : `Answer ${q.index + 1} saved`);
                 window.scrollTo({ top: 0, behavior: "smooth" });
+                return true;
               } catch (e) {
                 toast.error((e as Error).message);
+                return false;
               }
             }}
           />

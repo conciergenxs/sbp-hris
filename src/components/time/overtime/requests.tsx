@@ -3,6 +3,7 @@
  * filter, bulk approve and reject for the ones waiting, and an admin request
  * form that books overtime against the shift and is approved at once.
  */
+import { SelfRequester } from "@/components/app/self-requester";
 import { companyColumn, employeeCompanyFilter } from "@/components/app/company";
 import { SheetActions } from "@/components/app/sheet-actions";
 import { ApprovalSteps } from "@/components/employees/approval-steps";
@@ -41,14 +42,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DateField,
-  DecisionDialog,
-  EmployeePicker,
-  RequestBadge,
-  ShiftChip,
-  useVisibleEmployees,
-} from "@/components/time/shared";
+import { DateField, DecisionDialog, RequestBadge, ShiftChip } from "@/components/time/shared";
 import { CalcBreakdown } from "@/components/time/overtime/calc";
 import { fmtDate, fmtDateDay, fmtDuration, fmtRelative, idr, num } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/use-api";
@@ -542,10 +536,10 @@ const blankForm = (employeeId = ""): OvertimeForm => ({
 });
 
 /**
- * Talenta's admin "Request overtime": the shift is read from the schedule;
- * on a workday overtime is booked before and/or after it, on a day off as a
- * schedule. Saved as approved, since an admin records overtime already
- * ordered in writing (SPL).
+ * "Request overtime" in the dashboard: for the person signed in only (others
+ * request in their employee app). The shift is read from the schedule; on a
+ * workday overtime is booked before and/or after it, on a day off as a
+ * schedule. It goes to their approver like any request.
  */
 export function RequestOvertimeDialog({
   open,
@@ -557,30 +551,24 @@ export function RequestOvertimeDialog({
   defaultEmployeeId?: string;
 }) {
   const session = useSession();
-  const options = useVisibleEmployees();
-  const [f, setF] = useState<OvertimeForm>(blankForm());
+  const [f, setF] = useState<OvertimeForm>(blankForm(session.employee.id));
   const [error, setError] = useState<string | null>(null);
   const m = useMutation(requestOvertimeAsAdmin);
   useEffect(() => {
     if (open) {
-      setF(blankForm(defaultEmployeeId ?? ""));
+      setF(blankForm(session.employee.id));
       setError(null);
     }
-  }, [open, defaultEmployeeId]);
+  }, [open, session.employee.id]);
   const set = (patch: Partial<OvertimeForm>) => setF((x) => ({ ...x, ...patch }));
   const preview = f.employeeId ? previewForm(f) : null;
   const workday = preview?.dayType === "Workday" && preview.shift.kind === "work";
 
   const submit = async () => {
-    if (!f.employeeId) return setError("Pick an employee.");
     if (!f.reason.trim()) return setError("Add the reason for the overtime.");
     try {
       await m.run(f, session.employee.id);
-      toast.success(
-        f.compensation === "Overtime leave"
-          ? "Overtime recorded and approved. The leave days are added to the balance."
-          : "Overtime recorded and approved. It's paid in the next payroll run.",
-      );
+      toast.success("Overtime requested. It's waiting for approval.");
       onOpenChange(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -593,19 +581,15 @@ export function RequestOvertimeDialog({
         <DialogHeader>
           <DialogTitle>Request overtime</DialogTitle>
           <DialogDescription>
-            For overtime already ordered in writing (SPL). Saved as approved, so it skips the
-            approval line.
+            For yourself; it goes to your approver. Other employees request overtime in their
+            employee app.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label>Employee</Label>
-              <EmployeePicker
-                value={f.employeeId}
-                onChange={(v) => set({ employeeId: v })}
-                options={options}
-              />
+              <SelfRequester />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">

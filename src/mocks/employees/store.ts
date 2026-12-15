@@ -656,14 +656,19 @@ export function familyOf(e: Employee): FamilyMember[] {
   const birthY = parseYmd(e.birthDate).getFullYear();
   if (e.maritalStatus === "Married") {
     const g = e.gender === "Male" ? "Female" : "Male";
+    const drawn = `${rng.pick(g === "Male" ? SPOUSE_M : SPOUSE_F)} ${e.lastName || rng.pick(["Hidayat", "Lestari", "Saputra", "Rahayu"])}`;
+    const birth = ymd(new Date(birthY + rng.int(-4, 3), rng.int(0, 11), rng.int(1, 28)));
+    const nik = `3${rng.digits(15)}`;
+    const job = rng.pick(g === "Male" ? JOBS.filter((j) => j !== "Housewife") : JOBS);
     out.push({
       id: `fam-${e.id}-s`,
-      name: `${rng.pick(g === "Male" ? SPOUSE_M : SPOUSE_F)} ${e.lastName || rng.pick(["Hidayat", "Lestari", "Saputra", "Rahayu"])}`,
+      // The spouse named as the emergency contact is the same person here.
+      name: e.emergencyContact.relation === "Spouse" ? e.emergencyContact.name : drawn,
       relation: "Spouse",
       gender: g,
-      birthDate: ymd(new Date(birthY + rng.int(-4, 3), rng.int(0, 11), rng.int(1, 28))),
-      nik: `3${rng.digits(15)}`,
-      occupation: rng.pick(JOBS),
+      birthDate: birth,
+      nik,
+      occupation: job,
       bpjsCovered: true,
     });
   }
@@ -743,6 +748,32 @@ export function educationOf(e: Employee): EducationRecord[] {
   }
   educationStore.set(e.id, out);
   return out;
+}
+
+/**
+ * Someone added in the dashboard has only what HR typed: no family, no work
+ * history, and the education from the form (if any).
+ */
+export function startBackground(e: Employee) {
+  familyStore.set(e.id, []);
+  experienceStore.set(e.id, []);
+  const ed = e.education;
+  educationStore.set(
+    e.id,
+    ed.institution.trim()
+      ? [
+          {
+            id: `edu-${e.id}-1`,
+            level: ed.level,
+            institution: ed.institution.trim(),
+            major: ed.major.trim(),
+            startYear: 0,
+            endYear: 0,
+            gpa: "-",
+          },
+        ]
+      : [],
+  );
 }
 
 const PRIOR = [

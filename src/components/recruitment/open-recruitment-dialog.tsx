@@ -26,7 +26,7 @@ import {
   type Platform,
   type RecruitmentRow,
 } from "@/lib/api/recruitment";
-import { EcommurzMark, JobStreetMark, LinkedInMark, ThreadsMark } from "./shared";
+import { JobStreetMark, LinkedInMark } from "./shared";
 import { titleNode } from "@/lib/title-case";
 
 /** An approved headcount request (Manpower planning) the dialog opens pre-filled for. */
@@ -94,12 +94,7 @@ export function OpenRecruitmentDialog({
       });
       const r = res.recruitment;
       toast.success(`Recruitment opened for ${r.role}`, {
-        description: launchNote(
-          platforms,
-          res.databaseAdded,
-          res.databaseAnalyzing,
-          res.ecommurzAdded,
-        ),
+        description: launchNote(platforms, res.databaseAdded, res.databaseAnalyzing),
       });
       reset();
       onLaunched(r);
@@ -186,10 +181,6 @@ export function OpenRecruitmentDialog({
                       <JobStreetMark />
                     ) : p === "linkedin" ? (
                       <LinkedInMark />
-                    ) : p === "threads" ? (
-                      <ThreadsMark />
-                    ) : p === "ecommurz" ? (
-                      <EcommurzMark />
                     ) : (
                       <Database className="h-4 w-4 text-plum" />
                     )}
@@ -199,8 +190,8 @@ export function OpenRecruitmentDialog({
               })}
             </div>
             <p className="text-xs text-muted-foreground">
-              JobStreet, LinkedIn and Threads need a job post you approve before applicants arrive.
-              Ecommurz and SBP Database matches arrive right away.
+              JobStreet and LinkedIn need a job post approved before candidates show up; SBP
+              Database searches immediately.
             </p>
             {!platforms.length ? (
               <p className="text-xs text-danger">Pick at least one platform to search.</p>
@@ -230,27 +221,18 @@ function plural(n: number, word: string) {
 }
 
 /** What happens next, for the launch toast. */
-function launchNote(
-  platforms: Platform[],
-  added: number,
-  analyzing: number,
-  ecommurz: number,
-): string {
+function launchNote(platforms: Platform[], added: number, analyzing: number): string {
   const posts = [
     platforms.includes("jobstreet") ? "JobStreet post" : null,
     platforms.includes("linkedin") ? "LinkedIn post" : null,
-    platforms.includes("threads") ? "Threads post" : null,
   ].filter(Boolean) as string[];
   const first = posts.length
     ? `The ${posts.length > 1 ? `${posts.slice(0, -1).join(", ")} and ${posts[posts.length - 1]}` : posts[0]} ${posts.length > 1 ? "are" : "is"} being prepared for your approval.`
-    : null;
-  const ec = platforms.includes("ecommurz")
-    ? `Found ${plural(ecommurz, "profile")} on Ecommurz.`
     : null;
   const db = platforms.includes("database")
     ? added
       ? `Added ${plural(added, "candidate")} from SBP Database.${analyzing ? ` Analyzing ${plural(analyzing, "CV")} in the background…` : ""}`
       : "No SBP Database matches for this role yet."
     : null;
-  return [first, ec, db].filter(Boolean).join(" ");
+  return [first, db].filter(Boolean).join(" ");
 }

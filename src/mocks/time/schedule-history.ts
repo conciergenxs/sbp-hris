@@ -14,6 +14,7 @@ import {
   type ScheduleId,
 } from "@/mocks/data/employees";
 import { createRng } from "@/mocks/rng";
+import { branchById } from "@/mocks/data/company";
 import { addDays, day, parseYmd, today, ymd } from "@/mocks/dates";
 
 export interface ScheduleAssignment {
@@ -35,15 +36,12 @@ const push = (a: Omit<ScheduleAssignment, "id">) =>
 
 const hr = people.payroll().id;
 const at = (d: string) => `${d}T09:00:00+07:00`;
+// Floor staff who started on another of the three shifts.
 const other = (id: ScheduleId): ScheduleId =>
-  id === "sch-office"
-    ? "sch-office-sat"
-    : id === "sch-office-sat"
-      ? "sch-office"
-      : "sch-factory-day";
+  id === "sch-morning" ? "sch-afternoon" : id === "sch-afternoon" ? "sch-morning" : "sch-afternoon";
 
 for (const e of employees) {
-  const moved = e.active && rng.next() < 0.12 && e.scheduleId !== "sch-factory-day";
+  const moved = e.active && rng.next() < 0.12 && e.scheduleId !== "sch-office";
   if (moved) {
     // Started on another pattern, moved to today's one later.
     const span = Math.max(
@@ -64,7 +62,7 @@ for (const e of employees) {
       effectiveDate: switchDate,
       assignedAt: at(ymd(addDays(parseYmd(switchDate), -7))),
       assignedById: hr,
-      note: "Moved to the team's working week",
+      note: "Moved to the team's shift",
     });
   } else {
     push({
@@ -82,17 +80,25 @@ const firstOfNextMonth = (() => {
   const t = today();
   return ymd(new Date(t.getFullYear(), t.getMonth() + 1, 1));
 })();
-const sales = employees
-  .filter((e) => e.active && !e.resignDate && e.scheduleId === "sch-office")
+const movers = employees
+  .filter(
+    (e) =>
+      e.active &&
+      !e.resignDate &&
+      e.scheduleId === "sch-office" &&
+      e.levelId === "lv-8" &&
+      branchById(e.branchId)?.kind !== "office" &&
+      !["emp-161", "emp-076", "emp-118"].includes(e.id),
+  )
   .slice(0, 3);
-for (const e of sales) {
+for (const e of movers) {
   push({
     employeeId: e.id,
-    scheduleId: "sch-office-sat",
+    scheduleId: "sch-afternoon",
     effectiveDate: firstOfNextMonth,
     assignedAt: at(day(-3)),
     assignedById: hr,
-    note: "Joins Saturday marketplace live sessions",
+    note: "Joins the afternoon line for the new order volume",
   });
 }
 

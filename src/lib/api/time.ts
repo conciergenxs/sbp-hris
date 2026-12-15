@@ -1130,7 +1130,8 @@ export function listBalances() {
             carriedOver: b.carriedOver,
             carryExpired: b.carryExpired,
             adjustments: b.adjustments,
-            taken: b.taken,
+            // Carry-forward days used count as taken, so Beginning − Taken − Expired = Remaining.
+            taken: b.taken + b.carryUsed,
             collective: b.collective,
             pending: b.pending,
             remaining: b.remaining,
@@ -1140,6 +1141,119 @@ export function listBalances() {
         }),
     150,
   );
+}
+
+/**
+ * What one time off request does to the employee's balance, in the same
+ * three steps for every policy and status: before, this request, after.
+ * - Annual leave: the annual balance (approved days are already deducted).
+ * - Monthly or once-in-employment allowances: what's left of the allowance.
+ * - Per-event allowances (marriage, maternity…): the allowance for the event.
+ * - No fixed limit (sick, unpaid): days taken this year instead of a balance.
+ */
+export interface RequestBalance {
+  kind: "balance" | "allowance" | "event" | "open";
+  /** Days available before this request (null for "open"). */
+  before: number | null;
+  days: number;
+  /** Days left once this request counts (null for "open"). */
+  after: number | null;
+  /** Whether this request takes days: approved, or will on approval. */
+  deducts: boolean;
+  /** Annual leave in other requests still waiting. */
+  otherPending: number;
+  /** Allowance text for per-event and open policies. */
+  limit: number | null;
+  period: "year" | "month" | "event" | "employment";
+  /** Days of this policy taken this year, this request included when approved ("open"). */
+  takenThisYear: number;
+  /** Leave year the request falls in (annual leave is a balance per calendar year). */
+  year: string;
+}
+
+export function getRequestBalance(requestId: string) {
+  return mockRequest((): RequestBalance => {
+    const r = must(
+      leaveRequests.find((x) => x.id === requestId),
+      "Time off request",
+    );
+    const p = must(policyById(r.policyId), "Policy");
+    const taken = r.status === "approved";
+    const counts = taken || r.status === "pending";
+    const base = {
+      days: r.days,
+      deducts: counts,
+      otherPending: 0,
+      limit: p.entitlement,
+      period: p.period,
+      takenThisYear: 0,
+      year: r.startDate.slice(0, 4),
+    };
+    if (p.tracksBalance && base.year !== String(today().getFullYear())) {
+      // Another year (usually next January): that year's entitlement plus what
+      // carries forward, less the other leave already booked in it.
+      const b = annualBalance(r.employeeId);
+      const yStart = `${base.year}-01-01`;
+      const m = parseYmd(b.eligibleFrom).getMonth();
+      const entitlement =
+        b.eligibleFrom <= yStart
+          ? 12
+          : b.eligibleFrom.slice(0, 4) === base.year
+            ? Math.floor((12 * (12 - m)) / 12)
+            : 0;
+      const sameYear = leaveRequests.filter(
+        (x) =>
+          x.employeeId === r.employeeId &&
+          x.policyId === r.policyId &&
+          x.id !== r.id &&
+          x.startDate.startsWith(base.year),
+      );
+      const sum = (s: string) =>
+        sameYear.filter((x) => x.status === s).reduce((t, x) => t + x.days, 0);
+      const before = Math.max(0, entitlement + b.carryForwardNext - sum("approved"));
+      return {
+        ...base,
+        kind: "balance",
+        before,
+        after: counts ? Math.max(0, before - r.days) : before,
+        otherPending: sum("pending"),
+      };
+    }
+    if (p.tracksBalance) {
+      const b = annualBalance(r.employeeId);
+      const before = taken ? b.remaining + r.days : b.remaining;
+      return {
+        ...base,
+        kind: "balance",
+        before,
+        after: r.status === "pending" ? before - r.days : b.remaining,
+        otherPending: Math.max(0, b.pending - (r.status === "pending" ? r.days : 0)),
+      };
+    }
+    const u = policyUsage(r.employeeId, p);
+    if (p.entitlement === null)
+      return {
+        ...base,
+        kind: "open",
+        before: null,
+        after: null,
+        takenThisYear: u.used + (r.status === "pending" ? r.days : 0),
+      };
+    if (p.period === "event")
+      return {
+        ...base,
+        kind: "event",
+        before: p.entitlement,
+        after: counts ? Math.max(0, p.entitlement - r.days) : p.entitlement,
+      };
+    const before = Math.max(0, p.entitlement - (u.used - (taken ? r.days : 0)));
+    return {
+      ...base,
+      kind: "allowance",
+      before,
+      after: counts ? Math.max(0, before - r.days) : before,
+    };
+  });
 }
 
 function balancesFor(employeeId: string) {
@@ -1198,12 +1312,11 @@ export function previewLeave(
       (r.status === "pending" || r.status === "approved") &&
       !(end < r.startDate || start > r.endDate),
   );
-  const minAllowed = p.tracksBalance ? -2 : 0;
   return {
     days,
     available,
     afterRequest: available === null ? null : available - days,
-    enough: available === null || available - days >= minAllowed,
+    enough: available === null || available - days >= 0,
     overlap: overlap ?? null,
     overMax: p.maxPerRequest !== null && days > p.maxPerRequest,
   };
@@ -1496,6 +1609,14 @@ export function employeeAttendance(employeeId: string, month: string) {
   return mockRequest(() => ({
     days: employeeMonth(employeeId, month),
     recap: recapFor(employeeId, month),
+  }));
+}
+
+/** One employee's days and recap for any period (the profile's Time tab). */
+export function employeeAttendanceBetween(employeeId: string, from: string, to: string) {
+  return mockRequest(() => ({
+    days: employeeRange(employeeId, from, to),
+    recap: recapBetween(employeeId, from, to),
   }));
 }
 

@@ -57,6 +57,9 @@ function Page() {
       ? monthPeriod()
       : { from: day(0), to: day(0) },
   );
+  // Requests and reviews open on every date, so nothing waiting is hidden.
+  const [requestPeriod, setRequestPeriod] = useState<Period | null>(null);
+  const [reviewPeriod, setReviewPeriod] = useState<Period | null>(null);
   // Clock-ins and clock-outs outside a site's area waiting for review.
   const { data: live } = useApi(liveAttendance, []);
   const outside = (live?.queue ?? []).filter((q) => {
@@ -95,7 +98,23 @@ function Page() {
         />
         {tab === "data" ? (
           <PeriodPicker value={period} onChange={setPeriod} min={day(-90)} max={day(14)} />
-        ) : null}
+        ) : tab === "corrections" ? (
+          <PeriodPicker
+            allowAll
+            value={requestPeriod}
+            onChange={setRequestPeriod}
+            min={day(-90)}
+            max={day(14)}
+          />
+        ) : (
+          <PeriodPicker
+            allowAll
+            value={reviewPeriod}
+            onChange={setReviewPeriod}
+            min={day(-90)}
+            max={day(0)}
+          />
+        )}
       </div>
       {tab === "data" ? (
         isSingleDay(period) ? (
@@ -109,9 +128,10 @@ function Page() {
           focusId={search.id}
           newOpen={newCorrection}
           onNewOpenChange={setNewCorrection}
+          period={requestPeriod}
         />
       ) : null}
-      {tab === "review" ? <ClockInReviewView /> : null}
+      {tab === "review" ? <ClockInReviewView period={reviewPeriod} /> : null}
     </div>
   );
 }

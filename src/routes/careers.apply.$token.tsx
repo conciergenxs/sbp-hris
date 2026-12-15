@@ -279,7 +279,7 @@ function IntakeFormBody({ d, token }: { d: IntakeForm; token: string }) {
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       <p className="text-sm text-muted-foreground">
-        {d.source === "jobstreet" || d.source === "linkedin" || d.source === "threads"
+        {d.source === "jobstreet" || d.source === "linkedin"
           ? `Hi ${d.firstName}, thanks for applying through ${SOURCE_LABEL[d.source]}.`
           : `Hi ${d.firstName}, we'd like to consider you for the ${d.role} role at ${d.company}.`}{" "}
         We pre-filled what we could from your CV, so check each answer and fill in the rest. It

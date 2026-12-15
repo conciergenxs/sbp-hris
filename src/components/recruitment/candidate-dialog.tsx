@@ -2,20 +2,17 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
-  ArrowRight,
   Check,
-  CheckCircle2,
   Copy,
   ExternalLink,
   FileText,
   Mail,
   MapPin,
-  Plus,
   RefreshCw,
   RotateCcw,
+  Upload,
   UserX,
   Video,
-  X,
   Loader2,
   MessageCircle,
 } from "lucide-react";
@@ -30,17 +27,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Progress } from "@/components/ui/progress";
-import { DetailList } from "@/components/app/page";
 import { StatusBadge } from "@/components/app/status-badge";
 import { invalidate, useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
-import { fmtDate, fmtDateTime, idr, num } from "@/lib/format";
+import { fmtDate, fmtDateTime, idr } from "@/lib/format";
 import {
-  CAREERS_HOST,
   ONBOARDING_DOC_LABEL,
   SHORTLIST_THRESHOLD,
-  SOURCE_LABEL,
   STAGE_LABEL,
   analyzeCv,
   approveAssessment,
@@ -54,12 +47,12 @@ import {
   moveToOffer,
   offerLetterPath,
   rejectCandidate,
-  requestNewSlot,
   resendAssessmentInvite,
   sendInterviewInvite,
   sendOfferFeedback,
   suggestedWorkEmail,
   undoReject,
+  uploadSignedOffer,
   type Candidate,
   type CvMatch,
   type RecruitmentRow,
@@ -68,16 +61,10 @@ import {
 import { branchById } from "@/mocks/data/company";
 import {
   AnswerVideo,
-  Block,
   CandidatePhoto,
   FileLink,
-  InfoRow,
   Note,
-  SourceIcon,
-  ActionBar,
-  STICKY_BAR,
   Waiting,
-  cardStatus,
   scoreBar,
   scoreTone,
   sourceDetail,
@@ -85,12 +72,12 @@ import {
 import { titleNode } from "@/lib/title-case";
 
 type Tab = "personal" | "assessment" | "interview" | "offering" | "onboarding";
-const TABS: { key: Tab; label: string; short: string }[] = [
-  { key: "personal", label: "Personal information", short: "Profile" },
-  { key: "assessment", label: "Assessment", short: "Assessment" },
-  { key: "interview", label: "Interview", short: "Interview" },
-  { key: "offering", label: "Offering", short: "Offer" },
-  { key: "onboarding", label: "Onboarding", short: "Onboarding" },
+const TABS: { key: Tab; label: string }[] = [
+  { key: "personal", label: "Personal Information" },
+  { key: "assessment", label: "Assessment" },
+  { key: "interview", label: "Interview" },
+  { key: "offering", label: "Offering" },
+  { key: "onboarding", label: "Onboarding" },
 ];
 const STAGE_TAB: Record<Stage, Tab> = {
   sourced: "personal",
@@ -146,165 +133,132 @@ export function CandidateDialog({
     if (id && isNew) void markOpened(id).then(() => invalidate());
   }, [id, isNew]);
 
+  const tabs = c ? TABS.slice(0, TABS.findIndex((x) => x.key === STAGE_TAB[c.stage]) + 1) : [];
   return (
     <Dialog open={!!c} onOpenChange={(v) => !v && onClose()}>
       <DialogContent
         onOpenAutoFocus={(e) => e.preventDefault()}
-        className="flex max-h-[min(46rem,90vh)] max-w-3xl flex-col gap-0 overflow-hidden p-0"
+        className="max-h-[85vh] max-w-3xl overflow-y-auto"
       >
         {c ? (
-          <Tabs
-            key={c.id}
-            defaultValue={STAGE_TAB[c.stage]}
-            className="flex min-h-0 w-full min-w-0 flex-col"
-          >
-            <div className="space-y-4 px-6 pt-6">
-              <DialogHeader className="flex-row items-center gap-3 space-y-0 text-left">
-                <CandidatePhoto c={c} round className="h-11 w-11 shrink-0 text-sm" />
-                <div className="min-w-0 flex-1 pr-6">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <DialogTitle className="truncate text-lg">{c.name}</DialogTitle>
-                    <StatusBadge tone="neutral">{STAGE_LABEL[c.stage]}</StatusBadge>
-                  </div>
-                  <DialogDescription className="truncate">
-                    {c.appliedFor}, via {sourceDetail(c)}
-                  </DialogDescription>
-                </div>
-              </DialogHeader>
-              <NextStep c={c} />
-              <TabsList className="-mx-6 grid h-auto w-[calc(100%+3rem)] max-w-none grid-cols-5 gap-0 px-6">
-                {TABS.map((t, i) => {
-                  const current = TABS.findIndex((x) => x.key === STAGE_TAB[c.stage]);
-                  const locked = i > current;
-                  const done = i < current;
-                  return (
-                    <TabsTrigger
-                      key={t.key}
-                      value={t.key}
-                      disabled={locked}
-                      title={
-                        locked
-                          ? `Opens when the candidate reaches ${t.label.toLowerCase()}`
-                          : undefined
-                      }
-                      className="min-w-0 gap-2 px-2 disabled:opacity-100"
-                    >
-                      {/* Stages run in order: done ones get a check, the rest their number. */}
-                      {done ? (
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
-                      ) : (
-                        <span
-                          className={cn(
-                            "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold tabular",
-                            locked
-                              ? "border border-border text-muted-foreground/60"
-                              : "bg-primary text-white",
-                          )}
-                        >
-                          {i + 1}
-                        </span>
-                      )}
-                      <span className={cn("truncate", locked && "text-muted-foreground/60")}>
-                        {t.short}
-                      </span>
-                    </TabsTrigger>
-                  );
-                })}
-              </TabsList>
-            </div>
-            {/* Each stage scrolls on its own; its decision bar stays pinned at the bottom. */}
-            {(
-              [
-                [
-                  "personal",
-                  <PersonalTab
-                    key="p"
-                    c={c}
-                    rec={rec}
-                    rejectOpen={rejectOpen}
-                    setRejectOpen={setRejectOpen}
-                  />,
-                ],
-                [
-                  "assessment",
-                  <AssessmentTab
-                    key="a"
-                    c={c}
-                    rejectOpen={rejectOpen}
-                    setRejectOpen={setRejectOpen}
-                  />,
-                ],
-                [
-                  "interview",
-                  <InterviewTab
-                    key="i"
-                    c={c}
-                    rec={rec}
-                    rejectOpen={rejectOpen}
-                    setRejectOpen={setRejectOpen}
-                    offerOpen={offerOpen}
-                    setOfferOpen={setOfferOpen}
-                  />,
-                ],
-                [
-                  "offering",
-                  <OfferingTab
-                    key="o"
-                    c={c}
-                    rejectOpen={rejectOpen}
-                    setRejectOpen={setRejectOpen}
-                  />,
-                ],
-                ["onboarding", <OnboardingTab key="n" c={c} />],
-              ] as const
-            ).map(([value, body]) => (
-              <TabsContent
-                key={value}
-                value={value}
-                className="mt-0 min-h-0 overflow-y-auto overflow-x-hidden data-[state=inactive]:hidden"
+          <>
+            <DialogHeader className="pr-6 text-left">
+              <DialogTitle className="text-lg">{c.name}</DialogTitle>
+              <DialogDescription>
+                Applied for: {c.appliedFor}, sourced via {sourceDetail(c)}
+              </DialogDescription>
+            </DialogHeader>
+            {/* Only the stages the candidate has reached, like nxsync. */}
+            <Tabs key={c.id} defaultValue={STAGE_TAB[c.stage]} className="w-full min-w-0">
+              <TabsList
+                className="grid h-auto w-full gap-1 rounded-xl bg-muted p-1 shadow-none"
+                style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
               >
-                <div className="flex min-h-full flex-col gap-5 px-6 pb-6 pt-5">{body}</div>
+                {tabs.map((t) => (
+                  <TabsTrigger
+                    key={t.key}
+                    value={t.key}
+                    className="h-8 min-w-0 rounded-lg border-b-0 px-2 hover:border-b-0 data-[state=active]:bg-card data-[state=active]:shadow-sm"
+                  >
+                    {t.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              <TabsContent value="personal" className="mt-3 space-y-3">
+                <PersonalTab
+                  c={c}
+                  rec={rec}
+                  rejectOpen={rejectOpen}
+                  setRejectOpen={setRejectOpen}
+                />
               </TabsContent>
-            ))}
-          </Tabs>
+              <TabsContent value="assessment" className="mt-3 space-y-3">
+                <AssessmentTab c={c} rejectOpen={rejectOpen} setRejectOpen={setRejectOpen} />
+              </TabsContent>
+              <TabsContent value="interview" className="mt-3 space-y-3">
+                <InterviewTab
+                  c={c}
+                  rec={rec}
+                  rejectOpen={rejectOpen}
+                  setRejectOpen={setRejectOpen}
+                  offerOpen={offerOpen}
+                  setOfferOpen={setOfferOpen}
+                />
+              </TabsContent>
+              <TabsContent value="offering" className="mt-3 space-y-3">
+                <OfferingTab c={c} />
+              </TabsContent>
+              <TabsContent value="onboarding" className="mt-3 space-y-2">
+                <OnboardingTab c={c} />
+              </TabsContent>
+            </Tabs>
+          </>
         ) : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-/** One line under the header: what HR has to do now, or what the candidate or AI is doing. */
-function NextStep({ c }: { c: Candidate }) {
-  const st = cardStatus(c);
-  if (c.excluded)
-    return (
-      <div className="flex items-center gap-2 text-sm font-medium text-danger">
-        <UserX className="h-4 w-4 shrink-0" />
-        Rejected
-        {c.rejectionEmailSentAt ? ", rejection email sent" : ". You can still undo this."}
-      </div>
-    );
-  if (!st) return null;
+// ── Building blocks, laid out like nxsync's candidate dialog ───────────────
+
+/** A card: small title (and an action) on top, the content below. */
+function Block({
+  title,
+  actions,
+  children,
+  className,
+}: {
+  title?: ReactNode;
+  actions?: ReactNode;
+  children?: ReactNode;
+  className?: string;
+}) {
   return (
-    <div
-      className={cn(
-        "flex items-center gap-2 text-sm",
-        st.hr ? "font-medium text-primary" : "text-muted-foreground",
-      )}
-    >
-      {st.hr ? (
-        <ArrowRight className="h-4 w-4 shrink-0" />
-      ) : st.spinning ? (
-        <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-      ) : (
-        <Check className="h-4 w-4 shrink-0" />
-      )}
-      <span className="min-w-0">{st.hr ? `Next: ${lowerFirst(st.text)}` : st.text}</span>
+    <section className={cn("space-y-2.5 rounded-xl border bg-card p-4", className)}>
+      {title || actions ? (
+        <div className="flex min-h-6 items-center justify-between gap-3">
+          {title ? <h3 className="text-sm font-medium">{titleNode(title)}</h3> : <span />}
+          {actions}
+        </div>
+      ) : null}
+      {children}
+    </section>
+  );
+}
+
+/** Label on the left, value on the right. */
+function InfoRow({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3 text-sm">
+      <span className="shrink-0 text-muted-foreground">{titleNode(label)}</span>
+      <span className="min-w-0 break-words text-right text-foreground">{value ?? "-"}</span>
     </div>
   );
 }
 
-const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+function Rows({ items }: { items: { label: string; value: ReactNode }[] }) {
+  return (
+    <div className="space-y-2">
+      {items.map((it) => (
+        <InfoRow key={it.label} label={it.label} value={it.value} />
+      ))}
+    </div>
+  );
+}
+
+/** The stage's decision: buttons sharing the width, an optional note above. */
+function ActionBar({ prompt, children }: { prompt?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="space-y-2.5">
+      {prompt ? (
+        <span className="inline-flex rounded-full border border-primary/25 bg-magenta-soft px-2.5 py-0.5 text-xs font-medium text-primary">
+          {prompt}
+        </span>
+      ) : null}
+      <div className="flex gap-2 [&>*]:flex-1">{children}</div>
+    </div>
+  );
+}
 
 interface RejectProps {
   rejectOpen: boolean;
@@ -322,29 +276,42 @@ function PersonalTab({
   const closed = rec.closed;
   return (
     <>
-      <Block title="Profile">
-        <DetailList
-          columns={3}
+      <Block title="Personal information">
+        {c.photoUrl ? <CandidatePhoto c={c} className="mb-1 h-28 w-28 rounded-xl text-xl" /> : null}
+        <Rows
           items={[
-            {
-              label: "Email",
-              value: (
-                <span className="block truncate" title={c.email ?? undefined}>
-                  {c.email ?? "Not on file yet"}
-                </span>
-              ),
-            },
+            { label: "Email", value: c.email ?? "Not on file yet" },
             { label: "Phone or WhatsApp", value: c.phone ?? "Not on file yet" },
+            ...(c.linkedinUrl
+              ? [
+                  {
+                    label: "Contact via",
+                    value: (
+                      <a
+                        href={c.linkedinUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-primary hover:underline"
+                      >
+                        LinkedIn <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ),
+                  },
+                ]
+              : []),
             {
               label: "City",
               value: [c.area, c.city].filter(Boolean).join(", ") || "Not on file yet",
             },
             { label: "Birth date", value: c.birthDate ? fmtDate(c.birthDate) : "Not on file yet" },
             { label: "Employment status", value: c.employmentStatus },
-            { label: "Can join", value: c.expectedJoin ? fmtDate(c.expectedJoin) : "-" },
             { label: "Current salary", value: c.currentSalary ? idr(c.currentSalary) : "-" },
             { label: "Expected salary", value: c.expectedSalary ? idr(c.expectedSalary) : "-" },
+            ...(c.expectedJoin
+              ? [{ label: "Expected join date", value: fmtDate(c.expectedJoin) }]
+              : []),
             { label: "Applied", value: fmtDate(c.appliedAt) },
+            { label: "Pipeline status", value: STAGE_LABEL[c.stage] },
             {
               label: "CV",
               value: c.cv ? (
@@ -356,34 +323,6 @@ function PersonalTab({
                 "Not on file yet"
               ),
             },
-            {
-              label: "Source",
-              value: (
-                <span className="inline-flex items-center gap-1.5">
-                  <SourceIcon source={c.source} />
-                  {SOURCE_LABEL[c.source]}
-                  {c.linkedinUrl ? (
-                    <a
-                      href={c.linkedinUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-primary hover:underline"
-                    >
-                      Profile <ExternalLink className="h-3 w-3" />
-                    </a>
-                  ) : null}
-                </span>
-              ),
-            },
-            ...(c.databaseOrigin
-              ? [
-                  {
-                    label: "In SBP Database since",
-                    value: fmtDate(c.databaseOrigin.recordedAt),
-                  },
-                ]
-              : []),
-            ...(c.importFile ? [{ label: "Imported from", value: c.importFile }] : []),
           ]}
         />
       </Block>
@@ -409,32 +348,14 @@ function PersonalTab({
         />
       ) : null}
 
-      {c.stage === "sourced" && c.source === "ecommurz" && !c.excluded ? (
-        <Note icon={<MessageCircle />}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p>
-              Found on Ecommurz with a name, city and LinkedIn profile only. No CV, email or phone
-              yet, so there's no CV match.
-            </p>
-            {c.linkedinUrl ? (
-              <Button asChild size="sm" variant="outline" className="bg-card">
-                <a href={c.linkedinUrl} target="_blank" rel="noreferrer">
-                  LinkedIn profile <ExternalLink />
-                </a>
-              </Button>
-            ) : null}
-          </div>
-        </Note>
-      ) : null}
-
-      {c.stage === "sourced" && !c.cv && !c.excluded && c.source !== "ecommurz" ? (
-        <Note icon={<MessageCircle />}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p>No CV on file. AI sent a first-contact email asking for one.</p>
+      {c.stage === "sourced" && !c.cv && !c.excluded ? (
+        <Note tone="warning" icon={<MessageCircle />}>
+          <div className="space-y-2.5">
+            <p>No CV on file, first-contact email sent.</p>
             <Button
               size="sm"
               variant="outline"
-              className="bg-card"
+              className="bg-card text-foreground"
               disabled={act.pending}
               onClick={() =>
                 act.run(
@@ -463,36 +384,40 @@ function PersonalTab({
             onDone={() => setRejectOpen(false)}
           />
         ) : (
-          <ActionBar
-            prompt={
-              c.source === "ecommurz"
-                ? "Review the LinkedIn profile. Shortlist to get a first-contact message to send by LinkedIn DM."
-                : c.cvMatch
-                  ? `Scored ${c.cvMatch.score}, under the ${SHORTLIST_THRESHOLD} auto-shortlist bar. Approve to ${c.source === "database" ? "send an invitation to apply" : "send the intake form"}.`
-                  : `Approve to shortlist and ${c.source === "database" ? "send an invitation to apply" : "send the intake form"}.`
-            }
-          >
-            <RejectButton onClick={() => setRejectOpen(true)} />
-            <Button
-              disabled={act.pending}
-              onClick={() =>
-                act.run(
-                  () => approveSourced(c.id),
-                  () =>
-                    toast.success(`${c.name} shortlisted`, {
-                      description:
-                        c.source === "ecommurz"
-                          ? "Copy the first-contact message and send it by LinkedIn DM."
-                          : c.source === "database"
+          <>
+            <Block>
+              <p className="text-sm text-muted-foreground">
+                {c.cvMatch
+                  ? `AI auto-shortlists anyone scoring ${SHORTLIST_THRESHOLD} or above. This one scored ${c.cvMatch.score}, so it's waiting on a manual look.`
+                  : c.cv
+                    ? "A CV is on file. Review it and decide."
+                    : "No CV on file yet. Review the profile and decide."}{" "}
+                {c.source === "database"
+                  ? "Approve moves them to Shortlisted and emails them an invitation to apply, with their own application link."
+                  : "Approve moves them to Shortlisted and sends the intake form."}
+              </p>
+            </Block>
+            <ActionBar>
+              <RejectButton onClick={() => setRejectOpen(true)} />
+              <Button
+                disabled={act.pending}
+                onClick={() =>
+                  act.run(
+                    () => approveSourced(c.id),
+                    () =>
+                      toast.success(`${c.name} shortlisted`, {
+                        description:
+                          c.source === "database"
                             ? "Invitation to apply sent with their own application link."
                             : "AI is sending the welcome message and intake form.",
-                    }),
-                )
-              }
-            >
-              <Check /> Shortlist
-            </Button>
-          </ActionBar>
+                      }),
+                  )
+                }
+              >
+                <Check /> Approve
+              </Button>
+            </ActionBar>
+          </>
         )
       ) : null}
 
@@ -509,62 +434,28 @@ function PersonalTab({
         <IntakeFormCard c={c} />
       ) : null}
 
-      {c.intake?.status === "submitted" ? <IntakeAnswers c={c} /> : null}
-
-      {c.stage === "shortlisted" ? (
-        <StageReject c={c} rejectOpen={rejectOpen} setRejectOpen={setRejectOpen} />
-      ) : null}
+      {c.stage === "shortlisted" && c.excluded ? <RejectedPanel c={c} /> : null}
     </>
   );
 }
 
-/** AI result layout shared by CV match, assessment and interview review:
- *  the headline figure on the left, the reasoning on the right, provenance below. */
-function AiPanel({
-  side,
-  children,
-  note,
-}: {
-  side: ReactNode;
-  children: ReactNode;
-  note?: ReactNode;
-}) {
+/** The score in the colour of its band, with a bar under it. */
+function ScoreFigure({ score, size = "text-2xl" }: { score: number; size?: string }) {
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
-      <div className="grid sm:grid-cols-[11rem_1fr]">
-        <div className="flex flex-col justify-center border-b bg-muted/30 px-6 py-4 sm:border-b-0 sm:border-r">
-          {side}
-        </div>
-        <div className="min-w-0 space-y-3 px-6 py-4">{children}</div>
-      </div>
-      {note ? (
-        <div className="border-t px-6 py-2.5 text-xs text-muted-foreground">{note}</div>
-      ) : null}
+    <div className={cn("font-semibold tabular", size, scoreTone(score))}>
+      {score}
+      <span className="text-base font-normal text-muted-foreground">/100</span>
     </div>
   );
 }
 
-function BigScore({ label, score, word }: { label: string; score: number; word?: string }) {
+function ScoreBarLine({ score }: { score: number }) {
   return (
-    <>
-      <span className="text-xs text-muted-foreground">{titleNode(label)}</span>
-      <span className="mt-1 text-4xl font-semibold leading-none tracking-[-0.02em] tabular">
-        {score}
-        <span className="ml-0.5 text-base font-normal text-muted-foreground">/100</span>
-      </span>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
-        <div
-          className={cn("h-full rounded-full", scoreBar(score))}
-          style={{ width: `${score}%` }}
-        />
-      </div>
-      {word ? <span className="mt-1.5 text-xs text-muted-foreground">{word}</span> : null}
-    </>
+    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+      <div className={cn("h-full rounded-full", scoreBar(score))} style={{ width: `${score}%` }} />
+    </div>
   );
 }
-
-const matchWord = (n: number) =>
-  n >= 70 ? "Strong match" : n >= 50 ? "Partial match" : "Weak match";
 
 export function CvMatchCard({
   match,
@@ -580,63 +471,57 @@ export function CvMatchCard({
   onAnalyze?: () => void;
 }) {
   return (
-    <Block
-      title="CV match"
-      actions={
-        onAnalyze ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-muted-foreground"
-            disabled={pending || analyzing}
-            onClick={onAnalyze}
-          >
+    <Block>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="mb-1 text-xs text-muted-foreground">CV match with job requirements</div>
+          {analyzing ? (
+            <Waiting>AI is reading the CV…</Waiting>
+          ) : match ? (
+            <ScoreFigure score={match.score} />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Not analyzed yet. AI compares the CV with the {role} requirements.
+            </p>
+          )}
+        </div>
+        {onAnalyze ? (
+          <Button size="sm" variant="outline" disabled={pending || analyzing} onClick={onAnalyze}>
             {pending ? <Loader2 className="animate-spin" /> : <RefreshCw />}
             {match ? "Re-analyze" : "Analyze CV"}
           </Button>
-        ) : null
-      }
-    >
-      {analyzing ? (
-        <Waiting>AI is reading the CV…</Waiting>
-      ) : match ? (
-        <AiPanel
-          side={<BigScore label="Match score" score={match.score} word={matchWord(match.score)} />}
-          note={`Analyzed by AI on ${fmtDate(match.analyzedAt)}. A starting point for review, not a decision.`}
-        >
-          <p className="text-sm leading-relaxed">{match.summary}</p>
-          {match.strengths.length || match.gaps.length ? (
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div>
-                <div className="mb-1.5 text-xs font-medium text-muted-foreground">Matches</div>
-                <ul className="space-y-1.5 text-sm">
-                  {match.strengths.map((x) => (
-                    <li key={x} className="flex gap-2">
-                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />
-                      {x}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <div className="mb-1.5 text-xs font-medium text-muted-foreground">Gaps</div>
-                <ul className="space-y-1.5 text-sm">
-                  {match.gaps.map((g) => (
-                    <li key={g} className="flex gap-2">
-                      <X className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
-                      {g}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+        ) : null}
+      </div>
+      {match && !analyzing ? (
+        <>
+          <ScoreBarLine score={match.score} />
+          {match.summary ? <p className="text-sm leading-relaxed">{match.summary}</p> : null}
+          {match.strengths.length ? (
+            <div>
+              <div className="mb-1 text-xs text-success">Matches</div>
+              <ul className="list-disc space-y-1 pl-4 text-sm">
+                {match.strengths.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
             </div>
           ) : null}
-        </AiPanel>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          Not analyzed yet. AI compares the CV with the {role} requirements.
-        </p>
-      )}
+          {match.gaps.length ? (
+            <div>
+              <div className="mb-1 text-xs text-warning">Gaps</div>
+              <ul className="list-disc space-y-1 pl-4 text-sm">
+                {match.gaps.map((g) => (
+                  <li key={g}>{g}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <p className="text-xs text-muted-foreground">
+            Analyzed {fmtDate(match.analyzedAt)} by AI from the uploaded CV, a starting point for
+            review, not a decision.
+          </p>
+        </>
+      ) : null}
     </Block>
   );
 }
@@ -695,25 +580,9 @@ function IntakeFormCard({ c }: { c: Candidate }) {
   };
   return (
     <Block
-      title={
-        c.source === "ecommurz"
-          ? "First-contact message"
-          : c.source === "database"
-            ? "Invitation to apply"
-            : "Candidate intake form"
-      }
+      title={c.source === "database" ? "Invitation to apply" : "Candidate intake form"}
       actions={
         <div className="flex items-center gap-3">
-          {c.source === "ecommurz" && c.linkedinUrl && intake.status !== "submitted" ? (
-            <a
-              href={c.linkedinUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-            >
-              LinkedIn profile <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-          ) : null}
           {intake.status !== "submitted" ? (
             <OpenAsCandidate to="apply" token={intake.token} />
           ) : null}
@@ -724,18 +593,8 @@ function IntakeFormCard({ c }: { c: Candidate }) {
       }
     >
       <p className="text-sm text-muted-foreground">
-        {c.source === "ecommurz" ? (
-          <>
-            No email or phone on file, so AI can't send this. Copy it and send it to{" "}
-            {c.name.split(" ")[0]} by LinkedIn DM. Once they submit the form, AI scores their CV and
-            sends the assessment.
-          </>
-        ) : (
-          <>
-            Sent by email and WhatsApp{intake.sentAt ? ` on ${fmtDateTime(intake.sentAt)}` : ""}.
-            When the candidate submits it, AI sends the assessment.
-          </>
-        )}
+        Sent by email and WhatsApp{intake.sentAt ? ` on ${fmtDateTime(intake.sentAt)}` : ""}. When
+        the candidate submits it, AI sends the assessment.
       </p>
       <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg bg-muted/50 px-3 py-2.5 font-sans text-[14px] leading-relaxed">
         {intake.message}
@@ -749,56 +608,12 @@ function IntakeFormCard({ c }: { c: Candidate }) {
   );
 }
 
-function IntakeAnswers({ c }: { c: Candidate }) {
-  const answers = c.intake!.answers.filter((a) => a.type !== "title" && a.type !== "email");
-  return (
-    <Block title="Application answers">
-      <p className="-mt-1 text-xs text-muted-foreground">
-        Submitted {fmtDateTime(c.intake!.submittedAt)}
-      </p>
-      <div className="space-y-3">
-        {answers.map((a) => (
-          <div key={a.index} className="space-y-0.5">
-            <div className="text-xs text-muted-foreground">{a.label}</div>
-            {a.type === "files" ? (
-              a.fileUrl ? (
-                <FileLink href={a.fileUrl} className="text-sm">
-                  <FileText className="h-3.5 w-3.5" /> {String(a.value)}
-                </FileLink>
-              ) : (
-                <p className="text-sm">{String(a.value) || "-"}</p>
-              )
-            ) : a.type === "rating" ? (
-              <p className="text-sm tabular">{String(a.value)}/10</p>
-            ) : a.type === "date" ? (
-              <p className="text-sm">{fmtDate(String(a.value))}</p>
-            ) : a.type === "url" && a.value ? (
-              <a
-                href={String(a.value)}
-                target="_blank"
-                rel="noreferrer"
-                className="break-all text-sm text-primary hover:underline"
-              >
-                {String(a.value)}
-              </a>
-            ) : (
-              <p className="whitespace-pre-wrap text-sm">
-                {Array.isArray(a.value) ? a.value.join(", ") || "-" : a.value || "-"}
-              </p>
-            )}
-          </div>
-        ))}
-      </div>
-    </Block>
-  );
-}
-
 // ── Reject ─────────────────────────────────────────────────────────────────
 function RejectButton({ onClick, label = "Reject" }: { onClick: () => void; label?: string }) {
   return (
     <Button
       variant="outline"
-      className="text-danger hover:border-danger/40 hover:bg-danger-soft hover:text-danger"
+      className="border-danger/40 text-danger hover:bg-danger-soft hover:text-danger"
       onClick={onClick}
     >
       <UserX /> {titleNode(label)}
@@ -819,22 +634,19 @@ function RejectConfirm({
   const [feedback, setFeedback] = useState("");
   const act = useAct();
   return (
-    <div className={cn(STICKY_BAR, "!mt-auto space-y-3")}>
-      <div className="text-[16px] font-semibold">Reject {c.name}?</div>
+    <div className="space-y-3 rounded-xl border border-danger/30 bg-danger-soft/40 p-4">
+      <div className="text-sm font-medium">Reject {c.name}?</div>
       <div className="space-y-1.5">
-        <label htmlFor="reject-feedback" className="text-sm font-medium">
-          Reason
-        </label>
         <Textarea
-          id="reject-feedback"
           autoFocus
           value={feedback}
           onChange={(e) => setFeedback(e.target.value)}
-          placeholder="For example skills gap, salary mismatch, candidate withdrew"
-          className="min-h-[80px] text-sm"
+          placeholder="Why is this candidate being rejected? For example skills gap, salary mismatch, candidate withdrew"
+          aria-label="Reason"
+          className="min-h-[90px] bg-card text-sm"
         />
         <p className="text-xs text-muted-foreground">
-          Kept on the candidate's record. It isn't sent to them.
+          Your feedback as HR, kept on the candidate's record, not sent to them.
         </p>
       </div>
       <label
@@ -852,21 +664,25 @@ function RejectConfirm({
         />
         <span>
           Email {c.email ?? "the candidate"} that we won't be moving forward
-          <span className="block text-xs text-muted-foreground">
-            {!c.email
-              ? "No email on file, so none can be sent."
-              : sendEmail
-                ? "Once sent, the rejection can't be undone."
-                : "Without the email you can undo this later."}
-          </span>
+          {!c.email ? (
+            <span className="block text-xs text-muted-foreground">
+              No email on file, so none can be sent.
+            </span>
+          ) : null}
         </span>
       </label>
-      <div className="flex justify-end gap-2">
+      <p className="text-xs text-muted-foreground">
+        {sendEmail
+          ? "Once the email is sent this can't be undone. Untick it if the candidate withdrew."
+          : "No email will be sent. You can undo this rejection later."}
+      </p>
+      <div className="flex gap-2 [&>*]:flex-1">
         <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
         <Button
-          className="bg-danger text-white hover:bg-danger/90"
+          variant="outline"
+          className="border-danger/40 text-danger hover:bg-danger-soft hover:text-danger"
           disabled={act.pending || !feedback.trim()}
           onClick={() =>
             act.run(
@@ -894,55 +710,39 @@ function RejectedPanel({ c, children }: { c: Candidate; children?: ReactNode }) 
   const act = useAct();
   return (
     <>
+      <div className="flex items-center gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2.5 text-sm text-danger">
+        <UserX className="h-4 w-4 shrink-0" /> Rejected, not moving forward with this candidate.
+      </div>
       {children}
-      <Block
-        title="Rejection"
-        actions={
-          !c.rejectionEmailSentAt ? (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={act.pending}
-              onClick={() =>
-                act.run(
-                  () => undoReject(c.id),
-                  (u) => toast(`${u.name} re-included`),
-                )
-              }
-            >
-              <RotateCcw /> Undo reject
-            </Button>
-          ) : null
-        }
-      >
-        {c.rejectionFeedback ? (
+      {c.rejectionFeedback ? (
+        <Block>
+          <div className="text-xs text-muted-foreground">HR feedback</div>
           <p className="whitespace-pre-line text-sm leading-relaxed">{c.rejectionFeedback}</p>
-        ) : null}
-        <p className="text-xs text-muted-foreground">
-          {c.rejectionEmailSentAt
-            ? `Rejection email sent to ${c.email ?? "the candidate"} on ${fmtDate(c.rejectionEmailSentAt)}, so this can't be undone.`
-            : "No rejection email sent."}
-        </p>
-      </Block>
+        </Block>
+      ) : null}
+      {c.rejectionEmailSentAt ? (
+        <div className="flex items-start gap-2 rounded-xl border bg-card px-3 py-2.5 text-sm text-muted-foreground">
+          <Mail className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            Rejection email sent to {c.email ?? "the candidate"}, this can no longer be undone.
+          </span>
+        </div>
+      ) : (
+        <Button
+          variant="outline"
+          className="w-full"
+          disabled={act.pending}
+          onClick={() =>
+            act.run(
+              () => undoReject(c.id),
+              (u) => toast(`${u.name} re-included`),
+            )
+          }
+        >
+          Undo reject
+        </Button>
+      )}
     </>
-  );
-}
-
-/** Reject for stages where it isn't the main decision. */
-function StageReject({ c, rejectOpen, setRejectOpen }: { c: Candidate } & RejectProps) {
-  if (c.excluded) return <RejectedPanel c={c} />;
-  if (rejectOpen)
-    return (
-      <RejectConfirm
-        c={c}
-        onCancel={() => setRejectOpen(false)}
-        onDone={() => setRejectOpen(false)}
-      />
-    );
-  return (
-    <ActionBar prompt={`Not moving forward with ${c.name.split(" ")[0]}?`}>
-      <RejectButton onClick={() => setRejectOpen(true)} label="Reject candidate" />
-    </ActionBar>
   );
 }
 
@@ -955,54 +755,60 @@ function AssessmentTab({ c, rejectOpen, setRejectOpen }: { c: Candidate } & Reje
   const waiting = c.stage === "assessment" && a.status !== "completed" && !c.excluded;
   return (
     <>
-      {waiting ? (
-        <Block
-          title="Assessment link"
-          actions={
-            !inFlight ? (
-              <div className="flex items-center gap-3">
-                <OpenAsCandidate to="assessment" token={a.token} />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={act.pending}
-                  onClick={() =>
-                    act.run(
-                      () => resendAssessmentInvite(c.id),
-                      () =>
-                        toast.success("Assessment email queued", {
-                          description: `AI is emailing ${c.name}.`,
-                        }),
-                    )
-                  }
-                >
-                  <Mail /> Resend
-                </Button>
-              </div>
-            ) : null
-          }
-        >
-          {inFlight ? (
-            <Waiting>Emailing the assessment link to {c.email ?? "the candidate"}…</Waiting>
-          ) : (
-            <p className="text-sm">
-              Emailed to {c.email ?? "the candidate"}
-              {a.invite.sentAt ? ` on ${fmtDateTime(a.invite.sentAt)}` : ""}.
-            </p>
-          )}
-          <p className="text-sm text-muted-foreground">{a.brief}</p>
-        </Block>
-      ) : null}
-
-      {a.scores ? <ScoreCard c={c} /> : null}
+      <Block title="Preview of assessment">
+        <p className="text-sm leading-relaxed">{a.brief}</p>
+        {waiting ? (
+          <OpenAsCandidate to="assessment" token={a.token} label="Open assessment" />
+        ) : null}
+      </Block>
 
       {a.status === "completed" && a.answers.length ? <RecordedAnswers c={c} /> : null}
 
-      {!waiting && a.status !== "completed" ? (
-        <Block title="Assessment">
-          <p className="text-sm text-muted-foreground">{a.brief}</p>
-        </Block>
+      {waiting ? (
+        <Waiting>
+          {a.status === "in-progress"
+            ? "Candidate is working on the assessment…"
+            : "Waiting for the candidate to start the assessment…"}
+        </Waiting>
       ) : null}
+
+      {waiting ? (
+        <div className="flex items-start justify-between gap-3 rounded-xl border bg-card p-3">
+          <div className="flex items-start gap-2 text-sm text-muted-foreground">
+            {inFlight ? (
+              <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-primary" />
+            ) : (
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+            )}
+            <span className="break-words">
+              {inFlight
+                ? `Emailing the assessment link to ${c.email ?? "the candidate"}…`
+                : `Assessment link emailed to ${c.email ?? "the candidate"}${a.invite.sentAt ? ` on ${fmtDateTime(a.invite.sentAt)}` : ""}.`}
+            </span>
+          </div>
+          {!inFlight && c.email ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="shrink-0"
+              disabled={act.pending}
+              onClick={() =>
+                act.run(
+                  () => resendAssessmentInvite(c.id),
+                  () =>
+                    toast.success("Assessment email queued", {
+                      description: `AI is emailing ${c.name}.`,
+                    }),
+                )
+              }
+            >
+              <Mail /> Resend
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {a.scores ? <ScoreCard c={c} /> : null}
 
       {c.stage === "assessment-review" && !c.excluded ? (
         rejectOpen ? (
@@ -1012,7 +818,7 @@ function AssessmentTab({ c, rejectOpen, setRejectOpen }: { c: Candidate } & Reje
             onDone={() => setRejectOpen(false)}
           />
         ) : (
-          <ActionBar prompt="AI can't approve this step. Watch the answers, then decide.">
+          <ActionBar prompt="Pending HR review, AI can't approve this step itself">
             <RejectButton onClick={() => setRejectOpen(true)} />
             <Button
               disabled={act.pending}
@@ -1026,14 +832,13 @@ function AssessmentTab({ c, rejectOpen, setRejectOpen }: { c: Candidate } & Reje
                 )
               }
             >
-              <Check /> Approve for interview
+              <Check /> Approve
             </Button>
           </ActionBar>
         )
       ) : null}
-      {c.stage === "assessment-review" && c.excluded ? <RejectedPanel c={c} /> : null}
-      {c.stage === "assessment" ? (
-        <StageReject c={c} rejectOpen={rejectOpen} setRejectOpen={setRejectOpen} />
+      {(c.stage === "assessment-review" || c.stage === "assessment") && c.excluded ? (
+        <RejectedPanel c={c} />
       ) : null}
     </>
   );
@@ -1043,53 +848,37 @@ function RecordedAnswers({ c }: { c: Candidate }) {
   const [open, setOpen] = useState<number | null>(null);
   return (
     <Block title="Recorded answers">
-      <ul className="divide-y rounded-lg border">
+      <div className="space-y-1.5">
         {c.assessment!.answers.map((a) => (
-          <li key={a.index}>
+          <div key={a.index} className="space-y-1.5">
             <button
               type="button"
               onClick={() => setOpen(open === a.index ? null : a.index)}
               aria-expanded={open === a.index}
-              className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted/40"
+              className="flex w-full cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs hover:text-primary"
             >
-              <span className="shrink-0 text-xs font-medium text-muted-foreground tabular">
-                Q{a.index + 1}
+              <Video className="mt-px h-3.5 w-3.5 shrink-0 text-primary" />
+              <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
+                Q{a.index + 1}: {a.question}
               </span>
-              <span className="min-w-0 flex-1 truncate" title={a.question}>
-                {a.question}
-              </span>
-              <span className="shrink-0 text-xs text-muted-foreground tabular">
-                {Math.floor(a.durationSec / 60)}:{String(a.durationSec % 60).padStart(2, "0")}
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
-                <Video className="h-3.5 w-3.5" />
-                {open === a.index ? "Hide" : "Play"}
-              </span>
+              <span className="shrink-0">{open === a.index ? "Hide" : "Play"}</span>
             </button>
-            {open === a.index ? (
-              <div className="px-3 pb-3">
-                <p className="mb-2 text-sm text-muted-foreground">{a.question}</p>
-                <AnswerVideo url={a.url} />
-              </div>
-            ) : null}
-          </li>
+            {open === a.index ? <AnswerVideo url={a.url} /> : null}
+          </div>
         ))}
-      </ul>
+      </div>
     </Block>
   );
 }
 
-function ScoreRow({ label, value }: { label: string; value: number }) {
+function ScoreLine({ label, value }: { label: string; value: number }) {
   return (
-    <div className="grid grid-cols-[minmax(0,8.5rem)_1fr_2.25rem] items-center gap-3 py-2.5">
-      <dt className="truncate text-[14px] text-muted-foreground">{titleNode(label)}</dt>
-      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-        <div
-          className={cn("h-full rounded-full", scoreBar(value))}
-          style={{ width: `${value}%` }}
-        />
+    <div className="space-y-1">
+      <div className="flex items-center justify-between text-xs">
+        <span className="text-muted-foreground">{titleNode(label)}</span>
+        <span className="font-medium tabular">{value}</span>
       </div>
-      <dd className="text-right text-sm font-semibold tabular">{value}</dd>
+      <ScoreBarLine score={value} />
     </div>
   );
 }
@@ -1097,61 +886,52 @@ function ScoreRow({ label, value }: { label: string; value: number }) {
 function ScoreCard({ c }: { c: Candidate }) {
   const a = c.assessment!;
   const s = a.scores!;
-  const composite = a.composite ?? 0;
+  const avg = Math.round((s.technical + s.problemSolving + s.communication) / 3);
   return (
-    <Block
-      title="Assessment result"
-      actions={
-        a.recommendation ? (
-          <StatusBadge tone={composite >= 65 ? "success" : "warning"}>
-            {a.recommendation}
-          </StatusBadge>
-        ) : null
-      }
-    >
-      <div className="overflow-hidden rounded-xl border bg-card">
-        <div className="grid sm:grid-cols-[11rem_1fr]">
-          <div className="flex flex-col justify-center border-b bg-muted/30 px-6 py-4 sm:border-b-0 sm:border-r">
-            <span className="text-xs text-muted-foreground">Composite score</span>
-            <span className="mt-1 text-4xl font-semibold leading-none tracking-[-0.02em] tabular">
+    <>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Block className="min-w-0">
+          <div className="flex items-center justify-between text-sm">
+            <span className="font-medium">Assessment Scores</span>
+            <span className="font-semibold tabular">{avg}/100</span>
+          </div>
+          <ScoreLine label="Technical skills" value={s.technical} />
+          <ScoreLine label="Problem solving" value={s.problemSolving} />
+          <ScoreLine label="Communication" value={s.communication} />
+        </Block>
+        <Block className="min-w-0" title="Assessment summary">
+          {a.summary ? <p className="break-words text-sm leading-relaxed">{a.summary}</p> : null}
+          {a.tags.length ? (
+            <div className="flex flex-wrap gap-1.5">
+              {a.tags.map((t) => (
+                <StatusBadge key={t} tone="neutral">
+                  {t}
+                </StatusBadge>
+              ))}
+            </div>
+          ) : null}
+        </Block>
+      </div>
+      <Block>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="text-sm text-muted-foreground">Composite score</div>
+            <div className="mt-1 text-3xl font-semibold tabular">
               {a.composite ?? "-"}
-              <span className="ml-0.5 text-base font-normal text-muted-foreground">/100</span>
-            </span>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
-              <div
-                className={cn("h-full rounded-full", scoreBar(composite))}
-                style={{ width: `${composite}%` }}
-              />
+              <span className="text-base font-normal text-muted-foreground">/100</span>
+            </div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              Weighted average across assessment sections
             </div>
           </div>
-          <dl className="divide-y px-6 py-1.5">
-            <ScoreRow label="Technical skills" value={s.technical} />
-            <ScoreRow label="Problem solving" value={s.problemSolving} />
-            <ScoreRow label="Communication" value={s.communication} />
-          </dl>
+          {a.recommendation ? (
+            <StatusBadge tone={(a.composite ?? 0) >= 65 ? "success" : "warning"}>
+              {a.recommendation}
+            </StatusBadge>
+          ) : null}
         </div>
-        {a.summary || a.tags.length ? (
-          <div className="space-y-3 border-t px-6 py-4">
-            {a.summary ? (
-              <div>
-                <div className="text-xs font-medium text-muted-foreground">AI summary</div>
-                <p className="mt-1 break-words text-sm leading-relaxed">{a.summary}</p>
-              </div>
-            ) : null}
-            {a.tags.length ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-xs font-medium text-muted-foreground">Strengths</span>
-                {a.tags.map((t) => (
-                  <StatusBadge key={t} tone="neutral">
-                    {t}
-                  </StatusBadge>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-    </Block>
+      </Block>
+    </>
   );
 }
 
@@ -1179,66 +959,40 @@ function InterviewTab({
       ) : null}
 
       {c.stage === "interview-scheduled" && iv && iv.status !== "scheduled" ? (
-        <Block title="Interview">
-          <Waiting>
-            {iv.status === "reschedule-requested"
-              ? "Finding a new slot…"
-              : "Invite sent, waiting for the candidate to book a slot…"}
-          </Waiting>
-        </Block>
+        <Waiting>
+          {iv.status === "reschedule-requested"
+            ? "Finding a new slot…"
+            : "Invite sent, waiting for the candidate to book an interview slot…"}
+        </Waiting>
       ) : null}
 
       {c.stage === "interview-scheduled" && iv?.status === "scheduled" ? (
         <>
-          <Block title="Interview">
-            <DetailList
-              items={[
-                { label: "Booked for", value: fmtDateTime(iv.startsAt) },
-                {
-                  label: "Format",
-                  value: iv.format === "online" ? "Online" : "Offline, at the site",
-                },
-                iv.format === "offline"
-                  ? {
-                      label: "Address",
-                      value: address ? `${address.name}, ${address.address}` : iv.location,
-                    }
-                  : {
-                      label: "Meeting link",
-                      value: iv.meetLink ? (
-                        <a
-                          href={iv.meetLink}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="break-all text-primary hover:underline"
-                        >
-                          {iv.meetLink}
-                        </a>
-                      ) : (
-                        "-"
-                      ),
-                    },
-                { label: "Reminder", value: "Emailed to the candidate the day before" },
-              ]}
-            />
+          <Block>
+            <p className="text-sm text-muted-foreground">
+              Booked for <span className="text-foreground">{fmtDateTime(iv.startsAt)}</span>, email
+              reminder scheduled for the day before.
+            </p>
+            {iv.format === "offline" ? (
+              <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>
+                  Offline, {address ? `${address.name}, ${address.address}` : iv.location}
+                </span>
+              </p>
+            ) : iv.meetLink ? (
+              <a
+                href={iv.meetLink}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 break-all text-xs text-primary hover:underline"
+              >
+                <Video className="h-3.5 w-3.5 shrink-0" /> {iv.meetLink}
+              </a>
+            ) : null}
           </Block>
           {!c.excluded && !rejectOpen ? (
-            <ActionBar prompt="After the interview, mark it completed so AI can review it.">
-              <Button
-                variant="outline"
-                disabled={act.pending}
-                onClick={() =>
-                  act.run(
-                    () => requestNewSlot(c.id),
-                    () =>
-                      toast("New slot requested", {
-                        description: `${c.name} will pick a new time from the booking link.`,
-                      }),
-                  )
-                }
-              >
-                Request a new slot
-              </Button>
+            <ActionBar>
               <Button
                 disabled={act.pending}
                 onClick={() =>
@@ -1258,9 +1012,7 @@ function InterviewTab({
         </>
       ) : null}
 
-      {c.stage === "interview-scheduled" ? (
-        <StageReject c={c} rejectOpen={rejectOpen} setRejectOpen={setRejectOpen} />
-      ) : null}
+      {c.stage === "interview-scheduled" && c.excluded ? <RejectedPanel c={c} /> : null}
 
       {c.stage === "interviewed" && !c.excluded ? (
         <>
@@ -1278,17 +1030,9 @@ function InterviewTab({
               onDone={() => setRejectOpen(false)}
             />
           ) : (
-            <ActionBar
-              prompt={
-                c.interview?.review
-                  ? "AI has reviewed the interview. The final call is yours."
-                  : undefined
-              }
-            >
+            <ActionBar>
               <RejectButton onClick={() => setRejectOpen(true)} label="Reject candidate" />
-              <Button onClick={() => setOfferOpen(true)}>
-                Move to offer <ArrowRight />
-              </Button>
+              <Button onClick={() => setOfferOpen(true)}>Move to offer</Button>
             </ActionBar>
           )}
         </>
@@ -1302,16 +1046,14 @@ function InterviewTab({
 
       {(c.stage === "offer" || c.stage === "onboarding") && iv ? (
         <>
-          <Block title="Interview">
-            <DetailList
-              items={[
-                { label: "Interviewed", value: fmtDateTime(iv.startsAt) },
-                { label: "Format", value: iv.format === "online" ? "Online" : "At the site" },
-                ...(c.offer ? [{ label: "Offer salary", value: idr(c.offer.salary) }] : []),
-              ]}
-              columns={3}
-            />
-          </Block>
+          <div className="rounded-xl border bg-card px-3 py-2.5 text-sm text-muted-foreground">
+            Interviewed <span className="text-foreground">{fmtDateTime(iv.startsAt)}</span>
+          </div>
+          {c.offer ? (
+            <div className="rounded-xl border bg-card px-3 py-2.5">
+              <InfoRow label="Offer salary" value={idr(c.offer.salary)} />
+            </div>
+          ) : null}
           <InterviewReviewCard c={c} />
         </>
       ) : null}
@@ -1327,10 +1069,10 @@ function SendInviteForm({ c, rec }: { c: Candidate; rec: RecruitmentRow }) {
   const act = useAct();
   const br = branchById(rec.branchId);
   return (
-    <Block title="Invite to interview">
-      <div className="space-y-1.5">
+    <div className="space-y-3">
+      <div className="space-y-2">
         <label htmlFor="booking-link" className="text-sm font-medium">
-          Calendar Booking Link
+          Google Calendar booking link
         </label>
         <Input
           id="booking-link"
@@ -1338,11 +1080,8 @@ function SendInviteForm({ c, rec }: { c: Candidate; rec: RecruitmentRow }) {
           onChange={(e) => setLink(e.target.value)}
           placeholder="https://calendar.app.google/…"
         />
-        <p className="text-xs text-muted-foreground">
-          The candidate picks a slot from your calendar's appointment page.
-        </p>
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <div className="text-sm font-medium">Interview format</div>
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Interview format">
           {(
@@ -1368,7 +1107,7 @@ function SendInviteForm({ c, rec }: { c: Candidate; rec: RecruitmentRow }) {
           ))}
         </div>
         {format === "offline" ? (
-          <div className="flex items-start gap-1.5 rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+          <div className="flex items-start gap-1.5 rounded-xl border bg-card px-3 py-2 text-xs text-muted-foreground">
             <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>{br ? `${br.name}, ${br.address}` : ""}</span>
           </div>
@@ -1379,24 +1118,23 @@ function SendInviteForm({ c, rec }: { c: Candidate; rec: RecruitmentRow }) {
           </p>
         ) : null}
       </div>
-      <div className="flex justify-end">
-        <Button
-          disabled={act.pending || !link.trim() || !format}
-          onClick={() =>
-            format &&
-            act.run(
-              () => sendInterviewInvite(c.id, link, format),
-              (u) =>
-                toast.success(`Interview invite sent to ${u.name}`, {
-                  description: "Waiting for the candidate to book a slot.",
-                }),
-            )
-          }
-        >
-          {act.pending ? <Loader2 className="animate-spin" /> : <Mail />} Send invitation
-        </Button>
-      </div>
-    </Block>
+      <Button
+        className="w-full"
+        disabled={act.pending || !link.trim() || !format}
+        onClick={() =>
+          format &&
+          act.run(
+            () => sendInterviewInvite(c.id, link, format),
+            (u) =>
+              toast.success(`Interview invite sent to ${u.name}`, {
+                description: "Waiting for the candidate to book a slot.",
+              }),
+          )
+        }
+      >
+        {act.pending ? <Loader2 className="animate-spin" /> : <Mail />} Send invitation
+      </Button>
+    </div>
   );
 }
 
@@ -1405,57 +1143,27 @@ function InterviewReviewCard({ c, showWaiting }: { c: Candidate; showWaiting?: b
   if (!review) {
     if (!showWaiting) return null;
     return (
-      <Block title="AI interview review">
-        <Waiting>Waiting for the AI interview review…</Waiting>
-      </Block>
+      <div className="flex items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin text-primary" /> Waiting for the AI interview
+        review…
+      </div>
     );
   }
   return (
-    <Block title="AI interview review">
-      <AiPanel
-        side={
-          <>
-            <span className="text-xs text-muted-foreground">AI verdict</span>
-            <span
-              className={cn(
-                "mt-1 text-3xl font-semibold leading-none tracking-[-0.02em]",
-                review.verdict === "pass" ? "text-success" : "text-danger",
-              )}
-            >
-              {review.verdict === "pass" ? "Pass" : "Reject"}
-            </span>
-            {review.approvedSalary != null ? (
-              <>
-                <span className="mt-4 text-xs text-muted-foreground">Approved salary</span>
-                <span className="mt-0.5 text-sm font-semibold tabular">
-                  {idr(review.approvedSalary)}
-                </span>
-              </>
-            ) : null}
-          </>
-        }
-        note={`Reviewed by AI on ${fmtDateTime(review.reviewedAt)} from the interview recording and notes.`}
-      >
-        <p className="text-sm leading-relaxed">{review.summary}</p>
-        {review.approvedSalary != null && c.expectedSalary ? (
-          <dl className="grid grid-cols-2 gap-5 border-t pt-3 text-sm">
-            <div>
-              <dt className="text-xs text-muted-foreground">Candidate Asked</dt>
-              <dd className="mt-0.5 font-medium tabular">{idr(c.expectedSalary)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Difference</dt>
-              <dd className="mt-0.5 font-medium tabular">
-                {review.approvedSalary === c.expectedSalary
-                  ? "Matches the ask"
-                  : review.approvedSalary < c.expectedSalary
-                    ? `${idr(c.expectedSalary - review.approvedSalary)} below the ask`
-                    : `${idr(review.approvedSalary - c.expectedSalary)} above the ask`}
-              </dd>
-            </div>
-          </dl>
-        ) : null}
-      </AiPanel>
+    <Block>
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-xs text-muted-foreground">AI interview feedback</div>
+        <StatusBadge tone={review.verdict === "pass" ? "success" : "danger"}>
+          {review.verdict === "pass" ? "Passed" : "Rejected"}
+        </StatusBadge>
+      </div>
+      <p className="text-sm leading-relaxed">{review.summary}</p>
+      {review.approvedSalary != null ? (
+        <div className="space-y-1.5 border-t pt-2">
+          <InfoRow label="Expected salary" value={c.expectedSalary ? idr(c.expectedSalary) : "-"} />
+          <InfoRow label="Approved salary" value={idr(review.approvedSalary)} />
+        </div>
+      ) : null}
     </Block>
   );
 }
@@ -1475,20 +1183,19 @@ function OfferSalaryConfirm({
   const valid = Number.isInteger(amount) && amount > 0;
   const act = useAct();
   return (
-    <div className="space-y-3 rounded-lg border p-4">
-      <div className="text-[16px] font-semibold">Confirm the Offer Salary</div>
-      <DetailList
+    <div className="space-y-3 rounded-xl border border-primary/30 bg-magenta-soft/40 p-4">
+      <div className="text-sm font-medium">Offer salary for {c.name}</div>
+      <Rows
         items={[
           { label: "Approved by AI review", value: approved != null ? idr(approved) : "Not set" },
           { label: "Expected salary", value: c.expectedSalary ? idr(c.expectedSalary) : "-" },
         ]}
       />
       <div className="space-y-1.5">
-        <label htmlFor="offer-salary" className="text-sm font-medium">
-          Salary on the offer letter, per month
-        </label>
         <Input
           id="offer-salary"
+          aria-label="Offer salary"
+          className="bg-card"
           autoFocus
           type="number"
           inputMode="numeric"
@@ -1496,14 +1203,14 @@ function OfferSalaryConfirm({
           step={50000}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="6500000"
+          placeholder="Salary on the offer letter (IDR a month)"
           disabled={act.pending}
         />
         <p className="text-xs text-muted-foreground tabular">
-          {valid ? `${idr(amount)} a month` : "Enter the monthly salary in rupiah"}
+          {valid ? `${idr(amount)} a month. ` : ""}This is the salary the offer letter will state.
         </p>
       </div>
-      <div className="flex justify-end gap-2">
+      <div className="flex gap-2 [&>*]:flex-1">
         <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
@@ -1530,7 +1237,7 @@ function OfferSalaryConfirm({
 }
 
 // ── Offering ───────────────────────────────────────────────────────────────
-function OfferingTab({ c, rejectOpen, setRejectOpen }: { c: Candidate } & RejectProps) {
+function OfferingTab({ c }: { c: Candidate }) {
   const o = c.offer;
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [text, setText] = useState("");
@@ -1541,30 +1248,37 @@ function OfferingTab({ c, rejectOpen, setRejectOpen }: { c: Candidate } & Reject
   const letter = offerLetterPath(c);
   return (
     <>
-      <Block
-        title="Offer letter"
-        actions={
-          o.status !== "generating" ? (
-            <FileLink href={letter} className="text-sm font-medium">
-              <FileText className="h-3.5 w-3.5" /> Open offer letter
-            </FileLink>
-          ) : null
-        }
-      >
-        <DetailList
-          items={[
-            { label: "Role", value: c.appliedFor },
-            {
-              label: "Employment type",
-              value: `${o.employmentType}${o.contractMonths ? `, ${o.contractMonths} months` : ""}${o.probationMonths ? `, ${o.probationMonths}-month probation` : ""}`,
-            },
-            { label: "Start date", value: fmtDate(o.startDate) },
-            { label: "Salary", value: `${idr(o.salary)} a month` },
-          ]}
-        />
+      <Block title="Offer letter and contract (from template)">
+        <div className="space-y-1 text-sm">
+          <div>
+            Role: <span className="text-foreground">{c.appliedFor}</span>
+          </div>
+          <div>
+            Employment type:{" "}
+            <span className="text-foreground">
+              {o.employmentType}
+              {o.contractMonths ? `, ${o.contractMonths} months` : ""}
+              {o.probationMonths ? `, ${o.probationMonths}-month probation` : ""}
+            </span>
+          </div>
+          <div>
+            Start date: <span className="text-foreground">{fmtDate(o.startDate)}</span>
+          </div>
+          <div>
+            Salary: <span className="text-foreground">{idr(o.salary)} a month</span>
+          </div>
+          {o.status !== "generating" ? (
+            <div>
+              Offer letter:{" "}
+              <FileLink href={letter} className="inline-flex">
+                Open offer letter <ExternalLink className="h-3 w-3" />
+              </FileLink>
+            </div>
+          ) : null}
+        </div>
         {o.feedback ? (
           <p className="border-l-2 border-amber py-0.5 pl-3 text-xs text-muted-foreground">
-            Last feedback to AI: "{o.feedback}"
+            Last HR feedback to AI: "{o.feedback}"
           </p>
         ) : null}
       </Block>
@@ -1582,19 +1296,17 @@ function OfferingTab({ c, rejectOpen, setRejectOpen }: { c: Candidate } & Reject
       o.revision >= minRevision &&
       !c.excluded ? (
         feedbackOpen ? (
-          <div className="space-y-2 border-t pt-4">
-            <label htmlFor="offer-feedback" className="text-sm font-medium">
-              What should AI change in the letter?
-            </label>
+          <div className="space-y-2">
             <Textarea
               id="offer-feedback"
+              aria-label="What should AI change in the letter?"
               autoFocus
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="For example add the meal allowance, start on the 2nd"
-              className="min-h-[80px] text-sm"
+              placeholder="What needs to change about this offer letter?"
+              className="min-h-[90px] text-sm"
             />
-            <div className="flex justify-end gap-2">
+            <div className="flex gap-2 [&>*]:flex-1">
               <Button variant="ghost" onClick={() => setFeedbackOpen(false)}>
                 Cancel
               </Button>
@@ -1618,12 +1330,10 @@ function OfferingTab({ c, rejectOpen, setRejectOpen }: { c: Candidate } & Reject
               </Button>
             </div>
           </div>
-        ) : rejectOpen ? null : (
-          // One bar for the decision: reject sits beside approve, like every other stage.
-          <ActionBar prompt="Check the letter, then send it for signature.">
-            <RejectButton onClick={() => setRejectOpen(true)} />
+        ) : (
+          <ActionBar>
             <Button variant="outline" disabled={act.pending} onClick={() => setFeedbackOpen(true)}>
-              <RotateCcw /> Ask AI to revise
+              <RotateCcw /> Need AI feedback
             </Button>
             <Button
               disabled={act.pending}
@@ -1632,7 +1342,7 @@ function OfferingTab({ c, rejectOpen, setRejectOpen }: { c: Candidate } & Reject
                   () => approveOffer(c.id),
                   (u) =>
                     toast.success("Offer sent", {
-                      description: `Emailed to ${u.email ?? u.name}, waiting for them to sign.`,
+                      description: `Emailed to ${u.email ?? u.name}. Upload the signed copy once it's back.`,
                     }),
                 )
               }
@@ -1644,44 +1354,92 @@ function OfferingTab({ c, rejectOpen, setRejectOpen }: { c: Candidate } & Reject
       ) : null}
 
       {c.stage === "offer" && o.status === "sent" && !c.excluded ? (
-        <Block title="Signature" actions={<OpenAsCandidate to="offer" token={o.token} />}>
-          <Waiting>
-            Sent to {c.email ?? "the candidate"}
-            {o.sentAt ? ` on ${fmtDateTime(o.sentAt)}` : ""}. Waiting for {c.name.split(" ")[0]} to
-            review and sign.
-          </Waiting>
-          <p className="break-all text-xs text-muted-foreground">
-            Signing link: {CAREERS_HOST}/offer/{o.token}
-          </p>
-        </Block>
+        <>
+          <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-soft px-3 py-2.5 text-sm text-warning">
+            <Mail className="mt-0.5 h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1">
+              Sent to {c.email ?? "the candidate's email"} {fmtDateTime(o.sentAt)}.{" "}
+              {c.name.split(" ")[0]} signs it outside the system and sends the signed copy back.
+            </span>
+            <OpenAsCandidate to="offer" token={o.token} />
+          </div>
+          <SignedOfferUpload c={c} />
+        </>
       ) : null}
 
       {o.status === "signed" ? (
-        <Block title="Signed contract">
-          <FileLink href={letter} className="text-sm">
-            <FileText className="h-4 w-4 shrink-0" /> Offer letter, signed {fmtDate(o.signedAt)}
+        <Block title="Signed offer letter">
+          <FileLink href={o.signedFile?.url ?? letter} className="text-sm">
+            <FileText className="h-4 w-4 shrink-0" /> {o.signedFile?.fileName ?? "Offer letter"},
+            uploaded {fmtDate(o.signedAt)}
           </FileLink>
-          {o.signature?.imageUrl ? (
-            <img
-              src={o.signature.imageUrl}
-              alt={`Signature of ${o.signature.name}`}
-              className="h-16 w-auto rounded border bg-white p-1"
-            />
-          ) : null}
-          <p className="text-xs text-muted-foreground">
-            Signed electronically by {o.signature?.name ?? c.name} on {fmtDateTime(o.signedAt)}.
-          </p>
         </Block>
       ) : null}
 
-      {c.stage === "offer" &&
-      (rejectOpen ||
-        c.excluded ||
-        feedbackOpen ||
-        !(o.status === "awaiting-hr" && o.revision >= minRevision)) ? (
-        <StageReject c={c} rejectOpen={rejectOpen} setRejectOpen={setRejectOpen} />
-      ) : null}
+      {c.stage === "offer" && c.excluded ? <RejectedPanel c={c} /> : null}
     </>
+  );
+}
+
+/** HR uploads the letter the candidate signed and returned; that moves them to Onboarding. */
+function SignedOfferUpload({ c }: { c: Candidate }) {
+  const [file, setFile] = useState<File | null>(null);
+  const act = useAct();
+  return (
+    <div className="space-y-2.5 rounded-xl border bg-card p-3">
+      <div className="text-sm font-medium">Signed offer letter</div>
+      {file ? (
+        <div className="flex items-center gap-2.5 rounded-lg bg-muted/50 px-3 py-2 text-sm">
+          <FileText className="h-4 w-4 shrink-0 text-primary" />
+          <span className="min-w-0 flex-1 truncate">{file.name}</span>
+          <span className="shrink-0 text-xs text-muted-foreground tabular">
+            {Math.max(1, Math.round(file.size / 1024))} KB
+          </span>
+          <button
+            type="button"
+            className="shrink-0 cursor-pointer text-xs font-medium text-primary hover:underline"
+            onClick={() => setFile(null)}
+            disabled={act.pending}
+          >
+            Remove
+          </button>
+        </div>
+      ) : (
+        <label className="flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed px-3 py-4 text-center text-sm hover:border-primary/40 hover:bg-muted/30">
+          <Upload className="h-4 w-4 text-muted-foreground" />
+          <span className="font-medium">Choose the signed letter</span>
+          <span className="text-xs text-muted-foreground">PDF or photo, up to 10 MB</span>
+          <input
+            type="file"
+            accept=".pdf,.jpg,.jpeg,.png"
+            className="sr-only"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          />
+        </label>
+      )}
+      <Button
+        className="w-full"
+        disabled={!file || act.pending}
+        onClick={() =>
+          file &&
+          act.run(
+            () =>
+              uploadSignedOffer(c.id, {
+                fileName: file.name,
+                bytes: file.size,
+                url: URL.createObjectURL(file),
+              }),
+            (u) =>
+              toast.success("Signed offer uploaded", {
+                description: `${u.name} moved to Onboarding. AI is sending the employee data form.`,
+              }),
+          )
+        }
+      >
+        {act.pending ? <Loader2 className="animate-spin" /> : <Upload />} Upload and move to
+        onboarding
+      </Button>
+    </div>
   );
 }
 
@@ -1700,24 +1458,30 @@ function OnboardingRow({
   children?: ReactNode;
 }) {
   return (
-    <li className="space-y-2 py-3 first:pt-0 last:pb-0">
-      <div className="flex items-center gap-3 text-sm">
+    <div className="space-y-1.5 rounded-xl border bg-card px-3 py-2.5">
+      <div className="flex items-center gap-2.5 text-sm">
         <span
           className={cn(
             "grid h-5 w-5 shrink-0 place-items-center rounded-full",
-            done ? "bg-success text-white" : "border-2 border-border",
+            done ? "bg-success-soft text-success" : "bg-muted text-muted-foreground",
           )}
         >
-          {done ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
+          {done ? (
+            <Check className="h-3 w-3" strokeWidth={3} />
+          ) : (
+            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+          )}
         </span>
         <div className="min-w-0 flex-1">
-          <span className="font-medium text-foreground">{titleNode(label)}</span>
+          <span className={done ? "text-foreground" : "text-muted-foreground"}>
+            {titleNode(label)}
+          </span>
           {hint ? <div className="text-xs text-muted-foreground">{hint}</div> : null}
         </div>
         {action}
       </div>
-      {children ? <div className="pl-8">{children}</div> : null}
-    </li>
+      {children ? <div className="pl-[1.875rem]">{children}</div> : null}
+    </div>
   );
 }
 
@@ -1732,123 +1496,113 @@ function OnboardingTab({ c }: { c: Candidate }) {
   const first = c.name.split(" ")[0];
   return (
     <>
-      <Block
-        title="Before joining"
-        actions={
-          <span className="text-sm text-muted-foreground tabular">
-            {[ob.formSubmittedAt, ob.profileCreated].filter(Boolean).length} of 2 done
-          </span>
+      <div className="text-xs text-muted-foreground">Onboarding checklist</div>
+      <OnboardingRow
+        done={!!ob.formSubmittedAt}
+        label="Employee data form"
+        hint={
+          ob.formSubmittedAt
+            ? `Submitted ${fmtDateTime(ob.formSubmittedAt)}`
+            : ob.formSent
+              ? `Sent automatically by AI ${fmtDateTime(ob.formSentAt)}`
+              : "Sent automatically by AI"
+        }
+        action={
+          ob.formSent && !ob.formSubmittedAt ? (
+            <OpenAsCandidate to="onboarding" token={ob.formToken} />
+          ) : null
         }
       >
-        <ul className="divide-y">
-          <OnboardingRow
-            done={!!ob.formSubmittedAt}
-            label="Pre-joining form"
-            hint={
-              ob.formSubmittedAt
-                ? `Submitted ${fmtDateTime(ob.formSubmittedAt)}`
-                : ob.formSent
-                  ? `Sent automatically by AI ${fmtDateTime(ob.formSentAt)}`
-                  : "Sent automatically by AI"
-            }
-            action={
-              ob.formSent && !ob.formSubmittedAt ? (
-                <OpenAsCandidate to="onboarding" token={ob.formToken} />
-              ) : null
-            }
-          >
-            {!ob.formSent ? (
-              <Waiting className="text-xs">Sending the pre-joining form…</Waiting>
-            ) : ob.formSubmittedAt ? (
-              <div className="flex flex-wrap gap-x-3 gap-y-1">
-                {ob.documents.map((d) => (
-                  <FileLink key={d.key} href={d.url} className="text-xs">
-                    <FileText className="h-3 w-3" /> {ONBOARDING_DOC_LABEL[d.key]}
-                  </FileLink>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                Waiting for {first} to fill in personal data, bank and BPJS, and upload KTP, NPWP
-                and KK.
-              </p>
-            )}
-          </OnboardingRow>
+        {!ob.formSent ? (
+          <Waiting className="text-xs">Sending the employee data form…</Waiting>
+        ) : ob.formSubmittedAt ? (
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {ob.documents.map((d) => (
+              <FileLink key={d.key} href={d.url} className="text-xs">
+                <FileText className="h-3 w-3" /> {ONBOARDING_DOC_LABEL[d.key]}
+              </FileLink>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            Name, contact, birth date and education are filled in from the application. Waiting for{" "}
+            {first} to add NIK, family, bank, tax and BPJS, and upload KTP and KK.
+          </p>
+        )}
+      </OnboardingRow>
 
-          <OnboardingRow
-            done={ob.profileCreated}
-            label="Create employee profile and ESS account"
-            hint={
-              ob.profileCreated
-                ? [ob.employeeNumber, ob.workEmail].filter(Boolean).join(", ")
-                : "By HR, from the offer and the pre-joining form"
-            }
-            action={
-              ob.profileCreated && ob.employeeId ? (
-                <Link
-                  to="/employees/$employeeId"
-                  params={{ employeeId: ob.employeeId }}
-                  className="shrink-0 text-xs font-medium text-primary hover:underline"
-                >
-                  View profile
-                </Link>
-              ) : !ob.profileCreated && !emailOpen ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="shrink-0"
-                  disabled={!ob.formSubmittedAt}
-                  title={ob.formSubmittedAt ? undefined : "Available once the form is submitted"}
-                  onClick={() => setEmailOpen(true)}
-                >
-                  Create profile
-                </Button>
-              ) : null
-            }
-          >
-            {!ob.profileCreated && emailOpen ? (
-              <div className="space-y-2">
-                <Input
-                  autoFocus
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="firstname.lastname@sbpgroup.id"
-                  aria-label="Work email"
-                  className="text-sm"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Creates the employee and their onboarding plan, and sends the ESS invitation to
-                  this address.
-                </p>
-                <div className="flex justify-end gap-2">
-                  <Button variant="ghost" size="sm" onClick={() => setEmailOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={!validEmail || act.pending}
-                    onClick={() =>
-                      act.run(
-                        () => createEmployeeProfile(c.id, email),
-                        (u: Candidate) => {
-                          setEmailOpen(false);
-                          toast.success("Employee profile created", {
-                            description: `${u.name} is now ${u.onboarding?.employeeNumber}. Onboarding continues in Employee 360.`,
-                          });
-                        },
-                      )
-                    }
-                  >
-                    {act.pending ? <Loader2 className="animate-spin" /> : null}
-                    Create profile
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-          </OnboardingRow>
-        </ul>
-      </Block>
+      <OnboardingRow
+        done={ob.profileCreated}
+        label="Create employee profile and ESS account"
+        hint={
+          ob.profileCreated
+            ? [ob.employeeNumber, ob.workEmail].filter(Boolean).join(", ")
+            : "By HR, from the offer and the employee data form"
+        }
+        action={
+          ob.profileCreated && ob.employeeId ? (
+            <Link
+              to="/employees/$employeeId"
+              params={{ employeeId: ob.employeeId }}
+              className="shrink-0 text-xs font-medium text-primary hover:underline"
+            >
+              View profile
+            </Link>
+          ) : !ob.profileCreated && !emailOpen ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="shrink-0"
+              disabled={!ob.formSubmittedAt}
+              title={ob.formSubmittedAt ? undefined : "Available once the form is submitted"}
+              onClick={() => setEmailOpen(true)}
+            >
+              Create profile
+            </Button>
+          ) : null
+        }
+      >
+        {!ob.profileCreated && emailOpen ? (
+          <div className="space-y-2">
+            <Input
+              autoFocus
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="firstname.lastname@sbpgroup.id"
+              aria-label="Work email"
+              className="text-sm"
+            />
+            <p className="text-xs text-muted-foreground">
+              Creates the employee and their onboarding plan, and sends the ESS invitation to this
+              address.
+            </p>
+            <div className="flex gap-2 [&>*]:flex-1">
+              <Button variant="ghost" size="sm" onClick={() => setEmailOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                disabled={!validEmail || act.pending}
+                onClick={() =>
+                  act.run(
+                    () => createEmployeeProfile(c.id, email),
+                    (u: Candidate) => {
+                      setEmailOpen(false);
+                      toast.success("Employee profile created", {
+                        description: `${u.name} is now ${u.onboarding?.employeeNumber}. Onboarding continues in Employee 360.`,
+                      });
+                    },
+                  )
+                }
+              >
+                {act.pending ? <Loader2 className="animate-spin" /> : null}
+                Create profile
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </OnboardingRow>
 
       {ob.profileCreated ? (
         <Block title="Onboarding">
@@ -1862,8 +1616,8 @@ function OnboardingTab({ c }: { c: Candidate }) {
                       : `${plan.done} of ${plan.total} tasks done`}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Asset handover, orientation and the welcome to staff are tracked in Employee
-                    360.
+                    The employee data form, signed offer letter, KTP and KK are already there. Asset
+                    handover, orientation and the welcome continue in Employee 360.
                   </p>
                 </>
               ) : (

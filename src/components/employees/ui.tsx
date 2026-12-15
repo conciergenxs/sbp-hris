@@ -16,7 +16,7 @@ import { titleNode } from "@/lib/title-case";
  */
 const STATUS_TONE: Record<string, Tone> = {
   Permanent: "success",
-  Apprentice: "brand",
+  Internship: "brand",
   Contract: "info",
   Probation: "plum",
 };

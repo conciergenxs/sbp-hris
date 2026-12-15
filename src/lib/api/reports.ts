@@ -39,7 +39,47 @@ import {
 } from "@/mocks/recruitment/types";
 import { STAGE_GROUP, STAGE_GROUP_LABEL, type StageGroup } from "@/lib/api/recruitment";
 
-export type Period = 6 | 12;
+/** Dates a report covers, `YYYY-MM-DD`, inclusive. The end never passes today. */
+export interface Period {
+  from: string;
+  to: string;
+}
+
+const ymdOf = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const addDaysYmd = (s: string, n: number) => {
+  const d = parseYmd(s);
+  d.setDate(d.getDate() + n);
+  return ymdOf(d);
+};
+
+/** This year so far: the reports' default. */
+/** The last 12 months, this month included: the reports' default. */
+export function defaultReportPeriod(): Period {
+  const t = today();
+  const from = new Date(t.getFullYear(), t.getMonth() - 11, 1);
+  return {
+    from: `${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, "0")}-01`,
+    to: day(0),
+  };
+}
+
+/** Last day the period covers: its end, or today if that comes first. */
+export const periodEnd = (p: Period) => (p.to > day(0) ? day(0) : p.to);
+
+/** Month keys the period touches, oldest first, up to this month. */
+export function periodMonths(p: Period): string[] {
+  const out: string[] = [];
+  const end = periodEnd(p).slice(0, 7);
+  const d = parseYmd(`${p.from.slice(0, 7)}-01`);
+  for (let i = 0; i < 60; i++) {
+    const k = ymdOf(d).slice(0, 7);
+    if (k > end) break;
+    out.push(k);
+    d.setMonth(d.getMonth() + 1);
+  }
+  return out;
+}
 
 const MONTH_SHORT = [
   "Jan",
@@ -57,13 +97,6 @@ const MONTH_SHORT = [
 ];
 const shortLabel = (key: string) => MONTH_SHORT[Number(key.slice(5, 7)) - 1]!;
 const DAY_MS = 86_400_000;
-
-/** Month keys from `from` to `to` offsets inclusive, oldest first. */
-function monthRange(from: number, to: number): string[] {
-  const out: string[] = [];
-  for (let o = from; o <= to; o++) out.push(monthKey(o));
-  return out;
-}
 
 const inEntities = (entityIds: string[]) => {
   const set = new Set(entityIds);
@@ -109,6 +142,8 @@ export interface DepartmentRow {
 }
 
 export interface WorkforceReport {
+  /** First day the figures are complete from (leavers are on record from then). */
+  dataFrom: string;
   asOf: string;
   periodStart: string;
   headcount: number;
@@ -167,15 +202,15 @@ function countBy(rows: Employee[], key: (e: Employee) => string): Map<string, nu
   return m;
 }
 
-function workforce(months: Period, entityIds: string[]): WorkforceReport {
-  const t = day(0);
+function workforce(period: Period, entityIds: string[]): WorkforceReport {
+  const t = periodEnd(period);
   const pool = employees.filter(inEntities(entityIds));
-  const keys = monthRange(-(months - 1), 0);
-  const periodStart = `${keys[0]}-01`;
+  const keys = periodMonths(period);
+  const periodStart = period.from;
 
   const monthRows: WorkforceMonth[] = keys.map((m) => {
-    const first = `${m}-01`;
-    const partial = m === monthKey(0);
+    const first = `${m}-01` < periodStart ? periodStart : `${m}-01`;
+    const partial = monthEnd(m) > t;
     const end = partial ? t : monthEnd(m);
     const start = pool.filter((e) => employedOn(e, first)).length;
     const hc = pool.filter((e) => employedOn(e, end)).length;
@@ -200,12 +235,12 @@ function workforce(months: Period, entityIds: string[]): WorkforceReport {
 
   const days = Math.round((parseYmd(t).getTime() - parseYmd(periodStart).getTime()) / DAY_MS) + 1;
   const annualize = 365 / Math.max(1, days);
-  const active = pool.filter((e) => e.active && e.joinDate <= t);
+  const active = pool.filter((e) => employedOn(e, t));
   const headcountStart = pool.filter((e) => employedOn(e, periodStart)).length;
   const leavers = monthRows.reduce((s, r) => s + r.leavers, 0);
   const voluntary = monthRows.reduce((s, r) => s + r.voluntary, 0);
   const avgHeadcount =
-    (headcountStart + monthRows.reduce((s, r) => s + r.headcount, 0)) / (months + 1);
+    (headcountStart + monthRows.reduce((s, r) => s + r.headcount, 0)) / (keys.length + 1);
 
   const byTenure = new Map<string, number>();
   for (const e of active) {
@@ -218,7 +253,7 @@ function workforce(months: Period, entityIds: string[]): WorkforceReport {
   const departments: DepartmentRow[] = deptIds
     .map((id) => {
       const rows = pool.filter((e) => e.departmentId === id);
-      const hcNow = rows.filter((e) => e.active && e.joinDate <= t).length;
+      const hcNow = rows.filter((e) => employedOn(e, t)).length;
       const hcStart = rows.filter((e) => employedOn(e, periodStart)).length;
       const left = rows.filter((e) => leftBetween(e, periodStart, t)).length;
       const avg = (hcNow + hcStart) / 2;
@@ -241,6 +276,13 @@ function workforce(months: Period, entityIds: string[]): WorkforceReport {
   const status = countBy(active, (e) => e.status);
 
   return {
+    dataFrom: `${
+      employees
+        .map((e) => e.resignDate)
+        .filter((d): d is string => !!d)
+        .sort()[0]
+        ?.slice(0, 7) ?? periodStart.slice(0, 7)
+    }-01`,
     asOf: t,
     periodStart,
     headcount: active.length,
@@ -273,8 +315,8 @@ function workforce(months: Period, entityIds: string[]): WorkforceReport {
 }
 
 /** Headcount, joiners, leavers and turnover for the companies in view. */
-export function workforceReport(months: Period, entityIds: string[]): Promise<WorkforceReport> {
-  return mockRequest(() => workforce(months, entityIds));
+export function workforceReport(period: Period, entityIds: string[]): Promise<WorkforceReport> {
+  return mockRequest(() => workforce(period, entityIds));
 }
 
 // ── Attendance and overtime ───────────────────────────────────────────────
@@ -413,14 +455,15 @@ const rateOf = (a: Agg) => {
   return expected > 0 ? (a.present / expected) * 100 : 0;
 };
 
-function attendance(months: Period, entityIds: string[]): AttendanceReport {
+function attendance(period: Period, entityIds: string[]): AttendanceReport {
   const scoped = inEntities(entityIds);
   const inScope = (id: string) => {
     const e = employeeById(id);
     return !!e && scoped(e);
   };
 
-  const attKeys = monthRange(-12, -1).filter(timeCoversMonth);
+  // Attendance counts closed months only; overtime counts every month in the period.
+  const attKeys = periodMonths(period).filter((m) => m < monthKey(0) && timeCoversMonth(m));
   const siteAgg = new Map<string, Agg>();
   const attendanceMonths = attKeys.map((m) => {
     const a = emptyAgg();
@@ -445,7 +488,7 @@ function attendance(months: Period, entityIds: string[]): AttendanceReport {
     };
   });
 
-  const otKeys = monthRange(-months, -1);
+  const otKeys = periodMonths(period);
   const bySite = new Map<string, OvertimeBreakdownRow>();
   const byDept = new Map<string, OvertimeBreakdownRow>();
   const overtimeMonths = otKeys.map((m) => {
@@ -518,8 +561,8 @@ function attendance(months: Period, entityIds: string[]): AttendanceReport {
 }
 
 /** Attendance for Time's closed months, and approved overtime for the period. */
-export function attendanceReport(months: Period, entityIds: string[]): Promise<AttendanceReport> {
-  return mockRequest(() => attendance(months, entityIds), 150);
+export function attendanceReport(period: Period, entityIds: string[]): Promise<AttendanceReport> {
+  return mockRequest(() => attendance(period, entityIds), 150);
 }
 
 // ── Payroll: BPJS and PPh 21 ──────────────────────────────────────────────
@@ -619,6 +662,8 @@ export interface RunReportRow {
 }
 
 export interface RecruitmentReport {
+  /** First day the figures are complete from (the first recruitment opened). */
+  dataFrom: string;
   candidates: number;
   funnel: FunnelStep[];
   sources: SourceRow[];
@@ -663,14 +708,19 @@ const SCORE_BANDS: { key: string; label: string; min: number; max: number }[] = 
   { key: "90", label: "90+", min: 90, max: 101 },
 ];
 
-function recruitment(months: Period, entityIds: string[]): RecruitmentReport {
-  const since = new Date(today().getFullYear(), today().getMonth() - months, today().getDate());
+function recruitment(period: Period, entityIds: string[]): RecruitmentReport {
+  const since = parseYmd(period.from);
+  const until = parseYmd(addDaysYmd(periodEnd(period), 1));
+  const inRange = (iso: string) => new Date(iso) >= since && new Date(iso) < until;
   const runs = db.recruitments.filter(
-    (r) => entityIds.includes(r.entityId) && (!isClosed(r) || new Date(r.createdAt) >= since),
+    (r) =>
+      entityIds.includes(r.entityId) &&
+      new Date(r.createdAt) < until &&
+      (!isClosed(r) || new Date(r.createdAt) >= since),
   );
   const runIds = new Set(runs.map((r) => r.id));
   const cs = db.candidates.filter(
-    (c) => c.recruitmentId && runIds.has(c.recruitmentId) && new Date(c.appliedAt) >= since,
+    (c) => c.recruitmentId && runIds.has(c.recruitmentId) && inRange(c.appliedAt),
   );
   const stageIdx = (c: Candidate) => STAGES.indexOf(c.stage);
   const hired = (c: Candidate) => c.stage === "onboarding" && !c.excluded;
@@ -682,14 +732,7 @@ function recruitment(months: Period, entityIds: string[]): RecruitmentReport {
     count: cs.filter((c) => stageIdx(c) >= firstStageOf(g)).length,
   }));
 
-  const sourceKeys: Source[] = [
-    "jobstreet",
-    "linkedin",
-    "threads",
-    "ecommurz",
-    "database",
-    "import",
-  ];
+  const sourceKeys: Source[] = ["jobstreet", "linkedin", "database"];
   const sources = sourceKeys
     .map((k) => {
       const xs = cs.filter((c) => c.source === k);
@@ -738,6 +781,12 @@ function recruitment(months: Period, entityIds: string[]): RecruitmentReport {
     .sort((a, b) => b.openedAt.localeCompare(a.openedAt));
 
   return {
+    dataFrom: `${
+      db.recruitments
+        .map((r) => r.createdAt)
+        .sort()[0]
+        ?.slice(0, 7) ?? period.from.slice(0, 7)
+    }-01`,
     candidates: cs.length,
     funnel,
     sources,
@@ -765,6 +814,6 @@ function recruitment(months: Period, entityIds: string[]): RecruitmentReport {
 }
 
 /** Hiring funnel, sources, AI shortlist rate, offers and time to hire. */
-export function recruitmentReport(months: Period, entityIds: string[]): Promise<RecruitmentReport> {
-  return mockRequest(() => recruitment(months, entityIds));
+export function recruitmentReport(period: Period, entityIds: string[]): Promise<RecruitmentReport> {
+  return mockRequest(() => recruitment(period, entityIds));
 }

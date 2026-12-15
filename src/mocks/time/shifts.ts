@@ -58,63 +58,44 @@ const W = (
 export const shifts: Shift[] = [
   W(
     "OFC",
-    "Office",
+    "Normal shift",
     "08:30",
     "17:30",
     ["12:00", "13:00"],
     15,
     "#2A5DB0",
-    "Head office and admin staff, Monday to Thursday.",
+    "Offices, and most factory and warehouse staff. Monday to Friday.",
   ),
+  // Part of the factory and warehouse floor runs three shifts.
   W(
-    "OFCF",
-    "Office Friday",
-    "08:30",
-    "17:30",
-    ["11:30", "12:30"],
-    15,
-    "#5B86CF",
-    "Fridays, with the break moved earlier for Friday prayers.",
-  ),
-  W(
-    "OF6",
-    "Office 6-day",
-    "08:00",
-    "16:00",
-    ["12:00", "13:00"],
-    15,
-    "#0F7C8A",
-    "Sales and e-commerce on a 6-day week.",
-  ),
-  W(
-    "OSAT",
-    "Saturday half day",
-    "08:00",
-    "13:00",
-    null,
-    15,
-    "#4FA3AE",
-    "Short Saturday for 6-day office schedules.",
-  ),
-  W(
-    "FD",
+    "PG",
     "Morning shift",
-    "07:30",
-    "15:30",
-    ["11:30", "12:30"],
+    "07:00",
+    "15:00",
+    ["11:00", "12:00"],
     5,
-    "#12805C",
-    "Factory and warehouse floor, Monday to Friday.",
+    "#E0A100",
+    "Factory and warehouse, 7 am to 3 pm.",
   ),
   W(
-    "FDS",
-    "Morning half day",
-    "07:30",
-    "12:30",
-    null,
+    "SG",
+    "Afternoon shift",
+    "15:00",
+    "23:00",
+    ["18:00", "19:00"],
     5,
-    "#4DA584",
-    "Half day on Saturday for factory and warehouse schedules.",
+    "#D9480F",
+    "Factory and warehouse, 3 pm to 11 pm.",
+  ),
+  W(
+    "ML",
+    "Night shift",
+    "23:00",
+    "07:00",
+    ["03:00", "04:00"],
+    5,
+    "#3B3285",
+    "Factory and warehouse, 11 pm to 7 am.",
   ),
   {
     code: "OFF",
@@ -217,39 +198,52 @@ export interface SchedulePattern {
   isDefault?: boolean;
 }
 
+const weekly = (code: string) => [code, code, code, code, code, "OFF", "OFF"];
+const nameOf = (id: ScheduleId) => SCHEDULES.find((s) => s.id === id)!.name;
+
 export const patterns: SchedulePattern[] = [
   {
     id: "sch-office",
-    name: SCHEDULES.find((s) => s.id === "sch-office")!.name,
-    description: "Head office and back-office staff. 8 hours a day, 40 hours a week.",
+    name: nameOf("sch-office"),
+    description: "Offices, and most factory and warehouse staff. 8 hours a day, 40 hours a week.",
     workWeek: 5,
     shortestDay: null,
     rotation: "Fixed weekly",
-    preview: [{ label: "Every week", days: ["OFC", "OFC", "OFC", "OFC", "OFCF", "OFF", "OFF"] }],
+    preview: [{ label: "Every week", days: weekly("OFC") }],
     observesHolidays: true,
     effectiveFrom: "2024-01-01",
     isDefault: true,
   },
   {
-    id: "sch-office-sat",
-    name: SCHEDULES.find((s) => s.id === "sch-office-sat")!.name,
-    description: "Sales and e-commerce. 7 hours on weekdays and 5 on Saturday.",
-    workWeek: 6,
-    shortestDay: "Saturday",
+    id: "sch-morning",
+    name: nameOf("sch-morning"),
+    description: "Factory and warehouse, 07:00–15:00. 7 hours a day, 35 hours a week.",
+    workWeek: 5,
+    shortestDay: null,
     rotation: "Fixed weekly",
-    preview: [{ label: "Every week", days: ["OF6", "OF6", "OF6", "OF6", "OF6", "OSAT", "OFF"] }],
+    preview: [{ label: "Every week", days: weekly("PG") }],
     observesHolidays: true,
     effectiveFrom: "2024-01-01",
   },
   {
-    id: "sch-factory-day",
-    name: SCHEDULES.find((s) => s.id === "sch-factory-day")!.name,
-    description:
-      "Production, warehouse and plant support. 07:30–15:30 on weekdays and 07:30–12:30 on Saturday, 40 hours a week.",
-    workWeek: 6,
-    shortestDay: "Saturday",
+    id: "sch-afternoon",
+    name: nameOf("sch-afternoon"),
+    description: "Factory and warehouse, 15:00–23:00. 7 hours a day, 35 hours a week.",
+    workWeek: 5,
+    shortestDay: null,
     rotation: "Fixed weekly",
-    preview: [{ label: "Every week", days: ["FD", "FD", "FD", "FD", "FD", "FDS", "OFF"] }],
+    preview: [{ label: "Every week", days: weekly("SG") }],
+    observesHolidays: true,
+    effectiveFrom: "2024-01-01",
+  },
+  {
+    id: "sch-night",
+    name: nameOf("sch-night"),
+    description: "Factory and warehouse, 23:00–07:00. 7 hours a day, 35 hours a week.",
+    workWeek: 5,
+    shortestDay: null,
+    rotation: "Fixed weekly",
+    preview: [{ label: "Every week", days: weekly("ML") }],
     observesHolidays: true,
     effectiveFrom: "2024-01-01",
   },
@@ -263,13 +257,14 @@ export function patternById(id: string): SchedulePattern | undefined {
 export function patternShift(e: Employee, date: string): string {
   const wd = dow(date); // 0 = Sunday
   // A future schedule (Scheduler › Index) takes over from its effective date.
+  if (wd === 0 || wd === 6) return "OFF";
   switch (scheduleOn(e.id, e.scheduleId, date)) {
-    case "sch-office":
-      return wd === 0 || wd === 6 ? "OFF" : wd === 5 ? "OFCF" : "OFC";
-    case "sch-office-sat":
-      return wd === 0 ? "OFF" : wd === 6 ? "OSAT" : "OF6";
-    case "sch-factory-day":
-      return wd === 0 ? "OFF" : wd === 6 ? "FDS" : "FD";
+    case "sch-morning":
+      return "PG";
+    case "sch-afternoon":
+      return "SG";
+    case "sch-night":
+      return "ML";
     default:
       return "OFC";
   }

@@ -5,13 +5,13 @@
  */
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { BookOpen, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { BookOpen, Wallet } from "lucide-react";
 import { EmptyState, LoadingBlock, Metric, Panel, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { Button } from "@/components/ui/button";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
-import { fmtMonth, idr, idrShort, num, pct } from "@/lib/format";
+import { fmtMonth, idr, idrShort, num, pct, plural } from "@/lib/format";
 import { CHART } from "@/lib/chart-colors";
 import {
   glJournal,
@@ -20,14 +20,15 @@ import {
   type BreakdownRow,
   type CostPoint,
 } from "@/lib/api/payroll";
-import { statutorySummary, type Period, type StatutoryRow } from "@/lib/api/reports";
-import { MonthSelect, downloadText, withToast } from "@/components/payroll/common";
-import { monthKey } from "@/mocks/dates";
+import { periodMonths, statutorySummary, type Period, type StatutoryRow } from "@/lib/api/reports";
+import { downloadText, withToast } from "@/components/payroll/common";
+import { wholeMonthsNote } from "@/components/reports/date-filter";
 import {
   ChartLegend,
   RankedBars,
   Refetching,
   ReportToolbar,
+  type ReportFilter,
   TooltipCard,
   stackSegment,
 } from "@/components/reports/chart-kit";
@@ -41,7 +42,6 @@ import {
   foldTail,
 } from "@/components/reports/chart-theme";
 import { titleNode } from "@/lib/title-case";
-import { A1Section } from "@/components/reports/a1-section";
 import { SalariesTab } from "@/components/payroll/salary-setup";
 
 /** Stacked series of employer cost, in fixed categorical order. */
@@ -61,16 +61,29 @@ const VIEW_LABEL: Record<View, string> = {
   level: "Grade",
 };
 
-export function PayrollTab({
-  period,
-  onPeriod,
-}: {
-  period: Period;
-  onPeriod: (p: Period) => void;
-}) {
+/** Totals over the months of a period that have a calculated payroll. */
+function costTotals(points: CostPoint[], period: Period | null) {
+  if (!period) return null;
+  const keys = new Set(periodMonths(period));
+  const ps = points.filter((p) => keys.has(p.month) && p.headcount);
+  const cost = ps.reduce((s, p) => s + p.employerCost, 0);
+  const heads = ps.reduce((s, p) => s + p.headcount, 0);
+  return {
+    months: ps.length,
+    cost,
+    net: ps.reduce((s, p) => s + p.net, 0),
+    headcount: ps[ps.length - 1]?.headcount ?? 0,
+    perHead: heads ? Math.round(cost / heads) : 0,
+  };
+}
+
+export function PayrollTab(f: ReportFilter) {
+  const { period } = f;
   const scope = useScope();
   const months = useApi(() => payrollMonths(), []);
-  const [month, setMonth] = useState(monthKey(-1));
+  // Breakdowns, BPJS and the GL journal are for the latest calculated month in the period.
+  const inPeriod = new Set(periodMonths(period));
+  const month = (months.data ?? []).find((m) => inPeriod.has(m)) ?? periodMonths(period).at(-1)!;
   const report = useApi(
     () => payrollReport(month, scope.entityIds),
     [month, scope.entityIds.join()],
@@ -88,22 +101,17 @@ export function PayrollTab({
   const trend = useMemo<TrendRow[]>(
     () =>
       (r?.trend ?? [])
-        .filter((p) => p.month <= month)
-        .slice(-period)
+        .filter((p) => inPeriod.has(p.month) && p.headcount)
         .map((p) => ({
           ...p,
           short: p.label.slice(0, 3),
           other: p.employerCost - p.basic - p.overtime - p.bpjsCompany,
           perHead: p.headcount ? Math.round(p.employerCost / p.headcount) : 0,
         })),
-    [r, month, period],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [r, period.from, period.to],
   );
-  const cur = trend.find((p) => p.month === month);
-  const prev = trend[trend.findIndex((p) => p.month === month) - 1];
-  const change =
-    cur && prev && prev.employerCost
-      ? ((cur.employerCost - prev.employerCost) / prev.employerCost) * 100
-      : null;
+  const tot = costTotals(r?.trend ?? [], period);
 
   const downloadGl = async () => {
     const res = await withToast(
@@ -125,25 +133,19 @@ export function PayrollTab({
 
   return (
     <div className="space-y-6">
-      <ReportToolbar period={period} onPeriod={onPeriod}>
-        <MonthSelect
-          value={month}
-          onChange={setMonth}
-          months={months.data ?? [month]}
-          className="w-44"
-        />
+      <ReportToolbar note={wholeMonthsNote(f.period, "Payroll")}>
         <Button variant="outline" onClick={downloadGl} disabled={gl.pending || !r?.runs.length}>
           <BookOpen /> GL journal
         </Button>
       </ReportToolbar>
       {!r ? (
         <LoadingBlock label="Loading payroll report" />
-      ) : !r.runs.length ? (
+      ) : !r.runs.length || !tot?.months ? (
         <Panel>
           <EmptyState
             icon={Wallet}
-            title={`No payroll calculated for ${fmtMonth(month)}`}
-            description="Reports cover months with a calculated payroll run for the companies in view."
+            title="No payroll calculated in this period"
+            description="Reports cover months with a calculated payroll run for the companies in view. Pick a period that includes one."
           />
         </Panel>
       ) : (
@@ -151,51 +153,33 @@ export function PayrollTab({
           <div className="space-y-6">
             <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
               <Metric
-                label="Employer cost"
-                value={idrShort(cur?.employerCost ?? 0)}
-                foot={
-                  change === null ? (
-                    fmtMonth(month)
-                  ) : (
-                    <span className="inline-flex items-center gap-1">
-                      {change >= 0 ? (
-                        <TrendingUp className="h-3.5 w-3.5" />
-                      ) : (
-                        <TrendingDown className="h-3.5 w-3.5" />
-                      )}
-                      {change >= 0 ? "+" : ""}
-                      {pct(change)} vs {prev!.label.slice(0, 3)}
-                    </span>
-                  )
-                }
+                label="Total payroll cost"
+                value={idrShort(tot.cost)}
+                foot={`${plural(tot.months, "month")} of payroll`}
               />
               <Metric
-                label="Net pay transferred"
-                value={idrShort(cur?.net ?? 0)}
-                foot={`${num(r.byBank.reduce((s, b) => s + b.count, 0))} transfers`}
+                label="Take-home pay sent"
+                value={idrShort(tot.net)}
+                foot="Net pay transferred to employees"
               />
               <Metric
                 label="Employees paid"
-                value={num(cur?.headcount ?? 0)}
-                foot={
-                  prev && cur
-                    ? `${cur.headcount - prev.headcount >= 0 ? "+" : ""}${num(cur.headcount - prev.headcount)} vs last month`
-                    : undefined
-                }
+                value={num(tot.headcount)}
+                foot={`In ${fmtMonth(month)}`}
               />
               <Metric
                 label="Cost per employee"
-                value={idrShort(cur?.perHead ?? 0)}
-                foot="Per employee paid"
+                value={idrShort(tot.perHead)}
+                foot="Average per person per month"
               />
             </div>
 
             <Panel
-              title="Employer cost by month"
+              title="Payroll cost by month"
               description={
                 r.runs.length < scope.entityIds.length
                   ? `${fmtMonth(month)} covers ${r.runs.length} of ${scope.entityIds.length} companies so far`
-                  : `${trend.length} months to ${fmtMonth(month)}, every company in view`
+                  : `${plural(trend.length, "month")} in the period, every company in view`
               }
               actions={
                 <Segmented
@@ -225,7 +209,7 @@ export function PayrollTab({
             {/* The BPJS table has three money columns, so it gets the wider side. */}
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
               <Panel
-                title="Employer cost by"
+                title="Payroll cost by"
                 description={fmtMonth(month)}
                 actions={
                   <Segmented
@@ -255,11 +239,11 @@ export function PayrollTab({
                       value: x.employerCost,
                       display: idrShort(x.employerCost),
                       tip: [
-                        { key: "c", label: "employer cost", value: idr(x.employerCost) },
+                        { key: "c", label: "payroll cost", value: idr(x.employerCost) },
                         { key: "h", label: "employees paid", value: num(x.headcount) },
                         {
                           key: "s",
-                          label: "of employer cost",
+                          label: "of payroll cost",
                           value: pct((x.employerCost / Math.max(1, chartTotal)) * 100),
                         },
                       ],
@@ -325,7 +309,6 @@ export function PayrollTab({
         </Refetching>
       )}
       <SalariesTab />
-      <A1Section />
     </div>
   );
 }
@@ -356,7 +339,7 @@ function CostChart({ rows }: { rows: TrendRow[] }) {
                 <TooltipCard
                   title={fmtMonth(p.month)}
                   rows={[
-                    { key: "t", label: "employer cost", value: idrShort(p.employerCost) },
+                    { key: "t", label: "payroll cost", value: idrShort(p.employerCost) },
                     ...[...COST_SERIES].reverse().map((s) => ({
                       key: s.key,
                       label: s.label.toLowerCase(),
@@ -424,7 +407,7 @@ function TrendTable({ rows, month }: { rows: TrendRow[]; month: string }) {
     money("perHead", "Per employee"),
     {
       key: "cost",
-      header: "Employer cost",
+      header: "Payroll cost",
       align: "right",
       className: "whitespace-nowrap",
       cell: (p) => <span className="font-medium text-foreground">{idr(p.employerCost)}</span>,
@@ -606,7 +589,7 @@ function Breakdown({ view, rows, month }: { view: View; rows: BreakdownRow[]; mo
     },
     {
       key: "cost",
-      header: "Employer cost",
+      header: "Payroll cost",
       align: "right",
       className: "whitespace-nowrap",
       cell: (x) => idr(x.employerCost),

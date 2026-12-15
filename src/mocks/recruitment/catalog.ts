@@ -568,43 +568,6 @@ export function linkedInPosters(
   );
 }
 
-/** The short, casual Threads post, with the application link. */
-export function draftThreadsPost(
-  rec: Pick<Recruitment, "positionId" | "branchId" | "role">,
-  revision: number,
-  feedback: string | null,
-  applyUrl: string,
-): string {
-  const br = branchById(rec.branchId);
-  const terms = employmentTerms(rec.positionId);
-  const where = br?.name ?? "SBP Group";
-  const fb = (feedback ?? "").toLowerCase();
-  const english = /english|inggris/.test(fb);
-  const openers = english
-    ? [
-        `We're hiring a ${rec.role} at ${where}!`,
-        `Looking for work near ${br?.city.replace("Kabupaten ", "") ?? "Jakarta"}? We're hiring a ${rec.role}.`,
-      ]
-    : [
-        `Lagi buka lowongan ${rec.role} di ${where} nih!`,
-        `Cari kerja di sekitar ${br?.city.replace("Kabupaten ", "") ?? "Jakarta"}? SBP Group lagi butuh ${rec.role}.`,
-      ];
-  const perks = english
-    ? `${terms.employmentType === "Permanent" ? "Permanent role" : "PKWT 12 months"}, BPJS from day one.`
-    : `${terms.employmentType === "Permanent" ? "Karyawan tetap" : "Kontrak 12 bulan"}, BPJS dari hari pertama.`;
-  const lines = [
-    openers[revision % openers.length]!,
-    perks,
-    feedback && !english ? feedback.replace(/\.$/, "") + "." : null,
-    "",
-    english ? `Apply here: ${applyUrl}` : `Daftar di sini: ${applyUrl}`,
-  ].filter((l) => l !== null);
-  return lines.join("\n");
-}
-
-/** The public application link in a run's Threads post. */
-export const threadsApplyUrl = (recId: string) => `${CAREERS_HOST}/jobs/${recId}?via=threads`;
-
 /** The public application link in a run's LinkedIn post. */
 export const linkedInApplyUrl = (recId: string) => `${CAREERS_HOST}/jobs/${recId}`;
 
@@ -740,7 +703,7 @@ export function assessmentBrief(positionId: string): string {
       : kind === "warehouse"
         ? "accuracy, deadlines and safety"
         : "problem solving, collaboration and learning";
-  return `Three recorded video questions on ${topic}, 2 minutes each, served one at a time. The candidate can re-record before saving each answer.`;
+  return `Three recorded video questions on ${topic}, 2 minutes each, served one at a time. One take per question: each answer is saved when the candidate stops recording.`;
 }
 
 // ── AI text ────────────────────────────────────────────────────────────────
@@ -914,20 +877,12 @@ Please apply with your own application link. Once you submit it, we'll email you
 
 SBP Group Talent Acquisition`;
   }
-  if (c.source === "ecommurz")
-    return `Hi ${first}, hope you're well. We're hiring a ${c.appliedFor} at ${entityName} and your profile caught our attention, so I wanted to share the opening in case it interests you.
-
-If it does, you can apply here. It takes about five minutes: ${CAREERS_HOST}/apply/${token}
-
-SBP Group Talent Acquisition`;
   const via =
-    c.source === "threads"
-      ? " through Threads"
-      : c.source === "linkedin"
-        ? " through LinkedIn"
-        : c.source === "jobstreet"
-          ? " through JobStreet"
-          : "";
+    c.source === "linkedin"
+      ? " through LinkedIn"
+      : c.source === "jobstreet"
+        ? " through JobStreet"
+        : "";
   return `Hi ${first}, thank you for applying for ${c.appliedFor} at ${entityName}${via}. Your profile is a strong match and we'd like to get to know you better.
 
 Please fill in this short intake form. Once you submit it, we'll email you a link to a short video assessment: ${CAREERS_HOST}/apply/${token}
@@ -1151,11 +1106,11 @@ export function offerLetterLines(
     heading: "Acceptance",
     lines: o.signedAt
       ? [
-          `Signed electronically by ${o.signature?.name ?? c.name} on ${fmtDate(o.signedAt)}.`,
+          `Signed by ${c.name} and returned to Human Capital on ${fmtDate(o.signedAt)}.`,
           "This signed copy is the binding agreement between both parties.",
         ]
       : [
-          "Please review, sign and return this letter within 7 days.",
+          "Please sign this letter and return it to Human Capital within 7 days.",
           "",
           "For the company: Human Capital, SBP Group",
           "Candidate signature: ______________________",

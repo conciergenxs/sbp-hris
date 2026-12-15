@@ -3,8 +3,9 @@
  * with a task template and PICs, forms and documents that go out when
  * onboarding starts, reminders, and the work location from live attendance.
  */
-import { fail, mockRequest, must } from "@/mocks/runtime";
+import { fail, mockRequest, must, newId } from "@/mocks/runtime";
 import { registerMockFile } from "@/mocks/files";
+import { fmtDate } from "@/lib/format";
 import { employeeById, type Employee } from "@/mocks/data/employees";
 import { branchById, entityById } from "@/mocks/data/company";
 import {
@@ -13,11 +14,14 @@ import {
   managerOf,
   onboardings,
   onboardingTasks,
+  uploadedDocuments,
   type ChecklistTask,
+  type EmployeeDocument,
   type Onboarding,
 } from "@/mocks/employees/store";
 import {
   blankExtras,
+  RECRUITMENT_FORM_ID,
   ONBOARDING_TEMPLATES,
   onboardingExtras,
   syncOnboardingAudience,
@@ -35,7 +39,7 @@ import {
 } from "@/lib/api/productivity";
 import { startOnboarding } from "@/lib/api/employees";
 
-export { ONBOARDING_TEMPLATES, type OnboardingTemplateKey, type OnbExtras };
+export { ONBOARDING_TEMPLATES, RECRUITMENT_FORM_ID, type OnboardingTemplateKey, type OnbExtras };
 
 /** Letters sent before this session, so their links open. */
 for (const [id, x] of onboardingExtras) {
@@ -227,6 +231,30 @@ export function addOnboardingItem(
   });
 }
 
+/** A document HR uploads as a file (a signed letter, a certificate): it's filed as is. */
+export function uploadOnboardingDocument(
+  id: string,
+  input: { name: string; fileName: string; bytes: number; url: string },
+): Promise<void> {
+  return mockRequest(() => {
+    const { o, x } = extrasOf(id);
+    if (o.status === "Completed") fail("This onboarding is completed.");
+    if (!input.name.trim()) fail("Give the document a name.");
+    if (!input.fileName) fail("Choose a file to upload.");
+    if (input.bytes > 10 * 1024 * 1024) fail("Files can be up to 10 MB.");
+    const docId = newId("onbdoc");
+    const path = `/files/onboarding/${docId}/${encodeURIComponent(input.fileName)}`;
+    registerMockFile(path, { kind: "custom", build: () => fetch(input.url).then((r) => r.blob()) });
+    x.documents.push({
+      templateId: `upload-${docId}`,
+      name: input.name.trim(),
+      status: "Uploaded",
+      at: new Date().toISOString(),
+      path,
+    });
+  }, 400);
+}
+
 /** Like tasks, forms and documents can only be removed before onboarding starts. */
 export function removeOnboardingItem(
   id: string,
@@ -307,7 +335,13 @@ export function getOnboardingFormAnswers(formId: string, employeeId: string) {
     );
     const sub = submissions.find((x) => x.formId === formId && x.employeeId === employeeId);
     const text = (a: (typeof sub & object)["answers"][string] | undefined) =>
-      a === undefined || a === "" ? "-" : Array.isArray(a) ? a.join(", ") : String(a);
+      a === undefined || a === ""
+        ? "-"
+        : Array.isArray(a)
+          ? a.join(", ")
+          : /^\d{4}-\d{2}-\d{2}$/.test(String(a))
+            ? fmtDate(String(a))
+            : String(a);
     return {
       name: f.name,
       submittedAt: sub?.submittedAt ?? null,
@@ -318,4 +352,80 @@ export function getOnboardingFormAnswers(formId: string, employeeId: string) {
       })),
     };
   });
+}
+
+/**
+ * Carries a Recruitment hire into Employee 360 onboarding, so nothing is asked
+ * twice: the employee data form they filled in shows as submitted (with its
+ * answers), and the signed offer letter and the KTP, KK and NPWP they uploaded
+ * are filed as documents, on the onboarding and in the profile's Files.
+ * The employment agreement isn't sent again: the signed offer letter is it.
+ */
+export function linkRecruitmentHire(
+  employeeId: string,
+  input: {
+    candidateId: string;
+    recruitmentId: string;
+    formSubmittedAt: string | null;
+    answers: Record<string, string>;
+    documents: {
+      name: string;
+      fileName: string;
+      url: string;
+      at: string;
+      category: EmployeeDocument["category"];
+    }[];
+  },
+) {
+  const o = onboardings.find((x) => x.employeeId === employeeId);
+  if (!o) return;
+  const base = onboardingExtras.get(o.id) ?? blankExtras(o);
+  const now = new Date().toISOString();
+  if (input.formSubmittedAt) {
+    submissions.push({
+      id: `sub-${o.id}-${RECRUITMENT_FORM_ID}`,
+      formId: RECRUITMENT_FORM_ID,
+      employeeId,
+      submittedAt: input.formSubmittedAt,
+      status: "Approved",
+      answers: { ...input.answers },
+    });
+  }
+  onboardingExtras.set(o.id, {
+    ...base,
+    fromRecruitment: {
+      candidateId: input.candidateId,
+      recruitmentId: input.recruitmentId,
+      hiredAt: now,
+    },
+    forms: [
+      ...(input.formSubmittedAt
+        ? [{ formId: RECRUITMENT_FORM_ID, status: "Submitted" as const, at: input.formSubmittedAt }]
+        : []),
+      // Their bank, BPJS and personal details are already in; only the feedback form is left.
+      ...base.forms.filter((f) => f.formId !== "frm-onb-data"),
+    ],
+    documents: input.documents.map((d, i) => ({
+      templateId: `recruit-${i}`,
+      name: d.name,
+      status: "Uploaded" as const,
+      at: d.at,
+      path: d.url,
+    })),
+  });
+  input.documents.forEach((d, i) => {
+    uploadedDocuments.push({
+      id: newId("doc"),
+      employeeId,
+      category: d.category,
+      name: d.name,
+      fileName: d.fileName,
+      uploadedAt: d.at,
+      uploadedById: employeeId,
+      size: `${180 + ((i * 53) % 170)} KB`,
+      path: d.url,
+      generated: false,
+    });
+  });
+  syncOnboardingAudience();
 }

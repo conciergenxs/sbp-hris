@@ -122,8 +122,8 @@ function checkRow(
     if (!isDate(v.endDate)) errors.push(`${status} needs an end date (YYYY-MM-DD).`);
     else if (isDate(v.effectiveDate) && v.endDate <= v.effectiveDate)
       errors.push("End date must be after the effective date.");
-    else if (status === "Apprentice" && v.endDate > addMonths(v.effectiveDate, 12))
-      errors.push("An apprenticeship can last at most a year.");
+    else if (status === "Internship" && v.endDate > addMonths(v.effectiveDate, 12))
+      errors.push("An internship can last at most a year.");
     else end = v.endDate;
   }
 

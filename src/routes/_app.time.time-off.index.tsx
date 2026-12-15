@@ -30,13 +30,11 @@ export const Route = createFileRoute("/_app/time/time-off/")({
     if (search.tab === "transactions")
       throw redirect({
         to: "/time/time-off/balance-history",
-        search: { tab: "log" },
         replace: true,
       });
     if (search.tab === "balances" || search.tab === "log")
       throw redirect({
         to: "/time/time-off/balance-history",
-        search: { tab: search.tab === "log" ? "log" : undefined },
         replace: true,
       });
   },

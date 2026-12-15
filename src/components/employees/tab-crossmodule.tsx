@@ -6,7 +6,8 @@ import { TEXT_LINK, TextLinkChevron } from "@/components/home/card";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import type { ProfileTabContext } from "@/components/employees/profile-shared";
-import { Panel, EmptyState, LoadingBlock, SubTabs } from "@/components/app/page";
+import { Panel, EmptyState, LoadingBlock } from "@/components/app/page";
+import { PeriodPicker, monthPeriod, type Period } from "@/components/time/attendance/period-picker";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { StatStrip } from "@/components/employees/ui";
 import { StatusBadge } from "@/components/app/status-badge";
@@ -19,10 +20,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useApi } from "@/lib/use-api";
-import { employeeAttendance, employeeTimeOffBalances } from "@/lib/api/time";
+import { employeeAttendanceBetween, employeeTimeOffBalances } from "@/lib/api/time";
 import { employeePayslips } from "@/lib/api/payroll";
-import { fmtDate, fmtDateDay, fmtDuration, fmtMonth, fmtTime, idr, num, pct } from "@/lib/format";
-import { day, monthKey } from "@/mocks/dates";
+import { fmtDate, fmtDateDay, fmtDuration, fmtTime, idr, num, pct } from "@/lib/format";
+import { day } from "@/mocks/dates";
 import { titleNode } from "@/lib/title-case";
 
 const ATT_TONE: Record<string, "success" | "warning" | "danger" | "neutral" | "info" | "plum"> = {
@@ -39,9 +40,11 @@ const QUIET = new Set(["On time", "Day off", "Holiday"]);
 
 export function EmployeeTimeTab({ profile }: ProfileTabContext) {
   const id = profile.employee.id;
-  const months = [monthKey(0), monthKey(-1), monthKey(-2)];
-  const [month, setMonth] = useState(months[0]!);
-  const att = useApi(() => employeeAttendance(id, month), [id, month]);
+  const [period, setPeriod] = useState<Period>(() => monthPeriod());
+  const att = useApi(
+    () => employeeAttendanceBetween(id, period.from, period.to),
+    [id, period.from, period.to],
+  );
   const bal = useApi(() => employeeTimeOffBalances(id), [id]);
 
   const today = day(0);
@@ -55,11 +58,7 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SubTabs
-          value={month}
-          onChange={setMonth}
-          options={months.map((m) => ({ value: m, label: fmtMonth(m) }))}
-        />
+        <PeriodPicker value={period} onChange={setPeriod} max={day(0)} />
         <Link to="/time/attendance" className={TEXT_LINK}>
           Open attendance
           <TextLinkChevron />
@@ -135,7 +134,7 @@ export function EmployeeTimeTab({ profile }: ProfileTabContext) {
               </TableBody>
             </Table>
           ) : (
-            <EmptyState title="No attendance recorded for this month" />
+            <EmptyState title="No attendance recorded in this period" />
           )}
         </Panel>
 

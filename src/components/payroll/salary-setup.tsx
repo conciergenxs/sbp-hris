@@ -2,6 +2,7 @@
  * Payroll setup shared by Settings (components, salary structure) and Reports
  * (everyone's salary). Per-person salary changes start from the employee profile.
  */
+import { SHOW_SALARY_BAND } from "@/lib/features";
 import { ComponentSheet } from "@/components/payroll/component-sheet";
 import { CALC_KINDS, amountEditable, describe } from "@/components/payroll/component-info";
 import { useMemo, useState } from "react";
@@ -22,7 +23,6 @@ import {
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
 import { fmtDate, fmtMonth, idr, idrShort, num } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import {
   deleteComponent,
   listComponents,
@@ -314,22 +314,6 @@ export function SalariesTab() {
       sort: (r) => r.basic,
     },
     {
-      key: "cr",
-      header: "Compa-ratio",
-      align: "right",
-      cell: (r) => (
-        <span
-          className={cn(
-            r.basic < r.bandMin || r.basic > r.bandMax ? "text-warning" : "text-foreground",
-          )}
-        >
-          {(r.compaRatio * 100).toFixed(0)}%
-        </span>
-      ),
-      sort: (r) => r.compaRatio,
-      csv: (r) => (r.compaRatio * 100).toFixed(1),
-    },
-    {
       key: "last",
       header: "Last change",
       cell: (r) =>
@@ -404,11 +388,14 @@ export function SalariesTab() {
                     label: "Position allowance",
                     value: viewing.positionAllowance ? idr(viewing.positionAllowance) : "-",
                   },
-                  {
-                    label: "Band",
-                    value: `${idrShort(viewing.bandMin)} to ${idrShort(viewing.bandMax)}`,
-                  },
-                  { label: "Compa-ratio", value: `${(viewing.compaRatio * 100).toFixed(0)}%` },
+                  ...(SHOW_SALARY_BAND
+                    ? [
+                        {
+                          label: "Band",
+                          value: `${idrShort(viewing.bandMin)} to ${idrShort(viewing.bandMax)}`,
+                        },
+                      ]
+                    : []),
                 ]}
               />
               {/* Salary changes start from the person's profile, where the history lives too. */}

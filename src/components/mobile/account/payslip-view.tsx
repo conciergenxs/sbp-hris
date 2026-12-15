@@ -17,12 +17,11 @@ import { useMe } from "@/lib/app/session";
 import { useApi } from "@/lib/use-api";
 import {
   getPayslipDetail,
-  myThrSlips,
+  myPayslips,
   type PayslipDetail,
   type PayslipLine,
-  type ThrSlip,
 } from "@/lib/api/app-account";
-import { employeePayslips, type EmployeePayslip } from "@/lib/api/payroll";
+import type { EmployeePayslip } from "@/lib/api/payroll";
 import {
   BottomSheet,
   EmptyState,
@@ -30,6 +29,8 @@ import {
   PillButton,
   Screen,
   ScreenBody,
+  ListRow,
+  SegmentedPills,
   Skeleton,
   SkeletonList,
   haptic,
@@ -41,10 +42,12 @@ import { maskTail, tOr } from "@/components/mobile/account/text";
 import { HistoryGroup, HistoryPanel, LoadError, PlumCard } from "@/components/mobile/requests";
 
 /**
- * Slip gaji on one screen: the month is picked on the plum card (the latest
- * by default), with that month's net pay and account on the card and its
- * breakdown on the panel below.
+ * Slip gaji on one screen. One month (the latest by default) shows its net
+ * pay, account and breakdown; a range of months shows the total take-home
+ * pay and one row per month, each opening that month's slip.
  */
+
+type Range = { from: string; to: string };
 
 const DOTS = "Rp ••••••";
 
@@ -53,10 +56,15 @@ const DOTS = "Rp ••••••";
  * one-off adjustments keep the name HR gave them.
  */
 function lineLabel(l: PayslipLine, t: TFn) {
-  // An apprentice's BASIC line is their allowance (uang saku), not a wage.
-  if (l.code === "BASIC" && l.label.startsWith("Apprentice"))
-    return tOr(t, "payslip.code.BASIC_APPRENTICE", l.label);
+  // An intern's BASIC line is their allowance (uang saku), not a wage.
+  if (l.code === "BASIC" && l.label.startsWith("Intern "))
+    return tOr(t, "payslip.code.BASIC_INTERN", l.label);
   if (l.code === "ADJ") return l.label || t("payslip.code.ADJ");
+  // JKK's rate is the company's risk class, carried on the engine's label.
+  if (l.code === "JKK") {
+    const rate = /([\d.]+)%/.exec(l.label)?.[1];
+    return rate ? t("payslip.code.JKK", { rate }) : "BPJS JKK";
+  }
   if (l.code === "CA")
     return t(l.label === "Cash advance overspend" ? "payslip.code.CA_IN" : "payslip.code.CA_OUT");
   return tOr(t, `payslip.code.${l.code}`, l.label);
@@ -77,10 +85,10 @@ export function PayslipScreen({ runId }: { runId?: string }) {
   const { t } = useT();
   const f = useFmt();
   const open = useDocViewer();
-  const list = useApi(() => employeePayslips(me.id), [me.id]);
-  const thr = useApi(() => myThrSlips(me.id), [me.id]);
+  const list = useApi(() => myPayslips(me.id), [me.id]);
   const slips = useMemo(() => (list.data ?? []).filter((s) => s.published), [list.data]);
   const [picked, setPicked] = useState(runId);
+  const [range, setRange] = useState<Range | null>(null);
   const current = picked ?? slips[0]?.runId;
   const q = useApi(
     () => (current ? getPayslipDetail(current, me.id) : Promise.resolve(null)),
@@ -96,11 +104,11 @@ export function PayslipScreen({ runId }: { runId?: string }) {
       header={<Header title={t("screen.slip-gaji")} large backTo="/app" />}
       onRefresh={async () => {
         list.reload();
-        thr.reload();
         q.reload();
       }}
       footer={
-        shown && (
+        shown &&
+        !range && (
           <PillButton
             block
             icon={FileDown}
@@ -140,33 +148,46 @@ export function PayslipScreen({ runId }: { runId?: string }) {
           </>
         ) : (
           <>
-            <NetCard
+            <MonthPicker
               p={shown}
               slips={slips}
-              onPick={(id) => setPicked(id)}
-              hidden={hidden}
-              onToggle={() => {
-                haptic();
-                setHidden((h) => !h);
+              range={range}
+              onPick={(id) => {
+                setRange(null);
+                setPicked(id);
               }}
+              onRange={setRange}
             />
-            <HistoryPanel className={cn("transition-opacity", !p && "opacity-60")}>
-              <Breakdown
-                key={shown.runId}
-                p={shown}
+            {range ? (
+              <RangeView
+                range={range}
+                slips={slips}
                 hidden={hidden}
-                thr={
-                  thr.data && thr.data.length > 0 ? (
-                    <ThrGroup
-                      slips={thr.data}
-                      month={shown.month}
-                      hidden={hidden}
-                      onOpenSlip={(id) => setPicked(id)}
-                    />
-                  ) : null
-                }
+                onToggle={() => {
+                  haptic();
+                  setHidden((h) => !h);
+                }}
+                onOpen={(id) => {
+                  setRange(null);
+                  setPicked(id);
+                }}
               />
-            </HistoryPanel>
+            ) : (
+              <>
+                <NetCard
+                  p={shown}
+                  slips={slips}
+                  hidden={hidden}
+                  onToggle={() => {
+                    haptic();
+                    setHidden((h) => !h);
+                  }}
+                />
+                <HistoryPanel className={cn("transition-opacity", !p && "opacity-60")}>
+                  <Breakdown key={shown.runId} p={shown} hidden={hidden} />
+                </HistoryPanel>
+              </>
+            )}
           </>
         )}
       </ScreenBody>
@@ -176,43 +197,80 @@ export function PayslipScreen({ runId }: { runId?: string }) {
 
 // ── Take-home pay ─────────────────────────────────────────────────────────
 
-/** The month picker, then net pay, when it was paid and the account it went to. */
+/** The month or range the screen shows, above the card; tapping it opens the picker. */
+function MonthPicker({
+  p,
+  slips,
+  range,
+  onPick,
+  onRange,
+}: {
+  p: PayslipDetail;
+  slips: EmployeePayslip[];
+  range: Range | null;
+  onPick: (runId: string) => void;
+  onRange: (r: Range) => void;
+}) {
+  const f = useFmt();
+  const [sheet, setSheet] = useState(false);
+  const [nonce, setNonce] = useState(0);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setNonce((n) => n + 1);
+          setSheet(true);
+        }}
+        className="app-press flex h-12 w-full items-center gap-2.5 rounded-full bg-app-surface px-4 text-[15px] font-semibold text-app-ink ring-1 ring-app-line outline-none"
+      >
+        <CalendarDays size={18} className="shrink-0 text-app-ink-3" />
+        <span className="flex-1 truncate text-left">
+          {range ? rangeLabel(f, range) : f.month(p.month)}
+        </span>
+        <ChevronDown size={18} className="shrink-0 text-app-ink-3" />
+      </button>
+      <MonthSheet
+        key={nonce}
+        open={sheet}
+        onClose={() => setSheet(false)}
+        slips={slips}
+        current={p.month}
+        range={range}
+        onPick={(id) => {
+          setSheet(false);
+          onPick(id);
+        }}
+        onRange={(r) => {
+          setSheet(false);
+          onRange(r);
+        }}
+      />
+    </>
+  );
+}
+
+/** Net pay, when it was paid and the account it went to. */
 function NetCard({
   p,
   slips,
-  onPick,
   hidden,
   onToggle,
 }: {
   p: PayslipDetail;
   slips: EmployeePayslip[];
-  onPick: (runId: string) => void;
   hidden: boolean;
   onToggle: () => void;
 }) {
   const { t } = useT();
   const f = useFmt();
   const [showAcct, setShowAcct] = useState(false);
-  const [sheet, setSheet] = useState(false);
-  const [nonce, setNonce] = useState(0);
   const prev = slips[slips.findIndex((s) => s.runId === p.runId) + 1];
   const delta = prev ? p.totals.net - prev.net : 0;
   return (
     <PlumCard>
       <div className="px-5 pt-5">
-        <button
-          type="button"
-          onClick={() => {
-            setNonce((n) => n + 1);
-            setSheet(true);
-          }}
-          className="app-press flex h-11 w-full items-center gap-2.5 rounded-full bg-white/14 px-4 text-[15px] font-semibold text-white outline-none"
-        >
-          <CalendarDays size={18} className="shrink-0 text-white/80" />
-          <span className="flex-1 truncate text-left">{f.month(p.month)}</span>
-          <ChevronDown size={18} className="shrink-0 text-white/70" />
-        </button>
-        <div className="mt-4 flex items-center gap-3.5">
+        <div className="flex items-center gap-3.5">
           <IllustratedTile name="payslip" size={50} />
           <div className="min-w-0 flex-1">
             <p className="text-[14px] leading-[18px] font-semibold text-white/75">
@@ -275,43 +333,72 @@ function NetCard({
           <Eye size={17} className="shrink-0 text-white/70" />
         )}
       </button>
-      <MonthSheet
-        key={nonce}
-        open={sheet}
-        onClose={() => setSheet(false)}
-        slips={slips}
-        current={p.month}
-        onPick={(id) => {
-          setSheet(false);
-          onPick(id);
-        }}
-      />
     </PlumCard>
   );
 }
 
-/** A year of months; only the ones with a payslip can be picked. */
+const rangeLabel = (f: ReturnType<typeof useFmt>, r: Range) =>
+  r.from === r.to ? f.month(r.from) : `${f.month(r.from)} – ${f.month(r.to)}`;
+
+/**
+ * A year of months; only the ones with a payslip can be picked. "Satu bulan"
+ * opens one month; "Rentang" takes a first and a last month.
+ */
 function MonthSheet({
   open,
   onClose,
   slips,
   current,
+  range,
   onPick,
+  onRange,
 }: {
   open: boolean;
   onClose: () => void;
   slips: EmployeePayslip[];
   current: string;
+  range: Range | null;
   onPick: (runId: string) => void;
+  onRange: (r: Range) => void;
 }) {
   const { t } = useT();
   const f = useFmt();
   const byMonth = new Map(slips.map((s) => [s.month, s]));
   const years = slips.map((s) => Number(s.month.slice(0, 4)));
-  const [year, setYear] = useState(Number(current.slice(0, 4)));
+  const [mode, setMode] = useState<"month" | "range">(range ? "range" : "month");
+  const [from, setFrom] = useState<string | null>(null);
+  const [year, setYear] = useState(Number((range?.to ?? current).slice(0, 4)));
+  const pick = (k: string, slip: EmployeePayslip) => {
+    if (mode === "month") return onPick(slip.runId);
+    if (!from) return setFrom(k);
+    onRange(k < from ? { from: k, to: from } : { from, to: k });
+  };
+  const inPicked = (k: string) =>
+    mode === "month"
+      ? k === current
+      : from
+        ? k === from
+        : !!range && k >= range.from && k <= range.to;
   return (
-    <BottomSheet open={open} onOpenChange={(o) => !o && onClose()} title={t("payslip.pickMonth")}>
-      <div className="flex items-center justify-between">
+    <BottomSheet open={open} onOpenChange={(o) => !o && onClose()} title={t("payslip.pickPeriod")}>
+      <SegmentedPills
+        tone="surface"
+        value={mode}
+        onChange={(v) => {
+          setMode(v);
+          setFrom(null);
+        }}
+        options={[
+          { value: "month", label: t("payslip.mode.month") },
+          { value: "range", label: t("payslip.mode.range") },
+        ]}
+      />
+      {mode === "range" && (
+        <p className="mt-3 px-1 text-app-footnote text-app-ink-2">
+          {from ? t("payslip.rangeTo", { month: f.month(from) }) : t("payslip.rangeFrom")}
+        </p>
+      )}
+      <div className="mt-3 flex items-center justify-between">
         <button
           type="button"
           aria-label={t("req.period.prev")}
@@ -336,14 +423,14 @@ function MonthSheet({
         {f.monthsShort.map((label, i) => {
           const k = `${year}-${String(i + 1).padStart(2, "0")}`;
           const slip = byMonth.get(k);
-          const on = k === current;
+          const on = inPicked(k);
           return (
             <button
               key={k}
               type="button"
               aria-pressed={on}
               disabled={!slip}
-              onClick={() => slip && onPick(slip.runId)}
+              onClick={() => slip && pick(k, slip)}
               className={cn(
                 "app-press flex h-12 items-center justify-center rounded-[14px] text-[15px] font-semibold outline-none disabled:text-app-ink-3 disabled:opacity-50",
                 on ? "bg-app-magenta text-white" : "text-app-ink",
@@ -358,27 +445,80 @@ function MonthSheet({
   );
 }
 
+/** A range of months: the total take-home pay, then one row per month. */
+function RangeView({
+  range,
+  slips,
+  hidden,
+  onToggle,
+  onOpen,
+}: {
+  range: Range;
+  slips: EmployeePayslip[];
+  hidden: boolean;
+  onToggle: () => void;
+  onOpen: (runId: string) => void;
+}) {
+  const { t } = useT();
+  const f = useFmt();
+  const rows = slips.filter((s) => s.month >= range.from && s.month <= range.to);
+  const total = rows.reduce((sum, s) => sum + s.net, 0);
+  return (
+    <>
+      <PlumCard>
+        <div className="flex items-center gap-3.5 px-5 py-5">
+          <IllustratedTile name="payslip" size={50} />
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] leading-[18px] font-semibold text-white/75">
+              {t("payslip.rangeTotal", { n: rows.length })}
+            </p>
+            <button
+              type="button"
+              onClick={onToggle}
+              className="block max-w-full truncate text-left text-[28px] leading-9 font-[750] tracking-[-0.04em] text-white tabular-nums outline-none"
+            >
+              {hidden ? DOTS : f.money(total)}
+            </button>
+          </div>
+          <button
+            type="button"
+            aria-label={hidden ? t("payslip.showAmounts") : t("payslip.hideAmounts")}
+            onClick={onToggle}
+            className="app-press -mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/14 text-white outline-none"
+          >
+            {hidden ? <Eye size={18} /> : <EyeOff size={18} />}
+          </button>
+        </div>
+      </PlumCard>
+      <HistoryPanel>
+        <HistoryGroup>
+          {rows.map((s) => (
+            <ListRow
+              key={s.runId}
+              leading={<IllustratedTile name="payslip" size={40} />}
+              title={f.month(s.month)}
+              subtitle={t("payslip.paidOnLong", { date: f.dayMonth(s.paymentDate) })}
+              value={hidden ? DOTS : f.money(s.net)}
+              onClick={() => onOpen(s.runId)}
+            />
+          ))}
+        </HistoryGroup>
+      </HistoryPanel>
+    </>
+  );
+}
+
 // ── Breakdown ─────────────────────────────────────────────────────────────
 
 /**
  * Earnings and deductions; then what the
  * company paid on top and the month's attendance, which do not change it.
  */
-function Breakdown({
-  p,
-  hidden,
-  thr,
-}: {
-  p: PayslipDetail;
-  hidden: boolean;
-  /** THR slips: paid on their own, so listed between this pay and its extras. */
-  thr?: ReactNode;
-}) {
+function Breakdown({ p, hidden }: { p: PayslipDetail; hidden: boolean }) {
   const { t } = useT();
   const f = useFmt();
   const m = (n: number) => (hidden ? DOTS : f.money(n));
   const neg = (n: number) => (hidden ? DOTS : `−${f.money(n)}`);
-  const otherDed = p.deductions.reduce((s, l) => s + l.amount, 0);
   // A December refund (negative PPh 21) is paid as an earning, not a deduction,
   // so earnings minus deductions is always the take-home pay.
   const refund = p.tax.pph21 < 0;
@@ -416,7 +556,9 @@ function Breakdown({
           <Fold
             art="unpaid"
             title={t("payslip.deductions")}
-            subtitle={t(otherDed ? "payslip.deductionsHintOther" : "payslip.deductionsHint")}
+            subtitle={t("payslip.items", {
+              n: p.bpjs.length + (refund ? 0 : 1) + p.deductions.length,
+            })}
             value={neg(p.totals.deductions)}
           >
             {p.bpjs.map((l, i) => (
@@ -427,18 +569,7 @@ function Breakdown({
                 negative
               />
             ))}
-            {!refund && (
-              <AmountLine
-                label={t("payslip.tax")}
-                hint={`${
-                  p.tax.method === "TER"
-                    ? t("payslip.taxTer", { cat: p.tax.category, rate: f.num(p.tax.terRate, 2) })
-                    : t("payslip.taxAnnual")
-                }, PTKP ${p.ptkp}`}
-                amount={neg(p.tax.pph21)}
-                negative
-              />
-            )}
+            {!refund && <AmountLine label={t("payslip.tax")} amount={neg(p.tax.pph21)} negative />}
             {p.deductions.map((l, i) => (
               <AmountLine
                 key={`${l.code}-${i}`}
@@ -448,30 +579,12 @@ function Breakdown({
                 negative
               />
             ))}
-            <Foot>
-              {refund
-                ? t("payslip.refundDedNote")
-                : p.tax.method === "TER"
-                  ? t("payslip.taxTerNote")
-                  : t("payslip.taxAnnualNote")}
-              {p.tax.thrTaxed > 0 && (
-                <> {t("payslip.thrTaxNote", { amount: hidden ? DOTS : f.money(p.tax.thrTaxed) })}</>
-              )}
-            </Foot>
+            {refund && <Foot>{t("payslip.refundDedNote")}</Foot>}
           </Fold>
         </HistoryGroup>
       </div>
 
-      {thr}
-
-      <HistoryGroup
-        title={t("payslip.moreInfo")}
-        footer={
-          <span className="mt-3 block text-center text-app-ink-3">
-            {t("payslip.footer", { company: p.company.legalName })}
-          </span>
-        }
-      >
+      <HistoryGroup title={t("payslip.moreInfo")}>
         <Fold
           art="medical"
           title={t("payslip.benefits")}
@@ -481,7 +594,6 @@ function Breakdown({
           {p.benefits.map((l, i) => (
             <AmountLine key={`${l.code}-${i}`} label={lineLabel(l, t)} amount={m(l.amount)} />
           ))}
-          <Foot>{t("payslip.benefitsNote")}</Foot>
         </Fold>
         <Fold
           art="calendar"
@@ -511,74 +623,6 @@ function Breakdown({
         </Fold>
       </HistoryGroup>
     </>
-  );
-}
-
-// ── THR ───────────────────────────────────────────────────────────────────
-
-/**
- * THR is paid on its own transfer before Idul Fitri, so it isn't part of the
- * month's take-home pay; its tax is, and the row says which slip that is.
- */
-function ThrGroup({
-  slips,
-  month,
-  hidden,
-  onOpenSlip,
-}: {
-  slips: ThrSlip[];
-  /** The payslip month on screen; its THR opens by itself. */
-  month: string;
-  hidden: boolean;
-  onOpenSlip: (runId: string) => void;
-}) {
-  const { t } = useT();
-  const f = useFmt();
-  const m = (n: number) => (hidden ? DOTS : f.money(n));
-  return (
-    <HistoryGroup title={t("payslip.thr.title")}>
-      {slips.map((s) => (
-        <Fold
-          key={s.runId}
-          art="celebrate"
-          title={s.name}
-          subtitle={t("payslip.thr.paidOn", { date: f.date(s.paymentDate) })}
-          value={m(s.amount)}
-          defaultOpen={s.taxedInMonth === month}
-        >
-          <AmountLine label={t("payslip.thr.wage")} amount={m(s.wage)} />
-          <AmountLine
-            label={t("payslip.thr.service")}
-            amount={t("payslip.thr.serviceValue", { n: s.serviceMonths })}
-          />
-          <AmountLine
-            label={t("payslip.thr.factor")}
-            amount={
-              s.factor >= 1
-                ? t("payslip.thr.full")
-                : t("payslip.thr.prorated", { n: Math.round(s.factor * 12) })
-            }
-          />
-          <AmountLine label={t("payslip.thr.amount")} amount={m(s.amount)} strong />
-          <AmountLine
-            label={t("payslip.thr.transferTo")}
-            amount={`${s.bank.name} ${maskTail(s.bank.accountNumber)}`}
-          />
-          <Foot>
-            {t("payslip.thr.taxNote", { month: f.month(s.taxedInMonth) })}
-            {s.taxedInRunId && s.taxedInMonth !== month && (
-              <button
-                type="button"
-                onClick={() => onOpenSlip(s.taxedInRunId!)}
-                className="app-press mt-1.5 block font-semibold text-app-magenta outline-none"
-              >
-                {t("payslip.thr.openSlip", { month: f.month(s.taxedInMonth) })}
-              </button>
-            )}
-          </Foot>
-        </Fold>
-      ))}
-    </HistoryGroup>
   );
 }
 

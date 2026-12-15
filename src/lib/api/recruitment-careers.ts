@@ -1,11 +1,12 @@
 /**
  * The candidate-facing side of recruitment (SBP Careers): the intake form,
- * the recorded video assessment, offer signing and the onboarding form.
+ * the recorded video assessment, the offer letter and the employee data form.
  * Every link carries a one-time token; submitting moves the candidate on
  * exactly as the automatic flow would.
  */
 import { fail, mockRequest } from "@/mocks/runtime";
 import { branchById, entityById } from "@/mocks/data/company";
+import { fmtDate } from "@/lib/format";
 import {
   ANSWER_SECONDS,
   assessmentQuestions,
@@ -21,7 +22,6 @@ import {
   nowIso,
   offerLetterPath,
   recruitmentOf,
-  signOffer,
   submitIntake,
 } from "@/mocks/recruitment/store";
 import type {
@@ -292,29 +292,15 @@ export function markOfferOpened(token: string): Promise<void> {
   });
 }
 
-export function signOfferLetter(
-  token: string,
-  input: { name: string; imageUrl: string | null },
-): Promise<void> {
-  return mockRequest(() => {
-    const c = byOffer(token) ?? expired();
-    const o = c.offer!;
-    if (o.status === "signed") fail("You've already signed this offer.");
-    if (o.status !== "sent" || c.excluded) fail("This offer is no longer open.");
-    const typed = input.name.trim().toLowerCase().replace(/\s+/g, " ");
-    if (typed !== c.name.toLowerCase()) fail(`Type your full name exactly: ${c.name}.`);
-    if (!input.imageUrl) fail("Draw your signature in the box.");
-    signOffer(c, { name: c.name, imageUrl: input.imageUrl });
-  }, 700);
-}
-
-// ── Onboarding form ────────────────────────────────────────────────────────
+// ── Employee data form ────────────────────────────────────────────────────────
 export interface OnboardingFormView extends Header {
   status: "open" | "submitted";
   questions: OnboardingQuestion[];
   prefill: Record<string, string>;
   documents: { key: OnboardingDocKey; fileName: string }[];
   startDate: string | null;
+  /** Already known from the application and the offer, shown instead of asked. */
+  known: { label: string; value: string }[];
 }
 
 export function getOnboardingForm(token: string): Promise<OnboardingFormView> {
@@ -333,6 +319,14 @@ export function getOnboardingForm(token: string): Promise<OnboardingFormView> {
       },
       documents: ob.documents.map((d) => ({ key: d.key, fileName: d.fileName })),
       startDate: c.offer?.startDate ?? null,
+      known: [
+        { label: "Full name", value: c.name },
+        { label: "Email", value: c.email ?? "-" },
+        { label: "Phone", value: c.phone ?? "-" },
+        { label: "Education", value: c.education || "-" },
+        { label: "Role", value: c.appliedFor },
+        { label: "First day", value: c.offer?.startDate ? fmtDate(c.offer.startDate) : "-" },
+      ],
     };
   });
 }
@@ -365,6 +359,6 @@ export function submitOnboardingForm(
     ob.documents = input.documents;
     ob.formSubmittedAt = nowIso();
     ob.formOpenedAt = ob.formOpenedAt ?? nowIso();
-    log("Onboarding form submitted", `${c.name}, ${c.appliedFor}`, c.recruitmentId, c.id);
+    log("Employee data form submitted", `${c.name}, ${c.appliedFor}`, c.recruitmentId, c.id);
   }, 600);
 }

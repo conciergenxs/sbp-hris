@@ -49,8 +49,12 @@ function CorrectionDetail() {
   const q = useApi(() => getCorrection(id), [id]);
   const [confirm, setConfirm] = useState(false);
   const cancel = useMutation(cancelCorrection);
+  // Corrections live under their day in the attendance log.
   const header = (
-    <Header title={t("screen.kehadiran.koreksi.id")} backTo="/app/kehadiran/koreksi" />
+    <Header
+      title={t("screen.kehadiran.koreksi.id")}
+      backTo={q.data ? `/app/kehadiran/riwayat/${q.data.date}` : "/app/kehadiran/riwayat"}
+    />
   );
 
   if (q.error && !q.data)

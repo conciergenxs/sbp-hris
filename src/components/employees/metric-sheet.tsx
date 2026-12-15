@@ -48,7 +48,7 @@ const STATUS_COLOR: Record<string, string> = {
   Permanent: CHART.magenta,
   Contract: CHART.plum,
   Probation: "#F3B719",
-  Apprentice: "#B48ACB",
+  Internship: "#B48ACB",
 };
 
 export function MetricSheet({

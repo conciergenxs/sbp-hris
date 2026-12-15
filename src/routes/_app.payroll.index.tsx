@@ -119,8 +119,13 @@ function MonthlyView() {
         actions={
           c ? (
             <span className="text-sm text-muted-foreground tabular">
-              {num(c.totals.headcount)} employees, net{" "}
-              <span className="font-medium text-foreground">{idr(c.totals.net)}</span>
+              {num(c.totals.headcount)} employees
+              {/* Net pay appears once a company's run is calculated. */}
+              {c.totals.net > 0 ? (
+                <>
+                  , net <span className="font-medium text-foreground">{idr(c.totals.net)}</span>
+                </>
+              ) : null}
             </span>
           ) : null
         }

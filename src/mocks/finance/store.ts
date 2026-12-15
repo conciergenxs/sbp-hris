@@ -91,24 +91,10 @@ export interface ReimbursementRequest {
 }
 
 const DESCRIPTIONS: Record<string, string[]> = {
-  "rp-medical": [
-    "General practitioner visit and medicine",
-    "Pediatric visit for my child",
-    "Lab test (blood panel)",
-    "Follow-up consultation, internal medicine",
-    "Physiotherapy session",
-    "Prescription refill",
-  ],
   "rp-optical": [
     "New prescription lenses",
     "Frame and lenses replacement",
     "Contact lenses, 6 months supply",
-  ],
-  "rp-dental": [
-    "Scaling and polishing",
-    "Tooth filling (2 teeth)",
-    "Wisdom tooth extraction",
-    "Dental check-up and X-ray",
   ],
   "rp-transport": [
     "Fuel for customer visits",
@@ -130,9 +116,7 @@ const DESCRIPTIONS: Record<string, string[]> = {
 };
 
 const AMOUNTS: Record<string, [number, number, number]> = {
-  "rp-medical": [150_000, 1_800_000, 5_000],
   "rp-optical": [650_000, 1_500_000, 50_000],
-  "rp-dental": [250_000, 1_600_000, 25_000],
   "rp-transport": [180_000, 900_000, 5_000],
   "rp-phone": [100_000, 300_000, 5_000],
   "rp-trip": [850_000, 4_500_000, 25_000],
@@ -189,15 +173,7 @@ function seedReimbursements() {
         (x) =>
           [
             x,
-            x.id === "rp-medical"
-              ? 6
-              : x.id === "rp-trip"
-                ? rank(e) <= 7
-                  ? 2
-                  : 0
-                : x.id === "rp-transport"
-                  ? 3
-                  : 2,
+            x.id === "rp-trip" ? (rank(e) <= 7 ? 2 : 0) : x.id === "rp-transport" ? 3 : 2,
           ] as const,
       ),
     );
@@ -310,10 +286,20 @@ function seedReimbursements() {
   reimbursements.sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
 }
 
+/**
+ * Reimbursements are paid by bank transfer every Friday, apart from payroll:
+ * a claim approved on any day goes out on the next Friday after it.
+ */
+export function reimbursementPayoutDate(r: Pick<ReimbursementRequest, "decidedAt">): string | null {
+  if (!r.decidedAt) return null;
+  const d = parseYmd(r.decidedAt.slice(0, 10));
+  return ymd(addDays(d, (5 - d.getDay() + 7) % 7 || 7));
+}
+
 export function reimbursementStatus(r: ReimbursementRequest): ReimbursementStatus {
-  if (r.status === "Approved" && r.payrollMonth) {
-    const e = employeeById(r.employeeId);
-    if (e && runStatusFor(e.entityId, r.payrollMonth) === "Paid") return "Paid";
+  if (r.status === "Approved") {
+    const payout = reimbursementPayoutDate(r);
+    if (payout && payout <= day(0)) return "Paid";
   }
   return r.status;
 }
@@ -956,15 +942,8 @@ export interface FinanceInputs {
 
 /** What Finance adds to or deducts from an employee's pay in a payroll month. */
 export function financeInputsFor(employeeId: string, month: string): FinanceInputs {
-  const reimb = reimbursements
-    .filter(
-      (r) => r.employeeId === employeeId && r.status === "Approved" && r.payrollMonth === month,
-    )
-    .map((r) => ({
-      ref: r.code,
-      label: reimbursementPolicyById(r.policyId)?.name ?? "Reimbursement",
-      amount: r.amount,
-    }));
+  // Reimbursements are transferred weekly on their own, never through payroll.
+  const reimb: FinanceLine[] = [];
   const loanLines: FinanceLine[] = [];
   for (const l of loans) {
     if (

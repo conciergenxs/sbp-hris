@@ -33,10 +33,7 @@ export function RejectedAttendanceBanner() {
   if (!rejected) return null;
   const note = rejected.review?.note;
   return (
-    <Card
-      to={`/app/kehadiran/koreksi/baru?tanggal=${rejected.date}&kategori=rejected`}
-      className="flex items-start gap-3.5 p-4"
-    >
+    <Card to={`/app/kehadiran/riwayat/${rejected.date}`} className="flex items-start gap-3.5 p-4">
       <IconTile icon={ShieldAlert} tone="rose" size="lg" />
       <div className="min-w-0 flex-1">
         <p className="text-app-headline text-app-ink">

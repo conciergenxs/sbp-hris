@@ -31,6 +31,7 @@ import {
   type Onboarding,
 } from "@/mocks/employees/store";
 import { ensureSnapshot, runById, runs } from "@/mocks/payroll/store";
+import { employeePayslips, type EmployeePayslip } from "@/lib/api/payroll";
 import type { PayLine, TaxDetail } from "@/mocks/payroll/engine";
 import { a1Employees, computeA1, type A1 } from "@/mocks/payroll/compliance";
 import { thrRuns } from "@/mocks/payroll/thr";
@@ -42,6 +43,7 @@ import { photoUploads } from "@/mocks/time/photos";
 import {
   companyFiles,
   extraContacts,
+  extraContactsOf,
   joinerTasksOf,
   onboardingForms,
   reprimandAcks,
@@ -107,6 +109,36 @@ export interface PayslipDetail {
 
 const line = (l: PayLine): PayslipLine => ({ code: l.code, label: l.label, amount: l.amount });
 
+/**
+ * Lines the app leaves off the payslip: reimbursements are paid on their own
+ * transfer, and loan installments stay hidden for now. The totals and the
+ * net pay are taken without them, so the slip still adds up.
+ */
+const OFF_SLIP = new Set(["REIMB", "LOAN"]);
+const onSlip = (l: PayLine) => !OFF_SLIP.has(l.code);
+
+type Snapshot = ReturnType<typeof ensureSnapshot>[number];
+function slipTotals(p: Snapshot) {
+  const sum = (ls: PayLine[]) => ls.filter((l) => !onSlip(l)).reduce((s, l) => s + l.amount, 0);
+  const offEarn = sum(p.earnings);
+  const offDed = sum(p.deductions);
+  return {
+    earnings: p.totals.earnings - offEarn,
+    deductions: p.totals.deductions - offDed,
+    net: p.totals.net - offEarn + offDed,
+  };
+}
+
+/** My payslips, newest first, with the app's totals (see `OFF_SLIP`). */
+export async function myPayslips(employeeId: string): Promise<EmployeePayslip[]> {
+  const list = await employeePayslips(employeeId);
+  return list.map((s) => {
+    const run = runById(s.runId);
+    const p = run && ensureSnapshot(run).find((x) => x.employeeId === employeeId);
+    return p ? { ...s, ...slipTotals(p) } : s;
+  });
+}
+
 /** One published payslip of mine, with every component. */
 export function getPayslipDetail(runId: string, employeeId: string): Promise<PayslipDetail> {
   return mockRequest(() => {
@@ -136,8 +168,8 @@ export function getPayslipDetail(runId: string, employeeId: string): Promise<Pay
       },
       bank: p.bank,
       ptkp: p.ptkp,
-      earnings: p.earnings.filter((l) => l.amount !== 0).map(line),
-      deductions: other.filter((l) => l.amount !== 0).map(line),
+      earnings: p.earnings.filter((l) => l.amount !== 0 && onSlip(l)).map(line),
+      deductions: other.filter((l) => l.amount !== 0 && onSlip(l)).map(line),
       bpjs: bpjs.map(line),
       benefits: p.benefits.filter((l) => l.amount !== 0).map(line),
       tax: {
@@ -149,9 +181,7 @@ export function getPayslipDetail(runId: string, employeeId: string): Promise<Pay
         thrTaxed: p.tax.thrTaxed ?? 0,
       },
       totals: {
-        earnings: p.totals.earnings,
-        deductions: p.totals.deductions,
-        net: p.totals.net,
+        ...slipTotals(p),
         bpjs: bpjs.reduce((s, l) => s + l.amount, 0),
         benefits: p.totals.benefits,
       },
@@ -402,7 +432,7 @@ export interface EmergencyContact extends ExtraContact {
 function contactsOf(e: Employee): EmergencyContact[] {
   return [
     { id: "primary", primary: true, ...e.emergencyContact },
-    ...(extraContacts.get(e.id) ?? []).map((c) => ({ ...c, primary: false })),
+    ...extraContactsOf(e).map((c) => ({ ...c, primary: false })),
   ];
 }
 
@@ -424,7 +454,7 @@ export function saveEmergencyContact(
     if (c.id === "primary") {
       e.emergencyContact = { name, relation: c.relation, phone };
     } else {
-      const list = extraContacts.get(e.id) ?? [];
+      const list = extraContactsOf(e);
       const hit = c.id ? list.find((x) => x.id === c.id) : undefined;
       if (hit) Object.assign(hit, { name, relation: c.relation, phone });
       else list.push({ id: newId("ec"), name, relation: c.relation, phone });
@@ -437,7 +467,7 @@ export function saveEmergencyContact(
 export function removeEmergencyContact(employeeId: string, id: string): Promise<void> {
   return mockRequest(() => {
     if (id === "primary") fail("The main contact can be changed, not removed.");
-    const list = extraContacts.get(employeeId) ?? [];
+    const list = extraContactsOf(me(employeeId));
     extraContacts.set(
       employeeId,
       list.filter((x) => x.id !== id),

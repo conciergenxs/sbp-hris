@@ -1,3 +1,4 @@
+import { SHOW_SALARY_BAND } from "@/lib/features";
 import { useEffect, useState } from "react";
 import {
   Dialog,
@@ -415,9 +416,14 @@ export function UpdateSalaryDialog({
             htmlFor="sal-amount"
             error={tried && !amount ? "Enter the new basic salary." : null}
             hint={
-              amount
-                ? `${change >= 0 ? "+" : ""}${(change * 100).toFixed(1)}% change. Band ${idr(lvl?.salaryMin ?? 0)} to ${idr(lvl?.salaryMax ?? 0)}.`
-                : `Band ${idr(lvl?.salaryMin ?? 0)} to ${idr(lvl?.salaryMax ?? 0)}.`
+              [
+                amount ? `${change >= 0 ? "+" : ""}${(change * 100).toFixed(1)}% change.` : null,
+                SHOW_SALARY_BAND
+                  ? `Band ${idr(lvl?.salaryMin ?? 0)} to ${idr(lvl?.salaryMax ?? 0)}.`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" ") || undefined
             }
           >
             <MoneyInput

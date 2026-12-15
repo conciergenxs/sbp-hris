@@ -416,7 +416,7 @@ export function rankOf(e: Employee): number {
   return levelById(e.levelId)?.rank ?? 9;
 }
 
-/** Company payroll accounts at BCA, used for the KlikBCA Bisnis bulk transfer file. */
+/** Company payroll accounts at BCA, used for the GL journal's bank lines. */
 export const COMPANY_BANK: Record<
   string,
   { bank: string; account: string; corporateId: string; companyCode: string }

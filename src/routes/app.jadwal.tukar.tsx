@@ -24,6 +24,7 @@ import {
   PillButton,
   Screen,
   ScreenBody,
+  Skeleton,
   SuccessScreen,
   TextAreaField,
   appToast,
@@ -34,10 +35,10 @@ import { PlumCard, ReviewCard } from "@/components/mobile/requests";
 import { shiftName } from "@/components/mobile/attendance/status";
 
 /**
- * S3 Tukar shift, a page laid out like Ajukan lembur: the date (with the
- * shift it has now shown as the disabled option), the shift wanted
- * instead, a reason, and the change summed up on the plum card. Goes to
- * the Inbox as a change-shift request (direct manager first).
+ * S3 Tukar shift, a page laid out like Ajukan lembur: the date, the shift
+ * that day has now, the shift wanted instead (Pagi, Siang or Malam), a
+ * reason, and the change summed up on the plum card. Goes to the Inbox as a
+ * change-shift request (direct manager first).
  */
 export const Route = createFileRoute("/app/jadwal/tukar")({
   validateSearch: (s: Record<string, unknown>): { tanggal?: string } => ({
@@ -143,7 +144,7 @@ function ChangeShift() {
       }
     >
       <ScreenBody className="gap-6">
-        {/* 1. The day; its shift shows as the disabled option below */}
+        {/* 1. The day */}
         <Section id="swap-date" label={t("swap.date")}>
           <DateField
             value={date}
@@ -155,10 +156,42 @@ function ChangeShift() {
             max={ymd(addDays(today(), 60))}
             error={errors.date}
           />
-          {!date ? (
+          {!date && (
             <p className="px-1 text-app-footnote text-app-ink-2">{t("swap.pickDateFirst")}</p>
-          ) : (
-            current?.pending && (
+          )}
+        </Section>
+
+        {/* 2. The shift that day has now, so the choice below reads as a change */}
+        {date && (
+          <Section label={t("swap.current")}>
+            {!current ? (
+              <Skeleton className="h-[64px] rounded-app-field" />
+            ) : (
+              <div className="flex min-h-[64px] items-center gap-3.5 rounded-app-field bg-app-sunken px-4 py-3">
+                <span
+                  className="h-9 w-1.5 shrink-0 rounded-full"
+                  style={{
+                    background:
+                      current.kind === "work"
+                        ? (shiftByCode(current.code)?.color ?? "var(--color-app-line)")
+                        : "var(--color-app-line)",
+                  }}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[16px] leading-[22px] font-semibold text-app-ink">
+                    {current.kind === "holiday" && current.holiday
+                      ? holidayName(current.holiday, t)
+                      : shiftName(t, current.code, current.name)}
+                  </span>
+                  <span className="block text-app-subhead text-app-ink-2 tabular-nums">
+                    {current.kind === "work"
+                      ? `${current.start}–${current.end}`
+                      : t("swap.offHint")}
+                  </span>
+                </span>
+              </div>
+            )}
+            {current?.pending && (
               <p className="px-1 text-app-footnote font-semibold text-app-warning">
                 {t("sch.pendingTo", {
                   code: shiftName(
@@ -168,11 +201,11 @@ function ChangeShift() {
                   ),
                 })}
               </p>
-            )
-          )}
-        </Section>
+            )}
+          </Section>
+        )}
 
-        {/* 2. The shift wanted instead */}
+        {/* 3. The shift wanted instead */}
         <Section id="swap-target" label={t("swap.target")} error={errors.target}>
           <div role="radiogroup" className="flex flex-col gap-2">
             {choices.map((s) => {
@@ -227,7 +260,7 @@ function ChangeShift() {
           </div>
         </Section>
 
-        {/* 3. Reason */}
+        {/* 4. Reason */}
         <div id="swap-reason" className="scroll-mt-24">
           <TextAreaField
             label={t("swap.reason")}
@@ -242,7 +275,7 @@ function ChangeShift() {
           />
         </div>
 
-        {/* 4. The change, summed up */}
+        {/* 5. The change, summed up */}
         {date && current && to && (
           <Section label={t("req.summary")}>
             <PlumCard>

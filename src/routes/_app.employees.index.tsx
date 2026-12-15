@@ -3,15 +3,12 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   BadgeCheck,
   ArrowRightLeft,
-  ChevronDown,
   Eye,
-  FileSpreadsheet,
   FileWarning,
   Plus,
   RotateCcw,
   ShieldAlert,
   Trash2,
-  Upload,
   UserMinus,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -21,12 +18,6 @@ import { companyColumn } from "@/components/app/company";
 import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -122,12 +113,12 @@ function Page() {
     const joinerRows = active.filter((e) => e.joinDate >= day(-30) && e.joinDate <= day(0));
     const leavingRows = active.filter((e) => e.leaving);
     const endingRows = active.filter(
-      (e) => endIn30(e, "Contract") || endIn30(e, "Apprentice") || endIn30(e, "Probation"),
+      (e) => endIn30(e, "Contract") || endIn30(e, "Internship") || endIn30(e, "Probation"),
     );
     return {
       headcount: active.length,
       joiners: joinerRows.length,
-      contracts: active.filter((e) => endIn30(e, "Contract") || endIn30(e, "Apprentice")).length,
+      contracts: active.filter((e) => endIn30(e, "Contract") || endIn30(e, "Internship")).length,
       probation: active.filter((e) => endIn30(e, "Probation")).length,
       leaving: leavingRows.length,
       pkwt: active.filter((e) => e.pkwtOver5).length,
@@ -363,7 +354,7 @@ function Page() {
     ...baseCols,
     {
       key: "resign",
-      header: "Resign date",
+      header: "Last working date",
       cell: (r) => date(r.resignDate),
       sort: (r) => r.resignDate,
     },
@@ -441,33 +432,13 @@ function Page() {
     <div>
       <DirectoryHeader
         actions={
+          // Bulk update data and Import employees are hidden for now (pages kept).
           canEdit ? (
-            <>
-              <Button variant="outline" asChild>
-                <Link to="/employees/bulk-update">
-                  <FileSpreadsheet /> Bulk update data
-                </Link>
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button>
-                    <Plus /> Add employee <ChevronDown className="-mr-1 opacity-80" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-60">
-                  <DropdownMenuItem asChild>
-                    <Link to="/employees/new">
-                      <Plus /> Add employee
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/employees/import">
-                      <Upload /> Import employees
-                    </Link>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </>
+            <Button asChild>
+              <Link to="/employees/new">
+                <Plus /> Add employee
+              </Link>
+            </Button>
           ) : null
         }
       />
@@ -698,7 +669,7 @@ function Page() {
             }
             exportName="former-employees"
             emptyTitle="No former employees"
-            emptyDescription="People who resign show up here after their last working day."
+            emptyDescription="People who resign show up here after their last working date."
           />
         )}
       </div>

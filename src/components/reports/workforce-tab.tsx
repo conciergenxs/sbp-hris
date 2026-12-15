@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { SHOW_COST_CENTER } from "@/lib/features";
+import { useState } from "react";
 import {
   Area,
   Bar,
@@ -14,7 +15,6 @@ import {
 } from "recharts";
 import { LoadingBlock, Metric, Panel, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
-import { useApi } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
 import { fmtDate, num, pct } from "@/lib/format";
 import { CHART } from "@/lib/chart-colors";
@@ -22,14 +22,14 @@ import {
   workforceReport,
   type CountRow,
   type DepartmentRow,
-  type Period,
   type WorkforceMonth,
 } from "@/lib/api/reports";
 import {
   ChartLegend,
   RankedBars,
   Refetching,
-  ReportToolbar,
+  useReport,
+  type ReportFilter,
   TooltipCard,
   stackSegment,
 } from "@/components/reports/chart-kit";
@@ -49,18 +49,11 @@ const INVOLUNTARY = CHART.amber;
 
 type By = "company" | "department" | "status" | "tenure";
 
-export function WorkforceTab({
-  period,
-  onPeriod,
-}: {
-  period: Period;
-  onPeriod: (p: Period) => void;
-}) {
+export function WorkforceTab(f: ReportFilter) {
   const scope = useScope();
-  const { data: r, loading } = useApi(
-    () => workforceReport(period, scope.entityIds),
-    [period, scope.entityIds.join()],
-  );
+  const { data: r, loading } = useReport((p) => workforceReport(p, scope.entityIds), f, [
+    scope.entityIds.join(),
+  ]);
   const [by, setBy] = useState<By>("department");
 
   const months = r?.months ?? [];
@@ -80,11 +73,6 @@ export function WorkforceTab({
 
   return (
     <div className="space-y-6">
-      <ReportToolbar
-        period={period}
-        onPeriod={onPeriod}
-        note={r ? `Headcount as of ${fmtDate(r.asOf)}` : undefined}
-      />
       {!r ? (
         <LoadingBlock label="Loading workforce report" />
       ) : (
@@ -96,16 +84,16 @@ export function WorkforceTab({
                 value={num(r.headcount)}
                 foot={`${growth >= 0 ? "+" : ""}${num(growth)} since ${fmtDate(r.periodStart)}`}
               />
-              <Metric label="Joiners" value={num(r.joiners)} foot={`Last ${period} months`} />
+              <Metric label="New hires" value={num(r.joiners)} foot="In this period" />
               <Metric
                 label="Leavers"
                 value={num(r.leavers)}
-                foot={`${num(r.voluntary)} voluntary`}
+                foot={`${num(r.voluntary)} resigned on their own`}
               />
               <Metric
-                label="Turnover, annualized"
+                label="Yearly turnover"
                 value={pct(r.annualizedTurnover)}
-                foot={`Last ${period} months`}
+                foot={"Projected for a full year"}
               />
             </div>
 
@@ -117,12 +105,12 @@ export function WorkforceTab({
                 <HeadcountChart rows={months} />
               </Panel>
               <Panel
-                title="Joiners and leavers"
+                title="New hires and leavers"
                 description="People who started or left each month"
               >
                 <ChartLegend
                   items={[
-                    { label: "Joiners", color: JOINERS },
+                    { label: "New hires", color: JOINERS },
                     { label: "Leavers", color: VOLUNTARY },
                   ]}
                 />
@@ -130,7 +118,7 @@ export function WorkforceTab({
               </Panel>
               <Panel
                 title="Turnover rate"
-                description={`Monthly leavers ÷ average headcount. Annualized ${pct(r.annualizedTurnover)}.`}
+                description={`Share of staff who left each month. At this pace, ${pct(r.annualizedTurnover)} would leave in a year.`}
               >
                 <ChartLegend
                   items={[
@@ -179,10 +167,10 @@ export function WorkforceTab({
 
             <Panel
               title="By department"
-              description={`Headcount today; joiners, leavers and annualized turnover over the last ${period} months`}
+              description={`Headcount on ${fmtDate(r.asOf)}; new hires, leavers and turnover in the period`}
               flush
             >
-              <DepartmentTable rows={r.departments} period={period} />
+              <DepartmentTable rows={r.departments} />
             </Panel>
           </div>
         </Refetching>
@@ -301,7 +289,7 @@ function MovesChart({ rows }: { rows: WorkforceMonth[] }) {
                 <TooltipCard
                   title={p.fullLabel}
                   rows={[
-                    { key: "j", label: "joiners", value: num(p.joiners), color: JOINERS },
+                    { key: "j", label: "new hires", value: num(p.joiners), color: JOINERS },
                     { key: "l", label: "leavers", value: num(p.leavers), color: VOLUNTARY },
                   ]}
                 />
@@ -310,7 +298,7 @@ function MovesChart({ rows }: { rows: WorkforceMonth[] }) {
           />
           <Bar
             dataKey="joiners"
-            name="Joiners"
+            name="New hires"
             fill={JOINERS}
             maxBarSize={12}
             radius={4}
@@ -401,18 +389,19 @@ function TurnoverChart({ rows }: { rows: WorkforceMonth[] }) {
   );
 }
 
-function DepartmentTable({ rows, period }: { rows: DepartmentRow[]; period: Period }) {
+function DepartmentTable({ rows }: { rows: DepartmentRow[] }) {
   const columns: Column<DepartmentRow>[] = [
     {
       key: "name",
       header: "Department",
       cell: (d) => (
         <span className="whitespace-nowrap text-foreground">
-          {d.name} <span className="text-muted-foreground">{d.costCenter}</span>
+          {d.name}
+          {SHOW_COST_CENTER ? <span className="text-muted-foreground"> {d.costCenter}</span> : null}
         </span>
       ),
       sort: (d) => d.name,
-      csv: (d) => `${d.name} (${d.costCenter})`,
+      csv: (d) => (SHOW_COST_CENTER ? `${d.name} (${d.costCenter})` : d.name),
     },
     {
       key: "hc",
@@ -423,7 +412,7 @@ function DepartmentTable({ rows, period }: { rows: DepartmentRow[]; period: Peri
     },
     {
       key: "join",
-      header: "Joiners",
+      header: "New hires",
       align: "right",
       cell: (d) => num(d.joiners),
       sort: (d) => d.joiners,
@@ -449,9 +438,9 @@ function DepartmentTable({ rows, period }: { rows: DepartmentRow[]; period: Peri
       rows={rows}
       columns={columns}
       rowKey={(d) => d.id}
-      searchText={(d) => `${d.name} ${d.costCenter}`}
+      searchText={(d) => (SHOW_COST_CENTER ? `${d.name} ${d.costCenter}` : d.name)}
       searchPlaceholder="Search departments"
-      exportName={`workforce-by-department-${period}m`}
+      exportName="workforce-by-department"
       initialSort={{ key: "hc", dir: "desc" }}
       pageSize={20}
     />

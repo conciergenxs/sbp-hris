@@ -22,8 +22,6 @@ import {
   SourceIcon,
   cardStatus,
   currentScore,
-  needsHr,
-  scoreBar,
   sourceDetail,
 } from "./shared";
 
@@ -41,42 +39,6 @@ const STAGE_ICON: Record<StageKey, LucideIcon> = {
 };
 
 const isNew = (c: Candidate) => !c.firstOpenedAt;
-
-function scoreWord(score: number) {
-  return score >= 70 ? "Strong match" : score >= 50 ? "Partial match" : "Weak match";
-}
-
-function MatchScore({ c }: { c: Candidate }) {
-  if (c.analyzing) {
-    return (
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" /> AI is reading the CV
-      </div>
-    );
-  }
-  const score = currentScore(c);
-  if (score === null) {
-    return <div className="text-xs text-muted-foreground">No AI match score yet</div>;
-  }
-  return (
-    <div>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-xs text-muted-foreground">AI match</span>
-        <span className="text-xs text-muted-foreground">
-          <span className="text-base font-semibold text-foreground tabular">{score}</span>
-          /100
-        </span>
-      </div>
-      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
-        <div
-          className={cn("h-full rounded-full", scoreBar(score))}
-          style={{ width: `${score}%` }}
-        />
-      </div>
-      <div className="mt-1 text-[12px] text-muted-foreground">{scoreWord(score)}</div>
-    </div>
-  );
-}
 
 function CandidateCard({ c, onOpen }: { c: Candidate; onOpen: () => void }) {
   const status = cardStatus(c);
@@ -114,31 +76,33 @@ function CandidateCard({ c, onOpen }: { c: Candidate; onOpen: () => void }) {
         </div>
       </div>
 
-      {/* Fit */}
-      <div className="px-4 pt-3.5">
-        <MatchScore c={c} />
+      {/* Terms, like the nxsync card */}
+      <div className="mx-4 mb-3.5 mt-3.5 space-y-2.5 border-t pt-3 text-xs">
+        <dl className="grid grid-cols-2 gap-3">
+          <div className="min-w-0">
+            <dt className="text-muted-foreground">Current Salary</dt>
+            <dd className="mt-0.5 truncate font-medium tabular">
+              {c.currentSalary ? idr(c.currentSalary) : "-"}
+            </dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-muted-foreground">Expected Salary</dt>
+            <dd className="mt-0.5 truncate font-medium tabular">
+              {c.expectedSalary ? idr(c.expectedSalary) : "-"}
+            </dd>
+          </div>
+        </dl>
+        <StatusBadge tone="neutral">{c.employmentStatus}</StatusBadge>
+        <div className="space-y-0.5 text-muted-foreground">
+          {c.expectedJoin ? <p>Expected join: {fmtDate(c.expectedJoin)}</p> : null}
+          <p>Applied {fmtDate(c.appliedAt)}</p>
+        </div>
       </div>
-
-      {/* Terms */}
-      <dl className="mx-4 mt-3.5 grid grid-cols-2 gap-3 border-t pt-3 text-xs">
-        <div className="min-w-0">
-          <dt className="text-muted-foreground">Expected Salary</dt>
-          <dd className="mt-0.5 truncate font-medium tabular">
-            {c.expectedSalary ? idr(c.expectedSalary) : "-"}
-          </dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="text-muted-foreground">Can Join</dt>
-          <dd className="mt-0.5 truncate font-medium tabular">
-            {c.expectedJoin ? fmtDate(c.expectedJoin) : "-"}
-          </dd>
-        </div>
-      </dl>
 
       {/* Next step */}
       <div
         className={cn(
-          "mt-3.5 flex min-h-10 items-center gap-2 rounded-b-xl border-t px-4 py-2.5 text-xs",
+          "mt-auto flex min-h-10 items-center gap-2 rounded-b-xl border-t px-4 py-2.5 text-xs",
           status?.hr && !c.excluded && "bg-magenta-soft/50",
         )}
       >
@@ -151,10 +115,9 @@ function CandidateCard({ c, onOpen }: { c: Candidate; onOpen: () => void }) {
             ) : null}
             <span
               className={cn(
-                "truncate",
+                "leading-snug",
                 status.hr ? "font-semibold text-primary" : "text-muted-foreground",
               )}
-              title={status.text}
             >
               {status.text}
             </span>
@@ -215,7 +178,6 @@ function StageGroup({
   const [open, setOpen] = useState(items.length > 0);
   const Icon = STAGE_ICON[stage];
   const newCount = items.filter(isNew).length;
-  const todo = items.filter((c) => needsHr(c) && !c.excluded).length;
 
   return (
     <section
@@ -240,7 +202,6 @@ function StageGroup({
         <Icon className="h-4 w-4 shrink-0 text-plum" />
         <span className="text-[16px] font-semibold">{STAGE_LABEL[stage]}</span>
         <span className="text-sm text-muted-foreground tabular">{items.length}</span>
-        {todo > 0 ? <StatusBadge tone="brand">{`${todo} to action`}</StatusBadge> : null}
         {newCount > 0 ? <StatusBadge tone="success">{`${newCount} new`}</StatusBadge> : null}
         {!items.length ? (
           <span className="ml-auto text-sm text-muted-foreground">No candidates</span>
@@ -276,7 +237,6 @@ export function ProgressBoard({
           .sort(
             (a, b) =>
               Number(a.excluded) - Number(b.excluded) ||
-              Number(needsHr(b)) - Number(needsHr(a)) ||
               (byScore
                 ? (currentScore(b) ?? -1) - (currentScore(a) ?? -1)
                 : b.stageAt.localeCompare(a.stageAt)),

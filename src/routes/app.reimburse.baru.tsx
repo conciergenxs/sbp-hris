@@ -7,7 +7,6 @@ import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
 import { useMe } from "@/lib/app/session";
 import {
-  REIMBURSE_ITEMS,
   addDaysYmd,
   benefitBalances,
   claimableFamily,
@@ -26,7 +25,7 @@ import {
   SelectField,
   Skeleton,
   SuccessScreen,
-  TextAreaField,
+  TextField,
   appToast,
   type Attachment,
   pillButtonClass,
@@ -49,16 +48,18 @@ export const Route = createFileRoute("/app/reimburse/baru")({
 });
 
 interface Item {
-  benefit: string;
+  /** What was paid for, in the employee's own words. */
+  label: string;
   /** "me" or a family member id. */
   forWhom: string;
   amount: number;
 }
 
 /**
- * Request reimbursement, in Talenta's order: the benefit (and what's left
- * of it), the transaction date, the receipts, a description, then one or
- * more items (benefit, who it was for, amount) adding up to the total.
+ * Request reimbursement: the reimbursement type (and what's left of it),
+ * the transaction date, the receipts, then one or more items (what it was,
+ * who it was for, amount) adding up to the total. No separate description:
+ * the items say what was paid for.
  */
 function ReimburseForm() {
   const me = useMe();
@@ -73,7 +74,6 @@ function ReimburseForm() {
   const [policyId, setPolicyId] = useState<string | null>(search.policy ?? null);
   const [date, setDate] = useState<string | null>(today);
   const [photos, setPhotos] = useState<Attachment[]>([]);
-  const [desc, setDesc] = useState("");
   const [items, setItems] = useState<Item[]>([]);
   // Which item the sheet edits (null = a new one); `n` remounts it per opening.
   const [sheet, setSheet] = useState<{ index: number | null; n: number }>({ index: null, n: 0 });
@@ -123,9 +123,8 @@ function ReimburseForm() {
         employeeId: me.id,
         policyId: policyId!,
         expenseDate: date!,
-        description: desc,
         items: items.map((i) => ({
-          benefit: i.benefit,
+          label: i.label,
           beneficiaryId: i.forWhom === "me" ? null : i.forWhom,
           amount: i.amount,
         })),
@@ -226,13 +225,6 @@ function ReimburseForm() {
           <ReceiptCapture value={photos} onChange={setPhotos} error={errors.photos} />
         </div>
 
-        <TextAreaField
-          label={t("re.descOptional")}
-          placeholder={t("re.descriptionPh")}
-          value={desc}
-          onChange={(e) => setDesc(e.target.value)}
-        />
-
         {/* Items: what was paid for, by whom, how much. */}
         <section className="flex flex-col gap-2">
           <p className="px-1 text-[15px] font-semibold text-app-ink">{t("re.items")}</p>
@@ -251,9 +243,7 @@ function ReimburseForm() {
                   className="flex min-h-[64px] items-center gap-3 border-b border-app-line px-4 py-2.5"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15.5px] font-semibold text-app-ink">
-                      {t(`re.item.${i.benefit}`)}
-                    </p>
+                    <p className="truncate text-[15.5px] font-semibold text-app-ink">{i.label}</p>
                     {familyOk && (
                       <p className="truncate text-app-subhead text-app-ink-2">
                         {i.forWhom === "me"
@@ -328,7 +318,6 @@ function ReimburseForm() {
           key={sheet.n}
           open={sheetOpen}
           onOpenChange={setSheetOpen}
-          policyId={policyId}
           initial={typeof editing === "number" ? items[editing] : undefined}
           people={
             familyOk
@@ -369,7 +358,6 @@ function ReimburseForm() {
 function ItemSheet({
   open,
   onOpenChange,
-  policyId,
   initial,
   people,
   onSave,
@@ -377,20 +365,17 @@ function ItemSheet({
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  policyId: string;
   initial?: Item;
   people: { value: string; label: string; icon: typeof UserRound }[] | null;
   onSave: (i: Item) => void;
   onRemove?: () => void;
 }) {
   const { t } = useT();
-  const choices = REIMBURSE_ITEMS[policyId] ?? [];
-  const [benefit, setBenefit] = useState<string | null>(
-    initial?.benefit ?? choices[0]?.key ?? null,
-  );
+  const [label, setLabel] = useState(initial?.label ?? "");
   const [forWhom, setForWhom] = useState(initial?.forWhom ?? "me");
   const [amount, setAmount] = useState<number | null>(initial?.amount ?? null);
   const [error, setError] = useState<string | null>(null);
+  const [labelError, setLabelError] = useState<string | null>(null);
 
   return (
     <BottomSheet
@@ -407,11 +392,15 @@ function ItemSheet({
           <PillButton
             className="flex-1"
             onClick={() => {
-              if (!benefit || !amount) {
+              if (!label.trim()) {
+                setLabelError(t("req.err.re.itemName"));
+                return;
+              }
+              if (!amount) {
                 setError(t("req.err.re.amount"));
                 return;
               }
-              onSave({ benefit, forWhom, amount });
+              onSave({ label: label.trim(), forWhom, amount });
             }}
           >
             {t("re.itemSave")}
@@ -420,15 +409,16 @@ function ItemSheet({
       }
     >
       <div className="flex flex-col gap-5">
-        <div className="flex flex-col gap-2">
-          <p className="px-1 text-[15px] font-semibold text-app-ink">{t("re.itemBenefit")}</p>
-          <ChoicePills
-            wrap
-            value={benefit}
-            onChange={setBenefit}
-            options={choices.map((c) => ({ value: c.key, label: t(`re.item.${c.key}`) }))}
-          />
-        </div>
+        <TextField
+          label={t("re.itemName")}
+          placeholder={t("re.itemNamePh")}
+          value={label}
+          onChange={(e) => {
+            setLabel(e.target.value);
+            setLabelError(null);
+          }}
+          error={labelError}
+        />
         {people && (
           <div className="flex flex-col gap-2">
             <p className="px-1 text-[15px] font-semibold text-app-ink">{t("re.forWhom")}</p>

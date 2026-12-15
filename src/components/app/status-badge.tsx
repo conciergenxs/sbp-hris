@@ -49,7 +49,7 @@ const AUTO: Record<string, Tone> = {
   permanent: "neutral",
   contract: "info",
   probation: "warning",
-  apprentice: "neutral",
+  internship: "neutral",
 };
 
 export function toneFor(label: string): Tone {

@@ -1,19 +1,19 @@
+import { SHOW_COST_CENTER } from "@/lib/features";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRightLeft, Info } from "lucide-react";
 import { toast } from "sonner";
-import { DetailList, Panel } from "@/components/app/page";
-import { EmployeeCell } from "@/components/app/person";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Input } from "@/components/ui/input";
 import { Field, SelectField, EmployeePicker, errorMessage } from "@/components/employees/fields";
+import { EditSheet, type ProfileTabContext } from "@/components/employees/profile-shared";
 import {
-  EditSheet,
-  SectionCard,
-  type ProfileTabContext,
-  SECTION_GROUP,
-} from "@/components/employees/profile-shared";
-import { approvalChain, updateEmployment, type EmploymentPatch } from "@/lib/api/employees";
+  Fields,
+  ProfileCard,
+  ProfileSection,
+  SectionAction,
+} from "@/components/employees/profile-layout";
+import { updateEmployment, type EmploymentPatch } from "@/lib/api/employees";
 import { EmploymentStatus as EmploymentStatusBadge } from "@/components/employees/ui";
 import { useMutation } from "@/lib/use-api";
 import {
@@ -26,7 +26,7 @@ import {
   jobPositions,
   type EmploymentStatus,
 } from "@/mocks/data/company";
-import { employeeById, SCHEDULES, type Employee, type ScheduleId } from "@/mocks/data/employees";
+import { SCHEDULES, employeeById, type Employee, type ScheduleId } from "@/mocks/data/employees";
 import {
   branchName,
   departmentName,
@@ -43,7 +43,7 @@ export function EmploymentTab({ profile, canEdit, session }: ProfileTabContext) 
   const [open, setOpen] = useState(false);
   const end = e.status === "Probation" ? e.probationEnd : e.contractEnd;
   const t = profile.pendingTransfer;
-  const chain = approvalChain(e.id);
+  const manager = e.managerId ? employeeById(e.managerId) : undefined;
   return (
     <div className="grid gap-5">
       {t ? (
@@ -62,117 +62,78 @@ export function EmploymentTab({ profile, canEdit, session }: ProfileTabContext) 
           </Link>
         </div>
       ) : null}
-      <div className={SECTION_GROUP}>
-        <SectionCard
+      <ProfileCard>
+        <ProfileSection
           title="Employment data"
-          onEdit={canEdit && e.active ? () => setOpen(true) : undefined}
+          action={canEdit && e.active ? <SectionAction onClick={() => setOpen(true)} /> : null}
         >
-          <DetailList
-            columns={3}
+          <Fields
             items={[
               { label: "Employee ID", value: <span className="tabular">{e.employeeId}</span> },
-              { label: "Company", value: entityName(e.entityId) },
-              { label: "Site", value: branchName(e.branchId) },
-              {
-                label: "Department",
-                value: `${departmentName(e.departmentId)} (${departmentById(e.departmentId)?.costCenter ?? "-"})`,
-              },
-              { label: "Job position", value: positionName(e.positionId) },
-              { label: "Job level and grade", value: levelName(e.levelId) },
               { label: "Employment status", value: <EmploymentStatusBadge status={e.status} /> },
-              {
-                label: e.status === "Probation" ? "Probation ends" : "Contract ends",
-                value: end ? fmtDate(end) : e.status === "Permanent" ? "No end date (PKWTT)" : "-",
-              },
               {
                 label: "Join date",
                 value: (
                   <>
                     {fmtDate(e.joinDate)}
-                    <span className="text-muted-foreground">
+                    <span className="font-normal text-muted-foreground">
                       {" "}
                       ({fmtTenure(e.joinDate, e.active ? null : e.resignDate)})
                     </span>
                   </>
                 ),
               },
+              { label: "Company", value: entityName(e.entityId) },
+              { label: "Site", value: branchName(e.branchId) },
+              {
+                label: "Department",
+                value: SHOW_COST_CENTER
+                  ? `${departmentName(e.departmentId)} (${departmentById(e.departmentId)?.costCenter ?? "-"})`
+                  : departmentName(e.departmentId),
+              },
+              { label: "Job position", value: positionName(e.positionId) },
+              { label: "Job level and grade", value: levelName(e.levelId) },
+              {
+                label: "Reports to",
+                value: manager ? (
+                  <Link
+                    to="/employees/$employeeId"
+                    params={{ employeeId: manager.id }}
+                    className="hover:text-primary"
+                  >
+                    {manager.fullName}
+                  </Link>
+                ) : null,
+              },
+              {
+                label: e.status === "Probation" ? "Probation ends" : "Contract ends",
+                value: end ? fmtDate(end) : e.status === "Permanent" ? "No end date (PKWTT)" : null,
+              },
               { label: "Work schedule", value: scheduleName(e.scheduleId) },
               {
                 label: "ESS account",
-                value:
-                  e.ess === "Active" ? (
-                    <StatusBadge tone="success">Active</StatusBadge>
-                  ) : (
-                    <StatusBadge tone={e.ess === "Invited" ? "info" : "warning"}>
-                      {e.ess}
-                    </StatusBadge>
-                  ),
+                value: (
+                  <StatusBadge
+                    tone={e.ess === "Active" ? "success" : e.ess === "Invited" ? "info" : "warning"}
+                  >
+                    {e.ess}
+                  </StatusBadge>
+                ),
               },
-              ...(e.resignDate
-                ? [
-                    { label: "Last working day", value: fmtDate(e.resignDate) },
-                    { label: "Resignation reason", value: e.resignReason ?? "-" },
-                  ]
-                : []),
             ]}
           />
-        </SectionCard>
-        <Panel
-          title="Reporting line"
-          description="Who approves this employee's time off, overtime and claims, and who reports to them"
-        >
-          <div className="grid gap-8 md:grid-cols-2">
-            <div>
-              <p className="mb-3 text-[13px] font-medium text-muted-foreground">Approval line</p>
-              {chain.length ? (
-                <ol className="space-y-3">
-                  {chain.map((id, i) => {
-                    const a = employeeById(id);
-                    if (!a) return null;
-                    return (
-                      <li key={id} className="flex items-center gap-3">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-[12px] font-semibold text-muted-foreground tabular">
-                          {i + 1}
-                        </span>
-                        <EmployeeCell
-                          employee={a}
-                          size={32}
-                          sub={`${positionName(a.positionId)}${i === 0 && profile.manager?.id === id ? ", manager" : ""}`}
-                        />
-                      </li>
-                    );
-                  })}
-                </ol>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  No approver. Requests from this employee are approved by HR directly.
-                </p>
-              )}
-            </div>
-            <div>
-              <p className="mb-3 text-[13px] font-medium text-muted-foreground">
-                Direct reports
-                {profile.directReports.length ? (
-                  <span className="ml-1.5 rounded-full bg-muted px-1.5 text-[12px] tabular">
-                    {profile.directReports.length}
-                  </span>
-                ) : null}
-              </p>
-              {profile.directReports.length ? (
-                <ul className="max-h-72 space-y-3 overflow-y-auto">
-                  {profile.directReports.map((d) => (
-                    <li key={d.id}>
-                      <EmployeeCell employee={d} size={32} sub={positionName(d.positionId)} />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-muted-foreground">Nobody reports to this employee.</p>
-              )}
-            </div>
-          </div>
-        </Panel>
-      </div>
+        </ProfileSection>
+        {e.resignDate ? (
+          <ProfileSection title="Resignation">
+            <Fields
+              items={[
+                { label: "Last working date", value: fmtDate(e.resignDate) },
+                { label: "Reason", value: e.resignReason, span: 2 },
+              ]}
+            />
+          </ProfileSection>
+        ) : null}
+      </ProfileCard>
       <EmploymentSheet
         open={open}
         onOpenChange={setOpen}
@@ -230,7 +191,7 @@ function EmploymentSheet({
       joinDate: f.joinDate,
       managerId: f.managerId,
       scheduleId: f.scheduleId,
-      contractEnd: f.status === "Contract" || f.status === "Apprentice" ? f.endDate : null,
+      contractEnd: f.status === "Contract" || f.status === "Internship" ? f.endDate : null,
       probationEnd: f.status === "Probation" ? f.endDate : null,
     };
     try {

@@ -85,7 +85,6 @@ function BenefitCard({ b }: { b: BenefitBalance }) {
       t("re.receiptRule"),
       p?.requiresReceipt === false ? t("re.receiptOptional") : t("re.receiptRequired"),
     ],
-    [t("re.paidBy"), t("re.paidByPayroll")],
     ...(p ? ([[t("re.taxable"), p.taxable ? t("re.yes") : t("re.no")]] as [string, string][]) : []),
   ];
   return (

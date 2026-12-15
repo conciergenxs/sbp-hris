@@ -147,21 +147,20 @@ export function Stepper({
 
 export const RUN_STEPS = ["Calculate", "Approve", "Pay"] as const;
 
-export type RunAction = "run" | "calculate" | "submit" | "approve" | "bank" | "paid" | null;
+export type RunAction = "run" | "calculate" | "submit" | "approve" | "paid" | null;
 
 export const RUN_ACTION_LABEL: Record<Exclude<RunAction, null>, string> = {
   run: "Run Payroll",
   calculate: "Recalculate",
   submit: "Submit for Approval",
   approve: "Approve",
-  bank: "Download Bank File",
   paid: "Mark as Paid",
 };
 
 type RunLike = {
   status: string;
   stale?: boolean;
-  bankFileGeneratedAt?: string | null;
+  xenditFileAt?: string | null;
 };
 
 /**
@@ -187,7 +186,7 @@ export function runProgress(r: RunLike | null): {
     action = "approve";
   } else if (status === "Approved") {
     current = 2;
-    action = r.bankFileGeneratedAt ? "paid" : "bank";
+    action = "paid";
   } else {
     current = 3;
     action = null;

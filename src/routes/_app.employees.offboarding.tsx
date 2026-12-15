@@ -749,7 +749,7 @@ function OffboardingSheet({
 
               <Section title="Resignation">
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
-                  <Fact label="Last working day">
+                  <Fact label="Last working date">
                     {fmtDate(r.lastDay)}{" "}
                     <span className="text-muted-foreground">({relative(r.lastDay)})</span>
                   </Fact>

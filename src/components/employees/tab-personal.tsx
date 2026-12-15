@@ -2,20 +2,26 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Inbox } from "lucide-react";
 import { toast } from "sonner";
-import { DetailList } from "@/components/app/page";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Field, SelectField, errorMessage } from "@/components/employees/fields";
+import { EditSheet, type ProfileTabContext } from "@/components/employees/profile-shared";
 import {
-  EditSheet,
-  SectionCard,
-  type ProfileTabContext,
-  SECTION_GROUP,
-} from "@/components/employees/profile-shared";
-import { updatePersonal, type PersonalPatch } from "@/lib/api/employees";
+  Fields,
+  ProfileCard,
+  ProfileSection,
+  ProfileTable,
+  SectionAction,
+} from "@/components/employees/profile-layout";
+import {
+  secondContactOf,
+  updatePersonal,
+  type EmergencyContactInfo,
+  type PersonalPatch,
+} from "@/lib/api/employees";
 import { useMutation } from "@/lib/use-api";
-import { age, fmtDate, fmtRelative } from "@/lib/format";
+import { age, fmtDate, fmtPhone, fmtRelative } from "@/lib/format";
 import type { Employee } from "@/mocks/data/employees";
 
 const RELIGIONS = ["Islam", "Christian", "Catholic", "Hindu", "Buddhist", "Konghucu"];
@@ -41,14 +47,14 @@ export function PersonalTab({ profile, canEdit }: ProfileTabContext) {
           </Button>
         </div>
       ) : null}
-      <div className={SECTION_GROUP}>
-        <SectionCard
+      <ProfileCard>
+        <ProfileSection
           title="Personal data"
-          onEdit={canEdit ? () => setSheet("personal") : undefined}
+          action={canEdit ? <SectionAction onClick={() => setSheet("personal")} /> : null}
         >
-          <DetailList
-            columns={3}
+          <Fields
             items={[
+              { label: "Full name", value: e.fullName },
               { label: "Gender", value: e.gender },
               {
                 label: "Place and date of birth",
@@ -62,6 +68,16 @@ export function PersonalTab({ profile, canEdit }: ProfileTabContext) {
                   (e.children ? `, ${e.children} ${e.children === 1 ? "child" : "children"}` : ""),
               },
               { label: "Blood type", value: e.bloodType },
+            ]}
+          />
+        </ProfileSection>
+        <ProfileSection
+          title="Identity and contact"
+          action={canEdit ? <SectionAction onClick={() => setSheet("identity")} /> : null}
+        >
+          <Fields
+            items={[
+              { label: "NIK (KTP)", value: <span className="tabular">{e.nik}</span> },
               {
                 label: "Email",
                 value: (
@@ -73,52 +89,47 @@ export function PersonalTab({ profile, canEdit }: ProfileTabContext) {
               {
                 label: "Mobile phone",
                 value: (
-                  <a href={`tel:${e.phone}`} className="hover:text-primary">
-                    {e.phone}
+                  <a href={`tel:${e.phone}`} className="tabular hover:text-primary">
+                    {fmtPhone(e.phone)}
                   </a>
                 ),
               },
-            ]}
-          />
-        </SectionCard>
-        <SectionCard
-          title="Identity and address"
-          onEdit={canEdit ? () => setSheet("identity") : undefined}
-        >
-          <DetailList
-            columns={3}
-            items={[
-              { label: "NIK (KTP)", value: <span className="tabular">{e.nik}</span> },
-              { label: "NPWP", value: <span className="tabular">{e.npwp || "-"}</span> },
-              { label: "Citizenship", value: "Indonesian" },
-              { label: "Residential address", value: e.address },
+              { label: "Residential address", value: e.address, span: 2 },
               { label: "City", value: e.city },
             ]}
           />
-        </SectionCard>
-        <SectionCard
-          title="Emergency contact"
-          onEdit={canEdit ? () => setSheet("emergency") : undefined}
+        </ProfileSection>
+        <ProfileSection
+          title="Emergency contacts"
+          action={canEdit ? <SectionAction onClick={() => setSheet("emergency")} /> : null}
         >
-          <DetailList
-            columns={3}
-            items={[
-              { label: "Name", value: e.emergencyContact.name || "-" },
-              { label: "Relation", value: e.emergencyContact.relation },
+          <ProfileTable
+            rows={[
+              { key: "Main", c: e.emergencyContact },
+              ...(secondContactOf(e) ? [{ key: "Second", c: secondContactOf(e)! }] : []),
+            ]}
+            rowKey={(r) => r.key}
+            empty="No emergency contact recorded."
+            columns={[
+              { header: "Name", cell: (r) => <span className="font-medium">{r.c.name}</span> },
+              { header: "Relation", cell: (r) => r.c.relation },
               {
-                label: "Phone",
-                value: e.emergencyContact.phone ? (
-                  <a href={`tel:${e.emergencyContact.phone}`} className="hover:text-primary">
-                    {e.emergencyContact.phone}
+                header: "Phone",
+                cell: (r) => (
+                  <a href={`tel:${r.c.phone}`} className="tabular hover:text-primary">
+                    {fmtPhone(r.c.phone)}
                   </a>
-                ) : (
-                  "-"
                 ),
+              },
+              {
+                header: "",
+                className: "w-24 text-right text-[13px] text-muted-foreground",
+                cell: (r) => (r.key === "Main" ? "Main contact" : ""),
               },
             ]}
           />
-        </SectionCard>
-      </div>
+        </ProfileSection>
+      </ProfileCard>
       <PersonalSheet
         open={sheet === "personal"}
         onOpenChange={(v) => !v && setSheet(null)}
@@ -173,9 +184,6 @@ export function PersonalSheet({
   const submit = () => {
     const errs: Record<string, string> = {};
     if (!f.firstName.trim()) errs.firstName = "First name is required.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) errs.email = "Enter a valid email address.";
-    if (!/^(\+62|0)8\d{7,12}$/.test(f.phone.replace(/[\s-]/g, "")))
-      errs.phone = "Enter a valid Indonesian mobile number.";
     if (!f.birthDate) errs.birthDate = "Birth date is required.";
     setErrors(errs);
     if (Object.keys(errs).length) return;
@@ -200,16 +208,6 @@ export function PersonalSheet({
         </Field>
         <Field label="Last name">
           <Input value={f.lastName} onChange={(ev) => setF({ ...f, lastName: ev.target.value })} />
-        </Field>
-        <Field label="Email" required error={errors.email} hint="Used to sign in to ESS.">
-          <Input
-            type="email"
-            value={f.email}
-            onChange={(ev) => setF({ ...f, email: ev.target.value })}
-          />
-        </Field>
-        <Field label="Mobile phone" required error={errors.phone}>
-          <Input value={f.phone} onChange={(ev) => setF({ ...f, phone: ev.target.value })} />
         </Field>
         <Field label="Place of birth">
           <Input
@@ -262,8 +260,6 @@ function pick(e: Employee) {
     __id: e.id,
     firstName: e.firstName,
     lastName: e.lastName,
-    email: e.email,
-    phone: e.phone,
     birthPlace: e.birthPlace,
     birthDate: e.birthDate,
     gender: e.gender,
@@ -282,7 +278,13 @@ function IdentitySheet({
   onOpenChange: (v: boolean) => void;
   employee: Employee;
 }) {
-  const init = () => ({ nik: e.nik, npwp: e.npwp, address: e.address, city: e.city });
+  const init = () => ({
+    nik: e.nik,
+    email: e.email,
+    phone: e.phone,
+    address: e.address,
+    city: e.city,
+  });
   const [f, setF] = useState(init);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const { save, pending } = useSave(e.id, () => onOpenChange(false));
@@ -295,41 +297,39 @@ function IdentitySheet({
   const submit = () => {
     const errs: Record<string, string> = {};
     if (!/^\d{16}$/.test(f.nik)) errs.nik = "NIK must be 16 digits.";
-    if (f.npwp && !/^(\d{2}\.\d{3}\.\d{3}\.\d-\d{3}\.\d{3}|\d{15,16})$/.test(f.npwp))
-      errs.npwp = "Use the 15-digit format 00.000.000.0-000.000 or the 16-digit NIK.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) errs.email = "Enter a valid email address.";
+    if (!/^(\+62|0)8\d{7,12}$/.test(f.phone.replace(/[\s-]/g, "")))
+      errs.phone = "Enter a valid Indonesian mobile number.";
     if (!f.address.trim()) errs.address = "Address is required.";
     setErrors(errs);
     if (Object.keys(errs).length) return;
-    void save(f, "Identity and address updated");
+    void save(f, "Identity and contact updated");
   };
   return (
     <EditSheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Edit identity and address"
-      description="PTKP follows marital status and dependants; change it through Payroll info."
+      title="Edit identity and contact"
       onSave={submit}
       saving={pending}
     >
       <div className="grid gap-5">
-        <Field
-          label="NIK (KTP)"
-          required
-          error={errors.nik}
-          hint="16 digits; also used as NPWP for 16-digit tax IDs."
-        >
+        <Field label="NIK (KTP)" required error={errors.nik} hint="16 digits.">
           <Input
             inputMode="numeric"
             value={f.nik}
             onChange={(ev) => setF({ ...f, nik: ev.target.value.replace(/\D/g, "").slice(0, 16) })}
           />
         </Field>
-        <Field
-          label="NPWP"
-          error={errors.npwp}
-          hint="Without NPWP, PPh 21 is withheld at 20% higher."
-        >
-          <Input value={f.npwp} onChange={(ev) => setF({ ...f, npwp: ev.target.value })} />
+        <Field label="Email" required error={errors.email} hint="Used to sign in to ESS.">
+          <Input
+            type="email"
+            value={f.email}
+            onChange={(ev) => setF({ ...f, email: ev.target.value })}
+          />
+        </Field>
+        <Field label="Mobile phone" required error={errors.phone}>
+          <Input value={f.phone} onChange={(ev) => setF({ ...f, phone: ev.target.value })} />
         </Field>
         <Field label="Residential address" required error={errors.address}>
           <Textarea
@@ -346,6 +346,9 @@ function IdentitySheet({
   );
 }
 
+const EMPTY_CONTACT: EmergencyContactInfo = { name: "", relation: "Parent", phone: "" };
+const validPhone = (p: string) => /^(\+62|0)\d{8,13}$/.test(p.replace(/[\s-]/g, ""));
+
 function EmergencySheet({
   open,
   onOpenChange,
@@ -356,46 +359,85 @@ function EmergencySheet({
   employee: Employee;
 }) {
   const [f, setF] = useState(e.emergencyContact);
+  const [s2, setS2] = useState<EmergencyContactInfo>(secondContactOf(e) ?? EMPTY_CONTACT);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const { save, pending } = useSave(e.id, () => onOpenChange(false));
   useEffect(() => {
     if (open) {
       setF(e.emergencyContact);
+      setS2(secondContactOf(e) ?? EMPTY_CONTACT);
       setErrors({});
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = () => {
     const errs: Record<string, string> = {};
     if (!f.name.trim()) errs.name = "Name is required.";
-    if (!/^(\+62|0)\d{8,13}$/.test(f.phone.replace(/[\s-]/g, "")))
-      errs.phone = "Enter a valid phone number.";
+    if (!validPhone(f.phone)) errs.phone = "Enter a valid phone number.";
+    // The second contact is optional, but a name needs a working number.
+    if (s2.name.trim() && !validPhone(s2.phone)) errs.phone2 = "Enter a valid phone number.";
     setErrors(errs);
     if (Object.keys(errs).length) return;
-    void save({ emergencyContact: f }, "Emergency contact updated");
+    void save(
+      { emergencyContact: f, secondContact: s2.name.trim() ? s2 : null },
+      "Emergency contacts updated",
+    );
   };
   return (
     <EditSheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Edit emergency contact"
+      title="Edit emergency contacts"
       onSave={submit}
       saving={pending}
     >
-      <div className="grid gap-5">
-        <Field label="Name" required error={errors.name}>
-          <Input value={f.name} onChange={(ev) => setF({ ...f, name: ev.target.value })} />
-        </Field>
-        <Field label="Relation" required>
-          <SelectField
-            value={f.relation}
-            onChange={(v) => setF({ ...f, relation: v })}
-            options={RELATIONS.map((x) => ({ value: x, label: x }))}
-          />
-        </Field>
-        <Field label="Phone" required error={errors.phone}>
-          <Input value={f.phone} onChange={(ev) => setF({ ...f, phone: ev.target.value })} />
-        </Field>
+      <div className="grid gap-6">
+        <ContactFields
+          title="Main contact"
+          c={f}
+          onChange={setF}
+          errors={{ name: errors.name, phone: errors.phone }}
+          required
+        />
+        <ContactFields
+          title="Second contact"
+          c={s2}
+          onChange={setS2}
+          errors={{ phone: errors.phone2 }}
+        />
       </div>
     </EditSheet>
+  );
+}
+
+function ContactFields({
+  title,
+  c,
+  onChange,
+  errors,
+  required,
+}: {
+  title: string;
+  c: EmergencyContactInfo;
+  onChange: (c: EmergencyContactInfo) => void;
+  errors: { name?: string; phone?: string };
+  required?: boolean;
+}) {
+  return (
+    <div className="grid gap-4">
+      <div className="text-sm font-semibold">{title}</div>
+      <Field label="Name" required={required} error={errors.name}>
+        <Input value={c.name} onChange={(ev) => onChange({ ...c, name: ev.target.value })} />
+      </Field>
+      <Field label="Relation" required={required}>
+        <SelectField
+          value={c.relation}
+          onChange={(v) => onChange({ ...c, relation: v })}
+          options={RELATIONS.map((x) => ({ value: x, label: x }))}
+        />
+      </Field>
+      <Field label="Phone" required={required} error={errors.phone}>
+        <Input value={c.phone} onChange={(ev) => onChange({ ...c, phone: ev.target.value })} />
+      </Field>
+    </div>
   );
 }

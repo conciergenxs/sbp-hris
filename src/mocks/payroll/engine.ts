@@ -14,8 +14,8 @@
  *  5. Unpaid absence and unpaid leave deductions (reduce taxable pay).
  *  6. BPJS Ketenagakerjaan and Kesehatan on basic + position allowance,
  *     with the JP and Kesehatan wage caps.
- *  7. PPh 21: TER monthly; Pasal 17 annual reconciliation in December and
- *     in a leaver's last month.
+ *  7. PPh 21: one monthly rate on the month's gross (by PTKP status), every
+ *     month. No year-end reconciliation, so it's never refunded through pay.
  *  8. Net pay = earnings − deductions. Employer cost = earnings + company
  *     BPJS contributions.
  *
@@ -26,13 +26,10 @@ import { monthEnd } from "@/mocks/dates";
 import { branchById, entityById } from "@/mocks/data/company";
 import type { Employee } from "@/mocks/data/employees";
 import {
-  BIAYA_JABATAN,
   BPJS_KES,
   BPJS_TK,
-  PTKP_ANNUAL,
   TER_CATEGORY,
   jpWageCap,
-  pasal17Tax,
   terRate,
   type TerCategory,
 } from "@/mocks/payroll/statutory";
@@ -189,16 +186,16 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
   const pr = (n: number) => r(n * factor);
   const prNote = prorated ? `${daysEmployed}/${daysInMonth} days` : undefined;
 
-  // Apprentices (pemagangan) get an allowance, not a wage, and are covered
+  // Interns (pemagangan) get an allowance, not a wage, and are covered
   // by BPJS JKK and JKM only (Permenaker 6/2020): no JHT, JP or Kesehatan.
-  const apprentice = e.status === "Apprentice";
+  const intern = e.status === "Internship";
 
   // ── Fixed earnings ──
   const basicFull = salaryAt(e.id, month);
   const basic = pr(basicFull);
   earnings.push({
     code: "BASIC",
-    label: apprentice ? "Apprentice allowance (uang saku)" : "Basic salary",
+    label: intern ? "Intern allowance (uang saku)" : "Basic salary",
     amount: basic,
     taxable: true,
     note: prorated ? `${fmt(basicFull)} × ${prNote}` : undefined,
@@ -372,7 +369,7 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
   const wage = basic + position;
   const jpBase = Math.min(wage, jpWageCap(month));
   const kesBase = Math.min(wage, BPJS_KES.wageCap);
-  const full = apprentice ? 0 : 1;
+  const full = intern ? 0 : 1;
   const jhtEe = full * r((wage * BPJS_TK.jht.employee) / 100);
   const jpEe = full * r((jpBase * BPJS_TK.jp.employee) / 100);
   const kesEe = full * r((kesBase * BPJS_KES.employee) / 100);
@@ -415,7 +412,8 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
   // ── PPh 21 ──
   const taxableEarnings = earnings.filter((x) => x.taxable).reduce((s, x) => s + x.amount, 0);
   const taxableDeductions = deductions.filter((x) => x.taxable).reduce((s, x) => s + x.amount, 0);
-  const monthlyGross = taxableEarnings - taxableDeductions + jkk + jkm + kesCo + ctx.thrTaxed;
+  // THR has its own PPh 21, withheld in the THR run, so it isn't taxed again here.
+  const monthlyGross = taxableEarnings - taxableDeductions + jkk + jkm + kesCo;
   // The status on 1 January of the payroll year (a change made mid-year waits).
   const ptkp = ptkpFor(e.id, Number(month.slice(0, 4))) ?? e.ptkp;
   const category = TER_CATEGORY[ptkp];
@@ -430,35 +428,6 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
     terRate: rate,
     pph21: Math.floor((monthlyGross * rate) / 100),
   };
-
-  if (month.endsWith("-12") || leaver) {
-    const prior = ctx.priorPayslips();
-    const months = prior.length + 1;
-    const annualGross = prior.reduce((s, p) => s + p.tax.monthlyGross, 0) + monthlyGross;
-    const biayaJabatan = Math.min(
-      r((annualGross * BIAYA_JABATAN.rate) / 100),
-      BIAYA_JABATAN.monthlyCap * months,
-    );
-    const employeeContrib = prior.reduce((s, p) => s + p.totals.pensionContrib, 0) + pensionContrib;
-    const neto = annualGross - biayaJabatan - employeeContrib;
-    const ptkpAmount = PTKP_ANNUAL[ptkp];
-    const pkp = Math.max(0, Math.floor((neto - ptkpAmount) / 1000) * 1000);
-    const annualTax = pasal17Tax(pkp);
-    const withheldBefore = prior.reduce((s, p) => s + p.totals.pph21, 0);
-    tax.method = "Annual";
-    tax.annual = {
-      months,
-      annualGross,
-      biayaJabatan,
-      employeeContrib,
-      neto,
-      ptkpAmount,
-      pkp,
-      annualTax,
-      withheldBefore,
-    };
-    tax.pph21 = annualTax - withheldBefore;
-  }
 
   deductions.push(
     { code: "JHT_EE", label: "BPJS JHT (employee 2%)", amount: jhtEe, note: `2% × ${fmt(wage)}` },
@@ -477,31 +446,18 @@ export function computePayslip(e: Employee, ctx: EngineContext): Payslip | null 
       amount: x.amount,
       note: x.ref,
     });
-  const pphNote =
-    tax.method === "TER"
-      ? `TER ${category} ${rate}% × ${fmt(monthlyGross)}`
-      : `Annual ${fmt(tax.annual!.annualTax)} − withheld ${fmt(tax.annual!.withheldBefore)}`;
-  if (tax.pph21 < 0) {
-    // Over-withheld during the year: refunded through pay as a non-taxable earning.
-    earnings.push({
-      code: "PPH21_REFUND",
-      label: "PPh 21 refund (annual reconciliation)",
-      amount: -tax.pph21,
-      note: pphNote,
-      taxable: false,
-    });
-  } else {
-    deductions.push({
-      code: "PPH21",
-      label: tax.method === "Annual" ? "PPh 21 (annual reconciliation)" : "PPh 21",
-      amount: tax.pph21,
-      note: pphNote,
-    });
-  }
+  // One simple monthly rate on the month's gross, every month: no year-end
+  // reconciliation, so PPh 21 is never refunded through pay.
+  deductions.push({
+    code: "PPH21",
+    label: "PPh 21",
+    amount: tax.pph21,
+    note: `${rate}% × ${fmt(monthlyGross)}`,
+  });
 
   const totalEarnings = earnings.reduce((s, x) => s + x.amount, 0);
-  if (apprentice) {
-    // Programs apprentices aren't enrolled in don't appear on the payslip.
+  if (intern) {
+    // Programs interns aren't enrolled in don't appear on the payslip.
     const skip = new Set(["JHT_EE", "JP_EE", "KES_EE", "JHT_CO", "JP_CO", "KES_CO"]);
     for (const list of [deductions, benefits])
       for (let i = list.length - 1; i >= 0; i--) if (skip.has(list[i]!.code)) list.splice(i, 1);

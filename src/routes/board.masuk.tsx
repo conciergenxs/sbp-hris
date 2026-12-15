@@ -31,8 +31,8 @@ const OPTIONS = [
   ],
   [
     "3",
-    "Sabi menyambut",
-    "Ikon Sabi menyala di tengah. Mengenalkan asisten sejak layar pertama.",
+    "Sabrina menyambut",
+    "Ikon Sabrina menyala di tengah. Mengenalkan asisten sejak layar pertama.",
     <SabiHello key="3" />,
   ],
   [
@@ -243,7 +243,7 @@ function WelcomeBack() {
   );
 }
 
-// ── 3. Sabi says hello ────────────────────────────────────────────────────
+// ── 3. Sabrina says hello ────────────────────────────────────────────────────
 
 function SabiHello() {
   return (
@@ -255,7 +255,7 @@ function SabiHello() {
             Masuk ke SBP People
           </p>
           <p className="mt-2 max-w-[280px] text-[15px] leading-[22px] text-white/70">
-            Ada Sabi yang siap menjawab soal cuti, gaji, dan jadwal Anda.
+            Ada Sabrina yang siap menjawab soal cuti, gaji, dan jadwal Anda.
           </p>
         </div>
       }

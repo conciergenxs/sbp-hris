@@ -1,3 +1,4 @@
+import { SHOW_UMK } from "@/lib/features";
 import { useState } from "react";
 import { SheetActions } from "@/components/app/sheet-actions";
 import { Loader2, MoreHorizontal, Pencil, Plus, Power } from "lucide-react";
@@ -66,7 +67,11 @@ export function LocationsPage() {
     <div>
       <SettingsHeader
         title="Locations"
-        description="Work sites, the area employees clock in from, and the UMK used in payroll."
+        description={
+          SHOW_UMK
+            ? "Work sites, the area employees clock in from, and the UMK used in payroll."
+            : "Work sites and the area employees clock in from."
+        }
         actions={
           <Button onClick={() => setEditing("new")}>
             <Plus /> Add location
@@ -138,12 +143,14 @@ export function LocationsPage() {
                     <dt className="text-xs text-muted-foreground">Employees</dt>
                     <dd className="mt-0.5 font-medium tabular">{num(b.headcount)}</dd>
                   </div>
-                  <div className="min-w-0">
-                    <dt className="text-xs text-muted-foreground">
-                      UMK {new Date().getFullYear()}
-                    </dt>
-                    <dd className="mt-0.5 font-medium tabular">{idr(b.umk)}</dd>
-                  </div>
+                  {SHOW_UMK ? (
+                    <div className="min-w-0">
+                      <dt className="text-xs text-muted-foreground">
+                        UMK {new Date().getFullYear()}
+                      </dt>
+                      <dd className="mt-0.5 font-medium tabular">{idr(b.umk)}</dd>
+                    </div>
+                  ) : null}
                   <div className="min-w-0">
                     <dt className="text-xs text-muted-foreground">Clock-in</dt>
                     <dd className="mt-0.5 font-medium">{b.meta.attendance}</dd>
@@ -377,24 +384,26 @@ function LocationSheet({ row, onClose }: { row: LocationRow | "new" | null; onCl
             </div>
           </div>
 
-          <Field
-            label="UMK (regional minimum wage)"
-            htmlFor="loc-umk"
-            hint="Payroll warns when a basic salary at this site falls below it."
-          >
-            <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-                Rp
-              </span>
-              <Input
-                id="loc-umk"
-                inputMode="numeric"
-                className="pl-9 tabular"
-                value={form.umk ? num(form.umk) : ""}
-                onChange={(e) => set("umk", Number(e.target.value.replace(/\D/g, "")) || 0)}
-              />
-            </div>
-          </Field>
+          {SHOW_UMK ? (
+            <Field
+              label="UMK (regional minimum wage)"
+              htmlFor="loc-umk"
+              hint="Payroll warns when a basic salary at this site falls below it."
+            >
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                  Rp
+                </span>
+                <Input
+                  id="loc-umk"
+                  inputMode="numeric"
+                  className="pl-9 tabular"
+                  value={form.umk ? num(form.umk) : ""}
+                  onChange={(e) => set("umk", Number(e.target.value.replace(/\D/g, "")) || 0)}
+                />
+              </div>
+            </Field>
+          ) : null}
         </div>
         <SheetActions>
           <Button variant="outline" onClick={onClose}>

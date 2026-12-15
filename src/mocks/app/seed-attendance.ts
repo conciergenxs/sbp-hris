@@ -1,9 +1,9 @@
 /**
  * Wulan's attendance story for the Kehadiran screens, so Log absen, Koreksi
  * absen and Tukar shift open with real-looking history instead of an empty
- * list: a late morning and a missed clock-out this month, corrections in
- * every state (waiting, approved, rejected), and shift changes around the
- * year-end closing.
+ * list: a late morning, a missed clock-in and a missed clock-out this month
+ * (no corrections filed yet, so the demo can file one), and shift changes
+ * around the year-end closing.
  *
  * Records go into the Time module's own stores (attendance overrides,
  * correction and change-shift requests, the roster), exactly as their
@@ -14,11 +14,9 @@ import { at, day, parseYmd } from "@/mocks/dates";
 import { employeeById } from "@/mocks/data/employees";
 import { attendanceOverrides } from "@/mocks/time/attendance";
 import {
-  applyCorrection,
   applyShiftChange,
   correctionRequests,
   shiftChangeRequests,
-  type CorrectionRequest,
   type ShiftChangeRequest,
 } from "@/mocks/time/requests";
 import { shiftCodeFor, shiftFor } from "@/mocks/time/shifts";
@@ -60,53 +58,6 @@ function record(date: string, clockIn: string | null, clockOut: string | null) {
     source: "GPS and selfie",
     note: null,
   });
-}
-
-function correction(
-  offset: number | null,
-  c: {
-    category: CorrectionRequest["category"];
-    recorded: [string | null, string | null];
-    asked: [string | null, string | null];
-    reason: string;
-    status: InboxStatus;
-    /** Hours after the day it was sent (pending ones: hours ago). */
-    sentAfter: number;
-    approvedSteps?: number;
-    note?: string;
-    attachment?: string;
-  },
-) {
-  if (offset === null) return;
-  const date = day(offset);
-  if (correctionRequests.some((x) => x.employeeId === WULAN && x.date === date)) return;
-  record(date, c.recorded[0], c.recorded[1]);
-  const sentMs =
-    c.status === "pending"
-      ? Date.now() - c.sentAfter * 3_600_000
-      : parseYmd(date).getTime() + c.sentAfter * 3_600_000;
-  const steps = buildSteps(WULAN, c.status, (i) => at(Math.min(offset + 1 + i, -1), 9 + i, 20), {
-    approvedSteps: c.approvedSteps,
-    note: c.note,
-  });
-  const req: CorrectionRequest = {
-    id: `cor-app-${date}`,
-    employeeId: WULAN,
-    date,
-    originalIn: c.recorded[0],
-    originalOut: c.recorded[1],
-    clockIn: c.asked[0],
-    clockOut: c.asked[1],
-    reason: c.reason,
-    category: c.category,
-    attachmentName: c.attachment ?? null,
-    submittedAt: new Date(sentMs).toISOString(),
-    status: c.status,
-    steps,
-    filedBy: null,
-  };
-  correctionRequests.unshift(req);
-  if (req.status === "approved") applyCorrection(req, steps[steps.length - 1]?.approverId ?? "");
 }
 
 function shiftChange(
@@ -157,46 +108,23 @@ function shiftChange(
 export function seedAttendanceState() {
   if (!employeeById(WULAN)) return;
 
-  // ── This month: a late morning and a missed clock-out.
-  correction(workdayBack(6), {
-    category: "Wrong time recorded",
-    recorded: ["08:52", "17:41"],
-    asked: ["08:30", "17:41"],
-    reason: "Sudah di lobi jam 08.25 tapi antre lift, app baru bisa clock in di lantai 5.",
-    status: "rejected",
-    sentAfter: 11,
-    approvedSteps: 1,
-    note: "CCTV lobi menunjukkan masuk pukul 08.49. Keterlambatan tetap tercatat.",
-  });
-  correction(workdayBack(2), {
-    category: "Forgot to clock out",
-    recorded: ["08:19", null],
-    asked: ["08:19", "17:42"],
-    reason: "Rapat dengan vendor sampai sore, lalu langsung pulang dan lupa clock out.",
-    status: "pending",
-    sentAfter: 20,
-  });
-  correction(workdayBack(5), {
-    category: "Forgot to clock in",
-    recorded: [null, "17:36"],
-    asked: ["08:22", "17:36"],
-    reason: "Langsung ikut rapat tutup buku di lantai 3, lupa clock in.",
-    status: "approved",
-    sentAfter: 19,
-    attachment: "memo-atasan.pdf",
-  });
+  // ── No corrections yet, so the demo starts clean. Any the Time module's
+  // random seed gave Wulan are taken out, with what an approved one changed.
+  for (let i = correctionRequests.length - 1; i >= 0; i--) {
+    const c = correctionRequests[i]!;
+    if (c.employeeId !== WULAN) continue;
+    correctionRequests.splice(i, 1);
+    attendanceOverrides.delete(`${WULAN}|${c.date}`);
+  }
 
-  // ── Last month, already closed for payroll.
-  const lastMonth = workdayBack(1, -(parseYmd(day(0)).getDate() - 1 + 10));
-  correction(lastMonth, {
-    category: "Machine offline",
-    recorded: [null, null],
-    asked: ["08:26", "17:44"],
-    reason: "GPS HP tidak bisa mengunci lokasi di kantor sejak pagi. Sudah lapor IT.",
-    status: "approved",
-    sentAfter: 20,
-    attachment: "screenshot-app.png",
-  });
+  // ── This month: a late morning, and a missed clock-out and clock-in that
+  // Absensi offers to correct.
+  const late = workdayBack(6);
+  if (late !== null) record(day(late), "08:52", "17:41");
+  const noOut = workdayBack(2);
+  if (noOut !== null) record(day(noOut), "08:19", null);
+  const noIn = workdayBack(5);
+  if (noIn !== null) record(day(noIn), null, "17:36");
 
   // ── Shift changes around the year-end closing.
   const saturday = nextDay(3, 6, "OFF");

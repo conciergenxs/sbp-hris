@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
   CalendarDays,
@@ -25,7 +25,6 @@ import {
   EmptyState,
   Header,
   ListRow,
-  PillButton,
   Screen,
   ScreenBody,
   Skeleton,
@@ -64,7 +63,6 @@ const DAY_ART: Record<string, IllustratedKey> = {
 function OvertimeOverview() {
   const me = useMe();
   const { t } = useT();
-  const navigate = useNavigate();
   const eligible = canRequestOvertime(me.id);
   const q = useApi(() => myOvertime(me.id), [me.id]);
   const thisMonth = todayYmd().slice(0, 7);
@@ -93,11 +91,6 @@ function OvertimeOverview() {
         invalidate();
         await q.reload();
       }}
-      footer={
-        <PillButton block icon={Timer} onClick={() => navigate({ to: "/app/lembur/baru" })}>
-          {t("ot.request")}
-        </PillButton>
-      }
     >
       <ScreenBody>
         {q.error && !q.data ? (

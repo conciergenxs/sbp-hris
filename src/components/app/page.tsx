@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, ChevronRight, Loader2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -211,6 +211,10 @@ export function EmptyState({
   );
 }
 
+/**
+ * A spinner for data still on its way. It keeps its space but only shows
+ * after a moment, so a page whose data comes back quickly doesn't flash it.
+ */
 export function LoadingBlock({
   label = "Loading",
   className,
@@ -218,10 +222,17 @@ export function LoadingBlock({
   label?: string;
   className?: string;
 }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setShown(true), 250);
+    return () => window.clearTimeout(id);
+  }, []);
   return (
     <div
+      aria-busy
       className={cn(
-        "flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground",
+        "flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground transition-opacity duration-200",
+        shown ? "opacity-100" : "opacity-0",
         className,
       )}
     >

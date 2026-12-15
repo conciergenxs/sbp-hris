@@ -8,7 +8,8 @@
  * - Doni Pratama: a running employee loan and one paid off.
  * - Wulan Santoso: a disbursed cash advance waiting for its settlement, one
  *   approved and waiting for its transfer, a settled and a rejected one; an
- *   overtime plan from Nadia to claim and one already paid.
+ *   overtime plan from Nadia to claim, one already paid, and two approved
+ *   claims this month.
  * - Hendra Saputra: a vehicle loan.
  *
  * Nothing here is pending, so the Inbox's opening queue is unchanged. The
@@ -114,6 +115,40 @@ function workedPlan(
   });
 }
 
+/** Overtime the employee filed herself, already approved. */
+function filedOvertime(
+  employeeId: string,
+  date: string,
+  startTime: string,
+  minutes: number,
+  reason: string,
+) {
+  const e = employeeById(employeeId);
+  if (!e || overtimeRequests.some((r) => r.employeeId === e.id && r.date === date)) return;
+  const [h, m] = startTime.split(":").map(Number);
+  const endMin = h! * 60 + m! + minutes;
+  const endTime = `${String(Math.floor(endMin / 60) % 24).padStart(2, "0")}:${String(endMin % 60).padStart(2, "0")}`;
+  const filedOn = ymd(addDays(parseYmd(date), 1));
+  overtimeRequests.unshift({
+    id: `ot-app-filed-${e.id}-${date}`,
+    employeeId: e.id,
+    date,
+    dayType: dayTypeFor(e, date),
+    startTime,
+    endTime,
+    breakMinutes: 0,
+    minutes,
+    reason,
+    compensation: "Paid overtime",
+    attachmentName: null,
+    planId: null,
+    submittedAt: `${filedOn}T02:40:00.000Z`,
+    status: "approved",
+    steps: approvedSteps(approvalLine(e.id), ymd(addDays(parseYmd(filedOn), 1))),
+    filedBy: e.id,
+  });
+}
+
 function loan(l: Omit<Loan, "steps" | "submittedAt" | "closedFrom" | "closedNote">) {
   const e = employeeById(l.employeeId);
   if (!e || loans.some((x) => x.id === l.id)) return;
@@ -146,7 +181,7 @@ export function seedRequestsState() {
           name: "Kejar order ekspor gelang",
           date: claimable,
           branchId: dewi.branchId,
-          startTime: "15:30",
+          startTime: "15:00",
           minutes: 120,
           employeeIds: [dewi.id],
           reason: "Pengiriman ekspor ke Singapura ditutup hari Jumat",
@@ -163,7 +198,7 @@ export function seedRequestsState() {
           name: "Stock opname akhir tahun",
           date: upcoming,
           branchId: dewi.branchId,
-          startTime: "15:30",
+          startTime: "15:00",
           minutes: 90,
           employeeIds: [dewi.id],
           reason: "Hitung stok bahan baku sebelum tutup buku",
@@ -181,7 +216,7 @@ export function seedRequestsState() {
           name: "Produksi pesanan Natal",
           date: earlier,
           branchId: dewi.branchId,
-          startTime: "15:30",
+          startTime: "15:00",
           minutes: 150,
           employeeIds: [dewi.id],
           reason: "Pesanan toko Natal harus dikirim akhir minggu",
@@ -284,6 +319,27 @@ export function seedRequestsState() {
           minutes: 120,
           employeeIds: [wulan.id],
           reason: "Mutasi rekening tiga bank belum cocok dengan buku besar",
+          createdBy: wulan.managerId,
+        },
+        wulan.id,
+      );
+
+    // This month's own claims, already approved, so Lembur opens with hours.
+    const month = day(0).slice(0, 7);
+    const dec = freeWorkdays(wulan.id, 31).filter((d) => d.startsWith(month) && d !== days[0]);
+    const [a, b] = [dec[1], dec[dec.length - 1]];
+    if (a) filedOvertime(wulan.id, a, end, 90, "Kirim ulang invoice distributor yang tertunda");
+    if (b && b !== a)
+      workedPlan(
+        {
+          id: "otp-app-wulan-3",
+          name: "Tutup buku November",
+          date: b,
+          branchId: wulan.branchId,
+          startTime: end,
+          minutes: 180,
+          employeeIds: [wulan.id],
+          reason: "Jurnal penyesuaian harus masuk sebelum laporan bulanan dikunci",
           createdBy: wulan.managerId,
         },
         wulan.id,

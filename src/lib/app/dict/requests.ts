@@ -107,6 +107,7 @@ export default defineDict({
     "req.err.re.eligible": "Jenis reimburse ini tidak berlaku untuk level Anda.",
     "req.err.re.receipt": "Tambahkan foto struk.",
     "req.err.re.amount": "Isi jumlah yang diklaim.",
+    "req.err.re.itemName": "Tulis nama rinciannya.",
     "req.err.re.max": (v) => `Maksimal Rp ${Number(v.max).toLocaleString("id-ID")} per pengajuan.`,
     "req.err.re.balance": (v) =>
       `Melebihi sisa saldo Rp ${Number(v.left).toLocaleString("id-ID")}.`,
@@ -242,6 +243,7 @@ export default defineDict({
     "req.err.re.eligible": "This benefit doesn't apply to your level.",
     "req.err.re.receipt": "Add a photo of the receipt.",
     "req.err.re.amount": "Enter the amount to claim.",
+    "req.err.re.itemName": "Write what the item is.",
     "req.err.re.max": (v) => `At most Rp ${Number(v.max).toLocaleString("id-ID")} per request.`,
     "req.err.re.balance": (v) =>
       `That's more than your remaining Rp ${Number(v.left).toLocaleString("id-ID")}.`,

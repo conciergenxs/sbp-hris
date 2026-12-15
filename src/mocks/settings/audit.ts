@@ -466,9 +466,9 @@ function seed(): AuditEntry[] {
       {
         actorId: dewi.id,
         module: "Payroll",
-        action: "Bank file generated",
-        target: `BCA bulk payroll, ${lastMonth}`,
-        summary: "KlikBCA Bisnis bulk transfer file generated for 4 companies",
+        action: "Paid via Xendit",
+        target: `Xendit disbursements, ${lastMonth}`,
+        summary: "Payroll for 4 companies paid through Xendit",
         changes: [],
         severity: "Critical",
         result: "Success",

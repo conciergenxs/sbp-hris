@@ -48,8 +48,16 @@ export function overtimeEligible(e: Employee): boolean {
   return rankOf(e) >= 6;
 }
 
-/** Factory and warehouse floor: the schedules that run overtime most. */
-export const FLOOR_SCHEDULES: string[] = ["sch-factory-day"];
+/**
+ * Factory and warehouse floor on a day shift (normal or morning): the people
+ * who run overtime most. Afternoon and night shifts don't stay on.
+ */
+export function isFloor(e: Employee): boolean {
+  return (
+    branchById(e.branchId)?.kind !== "office" &&
+    (e.scheduleId === "sch-office" || e.scheduleId === "sch-morning")
+  );
+}
 
 // ── Calendar without session edits ─────────────────────────────────────────
 const holidayCache = new Map<string, boolean>();
@@ -241,7 +249,7 @@ function generate(e: Employee, month: string): OvertimeEntry[] {
   );
   if (!dates.length) return [];
   const rng = createRng(hash(`${month}|${e.id}|overtime-history`));
-  const floor = FLOOR_SCHEDULES.includes(e.scheduleId);
+  const floor = isFloor(e);
   const workdays: string[] = [];
   const restDays: string[] = [];
   const holidays: string[] = [];

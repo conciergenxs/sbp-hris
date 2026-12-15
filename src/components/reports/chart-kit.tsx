@@ -9,8 +9,8 @@ import { Rectangle, type RectangleProps } from "recharts";
 import { cn } from "@/lib/utils";
 import { CHART } from "@/lib/chart-colors";
 import { TEXT } from "@/components/reports/chart-theme";
-import { Segmented } from "@/components/app/page";
 import type { Period } from "@/lib/api/reports";
+import { useApi } from "@/lib/use-api";
 import { titleNode } from "@/lib/title-case";
 
 export interface TipRow {
@@ -226,32 +226,30 @@ export function SegmentedBar({
   );
 }
 
-/** The filter row under the tabs: period first, then tab-specific controls. */
-export function ReportToolbar({
-  period,
-  onPeriod,
-  children,
-  note,
-}: {
-  period?: Period;
-  onPeriod?: (p: Period) => void;
-  children?: ReactNode;
-  note?: ReactNode;
-}) {
+/** The date filter every Reports tab takes from the page. */
+export interface ReportFilter {
+  period: Period;
+  onPeriod: (p: Period) => void;
+}
+
+/** Loads a report for the period. */
+export function useReport<T>(
+  load: (p: Period) => Promise<T>,
+  f: Pick<ReportFilter, "period">,
+  deps: unknown[],
+) {
+  // Every tab calls useApi from this same line, so the loader's source joins
+  // the deps: it keeps one tab's cached report from answering another's.
+  const which = load.toString();
+  return useApi(() => load(f.period), [which, f.period.from, f.period.to, ...deps]);
+}
+
+/** The filter row under the tabs: tab-specific controls on the right. */
+export function ReportToolbar({ children, note }: { children?: ReactNode; note?: ReactNode }) {
+  if (!children && !note) return null;
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {period && onPeriod ? (
-        <Segmented
-          variant="pill"
-          value={String(period) as "6" | "12"}
-          onChange={(v) => onPeriod(Number(v) as Period)}
-          options={[
-            { value: "6", label: "Last 6 months" },
-            { value: "12", label: "Last 12 months" },
-          ]}
-        />
-      ) : null}
-      {note ? <span className="text-[14px] text-muted-foreground">{note}</span> : null}
+      {note ? <span className="text-[13px] text-muted-foreground">{note}</span> : null}
       {children ? (
         <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
       ) : null}

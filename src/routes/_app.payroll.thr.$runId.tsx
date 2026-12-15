@@ -1,5 +1,5 @@
 import { thrHoliday } from "@/mocks/payroll/statutory";
-import { RunFigure, RunFigures } from "@/components/payroll/run-figures";
+import { RunCards } from "@/components/payroll/run-figures";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, Calculator, Check, CheckCircle2, Download, Send } from "lucide-react";
@@ -17,12 +17,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { invalidate, useApi, useMutation } from "@/lib/use-api";
+import { downloadXlsx } from "@/lib/xlsx";
 import { useScope, useSession } from "@/lib/session";
-import { fmtDate, fmtDateDay, fmtDateTime, idr, num, plural } from "@/lib/format";
+import { fmtDate, fmtDateDay, fmtDateTime, idr, num } from "@/lib/format";
 import {
   calculateThrRun,
   decideThrRun,
-  generateThrBankFile,
+  generateThrXenditFile,
   getThrRun,
   markThrRunPaid,
   setThrLineAmount,
@@ -35,9 +36,7 @@ import {
   Field,
   MoneyInput,
   RUN_STEPS,
-  RowMenu,
   Stepper,
-  downloadText,
   runProgress,
   withToast,
 } from "@/components/payroll/common";
@@ -51,12 +50,6 @@ export const Route = createFileRoute("/_app/payroll/thr/$runId")({
 
 type Line = ThrDetail["lines"][number];
 
-const daysTo = (d: string) =>
-  Math.round(
-    (new Date(d + "T00:00:00").getTime() - new Date(new Date().toDateString()).getTime()) /
-      86_400_000,
-  );
-
 /** A THR run, laid out like a monthly payroll run: Calculate → Approve → Pay. */
 function Page() {
   const { runId } = Route.useParams();
@@ -65,9 +58,9 @@ function Page() {
   const actor = s.employee.id;
   const d = useApi(() => getThrRun(runId), [runId]);
   const calc = useMutation(calculateThrRun);
-  const bank = useMutation(generateThrBankFile);
   const [decision, setDecision] = useState<"approved" | "rejected" | null>(null);
   const [confirm, setConfirm] = useState<null | "submit" | "paid">(null);
+  const xfile = useMutation(generateThrXenditFile);
   const [editing, setEditing] = useState<ThrLine | null>(null);
   const [tab, setTab] = useState<"employees" | "bank" | "activity">("employees");
   const [filters, setFilters] = useState<Record<string, string>>({});
@@ -80,11 +73,11 @@ function Page() {
   const bankRecap = useMemo(() => {
     const map = new Map<string, { bank: string; count: number; amount: number }>();
     for (const l of lines ?? []) {
-      if (l.amount <= 0) continue;
+      if (l.net <= 0) continue;
       const name = employeeById(l.employeeId)?.bank.name ?? "-";
       const x = map.get(name) ?? { bank: name, count: 0, amount: 0 };
       x.count++;
-      x.amount += l.amount;
+      x.amount += l.net;
       map.set(name, x);
     }
     return [...map.values()].sort((a, b) => b.amount - a.amount);
@@ -116,12 +109,12 @@ function Page() {
   const lastApproval = [...r.steps].reverse().find((x) => x.status === "approved")?.actedAt;
   const rejected = r.steps.find((x) => x.status === "rejected");
 
-  const downloadBank = async () => {
+  const downloadXendit = async () => {
     const res = await withToast(
-      bank.run(r.id, actor),
-      (f) => `Bank file ready: ${num(f.count)} transfers, ${idr(f.total)}`,
+      xfile.run(r.id, actor),
+      (f) => `Xendit file ready: ${num(f.count)} transfers, ${idr(f.total)}`,
     );
-    if (res.ok && res.value) downloadText(res.value.filename, res.value.content);
+    if (res.ok && res.value) downloadXlsx(res.value.filename, res.value.sheet);
   };
   const doCalc = () =>
     withToast(calc.run(r.id, actor), r.status === "Draft" ? "THR calculated" : "THR recalculated");
@@ -132,19 +125,19 @@ function Page() {
       : r.status === "Rejected"
         ? "Fix and recalculate"
         : r.calculatedAt
-          ? `Calculated ${fmtDate(r.calculatedAt)}`
+          ? fmtDate(r.calculatedAt)
           : null,
     r.status === "Waiting approval" && waitingOn
-      ? `${waitingOn.fullName}, ${waitingIdx + 1} of ${r.steps.length}`
+      ? `Waiting for ${waitingOn.fullName}, ${waitingIdx + 1} of ${r.steps.length}`
       : r.status === "Rejected"
         ? "Rejected"
         : prog.current > 1 && lastApproval
           ? fmtDate(lastApproval)
-          : "3 approvers",
+          : "After you submit",
     r.paidAt
       ? `${fmtDate(r.paidAt)}, slips published`
-      : prog.current === 2 && r.bankFileGeneratedAt
-        ? "Bank file downloaded"
+      : r.status === "Approved"
+        ? "Pay through Xendit, then mark as paid"
         : `Pay by ${fmtDate(r.paymentDate)}`,
   ];
 
@@ -174,15 +167,19 @@ function Page() {
         </span>
       )
     ) : r.status === "Approved" ? (
-      r.bankFileGeneratedAt ? (
+      <>
+        <Button variant="outline" onClick={downloadXendit} disabled={xfile.pending}>
+          <Download /> {xfile.pending ? "Preparing" : "Download Xendit File"}
+        </Button>
         <Button onClick={() => setConfirm("paid")}>
           <CheckCircle2 /> Mark as Paid
         </Button>
-      ) : (
-        <Button onClick={downloadBank} disabled={bank.pending}>
-          <Download /> {bank.pending ? "Generating" : "Download Bank File"}
-        </Button>
-      )
+      </>
+    ) : r.status === "Paid" ? (
+      // Still there after paying, e.g. to check against Xendit's report.
+      <Button variant="outline" onClick={downloadXendit} disabled={xfile.pending}>
+        <Download /> Download Xendit File
+      </Button>
     ) : null;
 
   const columns: Column<Line>[] = [
@@ -202,7 +199,8 @@ function Page() {
         </span>
       ),
       sort: (l) => positionById(employeeById(l.employeeId)?.positionId ?? "")?.name,
-      hideOnMobile: true,
+      // One click away in Columns, so THR, PPh 21 and Net THR fit on screen.
+      optional: "hidden",
     },
     {
       key: "svc",
@@ -223,7 +221,7 @@ function Page() {
     {
       key: "basis",
       header: "Entitlement",
-      hint: "Permenaker 6/2016: 12+ months of service earn 1 × monthly wage (basic plus position allowance); 1 to 11 months are prorated. PPh 21 is withheld with that month's salary.",
+      hint: "Permenaker 6/2016: 12+ months of service earn 1 × monthly wage (basic plus position allowance); 1 to 11 months are prorated. PPh 21 is withheld from the THR itself.",
       cell: (l) =>
         l.factor >= 1 ? (
           <span className="text-muted-foreground">Full</span>
@@ -238,8 +236,23 @@ function Page() {
       key: "amt",
       header: "THR",
       align: "right",
-      cell: (l) => <span className="font-medium text-foreground">{idr(l.amount)}</span>,
+      cell: (l) => idr(l.amount),
       sort: (l) => l.amount,
+    },
+    {
+      key: "pph",
+      header: "PPh 21",
+      align: "right",
+      cell: (l) => (l.pph21 ? idr(l.pph21) : <span className="text-muted-foreground">-</span>),
+      sort: (l) => l.pph21,
+      hideOnMobile: true,
+    },
+    {
+      key: "net",
+      header: "Net THR",
+      align: "right",
+      cell: (l) => <span className="font-medium text-foreground">{idr(l.net)}</span>,
+      sort: (l) => l.net,
     },
     {
       key: "act",
@@ -267,22 +280,11 @@ function Page() {
         description={`${ent.legalName}, ${thrHoliday(r.kind).label} ${fmtDateDay(r.holiday)}, pay by ${fmtDate(r.paymentDate)}`}
         actions={
           <>
-            <RowMenu
-              variant="outline"
-              label="More THR actions"
-              items={[
-                r.status === "Calculated" && {
-                  label: "Recalculate",
-                  onSelect: doCalc,
-                  disabled: calc.pending,
-                },
-                (r.status === "Paid" || (r.status === "Approved" && !!r.bankFileGeneratedAt)) && {
-                  label: "Download bank file",
-                  onSelect: downloadBank,
-                  disabled: bank.pending,
-                },
-              ]}
-            />
+            {r.status === "Calculated" ? (
+              <Button variant="outline" onClick={doCalc} disabled={calc.pending}>
+                {calc.pending ? "Recalculating" : "Recalculate"}
+              </Button>
+            ) : null}
             {primary}
           </>
         }
@@ -299,29 +301,31 @@ function Page() {
           />
         </div>
         {r.status !== "Draft" ? (
-          <RunFigures>
-            <RunFigure
-              label="Employees Paid"
-              value={num(r.totals.headcount)}
-              foot={`${num(r.totals.full)} full, ${num(r.totals.prorated)} prorated`}
+          <div className="border-t p-6">
+            <RunCards
+              cards={[
+                {
+                  label: "THR amount",
+                  value: idr(r.totals.total),
+                  foot: `${num(r.totals.headcount)} employees, ${num(r.totals.prorated)} prorated`,
+                  info: "THR before tax: one month's wage (basic salary plus position allowance) for 12+ months of service, prorated below that. This is what the THR costs the company.",
+                },
+                {
+                  label: "PPh 21",
+                  value: idr(r.totals.pph21),
+                  foot: "Withheld from THR, to the tax office",
+                  info: "Income tax on the THR. The company withholds it from the THR and pays it to the tax office on employees' behalf.",
+                },
+                {
+                  label: "Net THR",
+                  value: idr(r.totals.net),
+                  foot:
+                    r.status === "Paid" ? "Transferred to employees" : "To transfer to employees",
+                  info: "What employees receive: THR minus PPh 21. This is what goes in the Xendit file.",
+                },
+              ]}
             />
-            <RunFigure
-              label="Total THR"
-              value={idr(r.totals.total)}
-              foot={r.status === "Paid" ? "Transferred" : "To transfer"}
-            />
-            <RunFigure
-              label="Payday"
-              value={fmtDate(r.paymentDate)}
-              foot={
-                r.paidAt
-                  ? `Paid ${fmtDate(r.paidAt)}`
-                  : daysTo(r.paymentDate) >= 0
-                    ? `In ${plural(daysTo(r.paymentDate), "day")}`
-                    : "Overdue"
-              }
-            />
-          </RunFigures>
+          </div>
         ) : null}
       </Panel>
 
@@ -419,20 +423,24 @@ function Page() {
                   rowKey={(b) => b.bank}
                 />
               </Panel>
-              <Panel title="KlikBCA Bisnis bulk file">
+              <Panel title="Xendit batch file">
                 <dl className="space-y-2 text-sm">
                   <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">Debit Account</dt>
-                    <dd className="text-foreground">BCA {ent.code} payroll</dd>
+                    <dt className="text-muted-foreground">Paid From</dt>
+                    <dd className="text-foreground">Xendit balance, {ent.code}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">Transfers</dt>
+                    <dd className="text-foreground tabular">{num(r.totals.headcount)}</dd>
                   </div>
                   <div className="flex justify-between gap-4">
                     <dt className="text-muted-foreground">Total</dt>
-                    <dd className="font-medium text-foreground tabular">{idr(r.totals.total)}</dd>
+                    <dd className="font-medium text-foreground tabular">{idr(r.totals.net)}</dd>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">Last Generated</dt>
+                    <dt className="text-muted-foreground">Last Downloaded</dt>
                     <dd className="text-foreground">
-                      {r.bankFileGeneratedAt ? fmtDateTime(r.bankFileGeneratedAt) : "-"}
+                      {r.xenditFileAt ? fmtDateTime(r.xenditFileAt) : "-"}
                     </dd>
                   </div>
                 </dl>
@@ -440,11 +448,11 @@ function Page() {
                   {r.status === "Approved" || r.status === "Paid" ? (
                     <Button
                       variant="outline"
-                      onClick={downloadBank}
-                      disabled={bank.pending}
+                      onClick={downloadXendit}
+                      disabled={xfile.pending}
                       className="w-full"
                     >
-                      <Download /> Download Bank File
+                      <Download /> Download Xendit File
                     </Button>
                   ) : (
                     <p className="text-sm text-muted-foreground">
@@ -507,7 +515,7 @@ function Page() {
         open={confirm === "submit"}
         onOpenChange={(v) => !v && setConfirm(null)}
         title={`Submit ${r.name} for Approval?`}
-        description={`${num(r.totals.headcount)} employees, total ${idr(r.totals.total)}. The approvers set in Settings › Approval Rules approve in turn.`}
+        description={`${num(r.totals.headcount)} employees, THR ${idr(r.totals.total)} before tax, ${idr(r.totals.net)} to transfer. The approvers set in Settings › Approval Rules approve in turn.`}
         confirmLabel="Submit for Approval"
         onConfirm={async () =>
           (
@@ -522,7 +530,7 @@ function Page() {
         open={confirm === "paid"}
         onOpenChange={(v) => !v && setConfirm(null)}
         title="Mark THR as paid?"
-        description={`Confirm the bank has processed ${num(r.totals.headcount)} transfers totalling ${idr(r.totals.total)}. Every employee gets their THR slip in the app.`}
+        description={`Confirm the Xendit dashboard shows all ${num(r.totals.headcount)} transfers, ${idr(r.totals.net)} in total, as completed. Every employee then gets their THR slip in the app.`}
         confirmLabel="Mark as Paid"
         onConfirm={async () =>
           (

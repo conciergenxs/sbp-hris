@@ -77,9 +77,9 @@ export function ResignDialog({
   const submit = async () => {
     const errs: Record<string, string> = {};
     if (!employeeId) errs.employee = "Choose an employee.";
-    if (!lastDay) errs.lastDay = "Choose the last working day.";
+    if (!lastDay) errs.lastDay = "Choose the last working date.";
     if (employee && lastDay && lastDay < employee.joinDate)
-      errs.lastDay = "Last working day can't be before the join date.";
+      errs.lastDay = "Last working date can't be before the join date.";
     setErrors(errs);
     if (Object.keys(errs).length || !employeeId) return;
     try {
@@ -110,7 +110,7 @@ export function ResignDialog({
         </DialogHeader>
         <p className="flex items-center gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[14px] text-warning">
           <AlertTriangle className="h-4 w-4 shrink-0" />
-          Payroll, ESS access and approval lines end after the last working day.
+          Payroll, ESS access and approval lines end after the last working date.
         </p>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Employee" required error={errors.employee} className="sm:col-span-2">
@@ -122,7 +122,7 @@ export function ResignDialog({
               filter={(e) => !e.resignDate}
             />
           </Field>
-          <Field label="Last working day" required error={errors.lastDay} htmlFor="rs-last">
+          <Field label="Last working date" required error={errors.lastDay} htmlFor="rs-last">
             <Input
               id="rs-last"
               type="date"

@@ -1,7 +1,8 @@
 /**
- * What Sabi (the Chat tab's assistant) knows about the person asking: their
- * leave balance, the next payday, today's shift and the late rule, and next
- * week's schedule. Sabi only answers from these and points to the menus.
+ * What Sabrina (the Chat tab's assistant) knows about the person asking: their
+ * leave balance, the next payday and this month's pay period, how long they
+ * have worked (for THR), today's shift and the late rule, and next week's
+ * schedule. Sabrina only answers from these and points to the menus.
  */
 import { mockRequest, must } from "@/mocks/runtime";
 import { addDays, today, ymd } from "@/mocks/dates";
@@ -10,6 +11,8 @@ import { shiftFor } from "@/mocks/time/shifts";
 import { annualBalance } from "@/mocks/time/leave";
 import { todayCardSync } from "@/lib/api/app";
 import { nextPayday } from "@/lib/api/payroll";
+import { tenureOf } from "@/lib/api/app-account";
+import { cutoffFor } from "@/mocks/payroll/store";
 
 export interface WeekRun {
   /** First and last date of a run of days with the same hours. */
@@ -23,6 +26,10 @@ export interface WeekRun {
 export interface SabiFacts {
   leaveLeft: number;
   payday: { date: string; daysUntil: number };
+  /** This month's pay period: attendance and overtime in it go on this month's pay. */
+  cutoff: { month: string; from: string; to: string };
+  /** Months of service, for THR (Permenaker 6/2016). */
+  serviceMonths: number;
   todayShift: { off: boolean; start: string; end: string };
   graceIn: number;
   lateCut: number | null;
@@ -35,6 +42,9 @@ export async function sabiFacts(employeeId: string): Promise<SabiFacts> {
     const e = must(employeeById(employeeId), "Employee");
     const annual = annualBalance(e.id);
     const card = todayCardSync(e.id);
+    const month = ymd(today()).slice(0, 7);
+    const cut = cutoffFor(month);
+    const tenure = tenureOf(e);
 
     // Monday to Sunday of next week, folded into runs with the same hours.
     const now = today();
@@ -53,6 +63,8 @@ export async function sabiFacts(employeeId: string): Promise<SabiFacts> {
     return {
       leaveLeft: annual.remaining,
       payday: { date: payday.date, daysUntil: payday.daysUntil },
+      cutoff: { month, from: cut.payrollFrom, to: cut.payrollTo },
+      serviceMonths: tenure.years * 12 + tenure.months,
       todayShift: {
         off: card.shift.kind !== "work",
         start: card.shift.start,

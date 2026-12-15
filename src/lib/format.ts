@@ -157,3 +157,12 @@ export function fmtDuration(minutes: number): string {
 export function plural(n: number, word: string, pluralWord?: string): string {
   return `${num(n)} ${n === 1 ? word : (pluralWord ?? `${word}s`)}`;
 }
+
+/** "0812-8830-4417" from any way a mobile number was typed (+62, spaces, dashes). */
+export function fmtPhone(phone: string | null | undefined): string {
+  if (!phone) return "";
+  let d = phone.replace(/\D/g, "");
+  if (d.startsWith("62")) d = `0${d.slice(2)}`;
+  if (d.length < 8) return phone;
+  return `${d.slice(0, 4)}-${d.slice(4, 8)}-${d.slice(8)}`.replace(/-$/, "");
+}

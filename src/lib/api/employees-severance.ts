@@ -2,7 +2,7 @@
  * Severance and compensation under PP 35/2021 (implementing regulation of
  * the Job Creation Law): uang pesangon (UP), uang penghargaan masa kerja
  * (UPMK), uang penggantian hak (UPH), plus PKWT compensation for fixed-term
- * contracts and separation pay (uang pisah) per company regulation.
+ * contracts. No separation pay (uang pisah): SBP doesn't pay it on resignation.
  *
  * Pure functions: safe to use from any module (payroll final pay, reports).
  */
@@ -15,8 +15,6 @@ export interface TerminationReason {
   up: number;
   upmk: number;
   uph: boolean;
-  /** Separation pay per company regulation (uang pisah). */
-  separation: boolean;
   /** Fixed-term contract compensation (Art. 15 PP 35/2021). */
   pkwtCompensation?: boolean;
 }
@@ -29,7 +27,6 @@ export const TERMINATION_REASONS: TerminationReason[] = [
     up: 0,
     upmk: 0,
     uph: true,
-    separation: true,
   },
   {
     key: "pkwt-end",
@@ -38,7 +35,6 @@ export const TERMINATION_REASONS: TerminationReason[] = [
     up: 0,
     upmk: 0,
     uph: true,
-    separation: false,
     pkwtCompensation: true,
   },
   {
@@ -48,7 +44,6 @@ export const TERMINATION_REASONS: TerminationReason[] = [
     up: 0,
     upmk: 0,
     uph: false,
-    separation: false,
   },
   {
     key: "violation",
@@ -57,7 +52,6 @@ export const TERMINATION_REASONS: TerminationReason[] = [
     up: 0.5,
     upmk: 1,
     uph: true,
-    separation: false,
   },
   {
     key: "urgent-violation",
@@ -66,7 +60,6 @@ export const TERMINATION_REASONS: TerminationReason[] = [
     up: 0,
     upmk: 0,
     uph: true,
-    separation: true,
   },
   {
     key: "absent",
@@ -75,7 +68,6 @@ export const TERMINATION_REASONS: TerminationReason[] = [
     up: 0,
     upmk: 0,
     uph: true,
-    separation: true,
   },
   {
     key: "efficiency-loss",
@@ -84,7 +76,6 @@ export const TERMINATION_REASONS: TerminationReason[] = [
     up: 0.5,
     upmk: 1,
     uph: true,
-    separation: false,
   },
   {
     key: "efficiency-prevent",
@@ -93,7 +84,6 @@ export const TERMINATION_REASONS: TerminationReason[] = [
     up: 1,
     upmk: 1,
     uph: true,
-    separation: false,
   },
   {
     key: "merger",
@@ -102,7 +92,6 @@ export const TERMINATION_REASONS: TerminationReason[] = [
     up: 1,
     upmk: 1,
     uph: true,
-    separation: false,
   },
   {
     key: "retirement",
@@ -111,7 +100,6 @@ export const TERMINATION_REASONS: TerminationReason[] = [
     up: 1.75,
     upmk: 1,
     uph: true,
-    separation: false,
   },
   {
     key: "long-illness",
@@ -120,7 +108,6 @@ export const TERMINATION_REASONS: TerminationReason[] = [
     up: 2,
     upmk: 1,
     uph: true,
-    separation: false,
   },
   {
     key: "death",
@@ -129,7 +116,6 @@ export const TERMINATION_REASONS: TerminationReason[] = [
     up: 2,
     upmk: 1,
     uph: true,
-    separation: false,
   },
 ];
 
@@ -176,12 +162,12 @@ export interface SeveranceInput {
   leaveBalance: number;
   /** For PKWT compensation: start of the current contract. */
   contractStart?: string | null;
-  /** Apprentices (peserta magang) aren't workers: no severance or PKWT compensation. */
-  apprentice?: boolean;
+  /** Interns (peserta magang) aren't workers: no severance or PKWT compensation. */
+  intern?: boolean;
 }
 
 export interface SeveranceLine {
-  key: "up" | "upmk" | "uph" | "separation" | "pkwt" | "tax";
+  key: "up" | "upmk" | "uph" | "pkwt" | "tax";
   label: string;
   basis: string;
   amount: number;
@@ -215,7 +201,7 @@ export function calculateSeverance(input: SeveranceInput): SeveranceResult {
   const serviceLabel = `${y} yr ${months % 12} mo`;
   const w = input.monthlyWage;
   const lines: SeveranceLine[] = [];
-  if (input.apprentice)
+  if (input.intern)
     return { reason, serviceYears: years, serviceLabel, lines, gross: 0, tax: 0, net: 0 };
 
   if (reason.up > 0) {
@@ -246,15 +232,6 @@ export function calculateSeverance(input: SeveranceInput): SeveranceResult {
       amount: Math.round(input.leaveBalance * daily),
     });
   }
-  if (reason.separation && years >= 3) {
-    const m = years >= 10 ? 2 : 1;
-    lines.push({
-      key: "separation",
-      label: "Separation pay (uang pisah)",
-      basis: `${m} month${m > 1 ? "s" : ""} per company regulation`,
-      amount: m * w,
-    });
-  }
   if (reason.pkwtCompensation) {
     const start = input.contractStart ?? input.joinDate;
     const cm = Math.min(12, Math.max(1, monthsBetween(start, input.lastDay)));
@@ -267,7 +244,7 @@ export function calculateSeverance(input: SeveranceInput): SeveranceResult {
   }
   const gross = lines.reduce((s, l) => s + l.amount, 0);
   const taxable = lines
-    .filter((l) => l.key === "up" || l.key === "upmk" || l.key === "separation" || l.key === "pkwt")
+    .filter((l) => l.key === "up" || l.key === "upmk" || l.key === "pkwt")
     .reduce((s, l) => s + l.amount, 0);
   const tax = severanceTax(taxable);
   return { reason, serviceYears: years, serviceLabel, lines, gross, tax, net: gross - tax };

@@ -13,14 +13,22 @@ const listeners = new Set<() => void>();
  * Opt-in last-result cache (the employee app turns it on per screen): a
  * screen opened again shows what it had at once and refreshes quietly,
  * instead of flashing its skeleton on every visit. `scope` is the screen's
- * path, so the key is the screen, the fetcher and its deps.
+ * path, so the key is the screen, the line of code that calls `useApi`, the
+ * fetcher and its deps. The calling line matters in the production build:
+ * minified fetchers from different files can read the same (`()=>t(e.id)`),
+ * and without it one hook would be handed another's data.
  */
 const screenCache = new Map<string, unknown>();
 export const ApiCacheContext = createContext<{ scope: string } | null>(null);
 
-function cacheKey(scope: string, fetcher: () => unknown, deps: unknown[]) {
+/** Where `useApi` was called from: the first frames of the stack, the same on every visit. */
+function callSite(): string {
+  return (new Error().stack ?? "").split("\n").slice(0, 4).join("|");
+}
+
+function cacheKey(scope: string, site: string, fetcher: () => unknown, deps: unknown[]) {
   try {
-    return `${scope}|${fetcher.toString()}|${JSON.stringify(deps)}`;
+    return `${scope}|${site}|${fetcher.toString()}|${JSON.stringify(deps)}`;
   } catch {
     return null;
   }
@@ -43,7 +51,11 @@ export interface ApiState<T> {
 
 export function useApi<T>(fetcher: () => Promise<T>, deps: unknown[] = []): ApiState<T> {
   const cache = useContext(ApiCacheContext);
-  const key = cache ? cacheKey(cache.scope, fetcher, deps) : null;
+  // Taken here, not in a useState initializer, so the stack reaches the caller.
+  const siteRef = useRef<string | null>(null);
+  if (siteRef.current === null) siteRef.current = cache ? callSite() : "";
+  const site = siteRef.current;
+  const key = cache ? cacheKey(cache.scope, site, fetcher, deps) : null;
   const keyRef = useRef(key);
   keyRef.current = key;
   const cached = key !== null ? (screenCache.get(key) as T | undefined) : undefined;

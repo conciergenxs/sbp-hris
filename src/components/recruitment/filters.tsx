@@ -1,7 +1,6 @@
 import {
   Banknote,
   CalendarDays,
-  ChevronDown,
   Globe,
   ListFilter,
   Search,
@@ -17,8 +16,6 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -27,7 +24,6 @@ import {
 import { cn } from "@/lib/utils";
 import { age } from "@/lib/format";
 import { SOURCE_LABEL, type Candidate, type Source } from "@/lib/api/recruitment";
-import { needsHr } from "./shared";
 import { titleNode } from "@/lib/title-case";
 
 interface Range {
@@ -58,8 +54,6 @@ export const SCORE_RANGES: Range[] = [
 ];
 
 export interface CandidateFilterValue {
-  /** "todo": only candidates waiting on HR. */
-  view: "all" | "todo";
   q: string;
   sources: Source[];
   gender: "all" | "male" | "female";
@@ -69,7 +63,6 @@ export interface CandidateFilterValue {
 }
 
 export const EMPTY_FILTERS: CandidateFilterValue = {
-  view: "all",
   q: "",
   sources: [],
   gender: "all",
@@ -80,7 +73,6 @@ export const EMPTY_FILTERS: CandidateFilterValue = {
 
 export function hasActiveFilters(f: CandidateFilterValue) {
   return (
-    f.view !== "all" ||
     !!f.q.trim() ||
     f.gender !== "all" ||
     f.sources.length + f.salary.length + f.ages.length + f.scores.length > 0
@@ -103,7 +95,6 @@ export function filterCandidates(rows: Candidate[], f: CandidateFilterValue): Ca
   const digits = needle.replace(/\D/g, "");
   return rows.filter(
     (c) =>
-      (f.view === "all" || needsHr(c)) &&
       (!needle ||
         c.name.toLowerCase().includes(needle) ||
         (c.email ?? "").toLowerCase().includes(needle) ||
@@ -129,21 +120,19 @@ interface Field {
 
 /**
  * The board's toolbar, laid out like the employee directory: search on the
- * left; on the right a view switch (All or To action) and one Filter menu
- * (pick a field, then its values). Active filters show as chips underneath.
+ * left; on the right one Filter menu (pick a field, then its values). Active
+ * filters show as chips underneath.
  */
 export function CandidateFilters({
   value,
   onChange,
   sources,
-  todoCount,
   resultCount,
   totalCount,
 }: {
   value: CandidateFilterValue;
   onChange: (v: CandidateFilterValue) => void;
   sources: Source[];
-  todoCount: number;
   resultCount: number;
   totalCount: number;
 }) {
@@ -227,31 +216,6 @@ export function CandidateFilters({
           ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="h-9 gap-1.5">
-                {value.view === "todo"
-                  ? `To action (${todoCount})`
-                  : `All candidates (${totalCount})`}
-                <ChevronDown className="-mr-0.5 opacity-60" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuRadioGroup
-                value={value.view}
-                onValueChange={(v) => patch({ view: v as CandidateFilterValue["view"] })}
-              >
-                <DropdownMenuRadioItem value="all">
-                  <span className="flex-1">All candidates</span>
-                  <span className="text-xs text-muted-foreground tabular">{totalCount}</span>
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="todo">
-                  <span className="flex-1">To action</span>
-                  <span className="text-xs text-muted-foreground tabular">{todoCount}</span>
-                </DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
                 size="sm"
@@ -331,7 +295,7 @@ export function CandidateFilters({
           })}
           <button
             type="button"
-            onClick={() => onChange({ ...EMPTY_FILTERS, view: value.view, q: value.q })}
+            onClick={() => onChange({ ...EMPTY_FILTERS, q: value.q })}
             className="cursor-pointer px-1.5 text-[13px] font-medium text-primary hover:underline"
           >
             Clear all

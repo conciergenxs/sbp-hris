@@ -200,7 +200,7 @@ function Page() {
 
   const problems = (d: Draft) => {
     const e = employeeById(d.employeeId)!;
-    if (!d.lastDay) return "Choose the resign date.";
+    if (!d.lastDay) return "Choose the last working date.";
     if (d.lastDay < e.joinDate) return `Can't be before the join date, ${fmtDate(e.joinDate)}.`;
     return reasonMismatch(e, d.reasonKey);
   };
@@ -268,8 +268,8 @@ function Page() {
             <div className="flex items-start gap-3 rounded-xl border border-plum/15 bg-plum/[0.04] px-5 py-3.5 text-sm">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-plum" />
               <p>
-                Final pay goes into the payroll period of each person&apos;s resign date. If that
-                period is already closed, choose Next period for them.
+                Final pay goes into the payroll period of each person&apos;s last working date. If
+                that period is already closed, choose Next period for them.
               </p>
             </div>
 
@@ -337,7 +337,7 @@ function Page() {
                     </span>
                   </th>
                   <th className={th}>Join Date</th>
-                  <th className={th}>Resign Date</th>
+                  <th className={th}>Last Working Date</th>
                   <th className={th}>Resign Reason</th>
                   <th className={th}>Merit Pay</th>
                   <th className={th}>Severance</th>
@@ -440,7 +440,7 @@ function Page() {
                         {money(line("upmk"))}
                       </td>
                       <td className="whitespace-nowrap px-3 py-4 pt-6 tabular">
-                        {money(line("up,separation"))}
+                        {money(line("up"))}
                       </td>
                       <td className="whitespace-nowrap px-3 py-4 pt-6 tabular">
                         {money(line("pkwt"))}
@@ -519,8 +519,8 @@ function Page() {
               </span>
               <p className="mt-4 font-semibold">No Employee Selected</p>
               <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                People you pick to resign show up here. Set their resign date and reason per row, or
-                use Batch fill for everyone at once.
+                People you pick to resign show up here. Set their last working date and reason per
+                row, or use Batch fill for everyone at once.
               </p>
               {endingContracts.length ? (
                 <button
@@ -687,7 +687,7 @@ function BatchFill({
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Last working day">
+          <Field label="Last working date">
             <DateField value={lastDay} onChange={setLastDay} />
           </Field>
           <Field label="Pay period">

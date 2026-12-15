@@ -2,6 +2,7 @@
  * Tax and BPJS compliance: monthly PPh 21 and BPJS payment records per
  * company, e-Bupot 21 export rows and the annual 1721-A1 per employee.
  */
+import type { Sheet } from "@/lib/xlsx";
 import { ptkpFor } from "@/mocks/employees/ptkp";
 import { dayOfMonth, monthKey, today, ymd } from "@/mocks/dates";
 import { entities, entityById } from "@/mocks/data/company";
@@ -10,7 +11,7 @@ import { fail } from "@/mocks/runtime";
 import { DEADLINES, PTKP_ANNUAL, TAX_OBJECT_CODE, BIAYA_JABATAN } from "@/mocks/payroll/statutory";
 import { ensureSnapshot, runFor, runs, FIRST_MONTH, type PayrollRun } from "@/mocks/payroll/store";
 import type { Payslip } from "@/mocks/payroll/engine";
-import { thrRuns } from "@/mocks/payroll/thr";
+import { thrPaidIn, thrRuns } from "@/mocks/payroll/thr";
 
 export type StatutoryType = "PPh 21" | "BPJS Kesehatan" | "BPJS Ketenagakerjaan";
 export const STATUTORY_TYPES: StatutoryType[] = [
@@ -175,7 +176,11 @@ export function amountFor(run: PayrollRun, type: StatutoryType): number {
 
 // ── e-Bupot 21 ──────────────────────────────────────────────────────────
 
-export function eBupotCsv(run: PayrollRun): { filename: string; content: string } {
+/**
+ * The month's e-Bupot 21 (BPMP, permanent employees): one row per employee
+ * for the tax team to import into Coretax. Coretax works out the rate itself.
+ */
+export function eBupotSheet(run: PayrollRun): { filename: string; sheet: Sheet } {
   const ent = entityById(run.entityId)!;
   const [y, m] = run.month.split("-");
   const header = [
@@ -189,16 +194,16 @@ export function eBupotCsv(run: PayrollRun): { filename: string; content: string 
     "Kode Objek Pajak",
     "Fasilitas",
     "Penghasilan Bruto",
-    "Metode",
-    "Tarif (%)",
     "PPh Dipotong",
     "Tanggal Pemotongan",
   ];
   const rows = ensureSnapshot(run).map((p) => {
     const e = employeeById(p.employeeId)!;
+    // One bukti potong per employee per month: THR paid this month and its tax go in too.
+    const thr = thrPaidIn(p.employeeId, run.entityId, run.month);
     return [
-      String(Number(m)),
-      y,
+      Number(m),
+      Number(y),
       ent.npwp.replace(/\D/g, ""),
       "Normal",
       e.nik,
@@ -206,16 +211,15 @@ export function eBupotCsv(run: PayrollRun): { filename: string; content: string 
       p.ptkp,
       TAX_OBJECT_CODE,
       "Tanpa Fasilitas",
-      String(p.tax.monthlyGross),
-      p.tax.method === "TER" ? `TER ${p.tax.category}` : "Pasal 17 (setahun)",
-      p.tax.method === "TER" ? String(p.tax.terRate) : "-",
-      String(p.tax.pph21),
+      p.tax.monthlyGross + thr.amount,
+      p.tax.pph21 + thr.pph21,
       run.paymentDate,
     ];
   });
-  const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  const content = [header, ...rows].map((r) => r.map(esc).join(",")).join("\n");
-  return { filename: `e-Bupot21-${ent.code}-${run.month}.csv`, content };
+  return {
+    filename: `e-Bupot21-${ent.code}-${run.month}.xlsx`,
+    sheet: { name: `BPMP ${run.month}`, rows: [header, ...rows] },
+  };
 }
 
 // ── 1721-A1 ─────────────────────────────────────────────────────────────

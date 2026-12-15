@@ -12,7 +12,7 @@ import {
   StatGrid,
   type BannerTone,
 } from "@/components/time/detail-sheet";
-import { Ban, Check, Eye, Paperclip, SlidersHorizontal, X } from "lucide-react";
+import { Ban, Check, Eye, Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
 import { Panel, Metric, DetailList, LoadingBlock, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
@@ -36,7 +36,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { DecisionDialog, RequestBadge } from "@/components/time/shared";
-import { AdjustBalanceDialog } from "@/components/time/time-off/dialogs";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtDateDay, fmtDayMonth, fmtRelative, num } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/use-api";
@@ -45,6 +44,8 @@ import {
   cancelLeave,
   decideLeave,
   getBalanceDetail,
+  getRequestBalance,
+  type RequestBalance,
   listBalances,
   listLeavePolicies,
   listLeaveRequests,
@@ -304,8 +305,8 @@ function LeaveSheet({
   const e = r ? employeeById(r.employeeId) : undefined;
   const p = r ? policyOf(r.policyId) : undefined;
   const { data: bal } = useApi(
-    () => (r && p?.tracksBalance ? getBalanceDetail(r.employeeId) : Promise.resolve(null)),
-    [r?.employeeId, p?.tracksBalance],
+    () => (r ? getRequestBalance(r.id) : Promise.resolve(null)),
+    [r?.id, r?.status],
   );
   const [confirm, setConfirm] = useState(false);
   const cancel = useMutation(cancelLeave);
@@ -343,7 +344,6 @@ function LeaveSheet({
     r.steps.find((x) => x.status === "waiting" || x.status === "pending")?.approverId,
   );
   const rejectNote = r.steps.find((x) => x.status === "rejected")?.note;
-  const after = bal ? bal.annual.remaining - (r.status === "pending" ? r.days : 0) : 0;
   const banner: { tone: BannerTone; text: string } =
     r.status === "pending"
       ? canDecide(r)
@@ -410,22 +410,7 @@ function LeaveSheet({
             ]}
           />
 
-          {bal ? (
-            <Section title="Annual leave balance">
-              <StatGrid
-                columns={3}
-                items={[
-                  { label: "Remaining", value: dayCount(bal.annual.remaining) },
-                  { label: "Pending", value: dayCount(bal.annual.pending) },
-                  {
-                    label: r.status === "pending" ? "After approval" : "Available",
-                    value: `${num(after, 1)} ${Math.abs(after) === 1 ? "day" : "days"}`,
-                    tone: after < 0 ? "danger" : undefined,
-                  },
-                ]}
-              />
-            </Section>
-          ) : null}
+          {bal ? <RequestBalanceCard b={bal} status={r.status} policyName={p.name} /> : null}
 
           <Section title="Time off history" aside={`This year, ${year}`}>
             {others.length ? (
@@ -530,10 +515,71 @@ function LeaveSheet({
   );
 }
 
-type BalanceFlag = "expiring" | "negative" | "ineligible";
+const PERIOD_TEXT: Record<RequestBalance["period"], string> = {
+  year: "a year",
+  month: "a month",
+  event: "each time",
+  employment: "once while employed",
+};
+
+/** One card for every policy and status: before, this request, after. */
+function RequestBalanceCard({
+  b,
+  status,
+  policyName,
+}: {
+  b: RequestBalance;
+  status: LeaveRequest["status"];
+  policyName: string;
+}) {
+  const requestFoot =
+    status === "approved" ? "Deducted" : status === "pending" ? "When approved" : "Not deducted";
+  const request = { label: "This request", value: dayCount(b.days), foot: requestFoot };
+  if (b.kind === "open")
+    return (
+      <Section title={`${policyName} balance`} aside="No fixed limit">
+        <StatGrid
+          columns={3}
+          items={[
+            { label: "Limit", value: "None", foot: "No balance to deduct from" },
+            request,
+            {
+              label: "Taken this year",
+              value: dayCount(b.takenThisYear),
+              foot: status === "pending" ? "Including this request" : undefined,
+            },
+          ]}
+        />
+      </Section>
+    );
+  const title =
+    b.kind === "balance" ? `Annual leave balance, ${b.year}` : `${policyName} allowance`;
+  const aside =
+    b.kind === "balance" ? undefined : `${dayCount(b.limit ?? 0)} ${PERIOD_TEXT[b.period]}`;
+  return (
+    <Section title={title} aside={aside}>
+      <StatGrid
+        columns={3}
+        items={[
+          {
+            label: "Before this request",
+            value: dayCount(b.before ?? 0),
+            foot: b.otherPending
+              ? `${dayCount(b.otherPending)} waiting in other requests`
+              : undefined,
+          },
+          request,
+          { label: "After this request", value: dayCount(b.after ?? 0) },
+        ]}
+      />
+    </Section>
+  );
+}
+
+type BalanceFlag = "expiring" | "empty" | "ineligible";
 const BALANCE_FLAGS: Record<BalanceFlag, (r: BalanceRow) => boolean> = {
   expiring: (r) => r.eligible && r.remaining > r.carryForwardNext,
-  negative: (r) => r.remaining < 0,
+  empty: (r) => r.eligible && r.remaining <= 0,
   ineligible: (r) => !r.eligible,
 };
 
@@ -551,7 +597,7 @@ export function BalancesView() {
       remaining: eligible.reduce((s, r) => s + r.remaining, 0),
       expiring: eligible.reduce((s, r) => s + Math.max(0, r.remaining - r.carryForwardNext), 0),
       expiringPeople: all.filter(BALANCE_FLAGS.expiring).length,
-      negative: all.filter(BALANCE_FLAGS.negative).length,
+      empty: all.filter(BALANCE_FLAGS.empty).length,
       notEligible: all.filter(BALANCE_FLAGS.ineligible).length,
     };
   }, [all]);
@@ -569,7 +615,6 @@ export function BalancesView() {
   });
   const muted = (v: string) => <span className="text-muted-foreground">{v}</span>;
   const dash = muted("-");
-  const signed = (n: number) => (n ? `${n > 0 ? "+" : ""}${num(n, 1)}` : dash);
   // Talenta's Overview balance: who, where, then how the balance moved this year.
   const columns: Column<BalanceRow>[] = [
     {
@@ -596,13 +641,13 @@ export function BalancesView() {
       key: "beginning",
       header: "Beginning",
       icon: null,
-      hint: `Entitlement for ${year} plus the days carried over from ${year - 1}.`,
+      hint: `Entitlement for ${year}, days carried over from ${year - 1} and days added this year (such as overtime taken as leave).`,
       cell: (r) =>
         r.eligible || r.carriedOver
-          ? num(r.entitlement + r.carriedOver, 1)
+          ? num(r.entitlement + r.carriedOver + r.adjustments, 1)
           : muted(`From ${fmtDate(r.eligibleFrom)}`),
-      sort: (r) => r.entitlement + r.carriedOver,
-      csv: (r) => r.entitlement + r.carriedOver,
+      sort: (r) => r.entitlement + r.carriedOver + r.adjustments,
+      csv: (r) => r.entitlement + r.carriedOver + r.adjustments,
     },
     {
       key: "taken",
@@ -611,14 +656,6 @@ export function BalancesView() {
       cell: (r) => (r.taken ? num(r.taken, 1) : dash),
       sort: (r) => r.taken,
       csv: (r) => r.taken,
-    },
-    {
-      key: "adj",
-      header: "Adjusted",
-      icon: null,
-      cell: (r) => signed(r.adjustments),
-      sort: (r) => r.adjustments,
-      csv: (r) => r.adjustments,
     },
     {
       key: "expired",
@@ -640,11 +677,7 @@ export function BalancesView() {
       key: "remaining",
       header: "Remaining",
       icon: null,
-      cell: (r) => (
-        <span className={cn("font-medium", r.remaining < 0 && "text-danger")}>
-          {num(r.remaining, 1)}
-        </span>
-      ),
+      cell: (r) => <span className="font-medium">{num(r.remaining, 1)}</span>,
       sort: (r) => r.remaining,
       csv: (r) => r.remaining,
     },
@@ -671,13 +704,12 @@ export function BalancesView() {
           onClick={() => setFlag(flag === "expiring" ? null : "expiring")}
         />
         <Metric
-          label="Negative balances"
-          value={num(totals.negative)}
-          foot="Allowed down to −2 days"
-          tone={totals.negative ? "danger" : "default"}
+          label="No leave left"
+          value={num(totals.empty)}
+          foot="Used all of this year's annual leave"
           className="flex flex-col"
-          active={flag === "negative"}
-          onClick={() => setFlag(flag === "negative" ? null : "negative")}
+          active={flag === "empty"}
+          onClick={() => setFlag(flag === "empty" ? null : "empty")}
         />
         <Metric
           label="Not yet eligible"
@@ -724,7 +756,6 @@ function BalanceSheet({ employeeId, onClose }: { employeeId: string | null; onCl
     () => (employeeId ? getBalanceDetail(employeeId) : Promise.resolve(null)),
     [employeeId],
   );
-  const [adjust, setAdjust] = useState(false);
   const e = employeeById(employeeId);
   const year = Number(day(0).slice(0, 4));
   const per: Record<string, string> = {
@@ -843,16 +874,6 @@ function BalanceSheet({ employeeId, onClose }: { employeeId: string | null; onCl
             </Section>
           </DetailBody>
         )}
-        <SheetActions>
-          <Button onClick={() => setAdjust(true)} disabled={!data}>
-            <SlidersHorizontal /> Adjust balance
-          </Button>
-        </SheetActions>
-        <AdjustBalanceDialog
-          open={adjust}
-          onOpenChange={setAdjust}
-          defaultEmployeeId={employeeId ?? undefined}
-        />
       </SheetContent>
     </Sheet>
   );

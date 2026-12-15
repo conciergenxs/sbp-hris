@@ -268,11 +268,6 @@ function Shortcuts({
           >
             Reimbursement
           </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => navigate({ to: "/time/schedules", search: { new: true } })}
-          >
-            Shift change
-          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

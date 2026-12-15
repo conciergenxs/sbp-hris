@@ -1,3 +1,4 @@
+import { SHOW_COST_CENTER, SHOW_SALARY_BAND } from "@/lib/features";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   ChevronDown,
@@ -170,6 +171,11 @@ export function OrganizationPage() {
 }
 
 /** Resets local form state whenever the dialog opens for a different row. */
+/** Department list columns; cost centre and cost type only when shown. */
+const DEPT_COLS = SHOW_COST_CENTER
+  ? "md:grid-cols-[minmax(0,1.6fr)_5.5rem_5rem_minmax(0,1.2fr)_8rem_5rem_2.5rem]"
+  : "md:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_8rem_5rem_2.5rem]";
+
 function useFormReset<T>(
   open: boolean,
   key: string,
@@ -220,7 +226,8 @@ function DepartmentTree({
         onClick={() => onEdit(r)}
         onKeyDown={(e) => (e.key === "Enter" ? onEdit(r) : undefined)}
         className={cn(
-          "grid h-14 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b px-6 last:border-b-0 hover:bg-muted/30 focus-visible:bg-muted/30 focus-visible:outline-none md:grid-cols-[minmax(0,1.6fr)_5.5rem_5rem_minmax(0,1.2fr)_8rem_5rem_2.5rem]",
+          "grid h-14 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b px-6 last:border-b-0 hover:bg-muted/30 focus-visible:bg-muted/30 focus-visible:outline-none",
+          DEPT_COLS,
           !r.active && "opacity-60",
         )}
       >
@@ -256,8 +263,12 @@ function DepartmentTree({
             </div>
           </div>
         </div>
-        <div className="hidden font-mono text-[14px] md:block">{r.costCenter}</div>
-        <div className="hidden text-sm text-muted-foreground md:block">{r.costType}</div>
+        {SHOW_COST_CENTER ? (
+          <>
+            <div className="hidden font-mono text-[14px] md:block">{r.costCenter}</div>
+            <div className="hidden text-sm text-muted-foreground md:block">{r.costType}</div>
+          </>
+        ) : null}
         <div className="hidden min-w-0 items-center gap-2 md:flex">
           {head ? (
             <>
@@ -326,10 +337,19 @@ function DepartmentTree({
 
   return (
     <div className="overflow-hidden rounded-xl border bg-card shadow-[0_1px_3px_rgba(58,18,54,0.05)]">
-      <div className="hidden h-11 grid-cols-[minmax(0,1.6fr)_5.5rem_5rem_minmax(0,1.2fr)_8rem_5rem_2.5rem] items-center gap-4 border-b bg-muted/45 px-6 text-[13px] font-medium text-muted-foreground md:grid">
+      <div
+        className={cn(
+          "hidden h-11 items-center gap-4 border-b bg-muted/45 px-6 text-[13px] font-medium text-muted-foreground md:grid",
+          DEPT_COLS,
+        )}
+      >
         <span className="pl-7">Department</span>
-        <span>Cost Center</span>
-        <span>Type</span>
+        {SHOW_COST_CENTER ? (
+          <>
+            <span>Cost Center</span>
+            <span>Type</span>
+          </>
+        ) : null}
         <span>Head</span>
         <span>Companies</span>
         <span>Headcount</span>
@@ -408,7 +428,10 @@ function DepartmentDialog({
     setForm((f) => ({ ...f, [k]: v }));
   const errs = {
     name: form.name.trim().length < 2 ? "Enter the department name." : null,
-    cc: !/^CC-\d{3}$/.test(form.costCenter.trim()) ? "Use a code like CC-410." : null,
+    cc:
+      SHOW_COST_CENTER && !/^CC-\d{3}$/.test(form.costCenter.trim())
+        ? "Use a code like CC-410."
+        : null,
     ent: !form.entityIds.length ? "Choose at least one company." : null,
   };
   return (
@@ -425,7 +448,9 @@ function DepartmentDialog({
         <DialogHeader>
           <DialogTitle>{row ? `Edit ${row.name}` : "Add department"}</DialogTitle>
           <DialogDescription>
-            Departments group positions and carry the cost center used in payroll journals.
+            {SHOW_COST_CENTER
+              ? "Departments group positions and carry the cost center used in payroll journals."
+              : "Departments group positions and people."}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-5">
@@ -465,28 +490,32 @@ function DepartmentDialog({
                 placeholder="Choose a person"
               />
             </Field>
-            <Field label="Cost center" htmlFor="dep-cc" error={touched ? errs.cc : null}>
-              <Input
-                id="dep-cc"
-                className="font-mono"
-                value={form.costCenter}
-                onChange={(e) => set("costCenter", e.target.value.toUpperCase())}
-              />
-            </Field>
-            <Field label="Cost type" hint="Direct costs go to cost of goods sold">
-              <Select
-                value={form.costType}
-                onValueChange={(v) => set("costType", v as "Direct" | "Indirect")}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Direct">Direct</SelectItem>
-                  <SelectItem value="Indirect">Indirect</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
+            {SHOW_COST_CENTER ? (
+              <>
+                <Field label="Cost center" htmlFor="dep-cc" error={touched ? errs.cc : null}>
+                  <Input
+                    id="dep-cc"
+                    className="font-mono"
+                    value={form.costCenter}
+                    onChange={(e) => set("costCenter", e.target.value.toUpperCase())}
+                  />
+                </Field>
+                <Field label="Cost type" hint="Direct costs go to cost of goods sold">
+                  <Select
+                    value={form.costType}
+                    onValueChange={(v) => set("costType", v as "Direct" | "Indirect")}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Direct">Direct</SelectItem>
+                      <SelectItem value="Indirect">Indirect</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </>
+            ) : null}
           </div>
           <Field label="Used by" error={touched ? errs.ent : null}>
             <div className="grid gap-1.5 rounded-lg border p-3 sm:grid-cols-2">
@@ -543,9 +572,11 @@ function Levels({ rows, onEdit }: { rows: LevelRow[]; onEdit: (r: LevelRow) => v
   const x = (v: number) => `${(Math.sqrt(v) / Math.sqrt(max)) * 100}%`;
   return (
     <div>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Salary bands per level guide offers and increments.
-      </p>
+      {SHOW_SALARY_BAND ? (
+        <p className="mb-4 text-sm text-muted-foreground">
+          Salary bands per level guide offers and increments.
+        </p>
+      ) : null}
       <div className="overflow-hidden rounded-xl border bg-card shadow-[0_1px_3px_rgba(58,18,54,0.05)]">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm">
@@ -553,13 +584,19 @@ function Levels({ rows, onEdit }: { rows: LevelRow[]; onEdit: (r: LevelRow) => v
               <tr className="h-11 border-b bg-muted/45 text-[13px] text-muted-foreground">
                 <th className="px-6 text-left font-medium">Level</th>
                 <th className="px-3 text-left font-medium">Grade</th>
-                <th className="px-3 text-left font-medium">Salary Band</th>
-                <th className="w-[26%] px-3 text-left font-medium">
-                  <span className="sr-only">Band chart</span>
-                </th>
+                {SHOW_SALARY_BAND ? (
+                  <>
+                    <th className="px-3 text-left font-medium">Salary Band</th>
+                    <th className="w-[26%] px-3 text-left font-medium">
+                      <span className="sr-only">Band chart</span>
+                    </th>
+                  </>
+                ) : null}
                 <th className="px-3 text-left font-medium">Positions</th>
                 <th className="px-3 text-left font-medium">Employees</th>
-                <th className="px-3 text-left font-medium">Outside Band</th>
+                {SHOW_SALARY_BAND ? (
+                  <th className="px-3 text-left font-medium">Outside Band</th>
+                ) : null}
                 <th className="w-14 pr-6" />
               </tr>
             </thead>
@@ -572,42 +609,48 @@ function Levels({ rows, onEdit }: { rows: LevelRow[]; onEdit: (r: LevelRow) => v
                 >
                   <td className="whitespace-nowrap px-6 font-medium">{r.name}</td>
                   <td className="px-3 text-muted-foreground">{r.grade}</td>
-                  <td className="whitespace-nowrap px-3 tabular">
-                    {idrShort(r.salaryMin)} to {idrShort(r.salaryMax)}
-                  </td>
-                  <td className="px-3">
-                    <div className="relative h-2 rounded-full bg-muted">
-                      <div
-                        className="absolute inset-y-0 rounded-full bg-plum/25"
-                        style={{
-                          left: x(r.salaryMin),
-                          width: `calc(${x(r.salaryMax)} - ${x(r.salaryMin)})`,
-                        }}
-                      />
-                      {r.actualMin !== null && r.actualMax !== null ? (
-                        <div
-                          className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-primary"
-                          style={{
-                            left: x(r.actualMin),
-                            width: `max(4px, calc(${x(r.actualMax)} - ${x(r.actualMin)}))`,
-                          }}
-                          title={`Actual ${idr(r.actualMin)} to ${idr(r.actualMax)}`}
-                        />
-                      ) : null}
-                    </div>
-                  </td>
+                  {SHOW_SALARY_BAND ? (
+                    <>
+                      <td className="whitespace-nowrap px-3 tabular">
+                        {idrShort(r.salaryMin)} to {idrShort(r.salaryMax)}
+                      </td>
+                      <td className="px-3">
+                        <div className="relative h-2 rounded-full bg-muted">
+                          <div
+                            className="absolute inset-y-0 rounded-full bg-plum/25"
+                            style={{
+                              left: x(r.salaryMin),
+                              width: `calc(${x(r.salaryMax)} - ${x(r.salaryMin)})`,
+                            }}
+                          />
+                          {r.actualMin !== null && r.actualMax !== null ? (
+                            <div
+                              className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-primary"
+                              style={{
+                                left: x(r.actualMin),
+                                width: `max(4px, calc(${x(r.actualMax)} - ${x(r.actualMin)}))`,
+                              }}
+                              title={`Actual ${idr(r.actualMin)} to ${idr(r.actualMax)}`}
+                            />
+                          ) : null}
+                        </div>
+                      </td>
+                    </>
+                  ) : null}
                   <td className="px-3 tabular">{num(r.positions)}</td>
                   <td className="px-3 tabular">{num(r.headcount)}</td>
-                  <td className="whitespace-nowrap px-3">
-                    {r.belowBand + r.aboveBand ? (
-                      <StatusBadge
-                        tone="warning"
-                        dot={false}
-                      >{`${r.belowBand} below, ${r.aboveBand} above`}</StatusBadge>
-                    ) : (
-                      <span className="text-muted-foreground">None</span>
-                    )}
-                  </td>
+                  {SHOW_SALARY_BAND ? (
+                    <td className="whitespace-nowrap px-3">
+                      {r.belowBand + r.aboveBand ? (
+                        <StatusBadge
+                          tone="warning"
+                          dot={false}
+                        >{`${r.belowBand} below, ${r.aboveBand} above`}</StatusBadge>
+                      ) : (
+                        <span className="text-muted-foreground">None</span>
+                      )}
+                    </td>
+                  ) : null}
                   <td className="pr-6 pl-2">
                     <RowActions>
                       <DropdownMenu>
@@ -623,7 +666,7 @@ function Levels({ rows, onEdit }: { rows: LevelRow[]; onEdit: (r: LevelRow) => v
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onSelect={() => onEdit(r)}>
-                            <Pencil /> Edit band
+                            <Pencil /> {SHOW_SALARY_BAND ? "Edit band" : "Edit"}
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             className="text-danger focus:text-danger"
@@ -641,14 +684,16 @@ function Levels({ rows, onEdit }: { rows: LevelRow[]; onEdit: (r: LevelRow) => v
           </table>
         </div>
       </div>
-      <div className="flex flex-wrap gap-4 px-1 pt-3 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-4 rounded-full bg-plum/25" /> Salary band
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-1 w-4 rounded-full bg-primary" /> Actual range of employees
-        </span>
-      </div>
+      {SHOW_SALARY_BAND ? (
+        <div className="flex flex-wrap gap-4 px-1 pt-3 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-4 rounded-full bg-plum/25" /> Salary band
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1 w-4 rounded-full bg-primary" /> Actual range of employees
+          </span>
+        </div>
+      ) : null}
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
@@ -706,11 +751,13 @@ function LevelDialog({
   const errs = {
     name: !form.name.trim() ? "Enter the level name." : null,
     grade: !/^G\d{1,2}$/.test(form.grade) ? "Use a grade like G5." : null,
-    band: !form.salaryMin
-      ? "Enter the minimum."
-      : form.salaryMax <= form.salaryMin
-        ? "The maximum must be higher than the minimum."
-        : null,
+    band: !SHOW_SALARY_BAND
+      ? null
+      : !form.salaryMin
+        ? "Enter the minimum."
+        : form.salaryMax <= form.salaryMin
+          ? "The maximum must be higher than the minimum."
+          : null,
   };
   const spread = form.salaryMin
     ? Math.round(((form.salaryMax - form.salaryMin) / form.salaryMin) * 100)
@@ -728,9 +775,11 @@ function LevelDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{row ? `Edit ${row.name}` : "Add job level"}</DialogTitle>
-          <DialogDescription>
-            The minimum can't be below the lowest UMK of SBP's sites.
-          </DialogDescription>
+          {SHOW_SALARY_BAND ? (
+            <DialogDescription>
+              The minimum can't be below the lowest UMK of SBP's sites.
+            </DialogDescription>
+          ) : null}
         </DialogHeader>
         <div className="grid gap-5">
           <div className="grid grid-cols-[1fr_7rem] gap-3">
@@ -749,31 +798,35 @@ function LevelDialog({
               />
             </Field>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Band minimum" htmlFor="lv-min">
-              <MoneyInput
-                id="lv-min"
-                value={form.salaryMin}
-                onChange={(n) => setForm((f) => ({ ...f, salaryMin: n }))}
-              />
-            </Field>
-            <Field label="Band maximum" htmlFor="lv-max">
-              <MoneyInput
-                id="lv-max"
-                value={form.salaryMax}
-                onChange={(n) => setForm((f) => ({ ...f, salaryMax: n }))}
-              />
-            </Field>
-          </div>
-          {touched && errs.band ? (
-            <p className="-mt-2 text-xs text-danger">{errs.band}</p>
-          ) : form.salaryMin && form.salaryMax > form.salaryMin ? (
-            <p className="-mt-2 text-xs text-muted-foreground">Band spread {spread}%</p>
-          ) : null}
-          {row && (row.belowBand || row.aboveBand) ? (
-            <p className="rounded-lg bg-warning-soft p-3 text-xs text-warning">
-              {row.belowBand} employees are below and {row.aboveBand} above the current band.
-            </p>
+          {SHOW_SALARY_BAND ? (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Band minimum" htmlFor="lv-min">
+                  <MoneyInput
+                    id="lv-min"
+                    value={form.salaryMin}
+                    onChange={(n) => setForm((f) => ({ ...f, salaryMin: n }))}
+                  />
+                </Field>
+                <Field label="Band maximum" htmlFor="lv-max">
+                  <MoneyInput
+                    id="lv-max"
+                    value={form.salaryMax}
+                    onChange={(n) => setForm((f) => ({ ...f, salaryMax: n }))}
+                  />
+                </Field>
+              </div>
+              {touched && errs.band ? (
+                <p className="-mt-2 text-xs text-danger">{errs.band}</p>
+              ) : form.salaryMin && form.salaryMax > form.salaryMin ? (
+                <p className="-mt-2 text-xs text-muted-foreground">Band spread {spread}%</p>
+              ) : null}
+              {row && (row.belowBand || row.aboveBand) ? (
+                <p className="rounded-lg bg-warning-soft p-3 text-xs text-warning">
+                  {row.belowBand} employees are below and {row.aboveBand} above the current band.
+                </p>
+              ) : null}
+            </>
           ) : null}
         </div>
         <DialogFooter>
@@ -788,7 +841,11 @@ function LevelDialog({
               if (
                 await attempt(
                   () => save.run({ id: row?.id, ...form }),
-                  row ? "Salary band saved" : "Job level added",
+                  row
+                    ? SHOW_SALARY_BAND
+                      ? "Salary band saved"
+                      : "Job level saved"
+                    : "Job level added",
                 )
               ) {
                 setTouched(false);
@@ -797,7 +854,7 @@ function LevelDialog({
             }}
           >
             {save.pending ? <Loader2 className="animate-spin" /> : null}{" "}
-            {row ? "Save band" : "Add level"}
+            {row ? (SHOW_SALARY_BAND ? "Save band" : "Save") : "Add level"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -835,14 +892,20 @@ function Positions({
       cell: (p) => dep(p.departmentId)?.name ?? "-",
       sort: (p) => dep(p.departmentId)?.name ?? "",
     },
-    {
-      key: "cc",
-      header: "Cost center",
-      cell: (p) => <span className="font-mono text-[14px]">{dep(p.departmentId)?.costCenter}</span>,
-      csv: (p) => dep(p.departmentId)?.costCenter,
-      // Follows the department; one click away in Columns.
-      optional: "hidden",
-    },
+    ...(SHOW_COST_CENTER
+      ? [
+          {
+            key: "cc",
+            header: "Cost center",
+            cell: (p: PositionRow) => (
+              <span className="font-mono text-[14px]">{dep(p.departmentId)?.costCenter}</span>
+            ),
+            csv: (p: PositionRow) => dep(p.departmentId)?.costCenter,
+            // Follows the department; one click away in Columns.
+            optional: "hidden" as const,
+          },
+        ]
+      : []),
     {
       key: "level",
       header: "Job level",
@@ -1007,7 +1070,10 @@ function PositionDialog({
               <SelectContent className="max-h-72">
                 {levels.map((l) => (
                   <SelectItem key={l.id} value={l.id}>
-                    {l.name} ({l.grade}), {idrShort(l.salaryMin)} to {idrShort(l.salaryMax)}
+                    {l.name} ({l.grade})
+                    {SHOW_SALARY_BAND
+                      ? `, ${idrShort(l.salaryMin)} to ${idrShort(l.salaryMax)}`
+                      : ""}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -1231,7 +1297,7 @@ function StatusDialog({
                         ? "Contract"
                         : v === "Probation"
                           ? "Probation"
-                          : "Apprentice",
+                          : "Internship",
                   hasEndDate: v !== "PKWTT",
                 }))
               }
@@ -1243,7 +1309,7 @@ function StatusDialog({
                 <SelectItem value="PKWTT">PKWTT, permanent</SelectItem>
                 <SelectItem value="PKWT">PKWT, fixed-term contract</SelectItem>
                 <SelectItem value="Probation">Probation</SelectItem>
-                <SelectItem value="Apprentice">Apprenticeship (magang)</SelectItem>
+                <SelectItem value="Internship">Internship (magang)</SelectItem>
               </SelectContent>
             </Select>
           </Field>

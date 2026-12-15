@@ -135,9 +135,18 @@ export function applyProfilePhoto(employeeId: string, requestId: string) {
   if (url) profileOverrides.set(employeeId, url);
 }
 
-/** The profile photo people see: the approved new one, or the registered face. */
+/** Employees added in the dashboard: no photo until one is uploaded. */
+const withoutPhoto = new Set<string>();
+export function markNoPhoto(employeeId: string) {
+  withoutPhoto.add(employeeId);
+}
+
+/** The profile photo people see: the approved new one, the registered face, or "" (initials). */
 export function profilePhoto(employeeId: string, gender: Gender): string {
-  return profileOverrides.get(employeeId) ?? facePhoto(employeeId, gender);
+  return (
+    profileOverrides.get(employeeId) ??
+    (withoutPhoto.has(employeeId) ? "" : facePhoto(employeeId, gender))
+  );
 }
 
 /**

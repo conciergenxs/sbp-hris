@@ -1,9 +1,8 @@
 /**
  * Job posts for one recruitment run: the JobStreet ad (JobStreet's own
  * posting fields, filled in by AI, checked and posted by HR, then its
- * performance), and the LinkedIn and Threads posts (drafted by AI, approved
- * by HR, then LinkedIn's stats, reactions and comments with AI replies, and
- * Threads' comments).
+ * performance), and the LinkedIn post (drafted by AI, approved by HR, then
+ * LinkedIn's stats, reactions and comments with AI replies).
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -43,20 +42,18 @@ import {
   type JobStreetAd,
   type LinkedInEngagement,
   type SocialPost,
-  type ThreadsComment,
   type LinkedInReactionType,
   type RecruitmentRow,
 } from "@/lib/api/recruitment";
-import { AdStatusBadge, JobStreetMark, LinkedInMark, PostStatusBadge, ThreadsMark } from "./shared";
+import { AdStatusBadge, JobStreetMark, LinkedInMark, PostStatusBadge } from "./shared";
 import { EditAdDialog } from "./edit-ad-dialog";
 import { titleNode } from "@/lib/title-case";
 
-export type PostPlatform = "jobstreet" | "linkedin" | "threads";
-type Social = "linkedin" | "threads";
+export type PostPlatform = "jobstreet" | "linkedin";
+type Social = "linkedin";
 const NAME: Record<PostPlatform, string> = {
   jobstreet: "JobStreet",
   linkedin: "LinkedIn",
-  threads: "Threads",
 };
 
 const adTypeLabel = (t: JobStreetAd["adType"]) => AD_TYPES.find((x) => x.id === t)?.label ?? t;
@@ -297,7 +294,7 @@ function JobStreetPanel({ rec }: { rec: RecruitmentRow }) {
   );
 }
 
-// ── LinkedIn and Threads ───────────────────────────────────────────────────
+// ── LinkedIn ───────────────────────────────────────────────────────────────
 
 const REACTION: Record<LinkedInReactionType, { emoji: string; label: string }> = {
   LIKE: { emoji: "👍", label: "Like" },
@@ -308,8 +305,8 @@ const REACTION: Record<LinkedInReactionType, { emoji: string; label: string }> =
   ENTERTAINMENT: { emoji: "😄", label: "Funny" },
 };
 
-function postBanner(post: SocialPost, platform: Social): { tone: BannerTone; text: string } {
-  const where = platform === "linkedin" ? "the SBP Group page" : "the SBP Group Threads account";
+function postBanner(post: SocialPost): { tone: BannerTone; text: string } {
+  const where = "the SBP Group page";
   switch (post.status) {
     case "generating":
       return {
@@ -326,7 +323,7 @@ function postBanner(post: SocialPost, platform: Social): { tone: BannerTone; tex
     case "live":
       return {
         tone: "done",
-        text: `Live on ${where} since ${fmtDateTime(post.postedAt)}.${platform === "linkedin" ? " AI replies to comments." : ""}`,
+        text: `Live on ${where} since ${fmtDateTime(post.postedAt)}. AI replies to comments.`,
       };
     case "deleted":
       return {
@@ -336,8 +333,8 @@ function postBanner(post: SocialPost, platform: Social): { tone: BannerTone; tex
   }
 }
 
-/** The post as it reads on LinkedIn or Threads: account, text, images. */
-function PostPreview({ post, platform }: { post: SocialPost; platform: Social }) {
+/** The post as it reads on LinkedIn: account, text, images. */
+function PostPreview({ post }: { post: SocialPost }) {
   const [expanded, setExpanded] = useState(false);
   const compact = post.status !== "awaiting-approval" && !expanded;
   return (
@@ -349,9 +346,7 @@ function PostPreview({ post, platform }: { post: SocialPost; platform: Social })
           className="h-9 w-9 rounded border object-contain p-1"
         />
         <div className="min-w-0">
-          <p className="text-sm font-semibold">
-            {platform === "linkedin" ? "SBP Group" : "sbpgroup.id"}
-          </p>
+          <p className="text-sm font-semibold">SBP Group</p>
           <p className="text-xs text-muted-foreground">
             {post.postedAt ? fmtRelative(post.postedAt) : "Not posted yet"}
           </p>
@@ -518,33 +513,6 @@ function Engagement({ e }: { e: LinkedInEngagement }) {
   );
 }
 
-function ThreadsComments({ comments }: { comments: ThreadsComment[] }) {
-  return (
-    <Section title="Comments" aside={`${num(comments.length)}, applicants come through the link`}>
-      {comments.length ? (
-        <ul className="divide-y rounded-lg border">
-          {comments.map((c, i) => (
-            <li key={i} className="flex gap-2.5 px-4 py-2.5 text-sm">
-              <Avatar name={c.username.replace(/[._]/g, " ")} />
-              <div className="min-w-0 flex-1">
-                <p className="flex items-baseline justify-between gap-2">
-                  <span className="truncate font-medium">{c.username}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {fmtRelative(c.postedAt)}
-                  </span>
-                </p>
-                <p className="mt-0.5">{c.text}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted-foreground">No comments yet.</p>
-      )}
-    </Section>
-  );
-}
-
 function PostPanel({
   rec,
   platform,
@@ -555,8 +523,8 @@ function PostPanel({
   applied: number;
 }) {
   const post = rec[platform]!;
-  const banner = postBanner(post, platform);
-  const synced = platform === "linkedin" ? rec.lastLinkedInSyncAt : rec.lastThreadsSyncAt;
+  const banner = postBanner(post);
+  const synced = rec.lastLinkedInSyncAt;
   return (
     <>
       <Banner tone={banner.tone}>{banner.text}</Banner>
@@ -566,7 +534,7 @@ function PostPanel({
         </p>
       ) : (
         <Section title="Post">
-          <PostPreview post={post} platform={platform} />
+          <PostPreview post={post} />
         </Section>
       )}
       {post.lastFeedback ? (
@@ -589,16 +557,12 @@ function PostPanel({
             : []),
         ]}
       />
-      {platform === "linkedin" ? (
-        post.engagement ? (
-          <Engagement e={post.engagement} />
-        ) : post.status === "live" ? (
-          <p className="text-sm text-muted-foreground">
-            Fetching comments, reactions and stats from LinkedIn…
-          </p>
-        ) : null
-      ) : post.postedAt ? (
-        <ThreadsComments comments={rec.threadsComments} />
+      {post.engagement ? (
+        <Engagement e={post.engagement} />
+      ) : post.status === "live" ? (
+        <p className="text-sm text-muted-foreground">
+          Fetching comments, reactions and stats from LinkedIn…
+        </p>
       ) : null}
     </>
   );
@@ -621,7 +585,7 @@ export function SourcingSheet({
   /** Candidates who applied through each post's link. */
   applied?: Partial<Record<Social, number>>;
 }) {
-  const tabs = (["jobstreet", "linkedin", "threads"] as const).filter((p) =>
+  const tabs = (["jobstreet", "linkedin"] as const).filter((p) =>
     p === "jobstreet" ? rec.platforms.includes("jobstreet") : !!rec[p],
   );
   const [tab, setTab] = useState<PostPlatform>(platform ?? tabs[0] ?? "jobstreet");
@@ -778,13 +742,7 @@ export function SourcingSheet({
                   value: p,
                   label: (
                     <span className="inline-flex items-center gap-1.5">
-                      {p === "jobstreet" ? (
-                        <JobStreetMark />
-                      ) : p === "linkedin" ? (
-                        <LinkedInMark />
-                      ) : (
-                        <ThreadsMark />
-                      )}
+                      {p === "jobstreet" ? <JobStreetMark /> : <LinkedInMark />}
                       {NAME[p]}
                     </span>
                   ),

@@ -10,6 +10,7 @@
 import { addDays, at, parseYmd, today, ymd } from "@/mocks/dates";
 import { registerMockFile } from "@/mocks/files";
 import type { Employee } from "@/mocks/data/employees";
+import { rngFor } from "@/mocks/time/util";
 
 // ── Company files ─────────────────────────────────────────────────────────
 
@@ -251,6 +252,42 @@ export interface ExtraContact {
 }
 
 export const extraContacts = new Map<string, ExtraContact[]>();
+
+const SECOND_NAMES = [
+  "Sri",
+  "Budi",
+  "Siti",
+  "Agus",
+  "Dewi",
+  "Hendra",
+  "Ratna",
+  "Joko",
+  "Yanti",
+  "Eko",
+];
+const SECOND_LAST = ["Wijaya", "Susanto", "Hartono", "Lestari", "Pratama", "Kurniawan", "Halim"];
+
+/**
+ * Everyone starts with a second contact (a parent or sibling) next to the main
+ * one, so the list reads as "more than one" from the start.
+ */
+export function extraContactsOf(e: Employee): ExtraContact[] {
+  let list = extraContacts.get(e.id);
+  if (!list) {
+    const r = rngFor(e.id, "ec2");
+    const relation = e.emergencyContact.relation === "Parent" ? "Sibling" : "Parent";
+    list = [
+      {
+        id: `ec-${e.id}-2`,
+        name: `${r.pick(SECOND_NAMES)} ${e.lastName || r.pick(SECOND_LAST)}`,
+        relation,
+        phone: `08${r.pick(["11", "13", "21", "52", "78"])}${String(r.int(10_000_000, 99_999_999))}`,
+      },
+    ];
+    extraContacts.set(e.id, list);
+  }
+  return list;
+}
 
 // ── Reprimand acknowledgments ─────────────────────────────────────────────
 

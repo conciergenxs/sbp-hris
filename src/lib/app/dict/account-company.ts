@@ -4,6 +4,9 @@ import { defineDict } from "@/lib/app/i18n";
 export default defineDict({
   id: {
     "doc.tab.mine": "Dokumen saya",
+    "doc.file.sick": "Surat dokter",
+    "doc.file.optical": "Kuitansi kacamata",
+    "doc.file.empty": "Belum ada dokumen",
     "doc.tab.company": "Perusahaan",
     "doc.upload": "Unggah dokumen",
     "doc.uploadSubmit": "Unggah",
@@ -275,6 +278,9 @@ export default defineDict({
   },
   en: {
     "doc.tab.mine": "My documents",
+    "doc.file.sick": "Doctor's note",
+    "doc.file.optical": "Eyeglass receipt",
+    "doc.file.empty": "No documents yet",
     "doc.tab.company": "Company",
     "doc.upload": "Upload a document",
     "doc.uploadSubmit": "Upload",

@@ -79,7 +79,15 @@ function DayDetail() {
     <PillButton
       block
       icon={PenLine}
-      onClick={() => navigate({ to: "/app/kehadiran/koreksi/baru", search: { tanggal } })}
+      onClick={() =>
+        navigate({
+          to: "/app/kehadiran/koreksi/baru",
+          search: {
+            tanggal,
+            ...(r?.review?.status === "rejected" ? { kategori: "rejected" } : {}),
+          },
+        })
+      }
     >
       {t("day.correct")}
     </PillButton>

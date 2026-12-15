@@ -1,3 +1,4 @@
+import { SelfRequester } from "@/components/app/self-requester";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Check, FileText, Plus, X } from "lucide-react";
@@ -47,7 +48,7 @@ import {
   terminateLoan,
   type LoanRow,
 } from "@/lib/api/finance";
-import { EmployeePicker, Field, MoneyInput, withToast } from "@/components/payroll/common";
+import { Field, MoneyInput, withToast } from "@/components/payroll/common";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { SheetActions } from "@/components/app/sheet-actions";
 import { StatusBadge } from "@/components/app/status-badge";
@@ -661,8 +662,8 @@ function NewLoanDialog({
   open: boolean;
   onOpenChange: (v: boolean) => void;
 }) {
-  const scope = useScope();
-  const [employeeId, setEmployeeId] = useState("");
+  // Dashboard requests are always for the person signed in.
+  const employeeId = useSession().employee.id;
   const [policyId, setPolicyId] = useState("lp-employee");
   const [principal, setPrincipal] = useState<number | "">("");
   const [tenor, setTenor] = useState("12");
@@ -673,7 +674,6 @@ function NewLoanDialog({
 
   useEffect(() => {
     if (open) {
-      setEmployeeId("");
       setPolicyId("lp-employee");
       setPrincipal("");
       setTenor("12");
@@ -705,18 +705,13 @@ function NewLoanDialog({
         <DialogHeader>
           <DialogTitle>New loan</DialogTitle>
           <DialogDescription>
-            Approved by the employee's manager, HC and finance. Installments start with the next
-            open payroll.
+            For yourself; approved by your manager, HC and finance. Installments start with the next
+            open payroll. Other employees apply in their employee app.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-5">
-          <Field label="Employee" error={tried && !employeeId ? "Choose an employee." : null}>
-            <EmployeePicker
-              value={employeeId}
-              onChange={setEmployeeId}
-              filter={(x) => scope.visibleEmployee(x)}
-              invalid={tried && !employeeId}
-            />
+          <Field label="Employee">
+            <SelfRequester />
           </Field>
           <Field label="Loan type" hint={policy.description}>
             <Select value={policyId} onValueChange={setPolicyId}>

@@ -32,7 +32,6 @@ import {
   inboxStatusOf,
   type TimelineExtra,
 } from "@/components/mobile/requests";
-import { SlipLink, useSlipMonths } from "@/components/mobile/account/slip-link";
 
 export const Route = createFileRoute("/app/reimburse/$id")({ component: ReimburseDetail });
 
@@ -43,7 +42,6 @@ function ReimburseDetail() {
   const { t, lang } = useT();
   const f = useFmt();
   const q = useApi(() => getReimbursement(id), [id]);
-  const slips = useSlipMonths();
   const [confirm, setConfirm] = useState(false);
   const [photo, setPhoto] = useState<{ name: string; url: string; type: string } | null>(null);
   const cancel = useMutation(cancelReimbursement);
@@ -76,7 +74,7 @@ function ReimburseDetail() {
       </Screen>
     );
 
-  const { request: r, photos, items, description } = q.data;
+  const { request: r, photos, items } = q.data;
   const status = inboxStatusOf(r.status);
   const extra: TimelineExtra[] =
     r.status === "Rejected" || r.status === "Cancelled"
@@ -85,21 +83,9 @@ function ReimburseDetail() {
           {
             key: "payroll",
             icon: r.status === "Paid" ? Banknote : Wallet,
-            title:
-              r.status === "Paid"
-                ? t("re.tl.paid", { month: f.month(r.payrollMonth ?? "") })
-                : r.payrollMonth
-                  ? t("re.tl.inPayroll", { month: f.month(r.payrollMonth) })
-                  : t("re.tl.payroll"),
-            subtitle:
-              r.status === "Paid" ? (
-                <>
-                  {t("re.tl.paidSub")}
-                  <SlipLink month={r.payrollMonth} slips={slips} className="mt-1 flex" />
-                </>
-              ) : (
-                t("re.tl.payrollSub")
-              ),
+            // Paid by transfer on its own, outside payroll.
+            title: r.status === "Paid" ? t("re.tl.paid") : t("re.tl.transfer"),
+            subtitle: r.status === "Paid" ? t("re.tl.paidSub") : t("re.tl.transferSub"),
             state: r.status === "Paid" ? "done" : r.status === "Approved" ? "current" : "upcoming",
           },
         ];
@@ -136,9 +122,7 @@ function ReimburseDetail() {
                   className="flex min-h-[60px] items-center gap-3 border-b border-app-line px-4 py-2.5"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15.5px] font-semibold text-app-ink">
-                      {i.benefit ? t(`re.item.${i.benefit}`) : i.label}
-                    </p>
+                    <p className="truncate text-[15.5px] font-semibold text-app-ink">{i.label}</p>
                     {i.beneficiary && (
                       <p className="truncate text-app-subhead text-app-ink-2">
                         {t("re.itemFor", {
@@ -162,12 +146,6 @@ function ReimburseDetail() {
           </section>
 
           <ListGroup>
-            {description && (
-              <DetailRow
-                label={t("re.description")}
-                value={<span className="font-medium">{description}</span>}
-              />
-            )}
             <DetailRow label={t("req.code")} value={r.code} />
             <DetailRow
               label={t("req.sentAt")}

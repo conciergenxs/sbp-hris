@@ -3,21 +3,30 @@
  * each run pays only the employees whose religion celebrates it (Idul Fitri,
  * Natal, Nyepi, Waisak, Imlek; see THR_HOLIDAYS). Amounts follow Permenaker 6/2016 (see statutory.ts): 1× monthly
  * wage after 12 months of service, prorated from 1 month. THR is paid
- * separately, before the holiday, and taxed together with that month's
- * salary (the "tax with salary" method).
+ * separately, before the holiday, with its PPh 21 withheld from it: the tax on
+ * wage + THR less the tax on the wage alone, so the month's total tax is the
+ * same as taxing them together. The salary run then taxes the salary only.
  */
 import { addDays, parseYmd, today, ymd } from "@/mocks/dates";
 import { entities, entityById } from "@/mocks/data/company";
 import { employees, people, type Employee } from "@/mocks/data/employees";
 import type { InboxStep } from "@/mocks/inbox";
 import { fail } from "@/mocks/runtime";
-import { THR, THR_HOLIDAYS, thrHoliday, type ThrKind } from "@/mocks/payroll/statutory";
+import {
+  TER_CATEGORY,
+  THR,
+  THR_HOLIDAYS,
+  terRate,
+  thrHoliday,
+  type ThrKind,
+} from "@/mocks/payroll/statutory";
+import { ptkpFor } from "@/mocks/employees/ptkp";
 import { POSITION_ALLOWANCE } from "@/mocks/payroll/config";
 import { salaryAt } from "@/mocks/payroll/salary";
 import type { RunStatus } from "@/mocks/payroll/period";
 import { canDecideStep } from "@/mocks/payroll/approval";
 // Runtime-only use (submitThr), so the store ↔ thr import cycle is safe.
-import { APPROVERS } from "@/mocks/payroll/store";
+import { APPROVERS, submittedSteps } from "@/mocks/payroll/store";
 
 export interface ThrLine {
   employeeId: string;
@@ -28,8 +37,25 @@ export interface ThrLine {
   positionAllowance: number;
   /** 1 for 12+ months, months/12 below that, 0 under 1 month. */
   factor: number;
+  /** THR before tax. */
   amount: number;
+  /** PPh 21 withheld from the THR. */
+  pph21: number;
+  /** What's transferred: amount − pph21. */
+  net: number;
   note: string;
+}
+
+/**
+ * PPh 21 on a THR: the month's TER tax on wage + THR, less the tax on the
+ * wage alone. The salary run taxes the wage, so together they match.
+ */
+export function thrTax(e: Employee, wage: number, amount: number, year: number): number {
+  if (amount <= 0) return 0;
+  const ptkp = ptkpFor(e.id, year) ?? e.ptkp;
+  const cat = TER_CATEGORY[ptkp];
+  const tax = (g: number) => Math.floor((g * terRate(cat, g)) / 100);
+  return Math.max(0, tax(wage + amount) - tax(wage));
 }
 
 export interface ThrRun {
@@ -46,7 +72,7 @@ export interface ThrRun {
   calculatedAt: string | null;
   approval: { submittedAt: string; submittedBy: string; steps: InboxStep[] } | null;
   paidAt: string | null;
-  bankFileGeneratedAt: string | null;
+  xenditFileAt: string | null;
   history: { at: string; by: string; action: string; note?: string }[];
 }
 
@@ -59,9 +85,9 @@ export function serviceMonths(joinDate: string, on: string): number {
   return Math.max(0, m);
 }
 
-/** THR is for workers on PKWT or PKWTT; apprentices (peserta magang) don't get it. */
+/** THR is for workers on PKWT or PKWTT; interns (peserta magang) don't get it. */
 export function thrEligible(e: Employee, holiday: string): boolean {
-  if (e.status === "Apprentice") return false;
+  if (e.status === "Internship") return false;
   return e.joinDate <= holiday && (!e.resignDate || e.resignDate >= holiday);
 }
 
@@ -79,6 +105,8 @@ export function computeThrLine(e: Employee, holiday: string): ThrLine {
     factor = months / 12;
     note = `${months} of 12 months, prorated`;
   }
+  const amount = Math.floor(wage * factor);
+  const pph21 = thrTax(e, wage, amount, Number(holiday.slice(0, 4)));
   return {
     employeeId: e.id,
     joinDate: e.joinDate,
@@ -87,7 +115,9 @@ export function computeThrLine(e: Employee, holiday: string): ThrLine {
     basic,
     positionAllowance: pos,
     factor,
-    amount: Math.floor(wage * factor),
+    amount,
+    pph21,
+    net: amount - pph21,
     note,
   };
 }
@@ -105,8 +135,8 @@ export function computeThrLines(run: Pick<ThrRun, "entityId" | "holiday" | "kind
     .sort((a, b) => a.employeeId.localeCompare(b.employeeId));
 }
 
-/** Demo stages for the THR that's due now (Natal 2026), by company order. */
-const NOW_STAGES: RunStatus[] = ["Waiting approval", "Approved", "Paid", "Draft"];
+/** The THR that's due now (Natal 2026) isn't run yet anywhere, so a demo starts at Run THR. */
+const NOW_STAGES: RunStatus[] = ["Draft"];
 
 /** Fill a run's approval and history up to a stage, timed back from `end`. */
 function advance(run: ThrRun, status: RunStatus, end: Date) {
@@ -134,11 +164,11 @@ function advance(run: ThrRun, status: RunStatus, end: Date) {
   for (const st of run.approval.steps)
     if (st.actedAt) run.history.push({ at: st.actedAt, by: st.approverId, action: "Approved" });
   if (status !== "Paid") return;
-  run.bankFileGeneratedAt = at(20);
+  run.xenditFileAt = at(20);
   run.paidAt = at(2);
   run.history.push(
-    { at: run.bankFileGeneratedAt, by: payroll, action: "Bank transfer file generated" },
-    { at: run.paidAt, by: payroll, action: "Marked as paid" },
+    { at: run.xenditFileAt, by: payroll, action: "Xendit transfer file downloaded" },
+    { at: run.paidAt, by: payroll, action: "Marked as paid, slips published" },
   );
 }
 
@@ -168,7 +198,7 @@ function seed(): ThrRun[] {
           calculatedAt: null,
           approval: null,
           paidAt: null,
-          bankFileGeneratedAt: null,
+          xenditFileAt: null,
           history: [],
         };
         // A company with no one of this religion has no THR run for it.
@@ -189,16 +219,28 @@ export function thrRunById(id: string) {
   return thrRuns.find((r) => r.id === id);
 }
 
-/** THR paid to an employee in a payroll month (taxed with that month's salary). */
-export function thrTaxedIn(employeeId: string, entityId: string, month: string): number {
-  let sum = 0;
+/** THR paid to an employee in a payroll month, and the PPh 21 withheld from it. */
+export function thrPaidIn(
+  employeeId: string,
+  entityId: string,
+  month: string,
+): { amount: number; pph21: number } {
+  const out = { amount: 0, pph21: 0 };
   for (const run of thrRuns) {
     if (run.entityId !== entityId || run.paymentDate.slice(0, 7) !== month || !run.lines) continue;
     if (run.status === "Draft" || run.status === "Rejected") continue;
     const line = run.lines.find((l) => l.employeeId === employeeId);
-    if (line) sum += line.amount;
+    if (line) {
+      out.amount += line.amount;
+      out.pph21 += line.pph21;
+    }
   }
-  return sum;
+  return out;
+}
+
+/** THR paid to an employee in a payroll month (shown on that month's payslip). */
+export function thrTaxedIn(employeeId: string, entityId: string, month: string): number {
+  return thrPaidIn(employeeId, entityId, month).amount;
 }
 
 export function thrTotals(run: ThrRun) {
@@ -210,6 +252,8 @@ export function thrTotals(run: ThrRun) {
     full: lines.filter((l) => l.factor === 1).length,
     prorated: lines.filter((l) => l.factor > 0 && l.factor < 1).length,
     total: lines.reduce((s, l) => s + l.amount, 0),
+    pph21: lines.reduce((s, l) => s + l.pph21, 0),
+    net: lines.reduce((s, l) => s + l.net, 0),
   };
 }
 
@@ -241,6 +285,9 @@ export function setThrAmount(run: ThrRun, employeeId: string, amount: number, by
   if (amount < 0) fail("Amount can't be negative.");
   const before = l.amount;
   l.amount = Math.round(amount);
+  const e = employees.find((x) => x.id === employeeId)!;
+  l.pph21 = thrTax(e, l.wage, l.amount, Number(run.holiday.slice(0, 4)));
+  l.net = l.amount - l.pph21;
   l.note = `Adjusted from Rp ${new Intl.NumberFormat("id-ID").format(before)}`;
   log(run, by, "THR amount adjusted", `${employeeId}: ${before} to ${l.amount}`);
 }
@@ -251,13 +298,12 @@ export function submitThr(run: ThrRun, by: string) {
   run.approval = {
     submittedAt: new Date().toISOString(),
     submittedBy: by,
-    // Same chain as salary runs: the "Payroll" rule in Settings › Approval Rules.
-    steps: APPROVERS(run.entityId).map((approverId) => ({
-      approverId,
-      status: "waiting" as const,
-    })),
+    // Same as salary runs: the submitter's step is approved by submitting, one approver follows.
+    steps: submittedSteps(APPROVERS(run.entityId), by),
   };
   log(run, by, "Submitted for approval");
+  if (run.approval.steps[0]?.approverId === by) log(run, by, "Approved");
+  if (run.approval.steps.every((s) => s.status === "approved")) run.status = "Approved";
 }
 
 export function decideThr(
@@ -279,17 +325,16 @@ export function decideThr(
   else if (steps.every((s) => s.status === "approved")) run.status = "Approved";
 }
 
-export function markThrBankFile(run: ThrRun, by: string) {
+/** Same as payroll: the Xendit transfer file, then mark paid once Xendit has completed it. */
+export function markThrXenditFile(run: ThrRun, by: string) {
   if (run.status !== "Approved" && run.status !== "Paid")
-    fail("The THR run must be approved before generating the bank file.");
-  run.bankFileGeneratedAt = new Date().toISOString();
-  log(run, by, "Bank transfer file generated");
+    fail("The THR run must be approved before downloading the transfer file.");
+  run.xenditFileAt = new Date().toISOString();
+  log(run, by, "Xendit transfer file downloaded");
 }
 
 export function markThrPaid(run: ThrRun, by: string) {
   if (run.status !== "Approved") fail("Only an approved THR run can be marked as paid.");
-  if (!run.bankFileGeneratedAt)
-    fail("Generate the bank transfer file before marking the run as paid.");
   run.status = "Paid";
   run.paidAt = new Date().toISOString();
   log(run, by, "Marked as paid, slips published");

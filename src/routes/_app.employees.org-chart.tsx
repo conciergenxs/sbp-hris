@@ -1,3 +1,4 @@
+import { SHOW_COST_CENTER } from "@/lib/features";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
@@ -274,7 +275,11 @@ function DepartmentView({ people, toolbar }: { people: Employee[]; toolbar?: Rea
               <span className="w-4 shrink-0" />
             )}
             <span className="truncate font-medium">{d.name}</span>
-            <span className="hidden shrink-0 text-muted-foreground sm:inline">{d.costCenter}</span>
+            {SHOW_COST_CENTER ? (
+              <span className="hidden shrink-0 text-muted-foreground sm:inline">
+                {d.costCenter}
+              </span>
+            ) : null}
           </span>
           <span className="hidden w-56 min-w-0 items-center gap-2 md:flex">
             {head ? (

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Database, FileUp, Loader2 } from "lucide-react";
+import { Database, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { initials } from "@/lib/format";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
@@ -56,53 +56,18 @@ export function LinkedInMark({ className }: { className?: string }) {
   );
 }
 
-export function ThreadsMark({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] bg-foreground text-[10px] font-bold leading-none text-background",
-        className,
-      )}
-      aria-hidden
-    >
-      @
-    </span>
-  );
-}
-
-export function EcommurzMark({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border border-foreground/30 bg-muted text-[9px] font-black leading-none text-foreground",
-        className,
-      )}
-      aria-hidden
-    >
-      e
-    </span>
-  );
-}
-
 export function SourceIcon({ source, className }: { source: Source; className?: string }) {
-  if (source === "threads")
-    return <ThreadsMark className={cn("h-3.5 w-3.5 text-[8px]", className)} />;
-  if (source === "ecommurz")
-    return <EcommurzMark className={cn("h-3.5 w-3.5 text-[8px]", className)} />;
   if (source === "jobstreet")
     return <JobStreetMark className={cn("h-3.5 w-3.5 text-[8px]", className)} />;
   if (source === "linkedin")
     return <LinkedInMark className={cn("h-3.5 w-3.5 text-[7px]", className)} />;
-  if (source === "database")
-    return <Database className={cn("h-3.5 w-3.5 shrink-0 text-plum", className)} aria-hidden />;
-  return <FileUp className={cn("h-3.5 w-3.5 shrink-0 text-plum", className)} aria-hidden />;
+  return <Database className={cn("h-3.5 w-3.5 shrink-0 text-plum", className)} aria-hidden />;
 }
 
 /** "SBP Database (Past applicant, QC Inspector 2025)", or just the source. */
-export function sourceDetail(c: Pick<Candidate, "source" | "importFile" | "databaseOrigin">) {
+export function sourceDetail(c: Pick<Candidate, "source" | "databaseOrigin">) {
   const label = SOURCE_LABEL[c.source];
   if (c.source === "database" && c.databaseOrigin) return `${label} (${c.databaseOrigin.label})`;
-  if (c.source === "import" && c.importFile) return `${label}, ${c.importFile}`;
   return label;
 }
 
@@ -110,7 +75,7 @@ export function SourceLabel({
   c,
   className,
 }: {
-  c: Pick<Candidate, "source" | "importFile" | "databaseOrigin">;
+  c: Pick<Candidate, "source" | "databaseOrigin">;
   className?: string;
 }) {
   return (
@@ -212,31 +177,6 @@ export function Block({
 }
 
 /** The decision row at the end of a tab: what HR is deciding on the left, the buttons on the right. */
-/** STICKY_BAR pins a block to the bottom of the candidate dialog's scrolling body. */
-export const STICKY_BAR = "sticky bottom-0 z-10 -mx-6 -mb-6 border-t bg-background px-6 py-4";
-
-/**
- * The decision row of a stage. It sits at the bottom of the dialog and stays in view
- * while the content above scrolls, so the next step is always one click away.
- */
-export function ActionBar({ prompt, children }: { prompt?: ReactNode; children: ReactNode }) {
-  return (
-    <div
-      className={cn(
-        STICKY_BAR,
-        "!mt-auto flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between",
-      )}
-    >
-      {prompt ? (
-        <p className="min-w-0 text-sm text-muted-foreground">{prompt}</p>
-      ) : (
-        <span className="hidden sm:block" />
-      )}
-      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">{children}</div>
-    </div>
-  );
-}
-
 export function Waiting({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className={cn("flex items-center gap-2 text-sm text-muted-foreground", className)}>
@@ -326,9 +266,9 @@ export function PostStatusBadge({
   platform,
 }: {
   post: Pick<SocialPost, "status">;
-  platform: "linkedin" | "threads";
+  platform: "linkedin";
 }) {
-  const text = `${platform === "linkedin" ? "LinkedIn" : "Threads"} post ${POST_STATE[post.status]}`;
+  const text = `LinkedIn post ${POST_STATE[post.status]}`;
   if (post.status === "generating") return <BusyBadge muted>{text}</BusyBadge>;
   return <StatusBadge tone={POST_TONE[post.status]}>{text}</StatusBadge>;
 }

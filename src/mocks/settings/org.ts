@@ -165,7 +165,7 @@ export interface EmploymentStatusSetting {
   name: string;
   /** Maps to the employee record's status. */
   base: EmploymentStatus;
-  agreement: "PKWTT" | "PKWT" | "Probation" | "Apprentice";
+  agreement: "PKWTT" | "PKWT" | "Probation" | "Internship";
   hasEndDate: boolean;
   /** Default length when the status has an end date. */
   defaultMonths: number | null;
@@ -227,10 +227,10 @@ export const employmentStatuses: EmploymentStatusSetting[] = [
     active: true,
   },
   {
-    id: "es-apprentice",
-    name: "Apprentice (magang)",
-    base: "Apprentice",
-    agreement: "Apprentice",
+    id: "es-internship",
+    name: "Internship (magang)",
+    base: "Internship",
+    agreement: "Internship",
     hasEndDate: true,
     defaultMonths: 6,
     probationMonths: null,

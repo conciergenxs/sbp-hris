@@ -24,7 +24,7 @@ const STATUS_COLOR: Record<string, string> = {
   Permanent: CHART.magenta,
   Contract: CHART.plum,
   Probation: SBP_YELLOW,
-  Apprentice: LILAC,
+  Internship: LILAC,
 };
 const GENDER_COLOR: Record<string, string> = { Female: CHART.magenta, Male: CHART.plum };
 
@@ -73,7 +73,7 @@ export function WorkforceSection({ entityIds }: { entityIds: string[] }) {
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
         <Card
           title="Employment status"
-          info="Active employees by employment status: permanent, contract (PKWT), probation and apprenticeship."
+          info="Active employees by employment status: permanent, contract (PKWT), probation and internship."
           {...card}
         >
           {(data) => (

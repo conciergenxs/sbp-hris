@@ -1,6 +1,6 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Clock3, PenLine } from "lucide-react";
+import { CalendarDays, Clock3, PenLine } from "lucide-react";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
@@ -13,7 +13,6 @@ import { getAttendance, type CorrectionRequest } from "@/lib/api/time";
 import { submitCorrection, type CorrectionCategory } from "@/lib/api/app-attendance";
 import {
   AttachField,
-  DateField,
   Field,
   Header,
   PillButton,
@@ -30,11 +29,11 @@ import { ReviewCard } from "@/components/mobile/requests";
 import { guessCorrection, shiftName } from "@/components/mobile/attendance/status";
 
 /**
- * T9 Koreksi absen, as plain as Talenta's attendance request: the day, its
- * shift filled in for you, the right clock-in and clock-out, a reason and an
- * optional attachment. The category the Inbox shows is worked out from what
- * was recorded that day. `?tanggal=YYYY-MM-DD` and `?kategori=` prefill it
- * (from the day detail, the Today card or a rejected clock-in).
+ * T9 Koreksi absen, as plain as Talenta's attendance request. It has no menu
+ * of its own: it opens from one day of the attendance log (Riwayat absensi),
+ * so the day is fixed and the shift and recorded times come from that day.
+ * HR's category is worked out from what was recorded. `?kategori=` can say it
+ * outright (a rejected clock-in). Without `?tanggal=` it goes to the log.
  */
 const KINDS: Record<string, CorrectionCategory> = {
   rejected: "Attendance rejected",
@@ -52,6 +51,9 @@ export const Route = createFileRoute("/app/kehadiran/koreksi/baru")({
         : undefined,
     kategori: typeof s.kategori === "string" && s.kategori in KINDS ? s.kategori : undefined,
   }),
+  beforeLoad: ({ search }) => {
+    if (!search.tanggal) throw redirect({ to: "/app/kehadiran/riwayat" });
+  },
   component: CorrectionForm,
 });
 
@@ -74,7 +76,7 @@ function CorrectionForm() {
         ? day(0)
         : null;
 
-  const [date, setDate] = useState<string | null>(initialDate);
+  const [date] = useState<string | null>(initialDate);
   const [clockIn, setClockIn] = useState("");
   const [clockOut, setClockOut] = useState("");
   const [reason, setReason] = useState("");
@@ -147,7 +149,12 @@ function CorrectionForm() {
         message={manager ? t("cor.sentLine", { name: manager.fullName }) : t("cor.sentLineHr")}
         primary={{
           label: t("common.done"),
-          onClick: () => navigate({ to: "/app/kehadiran/koreksi", replace: true }),
+          onClick: () =>
+            navigate({
+              to: "/app/kehadiran/riwayat/$tanggal",
+              params: { tanggal: sent.date },
+              replace: true,
+            }),
         }}
         secondary={{
           label: t("cor.view"),
@@ -169,7 +176,12 @@ function CorrectionForm() {
 
   return (
     <Screen
-      header={<Header title={t("screen.kehadiran.koreksi.baru")} backTo="/app/kehadiran/koreksi" />}
+      header={
+        <Header
+          title={t("screen.kehadiran.koreksi.baru")}
+          backTo={date ? `/app/kehadiran/riwayat/${date}` : "/app/kehadiran/riwayat"}
+        />
+      }
       footer={
         <PillButton block icon={PenLine} loading={send.pending} onClick={submit}>
           {t("cor.submit")}
@@ -177,19 +189,16 @@ function CorrectionForm() {
       }
     >
       <ScreenBody className="gap-5">
+        {/* The day comes from the attendance log, so it isn't picked here. */}
         <div id="cor-date" className="scroll-mt-24">
-          <DateField
-            label={t("cor.form.date")}
-            value={date}
-            onChange={(v) => {
-              setDate(v);
-              clear("date");
-            }}
-            min={firstOfMonth}
-            max={day(0)}
-            disabled={disabled}
-            error={errors.date}
-          />
+          <Field label={t("cor.form.date")} error={errors.date}>
+            <div className="flex min-h-14 items-center gap-3 rounded-app-field bg-app-sunken px-4">
+              <CalendarDays size={19} className="shrink-0 text-app-ink-3" />
+              <span className="text-[16px] font-semibold text-app-ink">
+                {date ? f.weekdayDate(date) : "-"}
+              </span>
+            </div>
+          </Field>
         </div>
 
         {/* The day's shift, filled in for you. */}

@@ -65,12 +65,13 @@ export interface Employee {
 }
 
 /** Work schedule patterns; the Time module defines their shifts. */
-export type ScheduleId = "sch-office" | "sch-office-sat" | "sch-factory-day";
+export type ScheduleId = "sch-office" | "sch-morning" | "sch-afternoon" | "sch-night";
 
 export const SCHEDULES: { id: ScheduleId; name: string }[] = [
-  { id: "sch-office", name: "Office (Mon–Fri)" },
-  { id: "sch-office-sat", name: "Sales and e-commerce (Mon–Sat)" },
-  { id: "sch-factory-day", name: "Factory and warehouse (Mon–Sat)" },
+  { id: "sch-office", name: "Normal shift (Mon–Fri)" },
+  { id: "sch-morning", name: "Morning shift (Mon–Fri)" },
+  { id: "sch-afternoon", name: "Afternoon shift (Mon–Fri)" },
+  { id: "sch-night", name: "Night shift (Mon–Fri)" },
 ];
 
 const rng = createRng(20261206);
@@ -510,17 +511,6 @@ function slug(s: string) {
   return s.toLowerCase().replace(/[^a-z]/g, "");
 }
 
-function scheduleFor(branchKind: string, positionId: string): ScheduleId {
-  if (branchKind === "office")
-    return positionId === "pos-sales-exec" ||
-      positionId === "pos-live" ||
-      positionId === "pos-ecom-cs"
-      ? "sch-office-sat"
-      : "sch-office";
-  // Factories and the warehouse all work the same day pattern, Mon–Sat.
-  return "sch-factory-day";
-}
-
 function ptkpOf(marital: MaritalStatus, children: number): Ptkp {
   const k = Math.min(children, 3);
   return (marital === "Married" ? `K/${k}` : `TK/${marital === "Single" ? 0 : k}`) as Ptkp;
@@ -601,10 +591,10 @@ function build(): Employee[] {
           status = rng.weighted([
             ["Permanent", 72],
             ["Contract", 24],
-            ["Apprentice", 4],
+            ["Internship", 4],
           ] as const);
-        // Apprentices are picked after the build (see markApprentices); keep this draw so the seed stays put.
-        if (status === "Apprentice") status = "Contract";
+        // Interns are picked after the build (see markInterns); keep this draw so the seed stays put.
+        if (status === "Internship") status = "Contract";
 
         let contractEnd: string | null = null;
         if (status === "Contract") {
@@ -710,7 +700,7 @@ function build(): Employee[] {
           contractEnd,
           probationEnd,
           managerId: null,
-          scheduleId: scheduleFor(branch.kind, positionId),
+          scheduleId: "sch-office",
           basicSalary: salary,
           bank: {
             name: bankName,
@@ -748,15 +738,15 @@ function build(): Employee[] {
 
 export const employees: Employee[] = build();
 
-// ── Apprentices (pemagangan) ───────────────────────────────────────────────
+// ── Interns (pemagangan) ───────────────────────────────────────────────
 // Operators and junior staff who joined in the last year on a 6- or 12-month
-// apprenticeship (Permenaker 6/2020 allows at most a year). They're picked
+// internship (Permenaker 6/2020 allows at most a year). They're picked
 // after the build from their own random stream so the rest of the seed, the
-// app's demo accounts included, stays exactly as it was. Apprentices get an
+// app's demo accounts included, stays exactly as it was. Interns get an
 // allowance (uang saku) rather than a wage, set here below the site's UMK.
 const DEMO_ACCOUNTS = new Set(["emp-161", "emp-076", "emp-007"]);
 
-(function markApprentices() {
+(function markInterns() {
   const ar = createRng(20261210);
   const t = ymd(today());
   for (const e of employees) {
@@ -765,17 +755,37 @@ const DEMO_ACCOUNTS = new Set(["emp-161", "emp-076", "emp-007"]);
     const days = Math.round((today().getTime() - parseYmd(e.joinDate).getTime()) / 86_400_000);
     if (days < 20 || days > 330) continue;
     if (!ar.chance(0.45)) continue;
-    // Five to six months in: a six-month apprenticeship about to end, so the
+    // Five to six months in: a six-month internship about to end, so the
     // Contract & probation list always has one to decide on.
     const months = days > 185 ? 12 : days >= 150 ? 6 : ar.chance(0.6) ? 6 : 12;
     const end = parseYmd(e.joinDate);
     end.setMonth(end.getMonth() + months);
     if (ymd(end) <= t) continue;
-    e.status = "Apprentice";
+    e.status = "Internship";
     e.contractEnd = ymd(end);
     e.probationEnd = null;
     const umk = branches.find((b) => b.id === e.branchId)?.umk ?? 5_000_000;
     e.basicSalary = Math.round((umk * 0.8) / 100_000) * 100_000;
+  }
+})();
+
+// Most people work the normal shift. On factory and warehouse floors, part of
+// the staff runs the three shifts, split by employee number: about a sixth
+// each on morning and afternoon and a twelfth on night. The app's floor demo
+// accounts are on the morning shift.
+(function splitFloorShifts() {
+  const floor = new Set(["lv-7", "lv-8", "lv-9"]);
+  for (const e of employees) {
+    if (branches.find((b) => b.id === e.branchId)?.kind === "office") continue;
+    if (DEMO_ACCOUNTS.has(e.id) || e.id === "emp-118") {
+      e.scheduleId = "sch-morning";
+      continue;
+    }
+    if (!floor.has(e.levelId)) continue;
+    const k = Number(e.id.slice(4)) % 12;
+    if (k < 2) e.scheduleId = "sch-morning";
+    else if (k < 4) e.scheduleId = "sch-afternoon";
+    else if (k < 5) e.scheduleId = "sch-night";
   }
 })();
 

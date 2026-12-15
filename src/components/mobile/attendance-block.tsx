@@ -499,7 +499,7 @@ export function AttendanceActions({ card }: { card: TodayCard }) {
         size="md"
         variant="light"
         icon={FilePenLine}
-        onClick={() => go("/app/kehadiran/koreksi/baru")}
+        onClick={() => go(`/app/kehadiran/riwayat/${card.date}`)}
       >
         {t("today.correction")}
       </PillButton>

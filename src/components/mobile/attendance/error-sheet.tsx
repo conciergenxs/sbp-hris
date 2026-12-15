@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useT } from "@/lib/app/i18n";
+import { day } from "@/mocks/dates";
 import type { ClockError } from "@/lib/api/app-attendance";
 import { BottomSheet } from "@/components/mobile/bottom-sheet";
 import { PillButton } from "@/components/mobile/pill-button";
@@ -66,7 +67,7 @@ export function ClockErrorSheet({
   else if (shown === "noteRequired")
     primary = { label: t("selfie.noteTitle"), onClick: onRetry ?? onClose };
   else if (shown === "tooLate" || shown === "outClosed") {
-    primary = { label: t("err.correction"), onClick: () => go("/app/kehadiran/koreksi/baru") };
+    primary = { label: t("err.correction"), onClick: () => go(`/app/kehadiran/riwayat/${day(0)}`) };
     secondary = { label: t("err.ok"), onClick: onClose };
   } else if (shown === "dayOff") {
     primary = { label: t("err.overtime"), onClick: () => go("/app/lembur/baru") };
@@ -75,7 +76,7 @@ export function ClockErrorSheet({
     primary = { label: t("common.retry"), onClick: onRetry ?? onClose };
     secondary =
       shown === "camera"
-        ? { label: t("err.correction"), onClick: () => go("/app/kehadiran/koreksi/baru") }
+        ? { label: t("err.correction"), onClick: () => go(`/app/kehadiran/riwayat/${day(0)}`) }
         : null;
   } else primary = { label: t("err.ok"), onClick: onClose };
 

@@ -40,15 +40,7 @@ function Lines({
               <p className="text-sm text-foreground">{l.label}</p>
               {l.note ? <p className="text-xs text-muted-foreground">{l.note}</p> : null}
             </div>
-            <span
-              className={cn(
-                "shrink-0 text-sm tabular",
-                l.amount < 0 ? "text-success" : "text-foreground",
-              )}
-            >
-              {idr(Math.abs(l.amount))}
-              {l.amount < 0 ? " refund" : ""}
-            </span>
+            <span className="shrink-0 text-sm text-foreground tabular">{idr(l.amount)}</span>
           </div>
         ))}
         <div className="flex items-center justify-between gap-4 bg-muted/60 px-3 py-2 text-sm font-semibold">
@@ -166,7 +158,7 @@ export function PayslipSheet({
                 Prorated for {p.proration.daysEmployed} of {p.proration.daysInMonth} calendar days (
                 {fmtDate(p.proration.from)} to {fmtDate(p.proration.to)})
                 {p.joiner ? ", joined this month" : ""}
-                {p.leaver ? ", last working day this month" : ""}.
+                {p.leaver ? ", last working date this month" : ""}.
               </p>
             ) : null}
 
@@ -199,62 +191,15 @@ export function PayslipSheet({
               title="Company contributions"
               lines={p.benefits}
               total={p.totals.benefits}
-              totalLabel={`Employer cost ${idr(p.totals.employerCost)}, contributions`}
+              totalLabel="Total company contributions"
             />
 
             <section>
               <h3 className="mb-2 text-sm font-semibold text-foreground">PPh 21 Calculation</h3>
               <div className="space-y-1.5 rounded-lg border p-3 text-sm">
-                <Row label="PTKP status" value={`${p.tax.ptkp}, TER category ${p.tax.category}`} />
-                <Row
-                  label="Monthly gross (incl. JKK, JKM, BPJS Kesehatan company)"
-                  value={idr(p.tax.monthlyGross)}
-                />
-                {p.tax.thrTaxed ? (
-                  <Row label="Includes THR paid this month" value={idr(p.tax.thrTaxed)} />
-                ) : null}
-                {p.tax.method === "TER" ? (
-                  <>
-                    <Row label={`TER ${p.tax.category} rate`} value={`${p.tax.terRate}%`} />
-                    <Row label="PPh 21 this month" value={idr(p.tax.pph21)} strong />
-                  </>
-                ) : (
-                  <>
-                    <p className="pt-1 text-xs text-muted-foreground">
-                      Annual reconciliation (Pasal 17) over {p.tax.annual!.months} months
-                    </p>
-                    <Row label="Annual gross" value={idr(p.tax.annual!.annualGross)} />
-                    <Row
-                      label="Biaya jabatan (5%, max Rp 500.000 a month)"
-                      value={`- ${idr(p.tax.annual!.biayaJabatan)}`}
-                    />
-                    <Row
-                      label="Employee JHT and JP"
-                      value={`- ${idr(p.tax.annual!.employeeContrib)}`}
-                    />
-                    <Row label="Net income" value={idr(p.tax.annual!.neto)} />
-                    <Row
-                      label={`PTKP ${p.tax.ptkp}`}
-                      value={`- ${idr(p.tax.annual!.ptkpAmount)}`}
-                    />
-                    <Row label="Taxable income (PKP)" value={idr(p.tax.annual!.pkp)} />
-                    <Row label="Annual PPh 21" value={idr(p.tax.annual!.annualTax)} />
-                    <Row
-                      label="Withheld earlier this year"
-                      value={`- ${idr(p.tax.annual!.withheldBefore)}`}
-                    />
-                    <Row
-                      label={p.tax.pph21 < 0 ? "Refunded this month" : "PPh 21 this month"}
-                      value={idr(Math.abs(p.tax.pph21))}
-                      strong
-                    />
-                    {p.tax.pph21 < 0 ? (
-                      <p className="text-xs text-success">
-                        December recalculation returned overpaid tax.
-                      </p>
-                    ) : null}
-                  </>
-                )}
+                <Row label="PTKP status" value={p.tax.ptkp} />
+                <Row label="Monthly gross" value={idr(p.tax.monthlyGross)} />
+                <Row label="PPh 21 this month" value={idr(p.tax.pph21)} strong />
               </div>
             </section>
 

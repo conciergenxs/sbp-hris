@@ -42,6 +42,9 @@ export function monthPeriod(d = day(0)): Period {
   return { from: monthStart(d), to: monthEnd(d) };
 }
 
+/** Whether a date falls in the period; no period means every date. */
+export const inPeriod = (date: string, p: Period | null) => !p || (date >= p.from && date <= p.to);
+
 export function periodLabel(p: Period): string {
   if (isSingleDay(p)) return p.from === day(0) ? `Today, ${fmtDate(p.from)}` : fmtDateDay(p.from);
   if (isWholeMonth(p)) return fmtMonth(p.from.slice(0, 7));
@@ -66,21 +69,28 @@ function presets(): { label: string; period: Period }[] {
   ];
 }
 
-export function PeriodPicker({
+export function PeriodPicker<V extends Period | null = Period>({
   value,
   onChange,
   min,
   max,
+  allowAll,
+  presets: presetList,
 }: {
-  value: Period;
-  onChange: (p: Period) => void;
+  value: V;
+  onChange: (p: V) => void;
   min?: string;
   max?: string;
+  /** Adds "All dates" (value null), for request lists that shouldn't hide anything by default. */
+  allowAll?: boolean;
+  /** Replaces the day-level presets (Today, Yesterday…). */
+  presets?: { label: string; period: Period }[];
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<{ from?: Date; to?: Date } | undefined>();
 
   const step = (dir: 1 | -1) => {
+    if (!value) return;
     let next: Period;
     if (isWholeMonth(value)) {
       const m = addMonth(value.from, dir);
@@ -90,13 +100,18 @@ export function PeriodPicker({
       next = { from: shift(value.from, dir * len), to: shift(value.to, dir * len) };
     }
     if ((min && next.to < min) || (max && next.from > max)) return;
-    onChange(next);
+    onChange(next as V);
   };
-  const pick = (p: Period) => {
-    onChange(p);
+  const pick = (p: Period | null) => {
+    onChange(p as V);
     setOpen(false);
   };
-  const sameAs = (p: Period) => p.from === value.from && p.to === value.to;
+  const sameAs = (p: Period | null) =>
+    p === null || value === null ? p === value : p.from === value.from && p.to === value.to;
+  const base = presetList ?? presets();
+  const choices: { label: string; period: Period | null }[] = allowAll
+    ? [{ label: "All dates", period: null }, ...base]
+    : base;
   const draftReady = !!draft?.from;
 
   return (
@@ -106,6 +121,7 @@ export function PeriodPicker({
         size="icon"
         className="h-9 w-9 rounded-r-none"
         onClick={() => step(-1)}
+        disabled={!value}
         aria-label="Previous period"
       >
         <ChevronLeft />
@@ -114,7 +130,8 @@ export function PeriodPicker({
         open={open}
         onOpenChange={(o) => {
           setOpen(o);
-          if (o) setDraft({ from: parseYmd(value.from), to: parseYmd(value.to) });
+          if (o)
+            setDraft(value ? { from: parseYmd(value.from), to: parseYmd(value.to) } : undefined);
         }}
       >
         <PopoverTrigger asChild>
@@ -123,13 +140,17 @@ export function PeriodPicker({
             className="inline-flex h-9 min-w-[13rem] cursor-pointer items-center gap-2 border-x px-3 text-sm font-medium hover:bg-accent data-[state=open]:bg-accent"
           >
             <CalendarDays className="h-4 w-4 text-muted-foreground" />
-            <span className="flex-1 text-left">{periodLabel(value)}</span>
+            <span className="flex-1 text-left">
+              {!value
+                ? "All dates"
+                : (presetList?.find((c) => sameAs(c.period))?.label ?? periodLabel(value))}
+            </span>
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
           </button>
         </PopoverTrigger>
-        <PopoverContent className="flex w-auto p-0" align="start">
+        <PopoverContent className="flex w-auto p-0" align="end" collisionPadding={16}>
           <div className="flex w-36 flex-col gap-0.5 border-r p-2">
-            {presets().map((p) => (
+            {choices.map((p) => (
               <button
                 key={p.label}
                 type="button"
@@ -148,7 +169,7 @@ export function PeriodPicker({
               mode="range"
               weekStartsOn={1}
               selected={draft as { from: Date; to?: Date } | undefined}
-              defaultMonth={parseYmd(value.from)}
+              defaultMonth={parseYmd(value?.from ?? day(0))}
               onSelect={(r) => setDraft(r ?? undefined)}
               disabled={(d) => (!!min && ymd(d) < min) || (!!max && ymd(d) > max)}
             />
@@ -176,6 +197,7 @@ export function PeriodPicker({
         size="icon"
         className="h-9 w-9 rounded-l-none"
         onClick={() => step(1)}
+        disabled={!value}
         aria-label="Next period"
       >
         <ChevronRight />

@@ -146,8 +146,8 @@ export function setDemoClock(ms: number) {
   realAt = Date.now();
 }
 
-/** Today's attendance is shown as of 23:00: the whole day is on record. */
-const DAY_CLOSED = { hour: 23, minute: 0 };
+/** Today's attendance is shown as of 23:59: the whole day is on record, night shift included. */
+const DAY_CLOSED = { hour: 23, minute: 59 };
 
 export function attendanceNow(): Date {
   const d = today();

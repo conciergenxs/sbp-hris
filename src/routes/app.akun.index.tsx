@@ -108,11 +108,6 @@ function Account() {
 
         <ListGroup title={t("account.docs")} divider="text">
           <ListRow
-            leading={<Art name="payslip" />}
-            title={t("screen.slip-gaji")}
-            to="/app/slip-gaji"
-          />
-          <ListRow
             leading={<Art name="documents" />}
             title={t("account.myDocs")}
             to="/app/dokumen"

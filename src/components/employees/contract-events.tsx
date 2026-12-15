@@ -147,7 +147,7 @@ export function ContractEventsTable({
                   </DropdownMenuItem>
                 ) : (
                   <DropdownMenuItem onClick={() => setDialog({ kind: "renew", ev: r })}>
-                    <CalendarClock /> {r.kind === "Apprentice" ? "Extend" : "Renew"}
+                    <CalendarClock /> {r.kind === "Internship" ? "Extend" : "Renew"}
                   </DropdownMenuItem>
                 )}
                 {primary(r) === "renew" ? (
@@ -198,7 +198,7 @@ export function ContractEventsTable({
                 {
                   key: "kind",
                   label: "Types",
-                  options: ["Contract", "Probation", "Apprentice"].map((v) => ({
+                  options: ["Contract", "Probation", "Internship"].map((v) => ({
                     value: v,
                     label: v,
                   })),

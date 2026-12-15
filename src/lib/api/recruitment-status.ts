@@ -21,17 +21,16 @@ export function cardStatus(c: Candidate): CardStatus | null {
   switch (c.stage) {
     case "sourced":
       if (c.analyzing) return { text: "AI is scoring the CV…", spinning: true };
-      if (c.source === "ecommurz") return { text: "Review the LinkedIn profile", hr: true };
-      if (!c.cv) return { text: "No CV yet, first-contact email sent" };
-      return c.cvMatch ? { text: "Review the CV", hr: true } : { text: "Analyze the CV", hr: true };
+      if (!c.cv) return { text: "No CV on file, email sent, waiting for reply" };
+      return c.cvMatch
+        ? { text: `Match score ${c.cvMatch.score}/100, awaiting manual review`, hr: true }
+        : { text: "CV not analyzed yet, awaiting manual review", hr: true };
     case "shortlisted":
       if (!c.intake || c.intake.status === "sending")
         return {
           text: db ? "Sending the invitation…" : "Sending the intake form…",
           spinning: true,
         };
-      if (c.source === "ecommurz" && !c.intake.openedAt)
-        return { text: "Send the first-contact message by LinkedIn DM", hr: true };
       return c.intake.openedAt
         ? {
             text: db ? "Filling in the application…" : "Filling in the intake form…",
@@ -43,31 +42,32 @@ export function cardStatus(c: Candidate): CardStatus | null {
           };
     case "assessment":
       return c.assessment?.status === "in-progress"
-        ? { text: "Taking the assessment…", spinning: true }
-        : { text: "Waiting to start the assessment", spinning: true };
+        ? { text: "Candidate is working on the assessment…", spinning: true }
+        : { text: "Waiting for the candidate to start the assessment…", spinning: true };
     case "assessment-review":
-      return { text: "Review the assessment", hr: true };
+      return { text: "Awaiting review by HR", hr: true };
     case "interview-scheduled": {
       const iv = c.interview;
-      if (!iv) return { text: "Send the interview invite", hr: true };
-      if (iv.status === "scheduled") return { text: `Interview ${fmtDateTime(iv.startsAt)}` };
+      if (!iv) return { text: "Awaiting interview invite from HR", hr: true };
+      if (iv.status === "scheduled") return { text: `Booked for ${fmtDateTime(iv.startsAt)}` };
       if (iv.status === "reschedule-requested")
         return { text: "Finding a new slot…", spinning: true };
-      return { text: "Waiting for a booking", spinning: true };
+      return { text: "Waiting for the candidate to book a slot…", spinning: true };
     }
     case "interviewed":
       return c.interview?.review
-        ? { text: "Make the final call", hr: true }
-        : { text: "AI is reviewing the interview…", spinning: true };
+        ? { text: "Awaiting HR decision", hr: true }
+        : { text: "Waiting for the AI interview review…", spinning: true };
     case "offer":
       if (c.offer?.status === "generating")
         return { text: "AI is drafting the offer…", spinning: true };
-      if (c.offer?.status === "sent") return { text: "Waiting for the signature", spinning: true };
-      return { text: "Approve the offer letter", hr: true };
+      if (c.offer?.status === "sent") return { text: "Offer sent, waiting for the signed letter" };
+      return { text: "Awaiting HR review", hr: true };
     case "onboarding": {
       const ob = c.onboarding;
-      if (!ob?.formSent) return { text: "Sending the pre-joining form…", spinning: true };
-      if (!ob.formSubmittedAt) return { text: "Waiting for the pre-joining form", spinning: true };
+      if (!ob?.formSent) return { text: "Sending the employee data form…", spinning: true };
+      if (!ob.formSubmittedAt)
+        return { text: "Waiting for the employee data form", spinning: true };
       if (!ob.profileCreated) return { text: "Create the employee profile", hr: true };
       return { text: "Hired, onboarding in Employee 360" };
     }

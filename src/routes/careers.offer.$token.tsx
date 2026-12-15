@@ -1,28 +1,19 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { toast } from "sonner";
-import { ArrowRight, Download, FileText, Loader2, PartyPopper, PenLine } from "lucide-react";
+import { ArrowRight, Download, FileText, Loader2, Mail, PartyPopper } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { useApi, useMutation } from "@/lib/use-api";
+import { useApi } from "@/lib/use-api";
 import { fmtDate, idr } from "@/lib/format";
 import { resolveMockFileUrl } from "@/mocks/files";
-import {
-  getOffer,
-  markOfferOpened,
-  signOfferLetter,
-  type OfferView,
-} from "@/lib/api/recruitment-careers";
+import { getOffer, markOfferOpened, type OfferView } from "@/lib/api/recruitment-careers";
 import {
   CareersCard,
   CareersError,
   CareersLoading,
   CareersShell,
   Done,
-  FieldLabel,
   RoleHero,
 } from "@/components/careers/layout";
-import { SignaturePad } from "@/components/careers/signature-pad";
 
 export const Route = createFileRoute("/careers/offer/$token")({
   head: () => ({ meta: [{ title: "Your offer, SBP Careers" }] }),
@@ -53,31 +44,30 @@ function Page() {
           {d.status === "signed" ? (
             <Done icon={<PartyPopper />} title={`Welcome to SBP Group, ${d.firstName}`}>
               <p>
-                You signed your offer on {fmtDate(d.offer.signedAt)}. Your first day is{" "}
+                HR received your signed offer on {fmtDate(d.offer.signedAt)}. Your first day is{" "}
                 {fmtDate(d.offer.startDate)} at {d.site}.
               </p>
               <p>
-                Next, fill in the onboarding form so HR can set up your employee profile, payroll
-                and BPJS.
+                Next, fill in the employee data form. Most of it is already filled in from your
+                application, so it only takes a few minutes.
               </p>
               {d.onboardingToken ? (
                 <Button asChild>
                   <Link to="/careers/onboarding/$token" params={{ token: d.onboardingToken }}>
-                    Fill in the onboarding form <ArrowRight />
+                    Fill in the employee data form <ArrowRight />
                   </Link>
                 </Button>
               ) : (
                 <p className="flex items-center justify-center gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin text-primary" /> Sending your onboarding
-                  form…
+                  <Loader2 className="h-4 w-4 animate-spin text-primary" /> Sending your employee
+                  data form…
                 </p>
               )}
-              <LetterLink path={d.letterPath} label="Download your signed offer letter" />
             </Done>
           ) : d.status === "closed" ? (
             <CareersError message="This offer is no longer open. Contact SBP Group HR if you have questions." />
           ) : (
-            <OfferBody d={d} token={token} />
+            <OfferBody d={d} />
           )}
         </>
       )}
@@ -111,27 +101,9 @@ function LetterLink({ path, label }: { path: string; label: string }) {
   );
 }
 
-function OfferBody({ d, token }: { d: OfferView; token: string }) {
+function OfferBody({ d }: { d: OfferView }) {
   const o = d.offer;
   const url = useLetterUrl(d.letterPath);
-  const [name, setName] = useState("");
-  const [signature, setSignature] = useState<string | null>(null);
-  const [agree, setAgree] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const sign = useMutation(signOfferLetter);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    if (!agree) return setError("Tick the box to confirm you accept the offer.");
-    try {
-      await sign.run(token, { name, imageUrl: signature });
-      toast.success("Offer signed");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  };
 
   const terms: [string, string][] = [
     ["Basic salary", `${idr(o.salary)} a month`],
@@ -147,7 +119,7 @@ function OfferBody({ d, token }: { d: OfferView; token: string }) {
     <div className="space-y-4">
       <p className="text-sm text-foreground/85">
         Congratulations, {d.firstName}. We're happy to offer you the {d.role} role. Read the letter,
-        then sign below to accept it.
+        sign it and send it back to HR to accept.
       </p>
       <CareersCard title="Main terms">
         <dl className="divide-y text-sm">
@@ -187,60 +159,29 @@ function OfferBody({ d, token }: { d: OfferView; token: string }) {
           </span>
           <span className="text-xs font-medium text-primary">Open</span>
         </a>
+        <LetterLink path={d.letterPath} label="Download the offer letter" />
       </CareersCard>
-      <form onSubmit={submit} noValidate>
-        <CareersCard
-          title="Sign and accept"
-          description="Your electronic signature is as binding as a handwritten one."
-        >
-          <div className="space-y-4">
-            <div>
-              <FieldLabel htmlFor="sign-name" required help={`Type it exactly as: ${d.name}`}>
-                Full name
-              </FieldLabel>
-              <Input
-                id="sign-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                autoComplete="name"
-                className="h-11"
-              />
-            </div>
-            <div>
-              <FieldLabel required>Signature</FieldLabel>
-              <SignaturePad onChange={setSignature} />
-            </div>
-            <label className="flex cursor-pointer items-start gap-2.5 text-sm">
-              <input
-                type="checkbox"
-                className="mt-0.5 h-4 w-4 accent-[var(--primary)]"
-                checked={agree}
-                onChange={(e) => setAgree(e.target.checked)}
-              />
-              <span>
-                I have read the offer letter and accept the position of {d.role} at {d.company}.
+      <CareersCard title="How to accept">
+        <ol className="space-y-3 text-sm">
+          {[
+            "Download and print the offer letter.",
+            "Sign it, then scan it or take a clear photo of every page.",
+            "Reply to the offer email with the signed copy, or hand it to HR at the site.",
+          ].map((step, i) => (
+            <li key={step} className="flex gap-3">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-magenta-soft text-xs font-semibold text-primary">
+                {i + 1}
               </span>
-            </label>
-            {error ? (
-              <p
-                role="alert"
-                className="rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger"
-              >
-                {error}
-              </p>
-            ) : null}
-            <Button
-              type="submit"
-              size="lg"
-              className="h-12 w-full text-base"
-              disabled={sign.pending}
-            >
-              {sign.pending ? <Loader2 className="animate-spin" /> : <PenLine />} Accept and sign
-              offer
-            </Button>
-          </div>
-        </CareersCard>
-      </form>
+              <span className="pt-0.5">{step}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-4 flex items-start gap-2 rounded-xl bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
+          <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          Please return it within 7 days. Once HR has your signed letter, we'll email you the
+          employee data form.
+        </p>
+      </CareersCard>
     </div>
   );
 }

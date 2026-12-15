@@ -56,7 +56,7 @@ export const leavePolicies: LeavePolicy[] = [
     maxPerRequest: 6,
     accrual: "Granted on 1 January; prorated in the first eligible year (round down).",
     carryOver: "Up to 5 days, usable until 31 March of the next year.",
-    expiry: "31 December. A balance down to −2 days is allowed.",
+    expiry: "31 December. The balance can't go below zero.",
     basis: "UU 13/2003 art. 79(3)",
     color: "#C4007A",
     tracksBalance: true,
@@ -735,9 +735,15 @@ export function annualBalance(employeeId: string): AnnualBalance {
       .reduce((s, a) => s + a.days, 0);
     prior =
       bonus >= 3 ? 0 : Math.max(0, Math.min(entitlement - inWindow - rng.int(0, 4), rng.int(2, 8)));
-    if (empNumMod(e.id, 61) === 0) prior = Math.max(0, entitlement - inWindow + 1); // a few run slightly negative
     // Collective leave already used part of what people took early in the year.
     prior = Math.max(0, prior - collectiveDays.filter((h) => h.date < windowStart).length);
+    // Never more than the year leaves room for: the balance can't go below zero.
+    const extra = balanceAdjustments
+      .filter(
+        (a) => a.employeeId === e.id && a.policyId === "lp-annual" && a.effectiveDate >= yStart,
+      )
+      .reduce((s, a) => s + a.days, 0);
+    prior = Math.min(prior, Math.max(0, entitlement + extra - inWindow - collectiveDays.length));
     let left = prior;
     let chunk = 0;
     while (left > 0 && chunk < 4) {
@@ -811,6 +817,19 @@ export function annualBalance(employeeId: string): AnnualBalance {
     });
   }
 
+  // The balance can't go below zero: days past it (cuti bersama before the
+  // year's leave was granted, or a request approved over the balance) are
+  // unpaid leave, not a debt on next year.
+  const over = Math.max(0, taken - entitlement - adjustments);
+  if (over > 0) {
+    taken -= over;
+    ledger.push({
+      date: day(0),
+      label: "Days past the balance taken as unpaid leave",
+      source: "Adjustment",
+      days: over,
+    });
+  }
   ledger.sort((a, b) => a.date.localeCompare(b.date));
   const remaining = entitlement + adjustments - taken;
   return {
@@ -831,10 +850,6 @@ export function annualBalance(employeeId: string): AnnualBalance {
     carryForwardNext: Math.max(0, Math.min(5, remaining)),
     ledger,
   };
-}
-
-function empNumMod(id: string, m: number) {
-  return (Number(id.replace(/\D/g, "")) || 0) % m;
 }
 
 /** Usage of a non-balance policy this year (or this month for monthly ones). */

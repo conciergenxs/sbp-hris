@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Info, Loader2, Play } from "lucide-react";
+import { Loader2, Play } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -194,13 +194,6 @@ export function RunPayrollDialog({
                   className="h-10 sm:w-56"
                 />
               </Field>
-            ) : null}
-
-            {ready && month?.endsWith("-12") ? (
-              <p className="flex items-start gap-2 rounded-lg bg-info-soft px-3 py-2.5 text-sm text-info">
-                <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                December reconciles PPh 21 for the whole year, so some employees get a refund.
-              </p>
             ) : null}
           </div>
         ) : null}

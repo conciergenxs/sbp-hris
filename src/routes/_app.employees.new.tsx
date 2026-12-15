@@ -1,3 +1,4 @@
+import { SHOW_SALARY_BAND, SHOW_UMK } from "@/lib/features";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
@@ -40,7 +41,7 @@ import {
   positionName,
   scheduleName,
 } from "@/mocks/employees/labels";
-import { fmtDate, idr } from "@/lib/format";
+import { fmtDate, fmtPhone, idr } from "@/lib/format";
 import { day, parseYmd, ymd } from "@/mocks/dates";
 import { cn } from "@/lib/utils";
 import { titleCase } from "@/lib/title-case";
@@ -83,6 +84,7 @@ function blank(branchId: string): Form {
     address: "",
     city: "",
     emergencyContact: { name: "", relation: "Parent", phone: "" },
+    secondContact: { name: "", relation: "Sibling", phone: "" },
     education: { level: "SMA", institution: "", major: "" },
     branchId,
     departmentId: "",
@@ -104,8 +106,77 @@ function blank(branchId: string): Form {
   };
 }
 
-function scheduleFor(branchId: string): ScheduleId {
-  return branchById(branchId)?.kind === "office" ? "sch-office" : "sch-factory-day";
+/**
+ * Demo: nothing in the form blocks Next or Save. Whatever is blank or not
+ * quite right gets a plausible value when the employee is saved, so the
+ * flow can be shown end to end without typing a full record.
+ */
+function demoFill(f: Form): Form {
+  const br = branchById(f.branchId);
+  // A staff-level role: the most junior position in the chosen department, or
+  // in any of the company's departments when none was picked.
+  const deptIds = f.departmentId
+    ? [f.departmentId]
+    : departments
+        .filter((d) => d.id !== "dep-bod" && (!br || d.entityIds.includes(br.entityId)))
+        .map((d) => d.id);
+  const rankOf = (levelId: string) => levelById(levelId)?.rank ?? 0;
+  const pos =
+    positionById(f.positionId) ??
+    jobPositions
+      .filter((p) => deptIds.includes(p.departmentId))
+      .sort((a, b) => rankOf(b.levelId) - rankOf(a.levelId))[0];
+  const dept = f.departmentId || pos?.departmentId || "";
+  const levelId = f.levelId || pos?.levelId || "";
+  const lvl = levelById(levelId);
+  const firstName = f.firstName.trim() || "Karyawan";
+  const lastName = f.firstName.trim() ? f.lastName : "Baru";
+  const tag = String(Date.now()).slice(-6);
+  const slug = (x: string) => x.toLowerCase().replace(/[^a-z]/g, "");
+  const emailTaken = (x: string) =>
+    employees.some((e) => e.email.toLowerCase() === x.trim().toLowerCase());
+  const email =
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email) && !emailTaken(f.email)
+      ? f.email
+      : `${[slug(firstName), slug(lastName)].filter(Boolean).join(".")}.${tag}@sbpgroup.id`;
+  const nik =
+    /^\d{16}$/.test(f.nik) && !employees.some((e) => e.nik === f.nik)
+      ? f.nik
+      : `3173${String(Date.now()).slice(-12)}`;
+  const joinDate = f.joinDate || day(7);
+  const endDate =
+    f.status !== "Permanent" && (!f.endDate || f.endDate <= joinDate)
+      ? plusMonths(joinDate, 3)
+      : f.endDate;
+  const umk = br?.umk ?? 0;
+  const basicSalary =
+    f.basicSalary === "" || f.basicSalary < umk
+      ? Math.max(umk, lvl?.salaryMin ?? 0)
+      : f.basicSalary;
+  return {
+    ...f,
+    firstName,
+    lastName,
+    email,
+    phone: /^(\+62|0)8\d{7,12}$/.test(f.phone.replace(/[\s-]/g, "")) ? f.phone : "081234567890",
+    birthDate: f.birthDate || "1998-05-12",
+    nik,
+    address: f.address.trim() || "Jl. Asemka No. 12, Jakarta Barat",
+    city: f.city.trim() || br?.city || "",
+    departmentId: dept,
+    positionId: pos?.id ?? f.positionId,
+    levelId,
+    joinDate,
+    endDate,
+    basicSalary,
+    bank: {
+      ...f.bank,
+      accountNumber: /^\d{8,16}$/.test(f.bank.accountNumber) ? f.bank.accountNumber : "1234567890",
+      accountHolder: f.bank.accountHolder.trim() || `${firstName} ${lastName}`.trim().toUpperCase(),
+    },
+    bpjsKetenagakerjaan: /^\d{11}$/.test(f.bpjsKetenagakerjaan) ? f.bpjsKetenagakerjaan : "",
+    bpjsKesehatan: /^\d{13}$/.test(f.bpjsKesehatan) ? f.bpjsKesehatan : "",
+  };
 }
 
 function Page() {
@@ -157,47 +228,9 @@ function Page() {
     );
   }, [f.branchId, f.departmentId, level]);
 
-  const validate = (s: number) => {
-    const e: Record<string, string> = {};
-    if (s === 0) {
-      if (!f.firstName.trim()) e.firstName = "First name is required.";
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) e.email = "Enter a valid email address.";
-      else if (employees.some((x) => x.email.toLowerCase() === f.email.trim().toLowerCase()))
-        e.email = "Another employee already uses this email.";
-      if (!/^(\+62|0)8\d{7,12}$/.test(f.phone.replace(/[\s-]/g, "")))
-        e.phone = "Enter a valid Indonesian mobile number.";
-      if (!f.birthDate) e.birthDate = "Birth date is required.";
-      else if (f.birthDate > day(-365 * 18))
-        e.birthDate = "Employees must be at least 18 years old.";
-      if (!/^\d{16}$/.test(f.nik)) e.nik = "NIK must be 16 digits.";
-      else if (employees.some((x) => x.nik === f.nik))
-        e.nik = "Another employee already has this NIK.";
-      if (!f.address.trim()) e.address = "Address is required.";
-    }
-    if (s === 1) {
-      if (!f.branchId) e.branchId = "Choose a site.";
-      if (!f.departmentId) e.departmentId = "Choose a department.";
-      if (!f.positionId) e.positionId = "Choose a job position.";
-      if (!f.joinDate) e.joinDate = "Join date is required.";
-      if (f.status !== "Permanent" && !f.endDate) e.endDate = "Set the end date.";
-      if (f.status !== "Permanent" && f.endDate && f.endDate <= f.joinDate)
-        e.endDate = "End date must be after the join date.";
-    }
-    if (s === 2) {
-      if (f.basicSalary === "") e.basicSalary = "Basic salary is required.";
-      else if (f.basicSalary < umk) e.basicSalary = `Can't be below the site UMK of ${idr(umk)}.`;
-      if (!/^\d{8,16}$/.test(f.bank.accountNumber))
-        e.account = "Account number must be 8 to 16 digits.";
-      if (!f.bank.accountHolder.trim()) e.holder = "Account holder is required.";
-      if (f.bpjsKetenagakerjaan && !/^\d{11}$/.test(f.bpjsKetenagakerjaan)) e.tk = "11 digits.";
-      if (f.bpjsKesehatan && !/^\d{13}$/.test(f.bpjsKesehatan)) e.kes = "13 digits.";
-    }
-    setErrors(e);
-    return Object.keys(e).length === 0;
-  };
-
   const next = () => {
-    if (!validate(step)) return;
+    // Demo: never blocks; blanks are filled when the employee is saved.
+    setErrors({});
     if (step === 0) {
       const holder = f.bank.accountHolder || `${f.firstName} ${f.lastName}`.trim().toUpperCase();
       const k =
@@ -206,23 +239,20 @@ function Page() {
     }
     if (step === 1 && f.basicSalary === "" && level)
       set({ basicSalary: Math.max(umk, level.salaryMin) });
+    // The review shows exactly what will be saved, blanks already filled.
+    if (step === 2) setF((x) => demoFill(x));
     setStep((s) => Math.min(3, s + 1));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const save = async (another: boolean) => {
-    for (let s = 0; s < 3; s++) {
-      if (!validate(s)) {
-        setStep(s);
-        return;
-      }
-    }
+    const g = demoFill(f);
     try {
       const e = await run({
-        ...f,
-        basicSalary: f.basicSalary as number,
-        children: Number(f.children) || 0,
-        endDate: f.status === "Permanent" ? null : f.endDate,
+        ...g,
+        basicSalary: g.basicSalary as number,
+        children: Number(g.children) || 0,
+        endDate: g.status === "Permanent" ? null : g.endDate,
       });
       toast.success(`${e.fullName} added as ${e.employeeId}`);
       if (another) {
@@ -290,20 +320,6 @@ function Page() {
               <Field label="Last name">
                 <Input value={f.lastName} onChange={(e) => set({ lastName: e.target.value })} />
               </Field>
-              <Field label="Email" required error={errors.email}>
-                <Input
-                  type="email"
-                  value={f.email}
-                  onChange={(e) => set({ email: e.target.value })}
-                />
-              </Field>
-              <Field label="Mobile phone" required error={errors.phone}>
-                <Input
-                  value={f.phone}
-                  onChange={(e) => set({ phone: e.target.value })}
-                  placeholder="0812xxxxxxxx"
-                />
-              </Field>
               <Field label="Place of birth">
                 <Input value={f.birthPlace} onChange={(e) => set({ birthPlace: e.target.value })} />
               </Field>
@@ -359,8 +375,22 @@ function Page() {
               </Field>
             </div>
           </Panel>
-          <Panel title="Identity and address">
+          <Panel title="Identity and contact">
             <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="Email" required error={errors.email}>
+                <Input
+                  type="email"
+                  value={f.email}
+                  onChange={(e) => set({ email: e.target.value })}
+                />
+              </Field>
+              <Field label="Mobile phone" required error={errors.phone}>
+                <Input
+                  value={f.phone}
+                  onChange={(e) => set({ phone: e.target.value })}
+                  placeholder="0812xxxxxxxx"
+                />
+              </Field>
               <Field label="NIK (KTP)" required error={errors.nik}>
                 <Input
                   inputMode="numeric"
@@ -372,7 +402,7 @@ function Page() {
                 <Input
                   value={f.city}
                   onChange={(e) => set({ city: e.target.value })}
-                  placeholder={branchById(f.branchId)?.city}
+                  placeholder="For example Bandung"
                 />
               </Field>
               <Field
@@ -389,39 +419,47 @@ function Page() {
               </Field>
             </div>
           </Panel>
-          <Panel title="Emergency contact">
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Contact name">
-                <Input
-                  value={f.emergencyContact.name}
-                  onChange={(e) =>
-                    set({ emergencyContact: { ...f.emergencyContact, name: e.target.value } })
-                  }
-                />
-              </Field>
-              <Field label="Relation">
-                <SelectField
-                  value={f.emergencyContact.relation}
-                  onChange={(v) =>
-                    set({ emergencyContact: { ...f.emergencyContact, relation: v } })
-                  }
-                  options={["Spouse", "Parent", "Sibling", "Child", "Relative"].map((x) => ({
-                    value: x,
-                    label: x,
-                  }))}
-                />
-              </Field>
-              <Field label="Contact phone">
-                <Input
-                  value={f.emergencyContact.phone}
-                  onChange={(e) =>
-                    set({ emergencyContact: { ...f.emergencyContact, phone: e.target.value } })
-                  }
-                />
-              </Field>
+          <Panel title="Emergency contacts">
+            <div className="grid gap-6">
+              {(
+                [
+                  ["emergencyContact", "Main contact"],
+                  ["secondContact", "Second contact (optional)"],
+                ] as const
+              ).map(([key, title]) => {
+                const c = f[key] ?? { name: "", relation: "Sibling", phone: "" };
+                return (
+                  <div key={key} className="grid gap-4">
+                    <div className="text-sm font-semibold">{title}</div>
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      <Field label="Contact name">
+                        <Input
+                          value={c.name}
+                          onChange={(e) => set({ [key]: { ...c, name: e.target.value } })}
+                        />
+                      </Field>
+                      <Field label="Relation">
+                        <SelectField
+                          value={c.relation}
+                          onChange={(v) => set({ [key]: { ...c, relation: v } })}
+                          options={["Spouse", "Parent", "Sibling", "Child", "Relative"].map(
+                            (x) => ({ value: x, label: x }),
+                          )}
+                        />
+                      </Field>
+                      <Field label="Contact phone">
+                        <Input
+                          value={c.phone}
+                          onChange={(e) => set({ [key]: { ...c, phone: e.target.value } })}
+                        />
+                      </Field>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </Panel>
-          <Panel title="Last education">
+          <Panel title="Formal education">
             <div className="grid gap-5 sm:grid-cols-2">
               <Field label="Level">
                 <SelectField
@@ -499,7 +537,6 @@ function Page() {
                   set({
                     positionId: v,
                     levelId: p.levelId,
-                    scheduleId: scheduleFor(f.branchId),
                   });
                 }}
                 options={jobPositions
@@ -514,7 +551,9 @@ function Page() {
               label="Job level and grade"
               required
               hint={
-                level ? `Salary band ${idr(level.salaryMin)} to ${idr(level.salaryMax)}` : undefined
+                SHOW_SALARY_BAND && level
+                  ? `Salary band ${idr(level.salaryMin)} to ${idr(level.salaryMax)}`
+                  : undefined
               }
             >
               <SelectField
@@ -536,7 +575,7 @@ function Page() {
                         ? null
                         : plusMonths(
                             f.joinDate,
-                            s === "Probation" ? 3 : s === "Apprentice" ? 6 : 12,
+                            s === "Probation" ? 3 : s === "Internship" ? 6 : 12,
                           ),
                   });
                 }}
@@ -555,7 +594,7 @@ function Page() {
                         ? null
                         : plusMonths(
                             e.target.value,
-                            f.status === "Probation" ? 3 : f.status === "Apprentice" ? 6 : 12,
+                            f.status === "Probation" ? 3 : f.status === "Internship" ? 6 : 12,
                           ),
                   })
                 }
@@ -566,8 +605,8 @@ function Page() {
                 label={
                   f.status === "Probation"
                     ? "Probation end"
-                    : f.status === "Apprentice"
-                      ? "Apprenticeship end"
+                    : f.status === "Internship"
+                      ? "Internship end"
                       : "Contract end (PKWT)"
                 }
                 required
@@ -616,7 +655,16 @@ function Page() {
                 label="Basic salary (monthly)"
                 required
                 error={errors.basicSalary}
-                hint={`Site UMK ${idr(umk)}${level ? `, band ${idr(level.salaryMin)} to ${idr(level.salaryMax)}` : ""}`}
+                hint={
+                  [
+                    SHOW_UMK ? `Site UMK ${idr(umk)}` : null,
+                    SHOW_SALARY_BAND && level
+                      ? `band ${idr(level.salaryMin)} to ${idr(level.salaryMax)}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ") || undefined
+                }
               >
                 <MoneyInput
                   value={f.basicSalary}
@@ -701,20 +749,41 @@ function Page() {
             <DetailList
               columns={3}
               items={[
-                { label: "Name", value: `${f.firstName} ${f.lastName}`.trim() },
-                { label: "Email", value: f.email },
-                { label: "Mobile phone", value: f.phone },
+                { label: "Full name", value: `${f.firstName} ${f.lastName}`.trim() },
+                { label: "Gender", value: f.gender },
                 {
-                  label: "Birth",
+                  label: "Place and date of birth",
                   value: `${f.birthPlace ? `${f.birthPlace}, ` : ""}${fmtDate(f.birthDate)}`,
                 },
-                { label: "Gender and religion", value: `${f.gender}, ${f.religion}` },
+                { label: "Religion", value: f.religion },
                 {
                   label: "Marital status",
-                  value: `${f.maritalStatus}, ${Number(f.children) || 0} children`,
+                  value: `${f.maritalStatus}${Number(f.children) ? `, ${Number(f.children)} children` : ""}`,
                 },
-                { label: "NIK", value: f.nik },
-                { label: "Address", value: `${f.address}${f.city ? `, ${f.city}` : ""}` },
+                { label: "Blood type", value: f.bloodType },
+                { label: "NIK (KTP)", value: f.nik },
+                { label: "Email", value: f.email },
+                { label: "Mobile phone", value: fmtPhone(f.phone) },
+                { label: "Residential address", value: f.address },
+                { label: "City", value: f.city },
+                {
+                  label: "Formal education",
+                  value: f.education.institution
+                    ? `${f.education.institution}, ${f.education.level}${f.education.major ? `, ${f.education.major}` : ""}`
+                    : "-",
+                },
+                {
+                  label: "Main contact",
+                  value: f.emergencyContact.name
+                    ? `${f.emergencyContact.name} (${f.emergencyContact.relation}), ${fmtPhone(f.emergencyContact.phone)}`
+                    : "-",
+                },
+                {
+                  label: "Second contact",
+                  value: f.secondContact?.name
+                    ? `${f.secondContact.name} (${f.secondContact.relation}), ${fmtPhone(f.secondContact.phone)}`
+                    : "-",
+                },
               ]}
             />
           </ReviewCard>

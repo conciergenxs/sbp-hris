@@ -5,7 +5,7 @@
  * Attendance data.
  */
 import { useMemo, useState } from "react";
-import { MessageSquareText } from "lucide-react";
+import { inPeriod, type Period } from "@/components/time/attendance/period-picker";
 import { DataTable, type Column, type Filter } from "@/components/app/data-table";
 import { StatusBadge } from "@/components/app/status-badge";
 import { PersonAvatar } from "@/components/app/person";
@@ -31,7 +31,8 @@ function waitingLabel(iso: string): string {
   return h < 24 ? `${h} h` : `${Math.floor(h / 24)} d`;
 }
 
-export function ClockInReviewView() {
+/** `period`: dates of the clock-ins to show; null shows every date. */
+export function ClockInReviewView({ period = null }: { period?: Period | null }) {
   const scope = useScope();
   const { data, loading } = useApi(liveAttendance, []);
   const [sheet, setSheet] = useState<{ entries: ClockInEntry[]; index: number } | null>(null);
@@ -40,9 +41,9 @@ export function ClockInReviewView() {
     () =>
       (data?.queue ?? []).filter((q) => {
         const e = employeeById(q.record.employeeId);
-        return !!e && scope.visibleEmployee(e);
+        return !!e && scope.visibleEmployee(e) && inPeriod(q.record.date, period);
       }),
-    [data, scope],
+    [data, scope, period],
   );
   // Filters live in the table toolbar; kept here too so the review sheet steps
   // through the same list that's on screen.
@@ -60,7 +61,7 @@ export function ClockInReviewView() {
       : []),
     {
       key: "punch",
-      label: "Punches",
+      label: "Clock in or out",
       options: [
         { value: "in", label: "Clock in" },
         { value: "out", label: "Clock out" },
@@ -112,7 +113,7 @@ export function ClockInReviewView() {
       key: "outside",
       header: "Outside the area",
       cell: (q) => (
-        <span className="flex items-center gap-4">
+        <span className="flex items-center gap-3">
           {q.outside.map((k) => (
             <LocationCell
               key={k}
@@ -137,7 +138,7 @@ export function ClockInReviewView() {
       cell: (q) => {
         const note = flagged(q).find((p) => p.note)?.note;
         return (
-          <span className="block max-w-[18rem] truncate text-muted-foreground" title={note ?? ""}>
+          <span className="block max-w-[10rem] truncate text-muted-foreground" title={note ?? ""}>
             {note ?? "-"}
           </span>
         );
@@ -217,12 +218,6 @@ function LocationCell({ label, punch }: { label: string; punch: Punch | null | u
       ) : (
         <StatusBadge tone="warning">{locationText(punch)}</StatusBadge>
       )}
-      {punch.note ? (
-        <MessageSquareText
-          className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-          aria-label={`Note: ${punch.note}`}
-        />
-      ) : null}
     </span>
   );
 }

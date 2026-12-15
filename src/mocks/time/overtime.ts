@@ -24,7 +24,7 @@ import {
 import { employeeById, employees, type Employee } from "@/mocks/data/employees";
 import type { InboxStatus, InboxStep } from "@/mocks/inbox";
 import {
-  FLOOR_SCHEDULES,
+  isFloor,
   OT_LIMITS,
   overtimeEligible,
   overtimeHistory,
@@ -178,8 +178,8 @@ function reasonFor(
   pick: <T>(list: readonly T[]) => T,
 ): string {
   if (dayType !== "Workday") return pick(REST_REASONS);
-  if (e.branchId === "br-kapuk" && FLOOR_SCHEDULES.includes(e.scheduleId)) return pick(WH_REASONS);
-  if (FLOOR_SCHEDULES.includes(e.scheduleId)) return pick(PROD_REASONS);
+  if (e.branchId === "br-kapuk" && isFloor(e)) return pick(WH_REASONS);
+  if (isFloor(e)) return pick(PROD_REASONS);
   const d = parseYmd(date);
   if (d.getDate() >= new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - 3)
     return "Monthly closing";
@@ -284,8 +284,7 @@ function seedRequests(): OvertimeRequest[] {
 
   // Declined and withdrawn requests on other days.
   const pool = employees.filter(
-    (e) =>
-      overtimeEligible(e) && (FLOOR_SCHEDULES.includes(e.scheduleId) || e.branchId === "br-asemka"),
+    (e) => overtimeEligible(e) && (isFloor(e) || e.branchId === "br-asemka"),
   );
   for (const date of dateRange(from, to)) {
     const n = rng.int(0, 2);
@@ -345,13 +344,25 @@ export const overtimeRequests: OvertimeRequest[] = seedRequests();
 function seedPlans(): OvertimePlan[] {
   const rng = createRng(5151);
   const kapuk = employees
-    .filter((e) => e.active && e.branchId === "br-kapuk" && FLOOR_SCHEDULES.includes(e.scheduleId))
+    .filter((e) => e.active && e.branchId === "br-kapuk" && e.scheduleId === "sch-office")
     .slice(0, 12);
   const cikarang = employees
-    .filter((e) => e.active && e.branchId === "br-cikarang" && e.positionId === "pos-sewing")
+    .filter(
+      (e) =>
+        e.active &&
+        e.branchId === "br-cikarang" &&
+        e.positionId === "pos-sewing" &&
+        e.scheduleId === "sch-office",
+    )
     .slice(0, 10);
   const cikupa = employees
-    .filter((e) => e.active && e.branchId === "br-cikupa" && e.positionId === "pos-plating")
+    .filter(
+      (e) =>
+        e.active &&
+        e.branchId === "br-cikupa" &&
+        e.positionId === "pos-plating" &&
+        e.scheduleId === "sch-office",
+    )
     .slice(0, 8);
   const whSpv = employees.find((e) => e.branchId === "br-kapuk" && e.positionId === "pos-wh-spv")!;
   const prodSpvBtg = employees.find(
@@ -396,10 +407,10 @@ function seedPlans(): OvertimePlan[] {
       "Year-end stock opname, Gudang Asemka",
       weekday(22),
       "br-kapuk",
-      "15:30",
+      "17:30",
       120,
       kapuk,
-      "Full count before closing the books. 2 hours after the day shift.",
+      "Full count before closing the books. 2 hours after the normal shift.",
       whSpv,
       "pending",
       0,
@@ -409,7 +420,7 @@ function seedPlans(): OvertimePlan[] {
       "Export order for Ramayana, sewing line 2",
       weekday(2),
       "br-cikarang",
-      "15:30",
+      "17:30",
       120,
       cikarang,
       "Order 4,800 pcs ships on Friday.",
@@ -422,7 +433,7 @@ function seedPlans(): OvertimePlan[] {
       "Plating line changeover",
       pastWeekday(-6),
       "br-cikupa",
-      "15:30",
+      "17:30",
       180,
       cikupa,
       "Changeover to the new gold tone for the Lebaran collection.",
@@ -441,7 +452,7 @@ function seedPlans(): OvertimePlan[] {
       "Marketplace twin-date sale (12.12)",
       weekday(6),
       "br-kapuk",
-      "15:30",
+      "17:30",
       180,
       kapuk.slice(4, 10),
       "Expected 3× normal order volume on 12.12.",

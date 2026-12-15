@@ -22,7 +22,7 @@ import {
   levelById,
   type EmploymentStatus,
 } from "@/mocks/data/company";
-import { employees, type Employee, type ScheduleId } from "@/mocks/data/employees";
+import { employees, type Employee } from "@/mocks/data/employees";
 import { branchName, positionName } from "@/mocks/employees/labels";
 import { idr, num } from "@/lib/format";
 import { day, parseYmd, ymd } from "@/mocks/dates";
@@ -237,7 +237,7 @@ const SAMPLE: Record<string, string>[] = [
     department: "Merchandising & Design",
     position: "Merchandiser",
     level: "Staff",
-    status: "Apprentice",
+    status: "Internship",
     joinDate: "2027-01-04",
     endDate: "2027-12-31",
     basicSalary: "5800000",
@@ -310,10 +310,6 @@ function addMonths(d: string, months: number) {
   const x = parseYmd(d);
   x.setMonth(x.getMonth() + months);
   return ymd(x);
-}
-
-function scheduleFor(kind: string | undefined): ScheduleId {
-  return kind === "office" ? "sch-office" : "sch-factory-day";
 }
 
 function check(
@@ -409,8 +405,8 @@ function check(
     else if (!isDate(v.endDate)) errors.push("End date must be written as YYYY-MM-DD.");
     else if (isDate(v.joinDate) && v.endDate <= v.joinDate)
       errors.push("End date must be after the join date.");
-    else if (status === "Apprentice" && isDate(v.joinDate) && v.endDate > addMonths(v.joinDate, 12))
-      errors.push("An apprenticeship can last at most a year (Permenaker 6/2020).");
+    else if (status === "Internship" && isDate(v.joinDate) && v.endDate > addMonths(v.joinDate, 12))
+      errors.push("An internship can last at most a year (Permenaker 6/2020).");
   }
 
   const salary = Number(v.basicSalary.replace(/[.,\s]/g, ""));
@@ -467,7 +463,7 @@ function check(
       joinDate: v.joinDate,
       endDate: status === "Permanent" ? null : v.endDate,
       managerId: manager?.id ?? null,
-      scheduleId: scheduleFor(branch.kind),
+      scheduleId: "sch-office",
       basicSalary: salary,
       ptkp: ptkp as Employee["ptkp"],
       npwp: v.npwp,

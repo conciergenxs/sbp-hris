@@ -13,7 +13,6 @@ import {
   CalendarDays,
   ChevronDown,
   ClipboardList,
-  FileSignature,
   FileWarning,
   Hash,
   Pencil,
@@ -185,15 +184,6 @@ export function ActionsMenu({
           </>
         ) : null}
         <DropdownMenuItem asChild>
-          <Link
-            to="/employees/$employeeId"
-            params={{ employeeId: e.id }}
-            search={{ tab: "documents" }}
-          >
-            <FileSignature /> Generate letter
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
           <a href={`/docs/employee-profile/${e.id}`}>
             <Printer /> Print profile
           </a>
@@ -274,7 +264,7 @@ export function ProfileAttention({
       key: "leaving",
       tone: "danger",
       icon: UserMinus,
-      title: `Last working day ${fmtDate(e.resignDate)}`,
+      title: `Last working date ${fmtDate(e.resignDate)}`,
       detail: profile.resignation?.offboarding
         ? `Offboarding ${profile.resignation.offboarding.status.toLowerCase()}`
         : "No offboarding checklist yet",
@@ -297,12 +287,12 @@ export function ProfileAttention({
         key: "end",
         tone: n <= 14 ? "danger" : "warning",
         icon: CalendarClock,
-        title: `${e.status === "Probation" ? "Probation" : e.status === "Apprentice" ? "Apprenticeship" : "Contract"} ends ${inDays(n)}`,
+        title: `${e.status === "Probation" ? "Probation" : e.status === "Internship" ? "Internship" : "Contract"} ends ${inDays(n)}`,
         detail: fmtDate(end),
         action: (
           <span className="flex gap-3">
             {e.status === "Contract" ? button("Renew", "renew") : null}
-            {e.status !== "Apprentice" ? button("Make permanent", "permanent") : null}
+            {e.status !== "Internship" ? button("Make permanent", "permanent") : null}
           </span>
         ),
       });

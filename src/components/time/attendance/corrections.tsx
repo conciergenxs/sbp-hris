@@ -1,3 +1,5 @@
+import { SelfRequester } from "@/components/app/self-requester";
+import { inPeriod, type Period } from "@/components/time/attendance/period-picker";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, Loader2, Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
@@ -34,14 +36,7 @@ import {
   type BannerTone,
 } from "@/components/time/detail-sheet";
 import { cn } from "@/lib/utils";
-import {
-  DateField,
-  DecisionDialog,
-  EmployeePicker,
-  RequestBadge,
-  ReviewButton,
-  useVisibleEmployees,
-} from "@/components/time/shared";
+import { DateField, DecisionDialog, RequestBadge, ReviewButton } from "@/components/time/shared";
 import { fmtDate, fmtDateDay, fmtRelative } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
@@ -67,10 +62,13 @@ export function CorrectionsView({
   focusId,
   newOpen,
   onNewOpenChange,
+  period = null,
 }: {
   focusId?: string;
   newOpen: boolean;
   onNewOpenChange: (o: boolean) => void;
+  /** Attendance dates to show; null shows every date. */
+  period?: Period | null;
 }) {
   const session = useSession();
   const scope = useScope();
@@ -81,7 +79,10 @@ export function CorrectionsView({
   useEffect(() => {
     if (focusId) setOpenId(focusId);
   }, [focusId]);
-  const all = useMemo(() => scope.byEmployee(data ?? []), [data, scope]);
+  const all = useMemo(
+    () => scope.byEmployee(data ?? []).filter((r) => inPeriod(r.date, period)),
+    [data, scope, period],
+  );
   // Status is a table filter; it opens on the requests waiting for a decision.
   const pending = all.filter((r) => r.status === "pending").length;
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
@@ -350,8 +351,8 @@ function NewCorrectionDialog({
   onOpenChange: (o: boolean) => void;
 }) {
   const session = useSession();
-  const options = useVisibleEmployees();
-  const [employeeId, setEmployeeId] = useState("");
+  // Dashboard requests are always for the person signed in.
+  const employeeId = session.employee.id;
   const [date, setDate] = useState(day(-1));
   const [clockIn, setClockIn] = useState("");
   const [clockOut, setClockOut] = useState("");
@@ -361,7 +362,6 @@ function NewCorrectionDialog({
   const m = useMutation(createCorrection);
   useEffect(() => {
     if (open) {
-      setEmployeeId("");
       setDate(day(-1));
       setClockIn("");
       setClockOut("");
@@ -372,7 +372,6 @@ function NewCorrectionDialog({
   const e = employeeById(employeeId);
   const shift = e ? shiftOn(e, date) : null;
   const submit = async () => {
-    if (!employeeId) return setError("Pick an employee.");
     try {
       await m.run(
         {
@@ -385,8 +384,8 @@ function NewCorrectionDialog({
         },
         session.employee.id,
       );
-      toast.success(`Attendance saved for ${e?.fullName}`, {
-        description: "Filed by HR, so it is approved and applied right away.",
+      toast.success("Attendance request sent", {
+        description: "It goes to your approver like any other request.",
       });
       onOpenChange(false);
     } catch (err) {
@@ -399,14 +398,13 @@ function NewCorrectionDialog({
         <DialogHeader>
           <DialogTitle>Request attendance</DialogTitle>
           <DialogDescription>
-            On the employee's behalf. Filed by HR, it is approved and applied right away; requests
-            employees make in the app go to their manager, then HR.
+            For yourself. Other employees request attendance in their employee app.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label>Employee</Label>
-            <EmployeePicker value={employeeId} onChange={setEmployeeId} options={options} />
+            <SelfRequester />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">

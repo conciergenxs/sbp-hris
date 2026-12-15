@@ -108,8 +108,9 @@ function toInput(f: OvertimeForm, approveNow: boolean): OvertimeInput {
 }
 
 /** Talenta: overtime an admin requests on someone's behalf is approved at once. */
+/** Overtime filed in the dashboard. Your own goes to your approver; nobody approves their own. */
 export function requestOvertimeAsAdmin(f: OvertimeForm, by: string) {
-  return createOvertime(toInput(f, true), by);
+  return createOvertime(toInput(f, f.employeeId !== by), by);
 }
 
 /** Mass overtime from the import template; each row goes to its approval line. */

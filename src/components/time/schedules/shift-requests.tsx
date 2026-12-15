@@ -8,65 +8,24 @@ import {
   Section,
   type BannerTone,
 } from "@/components/time/detail-sheet";
-import { ArrowRight, Check, Loader2, X } from "lucide-react";
-import { toast } from "sonner";
+import { ArrowRight, Check, X } from "lucide-react";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  DateField,
-  DecisionDialog,
-  EmployeePicker,
-  RequestBadge,
-  ShiftChip,
-  useVisibleEmployees,
-} from "@/components/time/shared";
+import { DecisionDialog, RequestBadge, ShiftChip } from "@/components/time/shared";
 import { fmtDate, fmtDateDay, fmtRelative } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
-import {
-  createShiftChange,
-  decideShiftChange,
-  listShiftChanges,
-  listShifts,
-  shiftOn,
-  type ShiftChangeRequest,
-} from "@/lib/api/time";
-import { eligibleShifts } from "@/lib/api/app-attendance";
+import { decideShiftChange, listShiftChanges, type ShiftChangeRequest } from "@/lib/api/time";
 import { employeeById } from "@/mocks/data/employees";
 import { shiftByCode } from "@/mocks/time/shifts";
-import { day } from "@/mocks/dates";
 
-export function ShiftRequestsView({
-  focusId,
-  newOpen,
-  onNewOpenChange,
-  newFor,
-}: {
-  focusId?: string;
-  newOpen: boolean;
-  onNewOpenChange: (o: boolean) => void;
-  /** Employee the new request starts with. */
-  newFor?: string;
-}) {
+/**
+ * Shift changes employees request in the app, for HR to decide. HR doesn't
+ * file them here: a schedule is changed directly in the Schedule tab.
+ */
+export function ShiftRequestsView({ focusId }: { focusId?: string }) {
   const session = useSession();
   const scope = useScope();
   const { data, loading } = useApi(listShiftChanges, []);
@@ -188,11 +147,6 @@ export function ShiftRequestsView({
           await decide.run(decision.id, session.employee.id, decision.d, note);
         }}
       />
-      <NewShiftChangeDialog
-        open={newOpen}
-        onOpenChange={onNewOpenChange}
-        defaultEmployeeId={newFor}
-      />
     </div>
   );
 }
@@ -277,134 +231,5 @@ function ShiftChangeDetail({
         </SheetActions>
       ) : null}
     </>
-  );
-}
-
-function NewShiftChangeDialog({
-  open,
-  onOpenChange,
-  defaultEmployeeId,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  defaultEmployeeId?: string;
-}) {
-  const session = useSession();
-  const options = useVisibleEmployees();
-  const { data: shifts } = useApi(listShifts, []);
-  const [employeeId, setEmployeeId] = useState("");
-  const [date, setDate] = useState(day(1));
-  const [toShift, setToShift] = useState("");
-  const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const m = useMutation(createShiftChange);
-  useEffect(() => {
-    if (open) {
-      setEmployeeId(defaultEmployeeId ?? "");
-      setDate(day(1));
-      setToShift("");
-      setReason("");
-      setError(null);
-    }
-  }, [open, defaultEmployeeId]);
-  const e = employeeById(employeeId);
-  const current = e ? shiftOn(e, date) : null;
-  // HR changing someone else's shift needs no approval; your own request does.
-  const onBehalf = !!employeeId && employeeId !== session.employee.id;
-  // Same choices as the employee app: the shifts of the employee's schedule
-  // (and a day off), minus the one they already have that day.
-  const choices = e
-    ? eligibleShifts(e)
-        .filter((c) => c !== current?.code)
-        .map((c) => (shifts ?? []).find((s) => s.code === c))
-        .filter((s): s is NonNullable<typeof s> => !!s)
-    : [];
-  const submit = async () => {
-    if (!employeeId) return setError("Pick an employee.");
-    if (!toShift) return setError("Pick the new shift.");
-    try {
-      await m.run({ employeeId, date, toShift, reason, swapWithId: null }, session.employee.id, {
-        approveNow: onBehalf,
-      });
-      toast.success(
-        onBehalf
-          ? `Shift changed for ${employeeById(employeeId)?.firstName} on ${fmtDate(date)}`
-          : "Change-shift request submitted",
-      );
-      onOpenChange(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
-    }
-  };
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{onBehalf ? "Change shift" : "Request shift change"}</DialogTitle>
-          <DialogDescription>
-            {onBehalf
-              ? "Recorded by HR, so it applies to the schedule right away. Requests employees send from the app go through their approval line."
-              : "Goes through your approval line before the schedule changes."}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3">
-          <div className="space-y-1.5">
-            <Label>Employee</Label>
-            <EmployeePicker value={employeeId} onChange={setEmployeeId} options={options} />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label>Date</Label>
-              <DateField value={date} onChange={setDate} min={day(0)} max={day(60)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Current shift</Label>
-              <div className="flex h-9 items-center">
-                {current ? (
-                  <ShiftChip code={current.code} />
-                ) : (
-                  <span className="text-sm text-muted-foreground">Pick an employee</span>
-                )}
-              </div>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label>New shift</Label>
-            <Select value={toShift} onValueChange={setToShift} disabled={!e}>
-              <SelectTrigger>
-                <SelectValue placeholder={e ? "Select shift" : "Pick an employee first"} />
-              </SelectTrigger>
-              <SelectContent>
-                {choices.map((s) => (
-                  <SelectItem key={s.code} value={s.code}>
-                    {s.name}
-                    {s.kind === "work" ? `, ${s.start}–${s.end}` : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="scr-reason">Reason</Label>
-            <Textarea
-              id="scr-reason"
-              rows={3}
-              value={reason}
-              onChange={(ev) => setReason(ev.target.value)}
-            />
-          </div>
-          {error ? <p className="text-sm text-danger">{error}</p> : null}
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={submit} disabled={m.pending}>
-            {m.pending ? <Loader2 className="animate-spin" /> : null}
-            {onBehalf ? "Change shift" : "Submit request"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

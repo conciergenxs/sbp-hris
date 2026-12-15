@@ -135,9 +135,8 @@ export function ShiftsView({
           loading={loading}
           columns={columns}
           rowKey={(s) => s.code}
-          searchText={(s) => `${s.code} ${s.name}`}
-          searchPlaceholder="Search shifts"
           pageSize={50}
+          hidePager
         />
       </div>
       <NewShiftDialog open={newOpen} onOpenChange={onNewOpenChange} />

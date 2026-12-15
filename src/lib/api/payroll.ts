@@ -3,6 +3,7 @@
  * reports, and read helpers for other modules (Home, employee profile).
  */
 import { fail, mockRequest, must } from "@/mocks/runtime";
+import type { Sheet } from "@/lib/xlsx";
 import { lockedMonths } from "@/mocks/time/attendance";
 import { bumpVersion } from "@/mocks/time/util";
 import { addDays, day, monthKey, monthLabel, today, parseYmd, ymd } from "@/mocks/dates";
@@ -24,8 +25,8 @@ import {
   decideRun,
   ensureSnapshot,
   isStale,
-  markBankFile,
   markPaid,
+  markXenditFile,
   paydayFor,
   cutoffFor,
   recalculate,
@@ -64,8 +65,8 @@ import { financeInputsFor } from "@/mocks/finance/store";
 import {
   calculateThr,
   decideThr,
-  markThrBankFile,
   markThrPaid,
+  markThrXenditFile,
   setThrAmount,
   submitThr,
   computeThrLines,
@@ -82,7 +83,7 @@ import {
   bpjsTkOf,
   computeA1,
   dueDate,
-  eBupotCsv,
+  eBupotSheet,
   line,
   paymentFor,
   paymentState,
@@ -94,11 +95,11 @@ import {
 } from "@/mocks/payroll/compliance";
 import {
   a1Path,
-  bankFile,
   payslipPath,
   runTransferRows,
   thrSlipPath,
   thrTransferRows,
+  xenditBatchFile,
 } from "@/mocks/payroll/docs";
 
 export type {
@@ -135,7 +136,7 @@ export interface RunSummary {
   calculatedAt: string | null;
   lockedAt: string | null;
   publishedAt: string | null;
-  bankFileGeneratedAt: string | null;
+  xenditFileAt: string | null;
   paidAt: string | null;
   adjustments: number;
 }
@@ -154,7 +155,7 @@ function summary(r: PayrollRun): RunSummary {
     calculatedAt: r.calculatedAt,
     lockedAt: r.lockedAt,
     publishedAt: r.publishedAt,
-    bankFileGeneratedAt: r.bankFileGeneratedAt,
+    xenditFileAt: r.xenditFileAt,
     paidAt: r.paidAt,
     adjustments: r.adjustments.length,
   };
@@ -186,6 +187,8 @@ export interface RunDetail extends RunSummary {
   adjustmentList: Adjustment[];
   payslips: PayslipRow[];
   editable: boolean;
+  /** The company's run for the month before, to compare against (null when there's none). */
+  previous: { month: string; totals: RunTotals } | null;
 }
 
 export function getRun(id: string): Promise<RunDetail> {
@@ -206,6 +209,11 @@ export function getRun(id: string): Promise<RunDetail> {
         adjustments: r.adjustments.filter((a) => a.employeeId === p.employeeId),
       })),
       editable: ["Draft", "Calculated", "Rejected"].includes(r.status),
+      previous: (() => {
+        const p = runFor(r.entityId, addMonthsKey(r.month, -1));
+        const pt = p && p.status !== "Draft" ? totalsOf(p) : null;
+        return p && pt ? { month: p.month, totals: pt } : null;
+      })(),
     };
   });
 }
@@ -384,21 +392,23 @@ export function decidePayrollRun(
   });
 }
 
-export interface BankFile {
+export interface TransferFile {
   filename: string;
-  content: string;
+  sheet: Sheet;
   total: number;
   count: number;
 }
 
-export function generateBankFile(id: string, by: string): Promise<BankFile> {
+/** The run's transfer file for Xendit's batch disbursement (upload it in the Xendit dashboard). */
+export function generateXenditFile(id: string, by: string): Promise<TransferFile> {
   return mockRequest(() => {
     const r = must(runById(id), "Payroll run");
-    markBankFile(r, by);
-    return bankFile(r.entityId, monthLabel(r.month), r.paymentDate, runTransferRows(r), "PAYROLL");
+    markXenditFile(r, by);
+    return xenditBatchFile(r.entityId, monthLabel(r.month), runTransferRows(r), "PAYROLL");
   }, 600);
 }
 
+/** After Xendit shows every transfer completed: the run is paid and payslips are published. */
 export function markRunPaid(id: string, by: string): Promise<void> {
   return mockRequest(() => {
     const run = must(runById(id), "Payroll run");
@@ -910,7 +920,7 @@ export interface ThrRunSummary {
   steps: InboxStep[];
   calculatedAt: string | null;
   paidAt: string | null;
-  bankFileGeneratedAt: string | null;
+  xenditFileAt: string | null;
 }
 
 function thrSummary(r: ThrRun): ThrRunSummary {
@@ -927,7 +937,7 @@ function thrSummary(r: ThrRun): ThrRunSummary {
     steps: r.approval?.steps ?? [],
     calculatedAt: r.calculatedAt,
     paidAt: r.paidAt,
-    bankFileGeneratedAt: r.bankFileGeneratedAt,
+    xenditFileAt: r.xenditFileAt,
   };
 }
 
@@ -1022,6 +1032,14 @@ export function thrOptions(entityId: string): Promise<ThrOption[]> {
 }
 
 /** Run THR: set the payday, then calculate. THR is due 7 days before the holiday. */
+export function generateThrXenditFile(id: string, by: string): Promise<TransferFile> {
+  return mockRequest(() => {
+    const r = must(thrRunById(id), "THR run");
+    markThrXenditFile(r, by);
+    return xenditBatchFile(r.entityId, r.name.replace(/^THR /, ""), thrTransferRows(r), "THR");
+  }, 600);
+}
+
 export const runThr = thrOp((r, paymentDate: string, by: string) => {
   const payBy = ymd(addDays(parseYmd(r.holiday), -THR.payDaysBefore));
   if (!paymentDate) fail("Choose a payday.");
@@ -1030,20 +1048,6 @@ export const runThr = thrOp((r, paymentDate: string, by: string) => {
   r.paymentDate = paymentDate;
   calculateThr(r, by);
 }, 900);
-
-export function generateThrBankFile(id: string, by: string): Promise<BankFile> {
-  return mockRequest(() => {
-    const r = must(thrRunById(id), "THR run");
-    markThrBankFile(r, by);
-    return bankFile(
-      r.entityId,
-      r.name.replace(/^THR /, "").toUpperCase(),
-      r.paymentDate,
-      thrTransferRows(r),
-      "THR",
-    );
-  }, 600);
-}
 
 // ── Tax and BPJS ────────────────────────────────────────────────────────
 
@@ -1187,15 +1191,16 @@ export function bpjsDetail(entityId: string, month: string): Promise<BpjsDetailR
   });
 }
 
+/** The run's e-Bupot 21 (BPMP) for the tax team to import into Coretax. */
 export function exportEBupot(
   entityId: string,
   month: string,
-): Promise<{ filename: string; content: string }> {
+): Promise<{ filename: string; sheet: Sheet }> {
   return mockRequest(() => {
     const run = runFor(entityId, month);
     if (!run || !["Approved", "Paid"].includes(run.status))
       fail("e-Bupot can be exported once the payroll run is approved.");
-    return eBupotCsv(run);
+    return eBupotSheet(run);
   }, 400);
 }
 
@@ -1314,7 +1319,8 @@ export function payrollReport(
     }
     return {
       month,
-      trend: costPoints(12, entityIds),
+      // Two years, so a period can be compared with the same period a year earlier.
+      trend: costPoints(24, entityIds),
       byDepartment: group(
         (p) => p.departmentId,
         (k) => ({ label: departmentById(k)?.name ?? k, sub: departmentById(k)?.costCenter }),

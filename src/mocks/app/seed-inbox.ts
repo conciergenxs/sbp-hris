@@ -99,14 +99,14 @@ function shiftChange(employeeId: string) {
   const date = nextWeekday(3, 5); // a Friday later this week or next
   if (shiftChangeRequests.some((r) => r.employeeId === e.id && r.date === date)) return;
   const from = shiftCodeFor(e, date);
-  if (from !== "FD") return;
+  if (from !== "PG") return;
   shiftChangeRequests.unshift({
     id: `scr-app-${e.id}-${date}`,
     employeeId: e.id,
     date,
     fromShift: from,
-    toShift: "FDS",
-    reason: "Mengantar anak imunisasi ke puskesmas siang hari.",
+    toShift: "SG",
+    reason: "Mengantar anak imunisasi ke puskesmas pagi hari.",
     swapWithId: null,
     submittedAt: at(-1, 16, 12),
     status: "pending",
@@ -185,14 +185,14 @@ function rejectedShiftChange(employeeId: string) {
   if (shiftChangeRequests.some((r) => r.employeeId === e.id && r.date === date)) return;
   const from = shiftCodeFor(e, date);
   const line = approvalLine(e.id);
-  if (from !== "FD" || !line.length) return;
+  if (from !== "PG" || !line.length) return;
   shiftChangeRequests.unshift({
     id: `scr-app-${e.id}-${date}`,
     employeeId: e.id,
     date,
     fromShift: from,
-    toShift: "FDS",
-    reason: "Mengantar istri kontrol kandungan sore hari.",
+    toShift: "SG",
+    reason: "Mengantar istri kontrol kandungan pagi hari.",
     swapWithId: null,
     submittedAt: at(-2, 19, 10),
     status: "rejected",
@@ -235,18 +235,18 @@ function approvedPhoneChange(employeeId: string) {
   applyDataChange(req);
 }
 
-/** Hendra: his own medical claim, approved by his manager and HR yesterday. */
+/** Hendra: his own transport claim, approved by his manager and HR yesterday. */
 function approvedClaim(employeeId: string) {
   const row = createReimbursement({
     employeeId,
-    policyId: "rp-medical",
+    policyId: "rp-transport",
     expenseDate: workdayBack(3),
     amount: 275_000,
-    description: "Periksa dan obat radang tenggorokan",
-    merchant: "Klinik Medika Kosambi",
+    description: "BBM dan tol kunjungan supplier Tangerang",
+    merchant: "Pertamina",
     receiptCount: 1,
   });
-  row.id = `rmb-app-${employeeId}-medical`;
+  row.id = `rmb-app-${employeeId}-transport`;
   row.submittedAt = at(-3, 19, 5);
   const times = [at(-2, 9, 40), at(-1, 10, 18)];
   for (const [i, step] of [...row.steps].entries()) {

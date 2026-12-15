@@ -40,9 +40,7 @@ import {
   SOURCE_LABEL,
   syncApplicants,
   syncDatabase,
-  syncEcommurz,
   syncLinkedIn,
-  syncThreads,
 } from "@/lib/api/recruitment";
 import { ProgressBoard } from "@/components/recruitment/progress-board";
 import {
@@ -58,7 +56,6 @@ import {
   AdStatusBadge,
   PostStatusBadge,
   SourceIcon,
-  needsHr,
   useRecruitmentLive,
 } from "@/components/recruitment/shared";
 
@@ -85,8 +82,6 @@ function Page() {
   const [closeOpen, setCloseOpen] = useState(false);
   const sync = useMutation(syncApplicants);
   const syncLi = useMutation(syncLinkedIn);
-  const syncTh = useMutation(syncThreads);
-  const syncEc = useMutation(syncEcommurz);
   const syncDb = useMutation(syncDatabase);
   const close = useMutation(closeRecruitment);
 
@@ -112,9 +107,8 @@ function Page() {
   const r = rec.data;
   const sources = r.sources;
   const jobstreet = r.platforms.includes("jobstreet");
-  const posts = jobstreet || !!r.linkedin || !!r.threads;
+  const posts = jobstreet || !!r.linkedin;
   const database = r.platforms.includes("database");
-  const ecommurz = r.platforms.includes("ecommurz");
   const openPosts = (p?: PostPlatform) => {
     setPostTab(p);
     setSourcingOpen(true);
@@ -147,26 +141,23 @@ function Page() {
     const live = {
       jobstreet: jobstreet && r.ad.status === "live",
       linkedin: r.linkedin?.status === "live",
-      threads: r.threads?.status === "live",
     };
-    if (!live.jobstreet && !live.linkedin && !live.threads) {
+    if (!live.jobstreet && !live.linkedin) {
       toast.error("No job post is live yet", {
         description: "Applicants arrive once a job post is live.",
       });
       return;
     }
     try {
-      const [js, li, th] = await Promise.all([
+      const [js, li] = await Promise.all([
         live.jobstreet ? sync.run(r.id) : null,
         live.linkedin ? syncLi.run(r.id) : null,
-        live.threads ? syncTh.run(r.id) : null,
       ]);
       const parts = [
         js ? `${js.added} from JobStreet` : null,
         li ? `${li.added} from LinkedIn` : null,
-        th ? `${th.added} from Threads` : null,
       ].filter(Boolean);
-      const added = (js?.added ?? 0) + (li?.added ?? 0) + (th?.added ?? 0);
+      const added = (js?.added ?? 0) + (li?.added ?? 0);
       toast.success(added ? `Added ${plural(added, "applicant")}` : "Already up to date", {
         description: added
           ? `${parts.join(", ")}. Analyzing CVs in the background. Anyone scoring 70 or above is shortlisted.`
@@ -176,23 +167,7 @@ function Page() {
       toast.error((e as Error).message);
     }
   };
-  const runSyncEcommurz = async () => {
-    try {
-      const res = await syncEc.run(r.id);
-      toast.success(
-        res.added ? `Added ${plural(res.added, "profile")} from Ecommurz` : "Already up to date",
-        {
-          description: res.added
-            ? "Name and LinkedIn profile only. Review them, then shortlist to get a first-contact message."
-            : "No new Ecommurz profiles for this role.",
-        },
-      );
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  };
-  const syncing = sync.pending || syncLi.pending || syncTh.pending;
-  const todo = all.filter(needsHr).length;
+  const syncing = sync.pending || syncLi.pending;
 
   return (
     <div className="space-y-7">
@@ -220,11 +195,6 @@ function Page() {
                   {syncDb.pending ? <Loader2 className="animate-spin" /> : <RefreshCw />}
                   Sync SBP Database
                 </Button>
-              ) : ecommurz ? (
-                <Button variant="outline" disabled={syncEc.pending} onClick={runSyncEcommurz}>
-                  {syncEc.pending ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-                  Sync Ecommurz
-                </Button>
               ) : null}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -236,14 +206,6 @@ function Page() {
                   {posts && database ? (
                     <DropdownMenuItem disabled={syncDb.pending} onSelect={() => void runSyncDb()}>
                       <RefreshCw /> Sync SBP Database
-                    </DropdownMenuItem>
-                  ) : null}
-                  {ecommurz && (posts || database) ? (
-                    <DropdownMenuItem
-                      disabled={syncEc.pending}
-                      onSelect={() => void runSyncEcommurz()}
-                    >
-                      <RefreshCw /> Sync Ecommurz
                     </DropdownMenuItem>
                   ) : null}
                   {posts ? (
@@ -301,22 +263,14 @@ function Page() {
                     : "SBP Database not synced yet"}
                 </span>
               ) : null}
-              {ecommurz && r.lastEcommurzSyncAt ? (
-                <span className="text-xs text-muted-foreground">
-                  Ecommurz synced {lowerFirst(fmtRelative(r.lastEcommurzSyncAt))}
-                </span>
-              ) : null}
             </p>
           </div>
           {posts ? (
             <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end">
               {jobstreet ? <AdStatusBadge ad={r.ad} /> : null}
               {r.linkedin ? <PostStatusBadge post={r.linkedin} platform="linkedin" /> : null}
-              {r.threads ? <PostStatusBadge post={r.threads} platform="threads" /> : null}
               <span className="inline-flex items-center gap-0.5 text-sm font-medium text-primary">
-                {r.ad.status === "draft" ||
-                r.linkedin?.status === "awaiting-approval" ||
-                r.threads?.status === "awaiting-approval"
+                {r.ad.status === "draft" || r.linkedin?.status === "awaiting-approval"
                   ? "Review job posts"
                   : "Job posts and stats"}
                 <ChevronRight className="h-4 w-4" />
@@ -331,7 +285,6 @@ function Page() {
           value={filters}
           onChange={setFilters}
           sources={sources}
-          todoCount={todo}
           resultCount={visible.length}
           totalCount={all.length}
         />
@@ -350,7 +303,6 @@ function Page() {
           platform={postTab}
           applied={{
             linkedin: all.filter((c) => c.source === "linkedin").length,
-            threads: all.filter((c) => c.source === "threads").length,
           }}
         />
       ) : null}

@@ -3,9 +3,10 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChartColumn } from "lucide-react";
 import { EmptyState, PageHeader, Segmented } from "@/components/app/page";
 import { useSession } from "@/lib/session";
-import type { Period } from "@/lib/api/reports";
+import { defaultReportPeriod, type Period } from "@/lib/api/reports";
 import type { ModuleKey } from "@/mocks/data/users";
 import { WorkforceTab } from "@/components/reports/workforce-tab";
+import { ReportDateFilter } from "@/components/reports/date-filter";
 import { AttendanceTab } from "@/components/reports/attendance-tab";
 import { PayrollTab } from "@/components/reports/payroll-tab";
 import { RecruitmentTab } from "@/components/reports/recruitment-tab";
@@ -31,7 +32,9 @@ function Page() {
   const session = useSession();
   const search = Route.useSearch();
   const navigate = useNavigate();
-  const [period, setPeriod] = useState<Period>(12);
+  // One date filter for every tab, so switching tabs keeps the period.
+  const [period, setPeriod] = useState<Period>(defaultReportPeriod);
+  const filter = { period, onPeriod: setPeriod };
   const tabs = TABS.filter((t) => session.can(t.module));
   const tab = tabs.find((t) => t.value === search.tab)?.value ?? tabs[0]?.value;
   const setTab = (v: Tab) =>
@@ -48,20 +51,23 @@ function Page() {
         />
       ) : (
         <>
-          <Segmented
-            value={tab}
-            onChange={setTab}
-            options={tabs.map((t) => ({ value: t.value, label: t.label }))}
-          />
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <Segmented
+              value={tab}
+              onChange={setTab}
+              options={tabs.map((t) => ({ value: t.value, label: t.label }))}
+            />
+            <ReportDateFilter {...filter} />
+          </div>
           <div className="mt-4">
             {tab === "workforce" ? (
-              <WorkforceTab period={period} onPeriod={setPeriod} />
+              <WorkforceTab {...filter} />
             ) : tab === "attendance" ? (
-              <AttendanceTab period={period} onPeriod={setPeriod} />
+              <AttendanceTab {...filter} />
             ) : tab === "payroll" ? (
-              <PayrollTab period={period} onPeriod={setPeriod} />
+              <PayrollTab {...filter} />
             ) : (
-              <RecruitmentTab period={period} onPeriod={setPeriod} />
+              <RecruitmentTab {...filter} />
             )}
           </div>
         </>

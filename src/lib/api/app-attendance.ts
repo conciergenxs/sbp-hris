@@ -542,16 +542,9 @@ export function shiftmates(employeeId: string, date: string) {
   }, 60);
 }
 
-/** Shifts I can ask for under my schedule pattern. */
-export function eligibleShifts(e: Pick<Employee, "scheduleId">): string[] {
-  switch (e.scheduleId) {
-    case "sch-factory-day":
-      return ["FD", "FDS", "OFF"];
-    case "sch-office-sat":
-      return ["OF6", "OSAT", "OFF"];
-    default:
-      return ["OFC", "OFCF", "OFF"];
-  }
+/** What an employee can switch a day to: the same four shifts as Time › Schedules. */
+export function eligibleShifts(_e: Pick<Employee, "scheduleId">): string[] {
+  return ["OFC", "PG", "SG", "ML"];
 }
 
 export function myShiftChanges(employeeId: string) {

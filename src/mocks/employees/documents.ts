@@ -100,11 +100,11 @@ function describe(kind: string, id: string): MockFile | null {
     const e = employeeById(id);
     if (!e) return null;
     const pkwt = e.status === "Contract";
-    const apprentice = e.status === "Apprentice";
+    const intern = e.status === "Internship";
     return {
       kind: "pdf",
-      title: apprentice
-        ? "Apprenticeship agreement (perjanjian pemagangan)"
+      title: intern
+        ? "Internship agreement (perjanjian pemagangan)"
         : pkwt
           ? "Fixed-term employment agreement (PKWT)"
           : "Permanent employment agreement (PKWTT)",
@@ -128,10 +128,10 @@ function describe(kind: string, id: string): MockFile | null {
         },
         {
           heading: "Term",
-          lines: apprentice
+          lines: intern
             ? [
-                `The apprenticeship starts on ${fmtDate(e.joinDate)} and ends on ${fmtDate(e.contractEnd)}, under Permenaker 6/2020.`,
-                "The apprentice receives a monthly allowance (uang saku) and is enrolled in BPJS JKK and JKM. On completion they receive a certificate; there is no PKWT compensation.",
+                `The internship starts on ${fmtDate(e.joinDate)} and ends on ${fmtDate(e.contractEnd)}, under Permenaker 6/2020.`,
+                "The intern receives a monthly allowance (uang saku) and is enrolled in BPJS JKK and JKM. On completion they receive a certificate; there is no PKWT compensation.",
               ]
             : pkwt
               ? [

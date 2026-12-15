@@ -32,6 +32,7 @@ import {
   installmentsOf,
   loanSummary,
   loans,
+  reimbursementPayoutDate,
   reimbursementStatus,
   reimbursements,
   scheduleFor,
@@ -78,6 +79,8 @@ export interface ReimbursementRow extends Omit<ReimbursementRequest, "status"> {
   payrollStatus: string | null;
   /** The payroll run that pays (or paid) this claim, once it exists. */
   payrollRunId: string | null;
+  /** The Friday transfer that pays (or paid) an approved claim; reimbursements skip payroll. */
+  payoutDate: string | null;
 }
 
 function reimbRow(r: ReimbursementRequest): ReimbursementRow {
@@ -90,6 +93,7 @@ function reimbRow(r: ReimbursementRequest): ReimbursementRow {
     policyName: reimbursementPolicyById(r.policyId)?.name ?? r.policyId,
     payrollStatus: rs,
     payrollRunId: (r.payrollMonth && e && runFor(e.entityId, r.payrollMonth)?.id) || null,
+    payoutDate: r.status === "Approved" ? reimbursementPayoutDate(r) : null,
   };
 }
 

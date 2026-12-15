@@ -4,7 +4,7 @@
  */
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Landmark, Plus, Receipt } from "lucide-react";
+import { Landmark, Receipt } from "lucide-react";
 import type { ProfileTabContext } from "@/components/employees/profile-shared";
 import { EmptyState, LoadingBlock, Panel, SubTabs } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
@@ -161,15 +161,6 @@ function ReimbursementView({
       <Panel
         title={`Benefit balance ${year}`}
         description="What is left of each yearly limit, after approved and waiting claims."
-        actions={
-          active ? (
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/finance/reimbursement" search={{ new: true }}>
-                <Plus /> Request reimbursement
-              </Link>
-            </Button>
-          ) : null
-        }
       >
         {loading && !balances ? (
           <LoadingBlock />

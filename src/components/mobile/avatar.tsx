@@ -20,7 +20,7 @@ export function Avatar({
   const [broken, setBroken] = useState(false);
   const style = { width: size, height: size };
   const ringCls = ring && "ring-[2.5px] ring-app-surface";
-  if (broken)
+  if (broken || !photoOf(employee))
     return (
       <span
         aria-hidden

@@ -388,13 +388,13 @@ function EditCompanySheet({
             <section className="grid gap-5">
               <h3 className="text-sm font-semibold">BPJS and Payroll</h3>
               <div className="grid gap-5 sm:grid-cols-2">
-                <Field label="NPP BPJS Ketenagakerjaan" htmlFor="c-npp" hint="8 digits">
-                  <Input
-                    id="c-npp"
-                    className="tabular"
-                    value={form.npp}
-                    onChange={(e) => set("npp", e.target.value)}
-                  />
+                {/* Issued once by BPJS Ketenagakerjaan when the company registers; it doesn't change. */}
+                <Field
+                  label="NPP BPJS Ketenagakerjaan"
+                  htmlFor="c-npp"
+                  hint="Set at registration with BPJS Ketenagakerjaan"
+                >
+                  <Input id="c-npp" className="tabular" value={form.npp} disabled readOnly />
                 </Field>
                 <Field label="BPJS Kesehatan entity code" htmlFor="c-bpjsk">
                   <Input

@@ -1,21 +1,12 @@
-import { SECTION_GROUP } from "@/components/employees/profile-shared";
 import { useEffect, useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { LoadingBlock, Panel } from "@/components/app/page";
+import { LoadingBlock } from "@/components/app/page";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import {
   Dialog,
   DialogContent,
@@ -47,7 +38,10 @@ import {
   type FamilyMember,
 } from "@/lib/api/employees";
 import { useApi, useMutation } from "@/lib/use-api";
-import { age, fmtDate } from "@/lib/format";
+import { age, fmtDate, fmtMonth } from "@/lib/format";
+import { ProfileCard, ProfileSection, ProfileTable } from "@/components/employees/profile-layout";
+
+const dash = <span className="text-muted-foreground">-</span>;
 import { titleNode } from "@/lib/title-case";
 
 const EDU_LEVELS = ["SD", "SMP", "SMA", "SMK", "D3", "D4", "S1", "S2", "S3"];
@@ -67,109 +61,95 @@ export function BackgroundTab({ profile, canEdit }: ProfileTabContext) {
       </Button>
     ) : null;
   return (
-    <div className={SECTION_GROUP}>
-      <Panel title="Family" flush actions={addBtn("family", "Add family member")}>
-        {data.family.length ? (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="pl-5">Name</TableHead>
-                  <TableHead>Relation</TableHead>
-                  <TableHead>Birth Date</TableHead>
-                  <TableHead className="hidden md:table-cell">NIK</TableHead>
-                  <TableHead className="hidden md:table-cell">Occupation</TableHead>
-                  <TableHead>BPJS Kesehatan</TableHead>
-                  {canEdit ? <TableHead className="w-10" /> : null}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.family.map((m) => (
-                  <TableRow key={m.id}>
-                    <TableCell className="pl-5 font-medium">{m.name}</TableCell>
-                    <TableCell>{m.relation}</TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {fmtDate(m.birthDate)}{" "}
-                      <span className="text-muted-foreground">({age(m.birthDate)})</span>
-                    </TableCell>
-                    <TableCell className="hidden tabular md:table-cell">{m.nik}</TableCell>
-                    <TableCell className="hidden md:table-cell">{m.occupation}</TableCell>
-                    <TableCell>
-                      {m.bpjsCovered ? (
-                        <StatusBadge tone="success">Covered</StatusBadge>
-                      ) : (
-                        <StatusBadge tone="warning">Not covered</StatusBadge>
-                      )}
-                    </TableCell>
-                    {canEdit ? (
-                      <TableCell>
-                        <RowMenu label={`Actions for ${m.name}`}>
-                          <DropdownMenuItem className="text-danger" onClick={() => setRemoving(m)}>
-                            <Trash2 /> Remove
-                          </DropdownMenuItem>
-                        </RowMenu>
-                      </TableCell>
-                    ) : null}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        ) : (
-          <p className="px-6 pb-5 pt-1 text-sm text-muted-foreground">
-            No family members recorded. Add a spouse or children to register them for BPJS
-            Kesehatan.
-          </p>
-        )}
-      </Panel>
-      <div className="divide-y">
-        <Panel title="Formal education" flush actions={addBtn("education", "Add education")}>
-          {data.education.length ? (
-            <ul className="divide-y">
-              {[...data.education]
-                .sort((a, b) => b.endYear - a.endYear)
-                .map((r) => (
-                  <li key={r.id} className="flex h-12 items-center gap-3 px-6 text-sm">
-                    <span className="min-w-0 flex-1 truncate">
-                      <span className="font-medium">{r.institution}</span>
-                      <span className="text-muted-foreground">
-                        {" "}
-                        {r.level}, {r.major}
-                        {r.gpa !== "-" ? `, GPA ${r.gpa}` : ""}
-                      </span>
-                    </span>
-                    <span className="whitespace-nowrap text-muted-foreground tabular">
-                      {r.startYear} to {r.endYear}
-                    </span>
-                  </li>
-                ))}
-            </ul>
-          ) : (
-            <p className="px-6 pb-5 pt-1 text-sm text-muted-foreground">No education recorded.</p>
-          )}
-        </Panel>
-        <Panel title="Working experience" flush actions={addBtn("experience", "Add experience")}>
-          {data.experience.length ? (
-            <ul className="divide-y">
-              {data.experience.map((r) => (
-                <li key={r.id} className="flex h-12 items-center gap-3 px-6 text-sm">
-                  <span className="min-w-0 flex-1 truncate">
-                    <span className="font-medium">{r.position}</span>
-                    <span className="text-muted-foreground"> at {r.company}</span>
-                  </span>
-                  <span className="whitespace-nowrap text-muted-foreground tabular">
-                    {r.from} to {r.to}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="px-6 pb-5 pt-1 text-sm text-muted-foreground">
-              No working experience recorded.
-            </p>
-          )}
-        </Panel>
-      </div>
+    <ProfileCard>
+      <ProfileSection title="Family" action={addBtn("family", "Add family member")}>
+        <ProfileTable
+          rows={data.family}
+          rowKey={(m) => m.id}
+          empty="No family members recorded. Add a spouse or children to register them for BPJS Kesehatan."
+          columns={[
+            { header: "Name", cell: (m) => <span className="font-medium">{m.name}</span> },
+            { header: "Relation", cell: (m) => m.relation },
+            {
+              header: "Birth date",
+              className: "whitespace-nowrap",
+              cell: (m) => (
+                <>
+                  {fmtDate(m.birthDate)}{" "}
+                  <span className="text-muted-foreground">({age(m.birthDate)})</span>
+                </>
+              ),
+            },
+            {
+              header: "NIK",
+              className: "hidden md:table-cell",
+              cell: (m) => <span className="tabular">{m.nik}</span>,
+            },
+            { header: "Occupation", className: "hidden md:table-cell", cell: (m) => m.occupation },
+            {
+              header: "BPJS Kesehatan",
+              cell: (m) =>
+                m.bpjsCovered ? (
+                  <StatusBadge tone="success">Covered</StatusBadge>
+                ) : (
+                  <StatusBadge tone="warning">Not covered</StatusBadge>
+                ),
+            },
+            ...(canEdit
+              ? [
+                  {
+                    header: "",
+                    className: "w-10",
+                    cell: (m: FamilyMember) => (
+                      <RowMenu label={`Actions for ${m.name}`}>
+                        <DropdownMenuItem className="text-danger" onClick={() => setRemoving(m)}>
+                          <Trash2 /> Remove
+                        </DropdownMenuItem>
+                      </RowMenu>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </ProfileSection>
+      <ProfileSection title="Formal education" action={addBtn("education", "Add education")}>
+        <ProfileTable
+          rows={[...data.education].sort((a, b) => b.endYear - a.endYear)}
+          rowKey={(r) => r.id}
+          empty="No education recorded."
+          columns={[
+            {
+              header: "Institution",
+              cell: (r) => <span className="font-medium">{r.institution}</span>,
+            },
+            { header: "Level", cell: (r) => r.level },
+            { header: "Field of study", cell: (r) => r.major || dash },
+            { header: "GPA", cell: (r) => (r.gpa && r.gpa !== "-" ? r.gpa : dash) },
+            {
+              header: "Years",
+              className: "whitespace-nowrap tabular",
+              cell: (r) => (r.startYear && r.endYear ? `${r.startYear} to ${r.endYear}` : dash),
+            },
+          ]}
+        />
+      </ProfileSection>
+      <ProfileSection title="Working experience" action={addBtn("experience", "Add experience")}>
+        <ProfileTable
+          rows={data.experience}
+          rowKey={(r) => r.id}
+          empty="No working experience recorded."
+          columns={[
+            { header: "Company", cell: (r) => <span className="font-medium">{r.company}</span> },
+            { header: "Position", cell: (r) => r.position },
+            {
+              header: "Period",
+              className: "whitespace-nowrap",
+              cell: (r) => `${fmtMonth(r.from)} to ${fmtMonth(r.to)}`,
+            },
+          ]}
+        />
+      </ProfileSection>
 
       <FamilyDialog
         open={dialog === "family"}
@@ -214,7 +194,7 @@ export function BackgroundTab({ profile, canEdit }: ProfileTabContext) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </ProfileCard>
   );
 }
 

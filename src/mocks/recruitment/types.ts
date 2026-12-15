@@ -45,32 +45,22 @@ export const STAGE_LABEL: Record<Stage, string> = {
 export const SHORTLIST_THRESHOLD = 70;
 
 /** Where HR can search when opening a recruitment. */
-export type Platform = "jobstreet" | "linkedin" | "threads" | "ecommurz" | "database";
-export const PLATFORMS: Platform[] = ["jobstreet", "linkedin", "threads", "ecommurz", "database"];
+export type Platform = "jobstreet" | "linkedin" | "database";
+export const PLATFORMS: Platform[] = ["jobstreet", "linkedin", "database"];
 /** Platforms with a job post HR approves before applicants arrive. */
-export type PostPlatform = "linkedin" | "threads";
+export type PostPlatform = "linkedin";
 
 /** Where a candidate came from. */
-export type Source = "jobstreet" | "linkedin" | "threads" | "ecommurz" | "database" | "import";
-export const SOURCES: Source[] = [
-  "jobstreet",
-  "linkedin",
-  "threads",
-  "ecommurz",
-  "database",
-  "import",
-];
+export type Source = "jobstreet" | "linkedin" | "database";
+export const SOURCES: Source[] = ["jobstreet", "linkedin", "database"];
 export const SOURCE_LABEL: Record<Source, string> = {
   jobstreet: "JobStreet",
   linkedin: "LinkedIn",
-  threads: "Threads",
-  ecommurz: "Ecommurz",
   database: "SBP Database",
-  import: "CSV import",
 };
 
 /** How a profile got into the SBP Database before it was pulled into a run. */
-export type DatabaseOriginKind = "past-applicant" | "former-employee" | "csv-import";
+export type DatabaseOriginKind = "past-applicant" | "former-employee";
 export interface DatabaseOrigin {
   kind: DatabaseOriginKind;
   /** For example "Past applicant, QC Inspector 2025" or "Former employee, Sewing Operator 2021 to 2026". */
@@ -194,16 +184,9 @@ export interface LinkedInEngagement {
   comments: LinkedInComment[];
 }
 
-/** A comment on the Threads post. Read-only: applicants come through the link in the post. */
-export interface ThreadsComment {
-  username: string;
-  text: string;
-  postedAt: string;
-}
-
 /**
  * The AI-drafted job post for one recruitment run, posted from the SBP Group
- * account on LinkedIn or Threads.
+ * account on LinkedIn.
  */
 export interface SocialPost {
   status: PostStatus;
@@ -240,16 +223,10 @@ export interface Recruitment {
   lastDatabaseSyncAt: string | null;
   /** Last time LinkedIn applications were pulled in. */
   lastLinkedInSyncAt: string | null;
-  lastThreadsSyncAt: string | null;
-  lastEcommurzSyncAt: string | null;
   /** The JobStreet ad. Only used when the run searches JobStreet. */
   ad: JobStreetAd;
   /** The LinkedIn post, when the run searches LinkedIn. */
   linkedin: SocialPost | null;
-  /** The Threads post, when the run searches Threads. */
-  threads: SocialPost | null;
-  /** Comments on the live Threads post. */
-  threadsComments: ThreadsComment[];
   /** The approved headcount request (Manpower planning) this run hires for, if any. */
   mppRequestId?: string | null;
   /** Positions that request asks for. */
@@ -383,8 +360,10 @@ export interface Offer {
   draftedAt: string | null;
   sentAt: string | null;
   openedAt: string | null;
+  /** When HR uploaded the signed copy. The candidate signs outside the system. */
   signedAt: string | null;
-  signature: { name: string; imageUrl: string | null } | null;
+  /** The signed offer letter HR uploaded. */
+  signedFile: { fileName: string; url: string } | null;
 }
 
 export type AssetGroup = "uniform" | "idCard" | "apd" | "laptop";
@@ -435,9 +414,8 @@ export interface Candidate {
   birthDate: string | null;
   gender: "male" | "female" | null;
   source: Source;
-  /** LinkedIn profile: LinkedIn applicants, and the only contact for Ecommurz profiles. */
+  /** LinkedIn profile, for LinkedIn applicants. */
   linkedinUrl: string | null;
-  importFile: string | null;
   /** Set for profiles in the SBP Database: how they got there. */
   databaseOrigin: DatabaseOrigin | null;
   appliedAt: string;

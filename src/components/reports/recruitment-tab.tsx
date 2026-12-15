@@ -11,13 +11,11 @@ import {
 } from "recharts";
 import { LoadingBlock, Metric, Panel } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
-import { useApi } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
 import { fmtDate, num, pct, plural } from "@/lib/format";
 import { CHART } from "@/lib/chart-colors";
 import {
   recruitmentReport,
-  type Period,
   type RunReportRow,
   type ScoreBand,
   type SourceRow,
@@ -27,7 +25,8 @@ import {
   ChartLegend,
   RankedBars,
   Refetching,
-  ReportToolbar,
+  useReport,
+  type ReportFilter,
   SegmentedBar,
   TooltipCard,
 } from "@/components/reports/chart-kit";
@@ -37,38 +36,21 @@ import { titleNode } from "@/lib/title-case";
 const SOURCE_COLOR: Record<SourceRow["key"], { color: string; darkText?: boolean }> = {
   jobstreet: { color: CHART.plum },
   linkedin: { color: CHART.blue },
-  threads: { color: CHART.slate },
-  ecommurz: { color: CHART.teal },
   database: { color: CHART.magenta },
-  import: { color: CHART.amber, darkText: true },
 };
 const BELOW = CHART.slate;
 
-export function RecruitmentTab({
-  period,
-  onPeriod,
-}: {
-  period: Period;
-  onPeriod: (p: Period) => void;
-}) {
+export function RecruitmentTab(f: ReportFilter) {
   const scope = useScope();
   const navigate = useNavigate();
-  const { data: r, loading } = useApi(
-    () => recruitmentReport(period, scope.entityIds),
-    [period, scope.entityIds.join()],
-  );
+  const { data: r, loading } = useReport((p) => recruitmentReport(p, scope.entityIds), f, [
+    scope.entityIds.join(),
+  ]);
   const busy = loading && !!r;
   const decided = r ? r.offers.accepted + r.offers.declined : 0;
 
   return (
     <div className="space-y-6">
-      <ReportToolbar
-        period={period}
-        onPeriod={onPeriod}
-        note={
-          r ? `${num(r.candidates)} candidates applied in the last ${period} months` : undefined
-        }
-      />
       {!r ? (
         <LoadingBlock label="Loading recruitment report" />
       ) : (
@@ -78,22 +60,22 @@ export function RecruitmentTab({
               <Metric
                 label="Open roles"
                 value={num(r.openRuns)}
-                foot={`${num(r.inProgress)} in progress`}
+                foot={`${plural(r.inProgress, "candidate")} in process`}
               />
               <Metric
                 label="Time to hire"
                 value={
                   r.timeToHire.median === null ? "-" : `${Math.round(r.timeToHire.median)} days`
                 }
-                foot={`Median, ${plural(r.timeToHire.count, "hire")}`}
+                foot="Application to signed offer"
               />
               <Metric
-                label="AI shortlist rate"
+                label="Shortlisted by AI"
                 value={r.analyzed ? pct((r.aiShortlisted / r.analyzed) * 100, 0) : "-"}
-                foot={`${num(r.aiShortlisted)} of ${num(r.analyzed)} scored ${SHORTLIST_THRESHOLD}+`}
+                foot={`${num(r.aiShortlisted)} of ${num(r.analyzed)} scored ${SHORTLIST_THRESHOLD} or more`}
               />
               <Metric
-                label="Offer acceptance"
+                label="Offers accepted"
                 value={decided ? pct((r.offers.accepted / decided) * 100, 0) : "-"}
                 foot={[
                   `${num(r.offers.accepted)} signed`,
@@ -212,7 +194,7 @@ export function RecruitmentTab({
                 rowKey={(x) => x.id}
                 searchText={(x) => `${x.role} ${x.site} ${x.company}`}
                 searchPlaceholder="Search roles"
-                exportName={`recruitment-by-role-${period}m`}
+                exportName="recruitment-by-role"
                 onRowClick={(x) =>
                   navigate({ to: "/recruitment/jobs/$jobId", params: { jobId: x.id }, search: {} })
                 }

@@ -79,12 +79,10 @@ export default defineDict({
     "request.dataChange.photo": "Ganti foto profil",
     "request.dataChange.personal": "Ubah data pribadi",
 
-    "shift.OFC": "Kantor",
-    "shift.OFCF": "Kantor Jumat",
-    "shift.OF6": "Kantor 6 hari",
-    "shift.OSAT": "Sabtu setengah hari",
-    "shift.FD": "Shift pagi",
-    "shift.FDS": "Pagi setengah hari",
+    "shift.OFC": "Shift normal",
+    "shift.PG": "Shift pagi",
+    "shift.SG": "Shift siang",
+    "shift.ML": "Shift malam",
     "shift.OFF": "Libur",
     "shift.HOL": "Libur nasional",
 
@@ -188,12 +186,10 @@ export default defineDict({
     "request.dataChange.photo": "New profile photo",
     "request.dataChange.personal": "Change personal data",
 
-    "shift.OFC": "Office",
-    "shift.OFCF": "Office Friday",
-    "shift.OF6": "Office 6-day",
-    "shift.OSAT": "Saturday half day",
-    "shift.FD": "Morning shift",
-    "shift.FDS": "Morning half day",
+    "shift.OFC": "Normal shift",
+    "shift.PG": "Morning shift",
+    "shift.SG": "Afternoon shift",
+    "shift.ML": "Night shift",
     "shift.OFF": "Day off",
     "shift.HOL": "Public holiday",
 

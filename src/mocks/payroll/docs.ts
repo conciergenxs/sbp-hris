@@ -1,8 +1,9 @@
 /**
  * Generated payroll documents: payslips, THR slips, 1721-A1 and the
- * KlikBCA Bisnis bulk transfer file.
+ * transfer rows for the Xendit disbursement batch.
  */
 import { addMockFileDescriber, docPath, type MockFile } from "@/mocks/files";
+import type { Sheet } from "@/lib/xlsx";
 import { monthLabel } from "@/mocks/dates";
 import {
   branchById,
@@ -17,7 +18,6 @@ import type { PdfSection } from "@/mocks/pdf";
 import { ensureSnapshot, runById, type PayrollRun } from "@/mocks/payroll/store";
 import { thrRunById, type ThrRun } from "@/mocks/payroll/thr";
 import { computeA1 } from "@/mocks/payroll/compliance";
-import { BANK_CODES, COMPANY_BANK } from "@/mocks/payroll/config";
 
 const rp = (n: number) =>
   `${n < 0 ? "-" : ""}Rp ${new Intl.NumberFormat("id-ID").format(Math.abs(Math.round(n)))}`;
@@ -90,9 +90,7 @@ function payslipDoc(runId: string, employeeId: string): MockFile | null {
         heading: "Attendance and tax",
         lines: [
           `Scheduled ${a.scheduledDays} days, present ${a.presentDays}, leave ${a.leaveDays}, absent ${a.absentDays}, late ${a.lateCount}, overtime ${a.overtimeHours} h`,
-          p.tax.method === "TER"
-            ? `PPh 21 TER category ${p.tax.category}, ${p.tax.terRate}% of monthly gross ${rp(p.tax.monthlyGross)}`
-            : `PPh 21 annual reconciliation: tax for the year ${rp(p.tax.annual!.annualTax)}, withheld Jan to ${MONTHS[Number(run.month.slice(5)) - 2] ?? "previous month"} ${rp(p.tax.annual!.withheldBefore)}`,
+          `PPh 21: ${p.tax.terRate}% of monthly gross ${rp(p.tax.monthlyGross)}`,
         ],
       },
     ],
@@ -126,13 +124,15 @@ function thrSlipDoc(runId: string, employeeId: string): MockFile | null {
           `Monthly wage: ${rp(l.wage)}`,
           `Entitlement: ${l.note}`,
           `THR: ${rp(l.amount)}`,
+          `PPh 21 withheld: ${rp(l.pph21)}`,
+          `THR received: ${rp(l.net)}`,
         ],
       },
       {
         heading: "Payment",
         lines: [
-          `Paid on ${d(run.paymentDate)} to ${e.bank.name} ${e.bank.accountNumber} (${e.bank.accountHolder})`,
-          "PPh 21 on THR is withheld together with this month's salary under the TER method.",
+          `${rp(l.net)} paid on ${d(run.paymentDate)} to ${e.bank.name} ${e.bank.accountNumber} (${e.bank.accountHolder})`,
+          "PPh 21 on THR is the month's tax on wage + THR less the tax on the wage alone.",
           "Per Permenaker 6/2016: 12 months or more of service = 1 month's wage; 1 to 12 months = prorated.",
         ],
       },
@@ -210,7 +210,7 @@ addMockFileDescriber((path) => {
   return a1Doc(Number(parts[0]), parts[1]!, parts[2]!);
 });
 
-// ── KlikBCA Bisnis bulk transfer file ───────────────────────────────────
+// ── Transfers for the Xendit disbursement batch ─────────────────────────
 
 export interface TransferRow {
   employeeId: string;
@@ -220,52 +220,59 @@ export interface TransferRow {
   amount: number;
 }
 
-export function bankFile(
+/** Xendit's bank codes for the banks employees use. */
+const XENDIT_BANK: Record<string, string> = {
+  BCA: "BCA",
+  Mandiri: "MANDIRI",
+  "Bank Mandiri": "MANDIRI",
+  BRI: "BRI",
+  BNI: "BNI",
+  CIMB: "CIMB",
+  "CIMB Niaga": "CIMB",
+  BSI: "BSI",
+  Permata: "PERMATA",
+  Danamon: "DANAMON",
+};
+
+/**
+ * The batch file Xendit's dashboard takes for a batch disbursement: one row
+ * per transfer. HR uploads it in Xendit, approves the batch there, and Xendit
+ * sends the money from the company's Xendit balance.
+ */
+export function xenditBatchFile(
   entityId: string,
   label: string,
-  paymentDate: string,
   rows: TransferRow[],
   kind: "PAYROLL" | "THR",
-): { filename: string; content: string; total: number; count: number } {
+): { filename: string; sheet: Sheet; total: number; count: number } {
   const ent = entityById(entityId)!;
-  const acct = COMPANY_BANK[entityId]!;
   const valid = rows.filter((r) => r.amount > 0);
   const total = valid.reduce((s, r) => s + r.amount, 0);
-  const amt = (n: number) => `${Math.round(n)}.00`;
-  const date = paymentDate.replace(/-/g, "");
-  const remark = `${kind} ${label}`.toUpperCase().slice(0, 18);
-  const lines = [
-    [
-      "H",
-      acct.corporateId,
-      acct.companyCode,
-      acct.account,
-      date,
-      String(valid.length),
-      amt(total),
-      remark,
-    ].join(","),
-    ...valid.map((r, i) =>
-      [
-        "D",
-        String(i + 1).padStart(5, "0"),
-        r.account,
-        BANK_CODES[r.bank] ?? "000",
-        r.name
-          .toUpperCase()
-          .replace(/[^A-Z .]/g, "")
-          .slice(0, 35),
-        amt(r.amount),
-        r.employeeId,
-        remark,
-        r.bank === "BCA" ? "BCA" : "BIFAST",
-      ].join(","),
-    ),
-    ["T", String(valid.length), amt(total)].join(","),
-  ];
+  const desc = `${kind === "THR" ? "THR" : "Gaji"} ${label}`;
+  const id = label.replace(/\s+/g, "");
   return {
-    filename: `KlikBCA-${kind === "THR" ? "THR" : "Payroll"}-${ent.code}-${date}.csv`,
-    content: lines.join("\r\n"),
+    filename: `Xendit-${kind === "THR" ? "THR" : "Payroll"}-${ent.code}-${label.replace(/\s+/g, "-")}.xlsx`,
+    sheet: {
+      name: "Disbursement",
+      rows: [
+        [
+          "External ID",
+          "Amount",
+          "Bank Code",
+          "Bank Account Name",
+          "Bank Account Number",
+          "Description",
+        ],
+        ...valid.map((r) => [
+          `${kind}-${ent.code}-${id}-${r.employeeId}`,
+          Math.round(r.amount),
+          XENDIT_BANK[r.bank] ?? r.bank.toUpperCase().replace(/\s+/g, "_"),
+          r.name,
+          r.account,
+          desc,
+        ]),
+      ],
+    },
     total,
     count: valid.length,
   };
@@ -289,7 +296,8 @@ export function thrTransferRows(run: ThrRun): TransferRow[] {
       name: e.bank.accountHolder,
       bank: e.bank.name,
       account: e.bank.accountNumber,
-      amount: l.amount,
+      // What's transferred is the THR after PPh 21.
+      amount: l.net,
     };
   });
 }

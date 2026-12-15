@@ -653,7 +653,7 @@ export function declinePlanOvertime(planId: string, employeeId: string, reason: 
 // ════════════════════════════════════════════════════════════════════════
 
 /** Benefits that cover registered family members as well as the employee. */
-export const FAMILY_POLICIES = ["rp-medical", "rp-optical", "rp-dental"];
+export const FAMILY_POLICIES = ["rp-optical"];
 
 interface ReceiptPhoto {
   name: string;
@@ -661,52 +661,9 @@ interface ReceiptPhoto {
   url: string;
 }
 
-/**
- * What a claim can be itemised as, per benefit (Talenta's "Add item":
- * benefit, beneficiary, amount). English names go to the finance store.
- */
-export const REIMBURSE_ITEMS: Record<string, { key: string; en: string }[]> = {
-  "rp-medical": [
-    { key: "doctor", en: "Doctor visit" },
-    { key: "medicine", en: "Medicine" },
-    { key: "lab", en: "Lab test" },
-    { key: "physio", en: "Physiotherapy" },
-  ],
-  "rp-optical": [
-    { key: "lens", en: "Lenses" },
-    { key: "frame", en: "Frames" },
-    { key: "contacts", en: "Contact lenses" },
-    { key: "eyeExam", en: "Eye exam" },
-  ],
-  "rp-dental": [
-    { key: "checkup", en: "Dental check-up" },
-    { key: "filling", en: "Filling" },
-    { key: "extraction", en: "Extraction" },
-    { key: "scaling", en: "Scaling" },
-  ],
-  "rp-transport": [
-    { key: "fuel", en: "Fuel" },
-    { key: "toll", en: "Toll" },
-    { key: "parking", en: "Parking" },
-    { key: "ride", en: "Taxi or ride-hailing" },
-  ],
-  "rp-phone": [
-    { key: "credit", en: "Phone credit" },
-    { key: "data", en: "Mobile data" },
-    { key: "homeNet", en: "Home internet" },
-  ],
-  "rp-trip": [
-    { key: "ticket", en: "Tickets" },
-    { key: "hotel", en: "Hotel" },
-    { key: "meals", en: "Meals" },
-    { key: "localTransport", en: "Local transport" },
-  ],
-};
-
 export interface ReimburseItem {
-  /** Key in REIMBURSE_ITEMS; null for older claims, which carry a label. */
-  benefit: string | null;
-  label: string | null;
+  /** What was paid for, in the employee's own words. */
+  label: string;
   beneficiaryId: string | null;
   amount: number;
 }
@@ -767,8 +724,7 @@ export interface ReimburseSubmit {
   employeeId: string;
   policyId: string;
   expenseDate: string;
-  description: string;
-  items: { benefit: string; beneficiaryId: string | null; amount: number }[];
+  items: { label: string; beneficiaryId: string | null; amount: number }[];
   photos: ReceiptPhoto[];
 }
 
@@ -783,7 +739,8 @@ export async function submitReimbursement(input: ReimburseSubmit) {
     if (!input.expenseDate) bad("req.err.re.date");
     if (input.expenseDate > day(0)) bad("req.err.re.future");
     if (!input.photos.length) bad("req.err.re.receipt");
-    if (!input.items.length || input.items.some((i) => !(i.amount > 0))) bad("req.err.re.items");
+    if (!input.items.length || input.items.some((i) => !(i.amount > 0) || !i.label.trim()))
+      bad("req.err.re.items");
     if (p.maxPerRequest && amount > p.maxPerRequest)
       bad("req.err.re.max", { max: p.maxPerRequest });
     if (bal.remaining !== null && amount > bal.remaining)
@@ -794,20 +751,18 @@ export async function submitReimbursement(input: ReimburseSubmit) {
         if (!familyOf(e).some((m) => m.id === i.beneficiaryId)) bad("req.err.re.family");
       }
   }, 0);
-  const names = input.items.map(
-    (i) => REIMBURSE_ITEMS[input.policyId]?.find((x) => x.key === i.benefit)?.en ?? i.benefit,
-  );
+  const names = input.items.map((i) => i.label.trim());
   const row = await createReimbursement({
     employeeId: input.employeeId,
     policyId: input.policyId,
     expenseDate: input.expenseDate,
     amount,
-    description: input.description.trim() || [...new Set(names)].join(", "),
+    description: [...new Set(names)].join(", "),
     merchant: [...new Set(names)].join(", "),
     receiptCount: input.photos.length,
   });
   reimbMeta.set(row.id, {
-    items: input.items.map((i) => ({ ...i, label: null })),
+    items: input.items.map((i) => ({ ...i, label: i.label.trim() })),
     photos: input.photos,
   });
   return row;
@@ -823,7 +778,6 @@ export async function getReimbursement(id: string) {
   const items: ReimburseItem[] =
     meta?.items ??
     r.receipts.map((rc) => ({
-      benefit: null,
       label: rc.merchant,
       beneficiaryId: null,
       amount: rc.amount,
@@ -837,12 +791,6 @@ export async function getReimbursement(id: string) {
       ...i,
       beneficiary: i.beneficiaryId ? (people.find((m) => m.id === i.beneficiaryId) ?? null) : null,
     })),
-    /** Only what the employee wrote (new claims fall back to item names in the store). */
-    description: meta
-      ? r.description === r.receipts[0]?.merchant
-        ? ""
-        : r.description
-      : r.description,
   };
 }
 

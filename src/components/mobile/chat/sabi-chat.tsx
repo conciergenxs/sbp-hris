@@ -1,5 +1,5 @@
 /**
- * Sabi's side of the chat, shared by the app and the design board: its
+ * Sabrina's side of the chat, shared by the app and the design board: its
  * answer bubble, the button under it (in the bubble's own colour) and the
  * "generating" line shown while it works on an answer.
  */
@@ -57,7 +57,7 @@ export function sabiAction(tone: SabiTone) {
 }
 
 /**
- * Sabi working on an answer: its mark breathing and a line of what it is
+ * Sabrina working on an answer: its mark breathing and a line of what it is
  * doing, with a light sweeping across it.
  */
 export function SabiGenerating({ label }: { label: string }) {

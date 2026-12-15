@@ -29,10 +29,10 @@ import {
 } from "@/components/mobile/chat/sabi-chat";
 
 /**
- * The Chat tab: ask Sabi about leave, pay, schedules and the rules, by
+ * The Chat tab: ask Sabrina about leave, pay, schedules and the rules, by
  * typing or by picking a starter question. Every answer is a chat bubble
- * (the person's in magenta, Sabi's in `SABI_TONE`). While Sabi works it
- * shows what it is checking, then its answer writes itself in. Sabi answers and points the
+ * (the person's in magenta, Sabrina's in `SABI_TONE`). While Sabrina works it
+ * shows what it is checking, then its answer writes itself in. Sabrina answers and points the
  * way: when there is something to do, its bubble carries a button that opens
  * that menu. It never does the thing itself.
  */
@@ -59,12 +59,12 @@ let nextId = 1;
 
 const STARTERS: [IllustratedKey, string][] = [
   ["leave", "chat.q.leave"],
-  ["payday", "chat.q.payday"],
+  ["payday", "chat.q.cutoff"],
   ["overtime", "chat.q.overtime"],
-  ["schedule", "chat.q.schedule"],
+  ["celebrate", "chat.q.thr"],
 ];
 
-/** How long Sabi works on an answer before it starts writing. */
+/** How long Sabrina works on an answer before it starts writing. */
 const THINK_MS = 1300;
 
 function Chat() {
@@ -135,7 +135,7 @@ function Chat() {
         {started && (
           <div className="flex h-14 items-center gap-2.5 px-5">
             <SabiGlyph size={34} />
-            <h1 className="text-[18px] font-bold tracking-[-0.01em]">Sabi</h1>
+            <h1 className="text-[18px] font-bold tracking-[-0.01em]">Sabrina</h1>
           </div>
         )}
       </div>
@@ -150,7 +150,7 @@ function Chat() {
         {started ? (
           <div ref={thread} className="flex flex-col gap-5 px-5 pt-3 pb-3">
             {msgs.map((m) =>
-              m.from === "me" ? <Mine key={m.id}>{m.text}</Mine> : <Sabi key={m.id} msg={m} />,
+              m.from === "me" ? <Mine key={m.id}>{m.text}</Mine> : <Sabrina key={m.id} msg={m} />,
             )}
             {working && <SabiGenerating label={working} />}
           </div>
@@ -213,19 +213,24 @@ function Chat() {
 // ── Answers ───────────────────────────────────────────────────────────────
 
 /**
- * Sabi's answer to a question, from the person's own data. When the answer
+ * Sabrina's answer to a question, from the person's own data. When the answer
  * leads to something to do, it carries a button to that menu.
  */
 function answer(question: string, d: SabiFacts, t: TFn, f: Fmt): Reply {
   return { status: t(statusOf(question)), ...reply(question, d, t, f) };
 }
 
-/** What Sabi says it is doing while it works on the answer. */
+const CUTOFF = ["cut-off", "cut off", "cutoff", "tutup buku", "periode gaji", "pay period"];
+const THR = ["thr", "hari raya", "holiday allowance"];
+
+/** What Sabrina says it is doing while it works on the answer. */
 function statusOf(question: string) {
   const q = question.toLowerCase();
   const has = (...words: string[]) => words.some((w) => q.includes(w));
   if (has("telat", "terlambat", "late", "aturan", "peraturan", "rule")) return "chat.gen.rule";
   if (has("cuti", "leave")) return "chat.gen.leave";
+  if (has(...CUTOFF)) return "chat.gen.cutoff";
+  if (has(...THR)) return "chat.gen.thr";
   if (has("gaji", "gajian", "slip", "payday", "salary", "paid")) return "chat.gen.payday";
   if (
     has(
@@ -267,6 +272,20 @@ function reply(question: string, d: SabiFacts, t: TFn, f: Fmt): Pick<Msg, "text"
       go: go("chat.go.leave", "/app/cuti/baru"),
     };
   }
+  if (has(...CUTOFF))
+    return {
+      text: t("chat.a.cutoff", {
+        date: f.dayMonth(d.cutoff.to),
+        range: f.range(d.cutoff.from, d.cutoff.to),
+        month: f.month(d.cutoff.month).split(" ")[0],
+      }),
+    };
+  if (has(...THR)) {
+    const n = d.serviceMonths;
+    const mine =
+      n >= 12 ? t("chat.a.thrFull") : n >= 1 ? t("chat.a.thrPart", { n }) : t("chat.a.thrNone");
+    return { text: `${t("chat.a.thr")} ${mine}` };
+  }
   if (has("slip"))
     return { text: t("chat.a.payslip"), go: go("chat.go.payslip", "/app/slip-gaji") };
   if (has("gaji", "gajian", "payday", "salary", "paid"))
@@ -281,7 +300,7 @@ function reply(question: string, d: SabiFacts, t: TFn, f: Fmt): Pick<Msg, "text"
       go: go("chat.go.payslip", "/app/slip-gaji"),
     };
   if (has("lembur", "overtime"))
-    return { text: t("chat.a.overtime"), go: go("chat.go.overtime", "/app/lembur/baru") };
+    return { text: t("chat.a.overtime"), go: go("chat.go.overtime", "/app/lembur") };
   if (has("reimburse", "klaim", "claim"))
     return { text: t("chat.a.reimburse"), go: go("chat.go.reimburse", "/app/reimburse/baru") };
   if (has("jadwal", "shift", "minggu depan", "schedule", "next week")) {
@@ -319,7 +338,7 @@ function words(text: string) {
 
 // ── Pieces ────────────────────────────────────────────────────────────────
 
-/** The warm light behind Sabi: amber into pink, very soft. */
+/** The warm light behind Sabrina: amber into pink, very soft. */
 function Glow({ className }: { className?: string }) {
   return (
     <span
@@ -332,7 +351,7 @@ function Glow({ className }: { className?: string }) {
   );
 }
 
-/** Before the first question: Sabi says hello, with questions to start from. */
+/** Before the first question: Sabrina says hello, with questions to start from. */
 function Welcome({ onPick }: { onPick: (q: string) => void }) {
   const { t } = useT();
   return (
@@ -378,10 +397,10 @@ function Mine({ children }: { children: ReactNode }) {
 const WORD_MS = 45;
 
 /**
- * Sabi's answer: its bubble, written in word by word the first time, then
+ * Sabrina's answer: its bubble, written in word by word the first time, then
  * the button to the menu (in the bubble's colour) when there is one.
  */
-function Sabi({ msg }: { msg: Msg }) {
+function Sabrina({ msg }: { msg: Msg }) {
   const parts = words(msg.text);
   const [shown, setShown] = useState(() => (written.has(msg.id) ? parts.length : 0));
   const done = shown >= parts.length;

@@ -62,13 +62,13 @@ export interface JobPosition {
   levelId: string;
 }
 
-export type EmploymentStatus = "Permanent" | "Contract" | "Probation" | "Apprentice";
+export type EmploymentStatus = "Permanent" | "Contract" | "Probation" | "Internship";
 
 export const EMPLOYMENT_STATUSES: EmploymentStatus[] = [
   "Permanent",
   "Contract",
   "Probation",
-  "Apprentice",
+  "Internship",
 ];
 
 export const entities: Entity[] = [

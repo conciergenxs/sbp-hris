@@ -75,6 +75,9 @@ function punctuality(r: AttendanceRecord): "Late" | "On time" | null {
   return r.lateMinutes > 0 ? "Late" : "On time";
 }
 
+/** Order shifts are listed in: the normal shift first, then the floor shifts by start time. */
+const SHIFT_ORDER: Record<string, number> = { OFC: 0, PG: 1, SG: 2, ML: 3 };
+
 /** One day, one row per employee. The date comes from the Attendance header. */
 export function DailyAttendance({ date }: { date: string }) {
   const session = useSession();
@@ -159,7 +162,9 @@ export function DailyAttendance({ date }: { date: string }) {
       // Name over hours so the row keeps room for Company.
       // The name only; the hours are in the chip's tooltip and the record sheet.
       cell: (r) => <ShiftChip code={r.shiftCode} showTime={false} className="whitespace-nowrap" />,
-      sort: (r) => r.scheduleIn ?? "99",
+      // Normal shift first (most people), then morning, afternoon and night;
+      // within a shift, by clock-in time.
+      sort: (r) => `${SHIFT_ORDER[r.shiftCode] ?? 9}|${r.clockIn?.at ?? "9999"}`,
       csv: (r) => r.shiftName,
     },
     {
@@ -375,7 +380,7 @@ export function DailyAttendance({ date }: { date: string }) {
         exportName={`attendance-${date}`}
         emptyTitle="No attendance for this selection"
         emptyDescription="Pick another date or company."
-        initialSort={{ key: "in", dir: "desc" }}
+        initialSort={{ key: "shift", dir: "asc" }}
       />
 
       <AttendanceSheet

@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, CameraOff, Loader2, RotateCcw, Upload } from "lucide-react";
+import { Camera, CameraOff, CheckCircle2, Loader2, RotateCcw, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { resolveMockFileUrl } from "@/mocks/files";
-import { fixWebmDuration } from "@/components/recruitment/shared";
 
 /** Front camera and microphone, asked for once per assessment. */
 export function useCamera() {
@@ -50,7 +49,8 @@ export function useCamera() {
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
 
-type Phase = "ready" | "countdown" | "recording" | "review";
+/** One take per question: once the recording stops, the answer is saved. */
+type Phase = "ready" | "countdown" | "recording" | "saved";
 
 export interface SavedAnswer {
   url: string;
@@ -58,7 +58,7 @@ export interface SavedAnswer {
   method: "camera" | "upload" | "phone";
 }
 
-/** Record, review and save one answer, with a countdown and a time limit. */
+/** Record and save one answer in a single take, with a countdown and a time limit. */
 export function AnswerRecorder({
   stream,
   cameraError,
@@ -76,12 +76,14 @@ export function AnswerRecorder({
   seconds: number;
   fallbackPath: string;
   saving: boolean;
-  onSave: (a: SavedAnswer) => void;
+  /** Resolves false when the answer couldn't be saved, so it can be sent again. */
+  onSave: (a: SavedAnswer) => Promise<boolean>;
 }) {
   const [phase, setPhase] = useState<Phase>("ready");
   const [count, setCount] = useState(3);
   const [elapsed, setElapsed] = useState(0);
   const [result, setResult] = useState<SavedAnswer | null>(null);
+  const [failed, setFailed] = useState(false);
   const live = useRef<HTMLVideoElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
@@ -106,6 +108,14 @@ export function AnswerRecorder({
     timer.current = null;
     if (recorder.current?.state === "recording") recorder.current.stop();
   }, []);
+
+  // The take is final: it's saved as soon as it's ready, with no re-recording.
+  const keep = async (a: SavedAnswer) => {
+    setResult(a);
+    setPhase("saved");
+    setFailed(false);
+    if (!(await onSave(a))) setFailed(true);
+  };
 
   const begin = () => {
     setResult(null);
@@ -140,8 +150,7 @@ export function AnswerRecorder({
       rec.onstop = () => {
         const blob = new Blob(chunks.current, { type: rec.mimeType || "video/webm" });
         const durationSec = Math.max(1, Math.round((Date.now() - startedAt.current) / 1000));
-        setResult({ url: URL.createObjectURL(blob), durationSec, method: "camera" });
-        setPhase("review");
+        void keep({ url: URL.createObjectURL(blob), durationSec, method: "camera" });
       };
       recorder.current = rec;
       rec.start(250);
@@ -158,16 +167,15 @@ export function AnswerRecorder({
     // Without a camera the answer is kept as the clip from the phone recorder.
     if (timer.current) window.clearInterval(timer.current);
     const durationSec = Math.max(1, Math.round((Date.now() - startedAt.current) / 1000));
-    setPhase("review");
+    setPhase("saved");
     void resolveMockFileUrl(fallbackPath).then((url) =>
-      setResult({ url, durationSec, method: "phone" }),
+      keep({ url, durationSec, method: "phone" }),
     );
   };
 
   const upload = (f: File | undefined) => {
     if (!f) return;
-    setResult({ url: URL.createObjectURL(f), durationSec: 60, method: "upload" });
-    setPhase("review");
+    void keep({ url: URL.createObjectURL(f), durationSec: 60, method: "upload" });
   };
 
   const left = seconds - elapsed;
@@ -176,30 +184,33 @@ export function AnswerRecorder({
     phase === "ready" && !noCamera
       ? `Start recording when you're ready to answer. You have up to ${Math.round(seconds / 60)} minutes.`
       : phase === "recording"
-        ? "Stop recording when you've finished your answer. You can watch it and record again before saving."
-        : phase === "review"
-          ? "Watch your answer. Re-record to try again, or save it to go to the next question."
+        ? "Stop recording when you've finished. Your answer is saved right away and can't be recorded again."
+        : phase === "countdown"
+          ? "You get one take for each question."
           : null;
 
   return (
     <div className="space-y-3">
       <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-plum-900 sm:aspect-video">
-        {phase === "review" ? (
-          result ? (
-            <video
-              key={result.url}
-              src={result.url}
-              controls
-              playsInline
-              onLoadedMetadata={(e) => fixWebmDuration(e.currentTarget)}
-              className="h-full w-full bg-black object-contain"
-              aria-label="Your recorded answer"
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center text-sm text-white/80">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Preparing your answer
-            </div>
-          )
+        {phase === "saved" ? (
+          <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-white/90">
+            {failed ? (
+              <>
+                <CameraOff className="h-7 w-7" />
+                <p className="text-sm">Your answer is recorded but couldn't be saved.</p>
+              </>
+            ) : saving || !result ? (
+              <>
+                <Loader2 className="h-6 w-6 animate-spin" />
+                <p className="text-sm">Saving your answer</p>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="h-7 w-7" />
+                <p className="text-sm">Answer saved</p>
+              </>
+            )}
+          </div>
         ) : stream ? (
           <video
             ref={live}
@@ -306,26 +317,15 @@ export function AnswerRecorder({
             Stop recording
           </Button>
         ) : null}
-        {phase === "review" ? (
-          <>
-            <Button
-              size="lg"
-              variant="outline"
-              className="h-12 w-full sm:flex-1"
-              disabled={saving}
-              onClick={() => setPhase("ready")}
-            >
-              Re-record
-            </Button>
-            <Button
-              size="lg"
-              className="h-12 w-full sm:flex-1"
-              disabled={!result || saving}
-              onClick={() => result && onSave(result)}
-            >
-              {saving ? <Loader2 className="animate-spin" /> : null} Save answer and continue
-            </Button>
-          </>
+        {phase === "saved" && failed ? (
+          <Button
+            size="lg"
+            className="h-12 w-full sm:flex-1"
+            disabled={saving || !result}
+            onClick={() => result && void keep(result)}
+          >
+            {saving ? <Loader2 className="animate-spin" /> : null} Try saving again
+          </Button>
         ) : null}
       </div>
       {/* What the button does, for someone who has never recorded an answer before. */}

@@ -36,7 +36,6 @@ export function RunPendingAlert({ entityId, month, version }: Props) {
   if (!p) return null;
   const pending = [
     { n: p.pending.overtime, what: "overtime request" },
-    { n: p.pending.reimbursement, what: "reimbursement" },
     { n: p.pending.attendance, what: "attendance correction" },
     { n: p.pending.timeOff, what: "time off request" },
   ].filter((x) => x.n > 0);
@@ -78,13 +77,6 @@ export function RunInputs({ entityId, month, version }: Props) {
       label: "Unpaid Leave",
       value: p.unpaidLeaveDays ? plural(p.unpaidLeaveDays, "day") : null,
       to: "/time/time-off",
-    },
-    {
-      label: "Reimbursements",
-      value: p.reimbursements.count
-        ? `${num(p.reimbursements.count)}, ${idr(p.reimbursements.amount)}`
-        : null,
-      to: "/finance/reimbursement",
     },
     {
       label: "Loan Installments",

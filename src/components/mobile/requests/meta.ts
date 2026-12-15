@@ -19,7 +19,6 @@ import {
   Presentation,
   Smartphone,
   Smile,
-  Stethoscope,
   Store,
   Thermometer,
   Truck,
@@ -46,18 +45,14 @@ export const LEAVE_ICON: Record<string, LucideIcon> = {
 };
 
 export const BENEFIT_ICON: Record<string, LucideIcon> = {
-  "rp-medical": Stethoscope,
   "rp-optical": Glasses,
-  "rp-dental": Smile,
   "rp-transport": Car,
   "rp-phone": Smartphone,
   "rp-trip": Plane,
 };
 
 const BENEFIT_ART: Record<string, IllustratedKey> = {
-  "rp-medical": "medical",
   "rp-optical": "optical",
-  "rp-dental": "dental",
   "rp-transport": "transport",
   "rp-phone": "phone",
   "rp-trip": "trip",

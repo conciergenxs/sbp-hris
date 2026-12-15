@@ -172,6 +172,7 @@ export function DataTable<T>({
   selectable,
   bulkActions,
   pageSize = 25,
+  hidePager,
   emptyTitle = "Nothing here yet",
   emptyDescription,
   exportName,
@@ -201,6 +202,8 @@ export function DataTable<T>({
   selectable?: boolean;
   bulkActions?: (selected: T[], clear: () => void) => ReactNode;
   pageSize?: number;
+  /** No pager under a short, fixed list (every row always fits). */
+  hidePager?: boolean;
   emptyTitle?: string;
   emptyDescription?: ReactNode;
   /** Shows an Export button that downloads the filtered rows as CSV. */
@@ -245,7 +248,7 @@ export function DataTable<T>({
     initialSort ?? null,
   );
   const [page, setPage] = useState(0);
-  const [perPage, setPerPage] = useState(layout === "detached" ? 10 : pageSize);
+  const [perPage, setPerPage] = useState(layout === "detached" && !hidePager ? 10 : pageSize);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const manageable = !!manageColumns || columns.some((c) => c.optional);
   const titled = (c: Column<T>) => typeof c.header === "string" && c.header.trim() !== "";
@@ -858,7 +861,7 @@ export function DataTable<T>({
           {bulk}
           {body}
         </div>
-        {rows ? pager : null}
+        {rows && !hidePager ? pager : null}
       </div>
     );
   }

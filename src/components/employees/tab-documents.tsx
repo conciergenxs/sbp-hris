@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { FilePlus2, FileText, Loader2, Trash2, Upload, Wand2 } from "lucide-react";
+import { FileText, Loader2, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { Button } from "@/components/ui/button";
@@ -13,12 +13,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -31,7 +25,6 @@ import {
 import { Field, SelectField, errorMessage } from "@/components/employees/fields";
 import type { ProfileTabContext } from "@/components/employees/profile-shared";
 import {
-  generateEmployeeLetter,
   listEmployeeDocuments,
   removeEmployeeDocument,
   uploadEmployeeDocument,
@@ -58,7 +51,6 @@ export function DocumentsTab({ profile, canEdit, session }: ProfileTabContext) {
   const [upload, setUpload] = useState(false);
   const [removing, setRemoving] = useState<EmployeeDocument | null>(null);
   const remove = useMutation(removeEmployeeDocument);
-  const gen = useMutation(generateEmployeeLetter);
 
   const columns: Column<EmployeeDocument>[] = [
     {
@@ -88,12 +80,8 @@ export function DocumentsTab({ profile, canEdit, session }: ProfileTabContext) {
     {
       key: "source",
       header: "Source",
-      cell: (d) => (
-        <span className="text-sm text-muted-foreground">
-          {d.generated ? "Generated" : "Uploaded"}
-        </span>
-      ),
-      sort: (d) => (d.generated ? 0 : 1),
+      // Every document on file is uploaded; none are generated any more.
+      cell: () => <span className="text-sm text-muted-foreground">Uploaded</span>,
       hideOnMobile: true,
     },
     {
@@ -110,19 +98,6 @@ export function DocumentsTab({ profile, canEdit, session }: ProfileTabContext) {
     },
   ];
 
-  const generate = async (t: "employment-certificate" | "employee-contract") => {
-    try {
-      await gen.run(id, t, session.employee.id);
-      toast.success(
-        t === "employment-certificate"
-          ? "Employment certificate generated"
-          : "Employment agreement generated",
-      );
-    } catch (e) {
-      toast.error(errorMessage(e));
-    }
-  };
-
   return (
     <>
       <DataTable
@@ -130,29 +105,9 @@ export function DocumentsTab({ profile, canEdit, session }: ProfileTabContext) {
         rows={data}
         toolbarEnd={
           canEdit ? (
-            <>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button size="sm" variant="outline" disabled={gen.pending}>
-                    {gen.pending ? <Loader2 className="animate-spin" /> : <Wand2 />} Generate
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    onClick={() => generate("employment-certificate")}
-                    disabled={!profile.employee.active}
-                  >
-                    <FilePlus2 /> Employment certificate (SKK)
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => generate("employee-contract")}>
-                    <FilePlus2 /> Employment agreement
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Button size="sm" onClick={() => setUpload(true)}>
-                <Upload /> Upload
-              </Button>
-            </>
+            <Button size="sm" onClick={() => setUpload(true)}>
+              <Upload /> Upload
+            </Button>
           ) : null
         }
         loading={loading}

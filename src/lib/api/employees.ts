@@ -41,6 +41,7 @@ import {
   essStatus,
   experienceOf,
   familyOf,
+  startBackground,
   hrFor,
   managerOf,
   mppPlans,
@@ -87,6 +88,8 @@ import "@/mocks/employees/company-transfers";
 import "@/mocks/employees/mpp";
 import "@/mocks/employees/reprimand-types";
 import { fmtDate } from "@/lib/format";
+import { extraContacts, extraContactsOf } from "@/mocks/app/account";
+import { markNoPhoto } from "@/mocks/time/photos";
 import {
   calculateSeverance,
   reasonByKey,
@@ -126,7 +129,7 @@ const sessionUserId = () => people.hcManager().id;
 
 export interface DirectoryRow extends Employee {
   ess: EssStatus;
-  /** Contract, probation or apprenticeship end date. */
+  /** Contract, probation or internship end date. */
   endDate: string | null;
   /** Contract employees with more than 5 years of PKWT service. */
   pkwtOver5: boolean;
@@ -218,7 +221,26 @@ export type PersonalPatch = Partial<
     | "city"
     | "emergencyContact"
   >
->;
+> & {
+  /** The second emergency contact (the app's first extra contact); null removes it. */
+  secondContact?: EmergencyContactInfo | null;
+};
+
+export type EmergencyContactInfo = Employee["emergencyContact"];
+
+/** The second emergency contact, shared with the employee app (where more can be added). */
+export function secondContactOf(e: Employee): EmergencyContactInfo | null {
+  const c = extraContactsOf(e)[0];
+  return c ? { name: c.name, relation: c.relation, phone: c.phone } : null;
+}
+
+function setSecondContact(e: Employee, c: EmergencyContactInfo | null) {
+  const rest = extraContactsOf(e).slice(1);
+  extraContacts.set(
+    e.id,
+    c && c.name.trim() ? [{ id: `ec-${e.id}-2`, ...c, name: c.name.trim() }, ...rest] : rest,
+  );
+}
 
 export type EmploymentPatch = Partial<
   Pick<
@@ -259,7 +281,9 @@ export function updatePersonal(id: string, patch: PersonalPatch): Promise<Employ
     if (patch.nik !== undefined && !/^\d{16}$/.test(patch.nik)) fail("NIK must be 16 digits.");
     if (patch.nik !== undefined && employees.some((x) => x.id !== id && x.nik === patch.nik))
       fail("Another employee already has this NIK.");
-    Object.assign(e, patch);
+    const { secondContact, ...rest } = patch;
+    Object.assign(e, rest);
+    if (secondContact !== undefined) setSecondContact(e, secondContact);
     e.fullName = e.lastName ? `${e.firstName} ${e.lastName}` : e.firstName;
     return e;
   });
@@ -314,6 +338,8 @@ export interface NewEmployeeInput {
   address: string;
   city: string;
   emergencyContact: Employee["emergencyContact"];
+  /** Optional second emergency contact. */
+  secondContact?: EmergencyContactInfo | null;
   education: Employee["education"];
   branchId: string;
   departmentId: string;
@@ -334,7 +360,7 @@ export interface NewEmployeeInput {
   setOnboarding: boolean;
   /**
    * Hired through Recruitment: KTP, NPWP, KK, bank and BPJS came with the
-   * pre-joining form and the ESS invitation went out, so onboarding doesn't
+   * employee data form and the ESS invitation went out, so onboarding doesn't
    * ask for them again, and announcing the new joiner becomes a task.
    */
   fromRecruitment?: boolean;
@@ -354,11 +380,11 @@ export function createEmployee(input: NewEmployeeInput): Promise<Employee> {
     if (input.nik && employees.some((x) => x.nik === input.nik))
       fail("Another employee already has this NIK.");
     if (
-      input.status === "Apprentice" &&
+      input.status === "Internship" &&
       input.endDate &&
       input.endDate > addMonths(input.joinDate, 12)
     )
-      fail("An apprenticeship can last at most a year (Permenaker 6/2020).");
+      fail("An internship can last at most a year (Permenaker 6/2020).");
     const br = must(branchById(input.branchId), "Site");
     const level = must(levelById(input.levelId), "Job level");
     const fullName = input.lastName.trim()
@@ -393,7 +419,7 @@ export function createEmployee(input: NewEmployeeInput): Promise<Employee> {
       status: input.status,
       joinDate: input.joinDate,
       contractEnd:
-        input.status === "Contract" || input.status === "Apprentice" ? input.endDate : null,
+        input.status === "Contract" || input.status === "Internship" ? input.endDate : null,
       probationEnd: input.status === "Probation" ? input.endDate : null,
       managerId: input.managerId,
       scheduleId: input.scheduleId,
@@ -410,6 +436,9 @@ export function createEmployee(input: NewEmployeeInput): Promise<Employee> {
     };
     while (employees.some((x) => x.id === e.id)) e.id = newId("emp");
     employees.push(e);
+    setSecondContact(e, input.secondContact ?? null);
+    startBackground(e);
+    markNoPhoto(e.id);
     recordSalary({
       employeeId: e.id,
       amount: input.basicSalary,
@@ -427,7 +456,9 @@ export function createEmployee(input: NewEmployeeInput): Promise<Employee> {
         tasks = tasks.map((t) =>
           t.title === "Collect KTP, KK, NPWP and diploma copies"
             ? { ...t, title: "Collect diploma copy" }
-            : t.title === "Create ESS account and send invitation"
+            : // The signed offer letter uploaded in Recruitment is the agreement.
+              t.title.startsWith("Sign employment agreement") ||
+                t.title === "Create ESS account and send invitation"
               ? { ...t, status: "Done" as const, doneAt: now }
               : t,
         );
@@ -551,7 +582,7 @@ export function rehireEmployee(
       levelId: pos.levelId,
       grade: levelById(pos.levelId)?.grade ?? e.grade,
       contractEnd:
-        input.status === "Contract" || input.status === "Apprentice" ? input.endDate : null,
+        input.status === "Contract" || input.status === "Internship" ? input.endDate : null,
       probationEnd: input.status === "Probation" ? input.endDate : null,
     });
     recordSalary({
@@ -659,16 +690,16 @@ function generatedDocuments(e: Employee): EmployeeDocument[] {
       generated,
     });
   const pkwt = e.status === "Contract";
-  const apprentice = e.status === "Apprentice";
+  const intern = e.status === "Internship";
   add(
     `${e.id}-contract`,
     "Contract",
-    apprentice
-      ? "Apprenticeship agreement"
+    intern
+      ? "Internship agreement"
       : pkwt
         ? "Employment agreement (PKWT)"
         : "Employment agreement (PKWTT)",
-    `${apprentice ? "Magang" : pkwt ? "PKWT" : "PKWTT"}_${e.employeeId}.pdf`,
+    `${intern ? "Magang" : pkwt ? "PKWT" : "PKWTT"}_${e.employeeId}.pdf`,
     joinIso,
     `/docs/employee-contract/${e.id}`,
     true,
@@ -962,7 +993,7 @@ function historyOf(e: Employee): HistoryEvent[] {
           : r.status === "approved"
             ? "Resignation approved"
             : "Resignation rejected",
-      description: `Last working day ${fmtDate(r.lastDay)}. ${reasonByKey(r.reasonKey).label}.`,
+      description: `Last working date ${fmtDate(r.lastDay)}. ${reasonByKey(r.reasonKey).label}.`,
       tone: "warning",
       href: `/employees/offboarding?open=${r.id}`,
     });
@@ -1133,7 +1164,7 @@ export function cancelTransfer(id: string, reason: string): Promise<void> {
 
 export interface ContractEvent {
   employeeId: string;
-  kind: "Contract" | "Probation" | "Apprentice";
+  kind: "Contract" | "Probation" | "Internship";
   endDate: string;
   daysLeft: number;
   /** Months of PKWT service so far (contract staff). */
@@ -1149,7 +1180,7 @@ function contractEventsSync(days: number, entityIds?: string[]): ContractEvent[]
     const end =
       e.status === "Probation"
         ? e.probationEnd
-        : e.status === "Contract" || e.status === "Apprentice"
+        : e.status === "Contract" || e.status === "Internship"
           ? e.contractEnd
           : null;
     if (!end) continue;
@@ -1173,7 +1204,7 @@ function contractEventsSync(days: number, entityIds?: string[]): ContractEvent[]
   return out.sort((a, b) => a.daysLeft - b.daysLeft);
 }
 
-/** Contracts, probations and apprenticeships ending within `days`. */
+/** Contracts, probations and internships ending within `days`. */
 export function contractEvents(days = 30, entityIds?: string[]): Promise<ContractEvent[]> {
   return mockRequest(() => contractEventsSync(days, entityIds));
 }
@@ -1184,7 +1215,7 @@ function addMonths(d: string, months: number) {
   return ymd(x);
 }
 
-/** Renew a contract (PKWT) or extend an apprenticeship, recorded as a status change transfer. */
+/** Renew a contract (PKWT) or extend an internship, recorded as a status change transfer. */
 export function renewContract(
   employeeId: string,
   months: number,
@@ -1194,10 +1225,8 @@ export function renewContract(
     const e = must(employeeById(employeeId), "Employee");
     const end = e.contractEnd ?? e.probationEnd;
     if (!end) fail("This employee has no contract end date.");
-    if (e.status === "Apprentice" && addMonths(end, months) > addMonths(e.joinDate, 12))
-      fail(
-        "An apprenticeship can last at most a year. Offer a contract or permanent role instead.",
-      );
+    if (e.status === "Internship" && addMonths(end, months) > addMonths(e.joinDate, 12))
+      fail("An internship can last at most a year. Offer a contract or permanent role instead.");
     if (daysSince(e.joinDate) + months * 30 > 365 * 5)
       fail("PKWT can't exceed 5 years in total. Convert to permanent instead.");
     const from = placementOf(e);
@@ -1214,8 +1243,8 @@ export function renewContract(
         contractEnd: addMonths(end, months),
       },
       reason:
-        e.status === "Apprentice"
-          ? `Apprenticeship extended for ${months} months`
+        e.status === "Internship"
+          ? `Internship extended for ${months} months`
           : `Contract renewed for ${months} months`,
       createdById: byId,
       createdAt: new Date().toISOString(),
@@ -1483,7 +1512,7 @@ function severanceFor(r: Resignation): SeveranceResult {
     reasonKey: r.reasonKey,
     leaveBalance: r.leaveBalance,
     contractStart,
-    apprentice: e.status === "Apprentice",
+    intern: e.status === "Internship",
   });
 }
 
@@ -1527,7 +1556,7 @@ export function submitResignation(input: {
   return mockRequest(() => {
     const e = must(employeeById(input.employeeId), "Employee");
     if (!e.active) fail("This employee is no longer active.");
-    if (!input.lastDay) fail("Choose the last working day.");
+    if (!input.lastDay) fail("Choose the last working date.");
     if (e.resignDate || resignations.some((r) => r.employeeId === e.id && r.status === "pending")) {
       fail(`${e.fullName} already has a resignation in process.`);
     }

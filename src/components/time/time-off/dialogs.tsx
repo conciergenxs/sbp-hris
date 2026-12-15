@@ -1,3 +1,4 @@
+import { SelfRequester } from "@/components/app/self-requester";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CircleAlert, CircleCheck, Loader2, Paperclip } from "lucide-react";
 import { toast } from "sonner";
@@ -43,8 +44,8 @@ export function RequestTimeOffDialog({
   defaultDate?: string;
 }) {
   const session = useSession();
-  const options = useVisibleEmployees();
-  const [employeeId, setEmployeeId] = useState("");
+  // Dashboard requests are always for the person signed in.
+  const employeeId = session.employee.id;
   const [policyId, setPolicyId] = useState("lp-annual");
   const [start, setStart] = useState(day(1));
   const [end, setEnd] = useState(day(1));
@@ -57,7 +58,6 @@ export function RequestTimeOffDialog({
   const m = useMutation(createLeaveRequest);
   useEffect(() => {
     if (open) {
-      setEmployeeId(defaultEmployeeId ?? "");
       setPolicyId("lp-annual");
       setStart(defaultDate ?? day(1));
       setEnd(defaultDate ?? day(1));
@@ -67,7 +67,7 @@ export function RequestTimeOffDialog({
       setAttachment(null);
       setError(null);
     }
-  }, [open, defaultEmployeeId, defaultDate]);
+  }, [open, defaultDate]);
   const e = employeeById(employeeId);
   const policies = leavePolicies.filter((p) => !e || !p.gender || p.gender === e.gender);
   const policy = leavePolicies.find((p) => p.id === policyId)!;
@@ -99,7 +99,6 @@ export function RequestTimeOffDialog({
 
   // Talenta: a request HR files for someone still goes through their approval line.
   const submit = async (another = false) => {
-    if (!employeeId) return setError("Pick an employee.");
     try {
       await m.run(
         {
@@ -115,11 +114,8 @@ export function RequestTimeOffDialog({
         },
         session.employee.id,
       );
-      toast.success(
-        `Time off requested for ${employeeById(employeeId)?.fullName}. It's awaiting approval.`,
-      );
+      toast.success("Time off requested. It's waiting for approval.");
       if (another) {
-        setEmployeeId("");
         setReason("");
         setAttachment(null);
         setError(null);
@@ -134,12 +130,15 @@ export function RequestTimeOffDialog({
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Request time off</DialogTitle>
-          <DialogDescription>Goes to the employee's manager, then HR.</DialogDescription>
+          <DialogDescription>
+            For yourself; it goes to your approver. Other employees request time off in their
+            employee app.
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label>Employee</Label>
-            <EmployeePicker value={employeeId} onChange={setEmployeeId} options={options} />
+            <SelfRequester />
           </div>
           <div className="space-y-1.5">
             <Label>Policy</Label>
@@ -225,10 +224,7 @@ export function RequestTimeOffDialog({
                     </p>
                   )}
                   {!preview.enough ? (
-                    <p className="text-xs font-medium text-danger">
-                      Not enough balance
-                      {policy.tracksBalance ? " (down to −2 days is allowed)" : ""}.
-                    </p>
+                    <p className="text-xs font-medium text-danger">Not enough balance.</p>
                   ) : null}
                   {preview.overMax ? (
                     <p className="text-xs font-medium text-danger">

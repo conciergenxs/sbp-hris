@@ -14,6 +14,7 @@ import {
 } from "@/mocks/data/company";
 import { employees, type MaritalStatus, type Ptkp, type ScheduleId } from "@/mocks/data/employees";
 import { createEmployee, mppLinkOf, recordMppHire, startMppHiring } from "@/lib/api/employees";
+import { linkRecruitmentHire } from "@/lib/api/employees-onboarding";
 import { addDays, parseYmd, ymd } from "@/mocks/dates";
 import {
   ASSET_GROUPS,
@@ -40,15 +41,12 @@ import {
   employmentTerms,
   hash,
   linkedInApplyUrl,
-  threadsApplyUrl,
   offerStartDate,
-  roleProfile,
   salaryBand,
   workEmailFor,
 } from "@/mocks/recruitment/catalog";
 import {
   awaitBooking,
-  awaitSignature,
   candidateOf,
   db,
   draftOffer,
@@ -58,12 +56,12 @@ import {
   isClosed,
   log,
   nowIso,
+  offerLetterPath,
   publishPost,
   pullApplicants,
   pullFromDatabase,
-  pullFromEcommurz,
   pullLinkedInApplicants,
-  pullThreadsApplicants,
+  receiveSignedOffer,
   recruitmentOf,
   runInterviewReview,
   sendAssessmentInvite,
@@ -74,7 +72,7 @@ import {
   TIMING,
 } from "@/mocks/recruitment/store";
 import { nextCandidateId, phoneNumber } from "@/mocks/recruitment/seed";
-import { createRng } from "@/mocks/rng";
+import { registerMockFile } from "@/mocks/files";
 
 export * from "@/mocks/recruitment/types";
 export { onRecruitmentEvent, offerLetterPath, TIMING } from "@/mocks/recruitment/store";
@@ -210,8 +208,6 @@ export interface OpenRecruitmentResult {
   databaseAdded: number;
   /** Of those, CVs being scored in the background. */
   databaseAnalyzing: number;
-  /** Profiles found on Ecommurz at launch. */
-  ecommurzAdded: number;
 }
 
 function blankPost(): SocialPost {
@@ -228,10 +224,6 @@ function blankPost(): SocialPost {
     engagement: null,
   };
 }
-
-/** How many Ecommurz profiles one launch or sync brings in. */
-export const ECOMMURZ_LAUNCH_LIMIT = 4;
-export const ECOMMURZ_SYNC_LIMIT = 2;
 
 /** How many SBP Database profiles one launch or sync pulls in at most. */
 export const DATABASE_LAUNCH_LIMIT = 5;
@@ -287,11 +279,7 @@ export function openRecruitment(input: {
         expiresAt: null,
         stats: null,
       },
-      lastThreadsSyncAt: null,
-      lastEcommurzSyncAt: null,
       linkedin: platforms.includes("linkedin") ? blankPost() : null,
-      threads: platforms.includes("threads") ? blankPost() : null,
-      threadsComments: [],
       ...(mpp ? { mppRequestId: mpp.id, headcount: mpp.headcount } : {}),
     };
     if (mpp) startMppHiring(mpp.id);
@@ -300,15 +288,6 @@ export function openRecruitment(input: {
     if (r.linkedin) {
       r.linkedin.applyUrl = linkedInApplyUrl(r.id);
       generatePost(r, "linkedin", TIMING.postDraft);
-    }
-    if (r.threads) {
-      r.threads.applyUrl = threadsApplyUrl(r.id);
-      generatePost(r, "threads", TIMING.postDraft + 1500);
-    }
-    let ecommurzAdded = 0;
-    if (platforms.includes("ecommurz")) {
-      ecommurzAdded = pullFromEcommurz(r, ECOMMURZ_LAUNCH_LIMIT).length;
-      log("Synced Ecommurz", `${pos.name}, ${ecommurzAdded} new profiles`, r.id, null);
     }
     let databaseAdded = 0;
     let databaseAnalyzing = 0;
@@ -323,7 +302,7 @@ export function openRecruitment(input: {
         null,
       );
     }
-    return { recruitment: row(r), databaseAdded, databaseAnalyzing, ecommurzAdded };
+    return { recruitment: row(r), databaseAdded, databaseAnalyzing };
   }, 500);
 }
 
@@ -379,7 +358,7 @@ export function postAd(id: string): Promise<RecruitmentRow> {
   }, 500);
 }
 
-const POST_NAME: Record<PostPlatform, string> = { linkedin: "LinkedIn", threads: "Threads" };
+const POST_NAME: Record<PostPlatform, string> = { linkedin: "LinkedIn" };
 
 export function approvePost(id: string, platform: PostPlatform): Promise<RecruitmentRow> {
   return mockRequest(() => {
@@ -442,30 +421,6 @@ export function syncLinkedIn(id: string): Promise<{ added: number; recruitment: 
     if (r.linkedin?.status !== "live") fail("The LinkedIn post isn't live yet.");
     const added = pullLinkedInApplicants(r);
     log("Synced LinkedIn applicants", `${r.role}, ${added.length} new`, r.id, null);
-    return { added: added.length, recruitment: row(r) };
-  }, 900);
-}
-
-/** Pulls in new applications from the Threads post's link. */
-export function syncThreads(id: string): Promise<{ added: number; recruitment: RecruitmentRow }> {
-  return mockRequest(() => {
-    const r = must(recruitmentOf(id), "Recruitment");
-    if (isClosed(r)) fail("This recruitment is closed.");
-    if (r.threads?.status !== "live") fail("The Threads post isn't live yet.");
-    const added = pullThreadsApplicants(r);
-    log("Synced Threads applicants", `${r.role}, ${added.length} new`, r.id, null);
-    return { added: added.length, recruitment: row(r) };
-  }, 900);
-}
-
-/** Searches Ecommurz again for more matching profiles. */
-export function syncEcommurz(id: string): Promise<{ added: number; recruitment: RecruitmentRow }> {
-  return mockRequest(() => {
-    const r = must(recruitmentOf(id), "Recruitment");
-    if (isClosed(r) || !r.platforms.includes("ecommurz"))
-      fail("Only an open recruitment that searches Ecommurz can sync.");
-    const added = pullFromEcommurz(r, ECOMMURZ_SYNC_LIMIT);
-    log("Synced Ecommurz", `${r.role}, ${added.length} new profiles`, r.id, null);
     return { added: added.length, recruitment: row(r) };
   }, 900);
 }
@@ -669,7 +624,7 @@ export const moveToOffer = (id: string, salary: number) =>
       sentAt: null,
       openedAt: null,
       signedAt: null,
-      signature: null,
+      signedFile: null,
     };
     draftOffer(c, TIMING.offerDraft);
     log("Moved to offer", `${c.name}, ${c.appliedFor}`, c.recruitmentId, c.id);
@@ -690,9 +645,35 @@ export const approveOffer = (id: string) =>
     if (o.status !== "awaiting-hr") fail("This offer isn't waiting for your review.");
     o.status = "sent";
     o.sentAt = nowIso();
-    awaitSignature(c);
     log("Offer letter sent", `${c.name}, ${c.appliedFor}`, c.recruitmentId, c.id);
   });
+
+/**
+ * The candidate signs the letter outside the system (on paper or their own
+ * way) and returns it; HR uploads the signed copy, which moves them to
+ * Onboarding. There's no e-signature.
+ */
+export const uploadSignedOffer = (
+  id: string,
+  file: { fileName: string; bytes: number; url: string },
+) =>
+  update(
+    id,
+    (c) => {
+      const o = must(c.offer, "Offer");
+      if (o.status !== "sent") fail("Send the offer letter first.");
+      if (c.excluded) fail("This candidate was rejected.");
+      if (!file.fileName) fail("Choose the signed offer letter to upload.");
+      if (file.bytes > 10 * 1024 * 1024) fail("Files can be up to 10 MB.");
+      const path = `/files/recruitment-offer/${c.id}/${encodeURIComponent(file.fileName)}`;
+      registerMockFile(path, {
+        kind: "custom",
+        build: () => fetch(file.url).then((r) => r.blob()),
+      });
+      receiveSignedOffer(c, { fileName: file.fileName, url: path });
+    },
+    400,
+  );
 
 // ── Onboarding ─────────────────────────────────────────────────────────────
 function pickManager(rec: Recruitment): string | null {
@@ -723,7 +704,6 @@ export async function createEmployeeProfile(id: string, workEmail: string): Prom
   const o = must(c0.offer, "Offer");
   const ans = c0.onboarding?.formAnswers ?? {};
   const pos = must(positionById(c0.positionId), "Role");
-  const kind = roleProfile(c0.positionId).kind;
   const [first, ...rest] = c0.name.split(" ");
   const married = ans.maritalStatus === "Married";
   const children = Math.min(3, Number(ans.children || 0));
@@ -732,8 +712,8 @@ export async function createEmployeeProfile(id: string, workEmail: string): Prom
     o.employmentType === "Permanent"
       ? ymd(addDays(start, o.probationMonths * 30))
       : ymd(addDays(start, (o.contractMonths ?? 12) * 30 - 1));
-  const schedule: ScheduleId =
-    kind === "production" || kind === "warehouse" ? "sch-factory-day" : "sch-office";
+  // New hires start on the normal shift; HR moves them in Time › Schedules.
+  const schedule: ScheduleId = "sch-office";
   const employee = await createEmployee({
     firstName: first!,
     lastName: rest.join(" "),
@@ -779,6 +759,35 @@ export async function createEmployeeProfile(id: string, workEmail: string): Prom
     fromRecruitment: true,
   });
   if (rec.mppRequestId) recordMppHire(rec.mppRequestId);
+  // Employee 360 onboarding picks up where hiring stops: the form and files come along.
+  const ob0 = c0.onboarding;
+  const docLabel: Record<string, string> = {
+    ktp: "KTP",
+    kk: "Kartu Keluarga (KK)",
+    npwp: "NPWP card",
+  };
+  linkRecruitmentHire(employee.id, {
+    candidateId: c0.id,
+    recruitmentId: rec.id,
+    formSubmittedAt: ob0?.formSubmittedAt ?? null,
+    answers: ans,
+    documents: [
+      {
+        name: "Signed offer letter",
+        fileName: o.signedFile?.fileName ?? `Offer_letter_signed_${first}.pdf`,
+        url: o.signedFile?.url ?? offerLetterPath(c0),
+        at: o.signedAt ?? nowIso(),
+        category: "Contract" as const,
+      },
+      ...(ob0?.documents ?? []).map((d) => ({
+        name: docLabel[d.key] ?? d.key,
+        fileName: d.fileName,
+        url: d.url,
+        at: ob0?.formSubmittedAt ?? nowIso(),
+        category: d.key === "npwp" ? ("Tax" as const) : ("Identity" as const),
+      })),
+    ],
+  });
   return update(id, (c) => {
     const ob = must(c.onboarding, "Onboarding");
     ob.profileCreated = true;
@@ -922,15 +931,6 @@ export function recruitmentSummary(entityIds: string[]): Promise<RecruitmentSumm
           kind: "ad",
           title: `Post ${r.role} to JobStreet`,
           detail: `${branchById(r.branchId)?.name}, filled in by AI`,
-          at: r.createdAt,
-          recruitmentId: r.id,
-        });
-      if (r.threads?.status === "awaiting-approval")
-        todos.push({
-          id: `th-${r.id}`,
-          kind: "ad",
-          title: `Approve the Threads post for ${r.role}`,
-          detail: `${branchById(r.branchId)?.name}, drafted by AI${r.threads.lastFeedback ? " after your feedback" : ""}`,
           at: r.createdAt,
           recruitmentId: r.id,
         });

@@ -1,3 +1,4 @@
+import { SHOW_SALARY_BAND } from "@/lib/features";
 import type { ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
@@ -23,7 +24,17 @@ export const SETTINGS_SECTIONS: { to: string; label: string; icon: LucideIcon; g
   { to: "/settings/organization", label: "Organization", icon: Network, group: "Company" },
   { to: "/settings/locations", label: "Locations", icon: MapPin, group: "Company" },
   { to: "/settings/pay-components", label: "Pay components", icon: Wallet, group: "Payroll" },
-  { to: "/settings/salary-structure", label: "Salary structure", icon: Layers, group: "Payroll" },
+  // Salary Structure (salary bands) is hidden for now; see SHOW_SALARY_BAND.
+  ...(SHOW_SALARY_BAND
+    ? [
+        {
+          to: "/settings/salary-structure",
+          label: "Salary structure",
+          icon: Layers,
+          group: "Payroll",
+        } as const,
+      ]
+    : []),
   { to: "/settings/approvals", label: "Approval rules", icon: GitBranch, group: "Workflows" },
   { to: "/settings/notifications", label: "Notifications", icon: Bell, group: "Workflows" },
   { to: "/settings/integrations", label: "Integrations", icon: Plug, group: "Workflows" },

@@ -68,7 +68,8 @@ export interface PayrollRun {
   approval: { submittedAt: string; submittedBy: string; steps: InboxStep[] } | null;
   lockedAt: string | null;
   publishedAt: string | null;
-  bankFileGeneratedAt: string | null;
+  /** When the transfer file for Xendit's batch disbursement was last downloaded. */
+  xenditFileAt: string | null;
   paidAt: string | null;
   history: RunEvent[];
   payslips: Payslip[] | null;
@@ -165,7 +166,7 @@ function newRun(entityId: string, month: string, status: RunStatus): PayrollRun 
     approval: null,
     lockedAt: null,
     publishedAt: null,
-    bankFileGeneratedAt: null,
+    xenditFileAt: null,
     paidAt: null,
     history: [],
     payslips: null,
@@ -207,7 +208,7 @@ function seed() {
         ],
       };
       run.lockedAt = d(-3, 16, 30);
-      run.bankFileGeneratedAt = d(-1, 10);
+      run.xenditFileAt = d(-1, 10);
       run.paidAt = d(0, 8);
       run.publishedAt = run.paidAt;
       run.history = [
@@ -222,7 +223,7 @@ function seed() {
           action: "Approved",
           note: "Funds reserved in the payroll account.",
         },
-        { at: run.bankFileGeneratedAt, by: prep, action: "Bank transfer file generated" },
+        { at: run.xenditFileAt, by: prep, action: "Xendit transfer file downloaded" },
         { at: run.paidAt, by: a3!, action: "Marked as paid, payslips published" },
       ];
       // A few one-off bonuses in past runs.
@@ -246,92 +247,8 @@ function seed() {
     }
   }
 
-  // Current month: each company at a different stage.
-  const month = monthKey(0);
-  const start = ymd(today());
-  const sbp = newRun("ent-sbp", month, "Waiting approval");
-  sbp.createdAt = iso(ymd(addDays(today(), -4)), 9, 10);
-  sbp.calculatedAt = iso(ymd(addDays(today(), -3)), 15, 20);
-  sbp.approval = {
-    submittedAt: iso(ymd(addDays(today(), -2)), 10, 5),
-    submittedBy: prep,
-    steps: [
-      {
-        approverId: a1!,
-        status: "approved",
-        actedAt: iso(ymd(addDays(today(), -1)), 13, 45),
-        note: "Overtime matches the Time module.",
-      },
-      { approverId: a2!, status: "waiting" },
-      { approverId: a3!, status: "waiting" },
-    ],
-  };
-  sbp.history = [
-    { at: sbp.createdAt, by: prep, action: "Run created" },
-    { at: sbp.calculatedAt, by: prep, action: "Calculated" },
-    { at: sbp.approval.submittedAt, by: prep, action: "Submitted for approval" },
-    {
-      at: sbp.approval.steps[0]!.actedAt!,
-      by: a1!,
-      action: "Approved",
-      note: "Overtime matches the Time module.",
-    },
-  ];
-
-  const bka = newRun("ent-bka", month, "Calculated");
-  bka.createdAt = iso(ymd(addDays(today(), -2)), 8, 30);
-  bka.calculatedAt = iso(ymd(addDays(today(), -1)), 16, 10);
-  bka.history = [
-    { at: bka.createdAt, by: prep, action: "Run created" },
-    { at: bka.calculatedAt, by: prep, action: "Calculated" },
-  ];
-  const bkaPool = employees.filter(
-    (e) => e.entityId === "ent-bka" && e.active && e.positionId === "pos-line-lead",
-  );
-  bkaPool.slice(0, 3).forEach((e, i) =>
-    bka.adjustments.push({
-      id: `adj-${bka.id}-${i}`,
-      employeeId: e.id,
-      kind: "Bonus",
-      label: "Production target bonus",
-      amount: 750_000,
-      taxable: true,
-      note: "Line output above 105% of target",
-      createdAt: bka.createdAt,
-      createdBy: prep,
-    }),
-  );
-
-  const bdn = newRun("ent-bdn", month, "Approved");
-  bdn.createdAt = iso(ymd(addDays(today(), -5)), 9, 0);
-  bdn.calculatedAt = iso(ymd(addDays(today(), -5)), 11, 30);
-  bdn.approval = {
-    submittedAt: iso(ymd(addDays(today(), -4)), 9, 15),
-    submittedBy: prep,
-    steps: [
-      { approverId: a1!, status: "approved", actedAt: iso(ymd(addDays(today(), -4)), 14, 0) },
-      { approverId: a2!, status: "approved", actedAt: iso(ymd(addDays(today(), -3)), 10, 20) },
-      {
-        approverId: a3!,
-        status: "approved",
-        actedAt: iso(ymd(addDays(today(), -2)), 17, 5),
-        note: "Approved. Transfer on the 24th because of Christmas.",
-      },
-    ],
-  };
-  bdn.history = [
-    { at: bdn.createdAt, by: prep, action: "Run created" },
-    { at: bdn.calculatedAt, by: prep, action: "Calculated" },
-    { at: bdn.approval.submittedAt, by: prep, action: "Submitted for approval" },
-    ...bdn.approval.steps.map((s) => ({
-      at: s.actedAt!,
-      by: s.approverId,
-      action: "Approved",
-      note: s.note,
-    })),
-  ];
-  void start;
-  runs.push(sbp, bka, bdn);
+  // The current month has no runs yet: a demo starts at Run Payroll and walks
+  // the whole flow (calculate, submit, approve, pay).
   runs.sort((a, b) => b.month.localeCompare(a.month) || a.entityId.localeCompare(b.entityId));
 }
 
@@ -567,6 +484,20 @@ export function removeAdjustment(run: PayrollRun, adjustmentId: string, by: stri
   recalculate(run, by, true);
 }
 
+/**
+ * The approval steps a submission starts with: the submitter's own step is
+ * approved by submitting, and (to keep the demo short) one more approver
+ * signs off after them.
+ */
+export function submittedSteps(chain: string[], by: string): InboxStep[] {
+  const now = new Date().toISOString();
+  const own = chain.includes(by)
+    ? [{ approverId: by, status: "approved" as const, actedAt: now, note: "Approved on submit" }]
+    : [];
+  const next = chain.filter((a) => a !== by).slice(0, 1);
+  return [...own, ...next.map((approverId) => ({ approverId, status: "waiting" as const }))];
+}
+
 export function submitRun(run: PayrollRun, by: string, note?: string) {
   if (run.status !== "Calculated") fail("Only a calculated run can be submitted for approval.");
   if (isStale(run))
@@ -575,26 +506,31 @@ export function submitRun(run: PayrollRun, by: string, note?: string) {
   run.approval = {
     submittedAt: new Date().toISOString(),
     submittedBy: by,
-    steps: APPROVERS(run.entityId).map((approverId) => ({
-      approverId,
-      status: "waiting" as const,
-    })),
+    steps: submittedSteps(APPROVERS(run.entityId), by),
   };
   log(run, by, "Submitted for approval", note);
+  if (run.approval.steps[0]?.approverId === by) log(run, by, "Approved");
+  if (run.approval.steps.every((s) => s.status === "approved")) {
+    run.status = "Approved";
+    run.lockedAt = new Date().toISOString();
+  }
 }
 
-export function markBankFile(run: PayrollRun, by: string) {
+/**
+ * Paying goes through Xendit's batch disbursement by file: download the
+ * transfer file here, upload and approve it in the Xendit dashboard, then mark
+ * the run paid once Xendit shows every transfer completed.
+ */
+export function markXenditFile(run: PayrollRun, by: string) {
   if (run.status !== "Approved" && run.status !== "Paid")
-    fail("The run must be fully approved before generating the bank file.");
-  run.bankFileGeneratedAt = new Date().toISOString();
-  log(run, by, "Bank transfer file generated");
+    fail("The run must be fully approved before downloading the transfer file.");
+  run.xenditFileAt = new Date().toISOString();
+  log(run, by, "Xendit transfer file downloaded");
 }
 
 /** Paying the run publishes every payslip to the employee app. */
 export function markPaid(run: PayrollRun, by: string) {
   if (run.status !== "Approved") fail("Only an approved run can be marked as paid.");
-  if (!run.bankFileGeneratedAt)
-    fail("Generate the bank transfer file before marking the run as paid.");
   run.status = "Paid";
   run.paidAt = new Date().toISOString();
   if (!run.publishedAt) run.publishedAt = run.paidAt;

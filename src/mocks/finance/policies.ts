@@ -3,8 +3,7 @@
  * cash advance categories, and loan policies.
  */
 
-export type ReimbursementCategory =
-  "Medical" | "Optical" | "Dental" | "Transport" | "Phone" | "Business trip";
+export type ReimbursementCategory = "Optical" | "Transport" | "Phone" | "Business trip";
 
 export interface ReimbursementPolicy {
   id: string;
@@ -27,31 +26,6 @@ const L = (v: (number | null)[]): Record<string, number | null> =>
 
 export const reimbursementPolicies: ReimbursementPolicy[] = [
   {
-    id: "rp-medical",
-    name: "Medical outpatient",
-    category: "Medical",
-    description:
-      "Doctor visits, lab tests and prescribed medicine for the employee and registered family members.",
-    limits: L([
-      15_000_000, 12_000_000, 10_000_000, 8_000_000, 6_000_000, 5_000_000, 4_000_000, 3_000_000,
-      3_000_000,
-    ]),
-    unlimited: false,
-    maxPerRequest: null,
-    taxable: false,
-    requiresReceipt: true,
-    paidVia: "Payroll",
-    merchants: [
-      "Klinik Pratama Sehat Bersama",
-      "RS Hermina Daan Mogot",
-      "Apotek K-24 Cengkareng",
-      "RS Siloam Lippo Village",
-      "Klinik Kimia Farma Kosambi",
-      "RS Mitra Keluarga Kalideres",
-      "Laboratorium Prodia Kelapa Gading",
-    ],
-  },
-  {
     id: "rp-optical",
     name: "Optical",
     category: "Optical",
@@ -70,28 +44,6 @@ export const reimbursementPolicies: ReimbursementPolicy[] = [
       "Optik Tunggal Puri Indah",
       "Optik Seis Supermal Karawaci",
       "Optik International PIK",
-    ],
-  },
-  {
-    id: "rp-dental",
-    name: "Dental",
-    category: "Dental",
-    description:
-      "Dental check-ups, fillings, scaling and extractions. Cosmetic treatment is excluded.",
-    limits: L([
-      5_000_000, 5_000_000, 5_000_000, 3_500_000, 3_500_000, 2_500_000, 2_500_000, 2_500_000,
-      2_500_000,
-    ]),
-    unlimited: false,
-    maxPerRequest: null,
-    taxable: false,
-    requiresReceipt: true,
-    paidVia: "Payroll",
-    merchants: [
-      "Klinik Gigi Audy Dental",
-      "Dental One Puri",
-      "Klinik Gigi Smile Citra Raya",
-      "Rumah Sakit Gigi dan Mulut Trisakti",
     ],
   },
   {
