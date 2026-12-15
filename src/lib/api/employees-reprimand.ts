@@ -12,12 +12,23 @@ import {
   reprimandExtras,
   reprimandTypeByName,
   reprimandTypes,
+  type ReprimandEffect,
   type ReprimandExtras,
   type ReprimandTypeDef,
 } from "@/mocks/employees/reprimand-types";
 
-export { MAX_REPRIMAND_MONTHS } from "@/mocks/employees/reprimand-types";
-export type { ReprimandExtras, ReprimandTypeDef } from "@/mocks/employees/reprimand-types";
+export {
+  MAX_REPRIMAND_MONTHS,
+  NEVER_AFFECTED,
+  REPRIMAND_EFFECTS,
+  effectInfo,
+  escalationOf,
+} from "@/mocks/employees/reprimand-types";
+export type {
+  ReprimandEffect,
+  ReprimandExtras,
+  ReprimandTypeDef,
+} from "@/mocks/employees/reprimand-types";
 
 export const addMonths = (d: string, months: number) => {
   const x = parseYmd(d);
@@ -57,6 +68,7 @@ export function saveReprimandType(input: {
   name: string;
   description: string;
   months: number;
+  effects: ReprimandEffect[];
 }): Promise<ReprimandTypeDef> {
   return mockRequest(() => {
     const name = input.name.trim();
@@ -78,7 +90,12 @@ export function saveReprimandType(input: {
         // Keep existing letters pointing at the renamed type.
         reprimands.filter((r) => r.type === t.name).forEach((r) => (r.type = name));
       }
-      Object.assign(t, { name, description: input.description.trim(), months: input.months });
+      Object.assign(t, {
+        name,
+        description: input.description.trim(),
+        months: input.months,
+        effects: [...input.effects],
+      });
       return t;
     }
     const code =
@@ -97,6 +114,7 @@ export function saveReprimandType(input: {
       months: input.months,
       level: null,
       active: true,
+      effects: [...input.effects],
     };
     reprimandTypes.push(t);
     return t;

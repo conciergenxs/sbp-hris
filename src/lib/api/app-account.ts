@@ -56,6 +56,11 @@ import {
 } from "@/mocks/app/account";
 import { approvalChain, listEmployeeDocuments } from "@/lib/api/employees";
 import { synced } from "@/lib/sync";
+import {
+  reprimandTypeByName,
+  reprimandTypes,
+  type ReprimandEffect,
+} from "@/mocks/employees/reprimand-types";
 
 export type { CompanyFile, ExtraContact, JoinerTask, JoinerTaskKind, OnboardingForm };
 export type { DataChangeRequest, EmployeeDocument, A1, CalendarEvent };
@@ -548,6 +553,10 @@ export interface MyReprimand {
   cancelledReason: string | null;
   acknowledgedAt: string | null;
   letterPath: string;
+  /** What the letter's type changes while it's active. */
+  effects: ReprimandEffect[];
+  /** Another violation while active: the next level's name, "end" after the last, or null. */
+  next: string | null;
 }
 
 function toMine(r: (typeof reprimands)[number]): MyReprimand {
@@ -565,7 +574,20 @@ function toMine(r: (typeof reprimands)[number]): MyReprimand {
     cancelledReason: r.cancelledReason ?? null,
     acknowledgedAt: reprimandAcks.get(r.id) ?? seededAck(r.issuedAt),
     letterPath: `/docs/reprimand-letter/${r.id}`,
+    ...effectsOf(r.type),
   };
+}
+
+function effectsOf(type: string): Pick<MyReprimand, "effects" | "next"> {
+  const t = reprimandTypeByName(type);
+  if (!t) return { effects: [], next: null };
+  const next =
+    t.level === null
+      ? null
+      : (reprimandTypes
+          .filter((x) => x.level !== null && x.active && x.level > t.level!)
+          .sort((a, b) => a.level! - b.level!)[0]?.name ?? "end");
+  return { effects: [...t.effects], next };
 }
 
 export function myReprimands(employeeId: string): Promise<MyReprimand[]> {

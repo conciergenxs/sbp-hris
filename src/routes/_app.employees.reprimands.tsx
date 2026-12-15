@@ -10,6 +10,7 @@ import {
   Ban,
   CalendarRange,
   ChevronDown,
+  ChevronRight,
   Eye,
   FileText,
   Paperclip,
@@ -44,6 +45,10 @@ import {
 } from "@/components/ui/sheet";
 import { RowActions } from "@/components/employees/ui";
 import { ReprimandDialog, ReprimandTypeDialog } from "@/components/employees/reprimand-dialog";
+import { EFFECT_ICON, ReprimandEffects } from "@/components/employees/reprimand-effects";
+import { activeReprimandTypes, effectInfo } from "@/lib/api/employees-reprimand";
+import { cn } from "@/lib/utils";
+import { titleCase } from "@/lib/title-case";
 import { DecisionDialog } from "@/components/employees/decision-dialog";
 import { errorMessage } from "@/components/employees/fields";
 import { cancelReprimand, listReprimands, type ReprimandRow } from "@/lib/api/employees";
@@ -95,6 +100,8 @@ export function ReprimandTypeBadge({ type }: { type: string }) {
 }
 
 const daysTo = (d: string) => Math.round((new Date(d).getTime() - today().getTime()) / 86_400_000);
+const daysBetween = (a: string, b: string) =>
+  Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86_400_000);
 
 function Page() {
   const search = Route.useSearch();
@@ -109,6 +116,7 @@ function Page() {
   const [editing, setEditing] = useState<ReprimandRow | null>(null);
   const [cancelling, setCancelling] = useState<ReprimandRow | null>(null);
   const [typeDialog, setTypeDialog] = useState<{ type?: ReprimandTypeRow } | null>(null);
+  const [typeOpen, setTypeOpen] = useState<string | null>(null);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const cancel = useMutation(cancelReprimand);
 
@@ -355,8 +363,20 @@ function Page() {
           loading={types.loading}
           canEdit={canEdit}
           onEdit={(t) => setTypeDialog({ type: t })}
+          onOpen={(t) => setTypeOpen(t.id)}
         />
       )}
+      <TypeSheet
+        type={types.data?.find((t) => t.id === typeOpen)}
+        letters={all}
+        canEdit={canEdit}
+        onClose={() => setTypeOpen(null)}
+        onEdit={(t) => setTypeDialog({ type: t })}
+        onOpenLetter={(id) => {
+          setTypeOpen(null);
+          setOpen(id);
+        }}
+      />
 
       <BreakdownSheet
         data={breakdown}
@@ -372,6 +392,7 @@ function Page() {
         onClose={() => setOpen(undefined)}
         onEdit={(r) => setEditing(r)}
         onCancel={(r) => setCancelling(r)}
+        onOpenLetter={setOpen}
       />
       <ReprimandDialog open={creating} onOpenChange={setCreating} />
       <ReprimandDialog
@@ -416,12 +437,14 @@ function TypeSettings({
   loading,
   canEdit,
   onEdit,
+  onOpen,
 }: {
   tabs: ReactNode;
   rows?: ReprimandTypeRow[];
   loading: boolean;
   canEdit: boolean;
   onEdit: (t: ReprimandTypeRow) => void;
+  onOpen: (t: ReprimandTypeRow) => void;
 }) {
   const toggle = useMutation(setReprimandTypeActive);
   const remove = useMutation(deleteReprimandType);
@@ -455,6 +478,35 @@ function TypeSettings({
         </span>
       ),
       sort: (t) => t.months,
+    },
+    {
+      key: "effects",
+      header: "While active",
+      icon: null,
+      cell: (t) =>
+        t.effects.length ? (
+          <span className="flex items-center gap-1.5">
+            {t.effects.map((k) => {
+              const Icon = EFFECT_ICON[k];
+              return (
+                <span
+                  key={k}
+                  title={effectInfo(k).label}
+                  className="flex h-6 w-6 items-center justify-center rounded-md bg-danger-soft text-danger"
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                </span>
+              );
+            })}
+            <span className="ml-0.5 whitespace-nowrap text-[13px] text-muted-foreground">
+              {t.effects.length} {t.effects.length === 1 ? "effect" : "effects"}
+            </span>
+          </span>
+        ) : (
+          <span className="text-muted-foreground">Record only</span>
+        ),
+      sort: (t) => t.effects.length,
+      csv: (t) => t.effects.map((k) => effectInfo(k).label).join("; ") || "Record only",
     },
     {
       key: "used",
@@ -542,7 +594,7 @@ function TypeSettings({
         loading={loading}
         columns={columns}
         rowKey={(t) => t.id}
-        onRowClick={canEdit ? onEdit : undefined}
+        onRowClick={onOpen}
         initialSort={{ key: "name", dir: "asc" }}
         emptyTitle="No types yet"
       />
@@ -550,6 +602,202 @@ function TypeSettings({
         Verbal warning, SP1, SP2 and SP3 are the statutory levels used to suggest the next letter. A
         type has to be deactivated before it can be deleted.
       </p>
+    </div>
+  );
+}
+
+// ── Type detail ───────────────────────────────────────────────────────────
+
+/** A type's policy: how long a letter lasts, what changes meanwhile, and what comes next. */
+function TypeSheet({
+  type: t,
+  letters,
+  canEdit,
+  onClose,
+  onEdit,
+  onOpenLetter,
+}: {
+  type?: ReprimandTypeRow;
+  /** Every letter on record, to list who has one of this type active. */
+  letters?: ReprimandRow[];
+  canEdit: boolean;
+  onClose: () => void;
+  onEdit: (t: ReprimandTypeRow) => void;
+  onOpenLetter: (id: string) => void;
+}) {
+  const toggle = useMutation(setReprimandTypeActive);
+  const active = (letters ?? []).filter((r) => r.type === t?.name && r.status === "Active");
+  const ladder = activeReprimandTypes().filter((x) => x.level !== null);
+  const sample = t ? `${t.code}/${day(0).slice(0, 4)}/${day(0).slice(5, 7)}/0001` : "";
+  return (
+    <Sheet open={!!t} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
+        {t ? (
+          <>
+            <SheetHeader className="space-y-1.5 border-b px-6 pb-4 pt-5 text-left">
+              <div className="flex items-center gap-2 pr-10">
+                <SheetTitle className="text-lg">{t.name}</SheetTitle>
+                {t.active ? (
+                  <StatusBadge tone="success">Active</StatusBadge>
+                ) : (
+                  <StatusBadge tone="neutral">Inactive</StatusBadge>
+                )}
+              </div>
+              <SheetDescription>{t.description || "No description"}</SheetDescription>
+            </SheetHeader>
+
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
+              <section className="space-y-2.5">
+                <SectionTitle>Warning ladder</SectionTitle>
+                {t.level !== null ? (
+                  <ol className="flex items-center gap-1.5">
+                    {ladder.map((x, i) => {
+                      const on = x.id === t.id;
+                      const past = x.level! < t.level!;
+                      return (
+                        <li key={x.id} className="flex min-w-0 flex-1 items-center gap-1.5">
+                          <span
+                            className={cn(
+                              "flex h-9 min-w-0 flex-1 items-center justify-center rounded-lg border px-2 text-[13px] font-medium",
+                              on
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : past
+                                  ? "bg-muted/60 text-muted-foreground"
+                                  : "text-foreground",
+                            )}
+                          >
+                            <span className="truncate">
+                              {x.name === "Verbal warning" ? "Verbal" : x.name}
+                            </span>
+                          </span>
+                          {i < ladder.length - 1 ? (
+                            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                ) : (
+                  <p className="rounded-lg bg-muted/50 px-3.5 py-3 text-sm text-muted-foreground">
+                    A custom type sits outside the ladder, so it doesn't change the next level
+                    suggested for an employee.
+                  </p>
+                )}
+              </section>
+
+              <dl className="grid grid-cols-[1fr_1.5fr_1fr] divide-x rounded-xl border text-sm">
+                <Fact
+                  label="Valid for"
+                  value={`${t.months} ${t.months === 1 ? "month" : "months"}`}
+                />
+                <Fact
+                  label="Letter number"
+                  value={<span className="whitespace-nowrap">{sample}</span>}
+                />
+                <Fact
+                  label="Letters"
+                  value={
+                    <>
+                      {num(t.activeCount)} active
+                      <span className="block text-[12px] font-normal text-muted-foreground">
+                        of {num(t.totalCount)} issued
+                      </span>
+                    </>
+                  }
+                />
+              </dl>
+
+              <section className="space-y-2.5">
+                <SectionTitle>While a letter is active</SectionTitle>
+                <div className="rounded-xl border p-4">
+                  <ReprimandEffects type={t} />
+                </div>
+              </section>
+
+              <section className="space-y-2.5">
+                <SectionTitle>Active now</SectionTitle>
+                {active.length ? (
+                  <ul className="divide-y rounded-xl border">
+                    {active.map((r) => {
+                      const emp = employeeById(r.employeeId);
+                      return (
+                        <li key={r.id}>
+                          <button
+                            type="button"
+                            onClick={() => onOpenLetter(r.id)}
+                            className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left hover:bg-muted/50"
+                          >
+                            <PersonAvatar
+                              id={emp?.id}
+                              name={emp?.fullName ?? ""}
+                              hue={emp?.avatarHue}
+                              size={28}
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-medium">
+                                {emp?.fullName}
+                              </span>
+                              <span className="block truncate text-[12px] text-muted-foreground">
+                                {r.reason}
+                              </span>
+                            </span>
+                            <span className="shrink-0 text-[12px] text-muted-foreground">
+                              until {fmtDate(r.endDate)}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="text-[13px] text-muted-foreground">
+                    Nobody has an active {t.name} letter.
+                  </p>
+                )}
+              </section>
+            </div>
+
+            {canEdit ? (
+              <SheetActions>
+                <Button
+                  variant="outline"
+                  onClick={async () => {
+                    try {
+                      await toggle.run(t.id, !t.active);
+                      toast.success(`${t.name} ${t.active ? "deactivated" : "activated"}`);
+                    } catch (err) {
+                      toast.error(errorMessage(err));
+                    }
+                  }}
+                >
+                  <Power /> {t.active ? "Deactivate" : "Activate"}
+                </Button>
+                <Button
+                  onClick={() => {
+                    onClose();
+                    onEdit(t);
+                  }}
+                >
+                  <Pencil /> Edit type
+                </Button>
+              </SheetActions>
+            ) : null}
+          </>
+        ) : null}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function SectionTitle({ children }: { children: ReactNode }) {
+  return <h3 className="text-sm font-semibold">{children}</h3>;
+}
+
+function Fact({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="min-w-0 px-3.5 py-3">
+      <dt className="text-[12px] text-muted-foreground">{titleCase(label)}</dt>
+      <dd className="mt-0.5 font-medium tabular">{value}</dd>
     </div>
   );
 }
@@ -702,18 +950,61 @@ function BreakdownSheet({
 
 // ── Detail ────────────────────────────────────────────────────────────────
 
+/** From effective to end date, with how far along the letter is. */
+function Validity({ r }: { r: ReprimandRow }) {
+  const total = Math.max(1, daysBetween(r.effectiveDate, r.endDate));
+  const left = Math.max(0, daysTo(r.endDate));
+  const pct = r.status === "Active" ? Math.min(100, ((total - left) / total) * 100) : 100;
+  return (
+    <div className="rounded-xl border p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-sm">
+          <span className="font-medium">{fmtDate(r.effectiveDate)}</span>
+          <span className="text-muted-foreground"> to </span>
+          <span className="font-medium">{fmtDate(r.endDate)}</span>
+        </p>
+        <p
+          className={cn(
+            "shrink-0 text-sm font-medium",
+            r.status === "Active" ? "text-danger" : "text-muted-foreground",
+          )}
+        >
+          {r.status === "Active"
+            ? left === 0
+              ? "Ends today"
+              : `${left} ${left === 1 ? "day" : "days"} left`
+            : r.status === "Cancelled"
+              ? "Cancelled"
+              : "Ended"}
+        </p>
+      </div>
+      <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted">
+        <div
+          className={cn(
+            "h-full rounded-full",
+            r.status === "Active" ? "bg-danger" : "bg-muted-foreground/40",
+          )}
+          style={{ width: `${r.status === "Cancelled" ? 0 : pct}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
 function ReprimandDetail({
   reprimand: r,
   canEdit,
   onClose,
   onEdit,
   onCancel,
+  onOpenLetter,
 }: {
   reprimand?: ReprimandRow;
   canEdit: boolean;
   onClose: () => void;
   onEdit: (r: ReprimandRow) => void;
   onCancel: (r: ReprimandRow) => void;
+  onOpenLetter: (id: string) => void;
 }) {
   const session = useSession();
   const save = useMutation(setReprimandFeedback);
@@ -769,66 +1060,40 @@ function ReprimandDetail({
             </SheetHeader>
 
             <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
-                <div>
-                  <dt className="text-[12px] text-muted-foreground">Effective Date</dt>
-                  <dd className="mt-0.5">{fmtDate(r.effectiveDate)}</dd>
-                </div>
-                <div>
-                  <dt className="text-[12px] text-muted-foreground">End Date</dt>
-                  <dd className="mt-0.5">
-                    {fmtDate(r.endDate)}
-                    {r.status === "Active" ? (
-                      <span className="text-muted-foreground">
-                        {" "}
-                        ({daysTo(r.endDate) <= 0 ? "today" : `in ${daysTo(r.endDate)} days`})
-                      </span>
-                    ) : null}
-                  </dd>
-                </div>
-                <div className="col-span-2">
-                  <dt className="text-[12px] text-muted-foreground">Violation</dt>
-                  <dd className="mt-0.5 leading-relaxed">{r.reason}</dd>
-                </div>
-                {r.notes ? (
-                  <div className="col-span-2">
-                    <dt className="text-[12px] text-muted-foreground">Notes</dt>
-                    <dd className="mt-0.5 leading-relaxed">{r.notes}</dd>
-                  </div>
-                ) : null}
-                {r.cancelled ? (
-                  <div className="col-span-2">
-                    <dt className="text-[12px] text-muted-foreground">Cancellation Reason</dt>
-                    <dd className="mt-0.5">{r.cancelledReason || "-"}</dd>
-                  </div>
-                ) : null}
-                <div>
-                  <dt className="text-[12px] text-muted-foreground">Issued</dt>
-                  <dd className="mt-0.5">
-                    {fmtDate(r.issuedAt)}
-                    <span className="text-muted-foreground">, {personName(r.issuedById)}</span>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[12px] text-muted-foreground">Emailed To</dt>
-                  <dd className="mt-0.5">
-                    {[
-                      x.notifyManager ? "Manager" : null,
-                      x.notifyApprovers ? "Approval line" : null,
-                    ]
-                      .filter(Boolean)
-                      .join(", ") || "Nobody"}
-                  </dd>
-                </div>
-                {x.editedAt ? (
-                  <div className="col-span-2 text-[13px] text-muted-foreground">
-                    Edited {fmtDateTime(x.editedAt)} by {personName(x.editedById)}
-                  </div>
-                ) : null}
-              </dl>
+              <Validity r={r} />
 
-              <section className="space-y-2">
-                <h3 className="text-sm font-semibold">Documents</h3>
+              {r.cancelled ? (
+                <div className="rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm">
+                  <p className="font-medium text-danger">Cancelled</p>
+                  <p className="mt-0.5 text-foreground/80">
+                    {r.cancelledReason || "No reason given."}
+                  </p>
+                </div>
+              ) : null}
+
+              <section className="space-y-2.5">
+                <SectionTitle>Violation</SectionTitle>
+                <div className="rounded-xl bg-muted/50 px-4 py-3.5 text-sm">
+                  <p className="font-medium leading-relaxed">{r.reason}</p>
+                  {r.notes ? (
+                    <p className="mt-1.5 leading-relaxed text-muted-foreground">{r.notes}</p>
+                  ) : null}
+                </div>
+              </section>
+
+              {!r.cancelled && reprimandTypeByName(r.type) ? (
+                <section className="space-y-2.5">
+                  <SectionTitle>
+                    {r.status === "Active" ? "While this letter is active" : "While it was active"}
+                  </SectionTitle>
+                  <div className="rounded-xl border p-4">
+                    <ReprimandEffects type={reprimandTypeByName(r.type)!} />
+                  </div>
+                </section>
+              ) : null}
+
+              <section className="space-y-2.5">
+                <SectionTitle>Documents</SectionTitle>
                 {!r.cancelled ? (
                   <a
                     href={`/docs/reprimand-letter/${r.id}`}
@@ -857,8 +1122,8 @@ function ReprimandDetail({
                 ) : null}
               </section>
 
-              <section>
-                <h3 className="mb-2 text-sm font-semibold">Feedback</h3>
+              <section className="space-y-2.5">
+                <SectionTitle>Feedback</SectionTitle>
                 {draft === null && feedback ? (
                   <div className="rounded-lg bg-muted/50 px-3.5 py-3 text-sm">
                     <p className="leading-relaxed">{feedback.text}</p>
@@ -915,24 +1180,54 @@ function ReprimandDetail({
                 )}
               </section>
 
-              <section>
-                <h3 className="mb-2 text-sm font-semibold">
-                  Other Reprimands for {e.fullName.split(" ")[0]}
-                </h3>
+              <section className="space-y-2.5">
+                <SectionTitle>Record</SectionTitle>
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-xl border px-4 py-3.5 text-sm">
+                  <div>
+                    <dt className="text-[12px] text-muted-foreground">Issued By</dt>
+                    <dd className="mt-0.5 font-medium">{personName(r.issuedById)}</dd>
+                    <dd className="text-[12px] text-muted-foreground">{fmtDate(r.issuedAt)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[12px] text-muted-foreground">Emailed To</dt>
+                    <dd className="mt-0.5 font-medium">
+                      {[
+                        x.notifyManager ? "Manager" : null,
+                        x.notifyApprovers ? "Approval line" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(", ") || "Nobody"}
+                    </dd>
+                  </div>
+                  {x.editedAt ? (
+                    <div className="col-span-2 text-[12px] text-muted-foreground">
+                      Edited {fmtDateTime(x.editedAt)} by {personName(x.editedById)}
+                    </div>
+                  ) : null}
+                </dl>
+              </section>
+
+              <section className="space-y-2.5">
+                <SectionTitle>Other reprimands for {e.fullName.split(" ")[0]}</SectionTitle>
                 {others.length ? (
-                  <ul className="divide-y rounded-lg border text-sm">
+                  <ul className="divide-y rounded-xl border text-sm">
                     {others.map((o) => (
-                      <li
-                        key={o.id}
-                        className="flex items-center justify-between gap-3 px-3.5 py-2.5"
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <ReprimandTypeBadge type={o.type} />
-                          <span className="truncate text-[13px] text-muted-foreground">
-                            {fmtDate(o.effectiveDate)} to {fmtDate(o.endDate)}
+                      <li key={o.id}>
+                        <button
+                          type="button"
+                          onClick={() => onOpenLetter(o.id)}
+                          className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-muted/50"
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <ReprimandTypeBadge type={o.type} />
+                            <span className="truncate text-[13px] text-muted-foreground">
+                              {fmtDate(o.effectiveDate)} to {fmtDate(o.endDate)}
+                            </span>
                           </span>
-                        </span>
-                        <span className="text-[13px] text-muted-foreground">{o.status}</span>
+                          <StatusBadge tone={statusTone[o.status]} dot={o.status === "Active"}>
+                            {o.status}
+                          </StatusBadge>
+                        </button>
                       </li>
                     ))}
                   </ul>

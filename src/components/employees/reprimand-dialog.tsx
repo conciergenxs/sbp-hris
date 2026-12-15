@@ -30,13 +30,18 @@ import {
   issueReprimand,
   MAX_REPRIMAND_MONTHS,
   reprimandExtrasOf,
+  escalationOf,
+  REPRIMAND_EFFECTS,
   saveReprimandType,
   suggestedType,
   updateReprimand,
+  type ReprimandEffect,
   type ReprimandTypeDef,
 } from "@/lib/api/employees-reprimand";
 import type { Reprimand } from "@/lib/api/employees";
 import { reprimandTypeByName } from "@/mocks/employees/reprimand-types";
+import { employeeById } from "@/mocks/data/employees";
+import { ReprimandEffects } from "@/components/employees/reprimand-effects";
 import { day } from "@/mocks/dates";
 import { fmtDate } from "@/lib/format";
 
@@ -231,6 +236,17 @@ export function ReprimandDialog({
           >
             <DateField value={endDate} onChange={setEndDate} min={effectiveDate} />
           </Field>
+          {typeDef ? (
+            <div className="rounded-lg border bg-muted/30 px-4 py-3.5 sm:col-span-2">
+              <p className="mb-2.5 text-sm font-medium">
+                {employeeId
+                  ? `What changes for ${employeeById(employeeId)?.firstName}`
+                  : "What changes"}
+                {endDate ? ` until ${fmtDate(endDate)}` : ""}
+              </p>
+              <ReprimandEffects type={typeDef} compact />
+            </div>
+          ) : null}
           <Field label="Violation" required error={errors.reason} className="sm:col-span-2">
             <Textarea
               rows={2}
@@ -332,6 +348,7 @@ export function ReprimandTypeDialog({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [months, setMonths] = useState("3");
+  const [effects, setEffects] = useState<ReprimandEffect[]>([]);
   const save = useMutation(saveReprimandType);
   const statutory = type?.level != null;
 
@@ -340,7 +357,9 @@ export function ReprimandTypeDialog({
     setName(type?.name ?? "");
     setDescription(type?.description ?? "");
     setMonths(String(type?.months ?? 3));
+    setEffects(type?.effects ?? []);
   }, [open, type]);
+  const escalation = type ? escalationOf(type) : null;
 
   const submit = async () => {
     try {
@@ -349,6 +368,8 @@ export function ReprimandTypeDialog({
         name,
         description,
         months: Number(months),
+        // Kept in the catalogue's order, so every list reads the same.
+        effects: REPRIMAND_EFFECTS.map((x) => x.key).filter((k) => effects.includes(k)),
       });
       toast.success(type ? `${t.name} updated` : `${t.name} added`);
       onOpenChange(false);
@@ -359,7 +380,7 @@ export function ReprimandTypeDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{type ? "Edit type" : "Create type"}</DialogTitle>
           <DialogDescription>
@@ -403,6 +424,29 @@ export function ReprimandTypeDialog({
               </span>
             </div>
           </Field>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">While a letter is active</p>
+            <div className="divide-y rounded-lg border">
+              {REPRIMAND_EFFECTS.map((x) => (
+                <label key={x.key} className="flex cursor-pointer gap-3 px-3.5 py-3">
+                  <Checkbox
+                    className="mt-0.5"
+                    checked={effects.includes(x.key)}
+                    onCheckedChange={(v) =>
+                      setEffects((cur) => (v ? [...cur, x.key] : cur.filter((k) => k !== x.key)))
+                    }
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">{x.label}</span>
+                    <span className="block text-[13px] text-muted-foreground">{x.description}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <p className="text-[13px] text-muted-foreground">
+              {escalation ? `${escalation} ` : ""}Base salary, THR and BPJS are never cut.
+            </p>
+          </div>
           {!type ? (
             <p className="text-[13px] text-muted-foreground">
               New types sit outside the verbal warning, SP1, SP2, SP3 ladder, so they don't change

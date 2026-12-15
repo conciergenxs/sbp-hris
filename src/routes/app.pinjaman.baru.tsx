@@ -310,7 +310,11 @@ function TypeOption({ x, on, onPick }: { x: LoanType; on: boolean; onPick: () =>
           {t(`policy.${x.id}`)}
         </span>
         <span className="mt-0.5 block text-app-footnote text-app-ink-2">
-          {x.eligible ? terms : t("ln.needTenure", { n: x.minTenureMonths })}
+          {x.eligible
+            ? terms
+            : x.blockedUntil
+              ? t("ln.blocked", { date: f.date(x.blockedUntil) })
+              : t("ln.needTenure", { n: x.minTenureMonths })}
         </span>
       </span>
       {x.eligible ? (

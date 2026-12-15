@@ -745,9 +745,11 @@ function NewLoanDialog({
                   return (
                     <SelectItem key={p.id} value={p.id} disabled={!t?.eligible}>
                       {p.name}, up to {idrShort(p.maxAmount)}
-                      {!t?.eligible
-                        ? `, after ${plural(p.minTenureMonths, "month")} of service`
-                        : ""}
+                      {t?.blockedUntil
+                        ? `, not while a warning letter is active (until ${fmtDate(t.blockedUntil)})`
+                        : !t?.eligible
+                          ? `, after ${plural(p.minTenureMonths, "month")} of service`
+                          : ""}
                     </SelectItem>
                   );
                 })}

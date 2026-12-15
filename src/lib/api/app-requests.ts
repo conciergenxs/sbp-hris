@@ -92,6 +92,7 @@ import {
 import { cancelResignation } from "@/lib/api/employees";
 import { seedAppState } from "@/mocks/app/seed";
 import { synced } from "@/lib/sync";
+import { activeEffect } from "@/mocks/employees/reprimand-types";
 
 seedAppState();
 
@@ -913,6 +914,8 @@ export interface LoanType {
   minTenureMonths: number;
   /** Long enough in service to apply. */
   eligible: boolean;
+  /** Set while a reprimand that bars new loans is active: when it ends. */
+  blockedUntil: string | null;
 }
 
 export interface LoanOverview {
@@ -928,6 +931,8 @@ export interface LoanOverview {
 export function loanTypes(employeeId: string): LoanType[] {
   const e = must(employeeById(employeeId), "Employee");
   const tenure = monthDiff(e.joinDate.slice(0, 7), monthKey(0));
+  // A reprimand type can bar new loans while its letter is active.
+  const blockedUntil = activeEffect(e.id, "no-loan")?.endDate ?? null;
   return loanPolicies.map((p) => ({
     id: p.id,
     maxAmount: p.maxAmount,
@@ -936,7 +941,8 @@ export function loanTypes(employeeId: string): LoanType[] {
     interestType: p.interestType,
     annualRate: p.annualRate,
     minTenureMonths: p.minTenureMonths,
-    eligible: tenure >= p.minTenureMonths,
+    eligible: tenure >= p.minTenureMonths && !blockedUntil,
+    blockedUntil,
   }));
 }
 
@@ -989,6 +995,8 @@ async function submitLoanAction(input: {
   await mockRequest(() => {
     const t = loanTypes(input.employeeId).find((x) => x.id === input.policyId);
     if (!t) bad("req.err.ln.type");
+    if (t.blockedUntil)
+      bad("req.err.ln.reprimand", { date: t.blockedUntil.split("-").reverse().join("/") });
     if (!t.eligible) bad("req.err.ln.tenure", { n: t.minTenureMonths });
     if (!(input.principal > 0)) bad("req.err.ln.amount");
     if (input.principal > t.maxAmount)

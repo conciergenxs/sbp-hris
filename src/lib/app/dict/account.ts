@@ -126,6 +126,20 @@ export default defineDict({
     "sp.issuedBy": "Diterbitkan oleh",
     "sp.letter": "Surat peringatan",
     "sp.activity": "Riwayat",
+    "sp.effects": "Selama surat ini berlaku",
+    "sp.effectsNone": "Tidak ada perubahan gaji atau tunjangan. Surat ini dicatat di riwayat Anda.",
+    "sp.effect.no-attendance-incentive":
+      "Insentif kehadiran tidak dibayar di gaji bulan surat ini terbit.",
+    "sp.effect.no-bonus": "Tidak mendapat bonus dan insentif untuk periode ini.",
+    "sp.effect.no-raise": "Kenaikan gaji, naik grade dan promosi ditunda sampai surat berakhir.",
+    "sp.effect.no-loan":
+      "Belum bisa mengajukan pinjaman baru sampai surat berakhir. Pinjaman yang berjalan tetap lanjut.",
+    "sp.effect.refresher-training":
+      "Mengulang pelatihan keselamatan atau kerja bersama atasan dalam 2 minggu.",
+    "sp.next": "Pelanggaran lagi selama surat ini berlaku berlanjut ke {name}.",
+    "sp.nextEnd":
+      "Pelanggaran lagi selama surat ini berlaku dapat berujung pada pemutusan hubungan kerja.",
+    "sp.never": "Gaji pokok, THR dan BPJS tidak pernah dipotong karena surat peringatan.",
     "sp.step.issued": "Diterbitkan oleh {name}",
     "sp.step.read": "Anda sudah membaca",
     "sp.step.unread": "Menunggu Anda membaca",
@@ -491,6 +505,19 @@ export default defineDict({
     "sp.issuedBy": "Issued by",
     "sp.letter": "Warning letter",
     "sp.activity": "History",
+    "sp.effects": "While this letter is active",
+    "sp.effectsNone": "No pay or benefit changes. The letter is kept on your record.",
+    "sp.effect.no-attendance-incentive":
+      "The attendance incentive isn't paid in the payroll of the month the letter is issued.",
+    "sp.effect.no-bonus": "No bonus and incentives for this period.",
+    "sp.effect.no-raise": "Salary raises, grade changes and promotions wait until the letter ends.",
+    "sp.effect.no-loan":
+      "You can't apply for a new loan until the letter ends. Loans already running carry on.",
+    "sp.effect.refresher-training":
+      "Redo the safety or job training with your supervisor within 2 weeks.",
+    "sp.next": "Another violation while this letter is active leads to {name}.",
+    "sp.nextEnd": "Another violation while this letter is active can end your employment.",
+    "sp.never": "Base salary, THR and BPJS are never cut by a warning letter.",
     "sp.step.issued": "Issued by {name}",
     "sp.step.read": "You read it",
     "sp.step.unread": "Waiting for you to read it",

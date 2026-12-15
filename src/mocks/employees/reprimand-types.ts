@@ -13,6 +13,50 @@ import { hrFor, REPRIMAND_TYPES, reprimands } from "@/mocks/employees/store";
 
 export const MAX_REPRIMAND_MONTHS = 6;
 
+/**
+ * What an active letter changes for the employee, set per type. Named after
+ * the payroll components they touch (Bonus and incentives, Attendance
+ * incentive), and checked where it matters: a company loan can't be applied
+ * for while a "no-loan" letter is active.
+ */
+export type ReprimandEffect =
+  "no-bonus" | "no-raise" | "no-loan" | "no-attendance-incentive" | "refresher-training";
+
+export const REPRIMAND_EFFECTS: { key: ReprimandEffect; label: string; description: string }[] = [
+  {
+    key: "no-attendance-incentive",
+    label: "No attendance incentive that month",
+    description:
+      "The attendance incentive isn't paid in the payroll of the month the letter is issued.",
+  },
+  {
+    key: "no-bonus",
+    label: "No bonus for the period",
+    description: "Left out of bonus and incentives for the period the letter falls in.",
+  },
+  {
+    key: "no-raise",
+    label: "Salary raise and promotion on hold",
+    description: "No salary raise, grade change or promotion until the letter ends.",
+  },
+  {
+    key: "no-loan",
+    label: "No new company loan",
+    description:
+      "Can't apply for a company loan until the letter ends. Loans already running carry on.",
+  },
+  {
+    key: "refresher-training",
+    label: "Refresher training",
+    description: "Redoes the safety or job training with their supervisor within 2 weeks.",
+  },
+];
+
+export const effectInfo = (k: ReprimandEffect) => REPRIMAND_EFFECTS.find((x) => x.key === k)!;
+
+/** Said wherever effects are listed, so nobody reads more into a letter than it does. */
+export const NEVER_AFFECTED = "Base salary, THR and BPJS are never cut by a reprimand.";
+
 export interface ReprimandTypeDef {
   id: string;
   name: string;
@@ -23,7 +67,17 @@ export interface ReprimandTypeDef {
   /** Escalation order for the statutory levels; null for HR-made types. */
   level: number | null;
   active: boolean;
+  /** What changes for the employee while a letter of this type is active. */
+  effects: ReprimandEffect[];
 }
+
+/** Company policy defaults: each level adds to the one before. */
+const DEFAULT_EFFECTS: Record<string, ReprimandEffect[]> = {
+  "Verbal warning": [],
+  SP1: ["no-attendance-incentive"],
+  SP2: ["no-attendance-incentive", "no-bonus", "no-raise"],
+  SP3: ["no-attendance-incentive", "no-bonus", "no-raise", "no-loan"],
+};
 
 export const reprimandTypes: ReprimandTypeDef[] = REPRIMAND_TYPES.map((t, i) => ({
   id: `rt-${i + 1}`,
@@ -33,9 +87,36 @@ export const reprimandTypes: ReprimandTypeDef[] = REPRIMAND_TYPES.map((t, i) => 
   months: t.months,
   level: i + 1,
   active: true,
+  effects: DEFAULT_EFFECTS[t.type] ?? [],
 }));
 
 export const reprimandTypeByName = (name: string) => reprimandTypes.find((t) => t.name === name);
+
+/**
+ * What happens if they break the rules again while a letter of this type is
+ * active: the next level, or for the last level, that employment can end.
+ */
+export function escalationOf(t: Pick<ReprimandTypeDef, "level">): string | null {
+  if (t.level === null) return null;
+  const ladder = reprimandTypes
+    .filter((x) => x.level !== null && x.active)
+    .sort((a, b) => a.level! - b.level!);
+  const next = ladder.find((x) => x.level! > t.level!);
+  return next
+    ? `Another violation while it's active leads to ${next.name}.`
+    : "Another violation while it's active can end their employment.";
+}
+
+/** The active letter, if any, that puts this effect on the employee right now. */
+export function activeEffect(employeeId: string, effect: ReprimandEffect) {
+  const today0 = day(0);
+  for (const r of reprimands) {
+    if (r.employeeId !== employeeId || r.cancelled || r.endDate < today0) continue;
+    if (r.effectiveDate > today0) continue;
+    if (reprimandTypeByName(r.type)?.effects.includes(effect)) return r;
+  }
+  return null;
+}
 
 export interface ReprimandExtras {
   feedback?: { text: string; byId: string; at: string };
@@ -61,6 +142,7 @@ reprimandTypes.push({
   months: 3,
   level: null,
   active: true,
+  effects: ["refresher-training", "no-attendance-incentive"],
 });
 // An older type kept for history, no longer used for new letters.
 reprimandTypes.push({
@@ -71,6 +153,7 @@ reprimandTypes.push({
   months: 1,
   level: null,
   active: false,
+  effects: [],
 });
 
 const plus = (d: string, months: number) => {

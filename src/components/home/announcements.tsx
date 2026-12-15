@@ -1,9 +1,9 @@
 /**
- * Writing an announcement: a modal with templates, the message with an
- * attachment, who gets it, and a preview of the employee's phone. Opened from
+ * Writing an announcement: a modal with templates, the message, who gets it,
+ * and a preview of the employee's phone. Text only, no attachments. Opened from
  * Home's Announcements card.
  */
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   CalendarStar,
   FileText,
@@ -94,7 +94,7 @@ export const TEMPLATES: Template[] = [
     label: "Policy update",
     category: "hr",
     title: "[Policy] changes from [date]",
-    body: "From [date], [what changes].\n\nThe full policy is attached. Ask HR if anything is unclear.",
+    body: "From [date], [what changes].\n\n[Who it applies to and what they need to do]. Ask HR if anything is unclear.",
   },
   {
     key: "event",
@@ -105,24 +105,11 @@ export const TEMPLATES: Template[] = [
   },
 ];
 
-const MAX_FILE_MB = 10;
 const TITLE_MAX = 80;
 
 function reachOf(branchIds: string[]) {
   return employees.filter((e) => e.active && (!branchIds.length || branchIds.includes(e.branchId)))
     .length;
-}
-
-function fileSize(bytes: number) {
-  return bytes < 1024 * 1024
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
-interface Attached {
-  name: string;
-  path: string;
-  size: number;
 }
 
 /* ── Compose ──────────────────────────────────────────────────────────── */
@@ -141,9 +128,7 @@ export function ComposeDialog({
   const [category, setCategory] = useState<AnnouncementCategory>("general");
   const [site, setSite] = useState("all");
   const [pinned, setPinned] = useState(false);
-  const [file, setFile] = useState<Attached | null>(null);
   const [tried, setTried] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
   const post = useMutation(postAnnouncement);
   const [openedWith, setOpenedWith] = useState<typeof template>(null);
 
@@ -162,22 +147,12 @@ export function ComposeDialog({
       apply(template === "blank" ? null : template);
       setSite("all");
       setPinned(false);
-      setFile(null);
     }
   }
 
   const branchIds = site === "all" ? [] : [site];
   const reach = reachOf(branchIds);
   const unfilled = /\[[^\]]+\]/.test(title + body);
-
-  const attach = (f: File | undefined) => {
-    if (!f) return;
-    if (f.size > MAX_FILE_MB * 1024 * 1024) {
-      toast.error(`${f.name} is over ${MAX_FILE_MB} MB.`);
-      return;
-    }
-    setFile({ name: f.name, path: URL.createObjectURL(f), size: f.size });
-  };
 
   const submit = async () => {
     setTried(true);
@@ -189,7 +164,7 @@ export function ComposeDialog({
       branchIds,
       pinned,
       author: s.employee.fullName,
-      attachment: file ? { name: file.name, path: file.path } : null,
+      attachment: null,
     });
     toast.success(`Published to ${num(reach)} employees`);
     onClose();
@@ -256,7 +231,7 @@ export function ComposeDialog({
               />
             </div>
 
-            {/* Message with its attachment */}
+            {/* Message */}
             <div className="grid gap-1.5">
               <Label htmlFor="ann-body">Message</Label>
               <div
@@ -271,50 +246,9 @@ export function ComposeDialog({
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
                   placeholder="Write what employees need to know. Leave an empty line between paragraphs."
-                  className="block w-full resize-none rounded-t-lg bg-transparent px-3.5 pt-3 pb-2 text-[15px] leading-relaxed outline-none placeholder:text-muted-foreground"
+                  className="block w-full resize-none rounded-lg bg-transparent px-3.5 py-3 text-[15px] leading-relaxed outline-none placeholder:text-muted-foreground"
                   aria-invalid={tried && !body.trim()}
                 />
-                {file ? (
-                  <div className="mx-3 mb-2 flex items-center gap-2.5 rounded-md border bg-muted/40 px-3 py-2 text-sm">
-                    <Paperclip className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate font-medium">{file.name}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {fileSize(file.size)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setFile(null)}
-                      aria-label={`Remove ${file.name}`}
-                      className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ) : null}
-                <div className="flex items-center gap-2 border-t px-2 py-1.5">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 text-muted-foreground hover:text-foreground"
-                    onClick={() => fileInput.current?.click()}
-                  >
-                    <Paperclip /> {file ? "Replace file" : "Attach file"}
-                  </Button>
-                  <span className="text-xs text-muted-foreground">
-                    PDF or image, up to {MAX_FILE_MB} MB
-                  </span>
-                  <input
-                    ref={fileInput}
-                    type="file"
-                    accept=".pdf,image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      attach(e.target.files?.[0]);
-                      e.target.value = "";
-                    }}
-                  />
-                </div>
               </div>
             </div>
 
@@ -394,7 +328,6 @@ export function ComposeDialog({
               category={CATEGORY_LABEL[category]}
               author={s.employee.fullName}
               pinned={pinned}
-              file={file?.name}
             />
           </div>
         </div>
@@ -422,14 +355,12 @@ function PhonePreview({
   category,
   author,
   pinned,
-  file,
 }: {
   title: string;
   paragraphs: string[];
   category: string;
   author: string;
   pinned: boolean;
-  file?: string;
 }) {
   return (
     <div className="mx-auto mt-4 h-[480px] w-[256px] overflow-hidden rounded-[34px] border-[6px] border-[#1f1a1e] bg-[#f6f1f4] shadow-xl">
@@ -453,12 +384,6 @@ function PhonePreview({
             <p key={i}>{p}</p>
           ))}
         </div>
-        {file ? (
-          <div className="mt-3 flex items-center gap-1.5 rounded-lg border border-[#eadfe6] px-2.5 py-2 text-[11px] font-medium text-[#c4007a]">
-            <Paperclip className="h-3 w-3 shrink-0" />
-            <span className="truncate">{file}</span>
-          </div>
-        ) : null}
       </div>
     </div>
   );

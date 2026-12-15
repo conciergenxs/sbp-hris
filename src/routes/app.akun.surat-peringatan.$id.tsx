@@ -1,5 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BookOpenCheck, CircleCheck, FileText, FileWarning, Hourglass, Send } from "lucide-react";
+import {
+  BookOpenCheck,
+  CircleCheck,
+  FileText,
+  FileWarning,
+  Hourglass,
+  Send,
+  ShieldAlert,
+  ShieldCheck,
+} from "lucide-react";
+import { EFFECT_ICON } from "@/components/employees/reprimand-effects";
 import { cn } from "@/lib/app/cn";
 import { useT } from "@/lib/app/i18n";
 import { useFmt } from "@/lib/app/format";
@@ -152,6 +162,43 @@ function Body({ r }: { r: MyReprimand }) {
           )}
         </div>
       </section>
+
+      {r.status !== "Cancelled" && (
+        <section>
+          <h2 className="mb-3 px-1 text-app-title3 text-app-ink">{t("sp.effects")}</h2>
+          <div className="flex flex-col gap-3.5 rounded-app-card bg-app-surface p-5 shadow-app-card">
+            {r.effects.length ? (
+              r.effects.map((k) => {
+                const Icon = EFFECT_ICON[k];
+                return (
+                  <div key={k} className="flex gap-3">
+                    <Icon className="mt-0.5 h-[18px] w-[18px] shrink-0 text-app-danger" />
+                    <p className="text-app-callout text-app-ink">{t(`sp.effect.${k}`)}</p>
+                  </div>
+                );
+              })
+            ) : (
+              <p className="text-app-callout text-app-ink-2">{t("sp.effectsNone")}</p>
+            )}
+            {r.next && (
+              <div className="flex gap-3">
+                <ShieldAlert className="mt-0.5 h-[18px] w-[18px] shrink-0 text-app-warning" />
+                <p className="text-app-callout text-app-ink">
+                  {r.next === "end"
+                    ? t("sp.nextEnd")
+                    : t("sp.next", {
+                        name: SEEDED_TYPES.includes(r.next) ? t(`sp.type.${r.next}`) : r.next,
+                      })}
+                </p>
+              </div>
+            )}
+            <div className="flex gap-3 border-t border-app-line pt-3.5">
+              <ShieldCheck className="mt-0.5 h-[18px] w-[18px] shrink-0 text-app-success" />
+              <p className="text-app-footnote text-app-ink-2">{t("sp.never")}</p>
+            </div>
+          </div>
+        </section>
+      )}
 
       <ListGroup title={t("sp.details")}>
         <DetailRow label={t("sp.number")} value={r.number} />

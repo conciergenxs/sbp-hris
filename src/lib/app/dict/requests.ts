@@ -119,6 +119,8 @@ export default defineDict({
     "req.err.re.items": "Tambahkan minimal satu rincian dengan jumlahnya.",
     "req.err.ln.type": "Pilih jenis pinjaman.",
     "req.err.ln.tenure": "Pinjaman ini butuh masa kerja minimal {n} bulan.",
+    "req.err.ln.reprimand":
+      "Selama surat peringatan masih berlaku, Anda belum bisa mengajukan pinjaman. Bisa lagi setelah {date}.",
     "req.err.ln.amount": "Isi jumlah pinjaman.",
     "req.err.ln.max": "Jumlah melebihi batas {max}.",
     "req.err.ln.limit":
@@ -255,6 +257,8 @@ export default defineDict({
     "req.err.re.items": "Add at least one item with its amount.",
     "req.err.ln.type": "Pick a loan type.",
     "req.err.ln.tenure": "This loan needs at least {n} months of service.",
+    "req.err.ln.reprimand":
+      "You can't apply for a loan while a warning letter is active. You can again after {date}.",
     "req.err.ln.amount": "Enter the loan amount.",
     "req.err.ln.max": "The amount is over the {max} limit.",
     "req.err.ln.limit":
