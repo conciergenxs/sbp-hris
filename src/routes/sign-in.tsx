@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { resetSync } from "@/lib/sync";
 
 export const Route = createFileRoute("/sign-in")({
   component: SignIn,
@@ -48,6 +49,8 @@ function SignIn() {
       } catch {
         /* ignore */
       }
+      // Signing in starts a fresh demo in every open tab.
+      if (resetSync()) window.location.replace("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign in failed.");
     } finally {

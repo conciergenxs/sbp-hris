@@ -8,8 +8,9 @@ import { ApiError } from "@/lib/api-error";
  * toasts behave as they did against the real backend.
  *
  * State lives in memory for the lifetime of the tab: actions you take
- * (approve, send back, mark paid…) stick while you click around, and a
- * reload starts again from the seed data.
+ * (approve, send back, mark paid…) stick while you click around. The
+ * actions that cross between the employee app and the dashboard are also
+ * shared with other tabs and survive a reload (src/lib/sync.ts).
  */
 
 let MIN_DELAY_MS = 140;
@@ -62,9 +63,26 @@ export function notFound(what: string): never {
   return fail(`${what} not found.`, 404);
 }
 
+/**
+ * The action being run or replayed by the cross-tab sync (src/lib/sync.ts).
+ * While it is set, ids come from the action, so every tab that runs it
+ * creates the same records under the same ids.
+ */
+let op: { id: string; n: number } | null = null;
+export function setSyncOp(next: { id: string; n: number } | null) {
+  op = next;
+}
+export function syncOpActive(): boolean {
+  return op !== null;
+}
+
 let seq = 1000;
 /** A fresh id for something created during the session. */
 export function newId(prefix: string): string {
+  if (op) {
+    op.n += 1;
+    return `${prefix}-${op.id}${op.n.toString(36)}`;
+  }
   seq += 1;
   return `${prefix}-${Date.now().toString(36)}${seq.toString(36)}`;
 }

@@ -58,6 +58,12 @@ export function ActionPanel() {
         .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt)),
     [inbox, scope],
   );
+  // The hiring user's decisions (assessment, offer) are in Approvals with the
+  // rest of the Inbox; Hiring keeps HR's own work: job posts and sourced CVs.
+  const hiring = useMemo(
+    () => (recruit?.todos ?? []).filter((t) => t.kind === "ad" || t.kind === "sourced"),
+    [recruit],
+  );
   const reviews = useMemo(
     () =>
       (live?.queue ?? []).filter((q) => {
@@ -78,7 +84,7 @@ export function ActionPanel() {
     {
       value: "hiring",
       label: "Hiring",
-      count: recruit?.todos.length,
+      count: recruit ? hiring.length : undefined,
       show: s.can("recruitment"),
     },
   ];
@@ -86,7 +92,7 @@ export function ActionPanel() {
   return (
     <HomeCard
       title="Needs your action"
-      info="Requests waiting for your approval, clock-ins flagged by face or location, and hiring decisions."
+      info="Requests and hiring decisions waiting in the Inbox, clock-ins flagged by face or location, and your own recruitment work."
       actions={
         <CardTabs
           value={tab}
@@ -109,10 +115,14 @@ export function ActionPanel() {
             return (
               <li key={i.id} className={LI}>
                 <Link to="/inbox" search={{ item: i.id }} className={ROW_LINK}>
-                  {e ? (
+                  {i.subject ? (
+                    <PersonAvatar name={i.subject.name} hue={i.subject.hue} size={28} />
+                  ) : e ? (
                     <PersonAvatar id={e.id} name={e.fullName} hue={e.avatarHue} size={28} />
                   ) : null}
-                  <span className="w-40 shrink-0 truncate font-medium">{e?.fullName}</span>
+                  <span className="w-40 shrink-0 truncate font-medium">
+                    {i.subject?.name ?? e?.fullName}
+                  </span>
                   <span className="min-w-0 flex-1 truncate">{i.title}</span>
                   <span className="hidden w-28 shrink-0 truncate text-[14px] text-muted-foreground md:block">
                     {i.category}
@@ -169,11 +179,11 @@ export function ActionPanel() {
           empty="Nothing waiting for you in hiring."
           more={{
             to: "/recruitment",
-            label: `View all ${num(recruit?.todos.length ?? 0)} decisions`,
+            label: `View all ${num(hiring.length)} in Recruitment`,
           }}
-          total={recruit?.todos.length ?? 0}
+          total={hiring.length}
         >
-          {(recruit?.todos ?? []).slice(0, ROWS).map((t) => (
+          {hiring.slice(0, ROWS).map((t) => (
             <li key={t.id} className={LI}>
               <Link
                 to="/recruitment/jobs/$jobId"

@@ -21,9 +21,11 @@ import {
   log,
   nowIso,
   offerLetterPath,
+  receiveSignedOffer,
   recruitmentOf,
   submitIntake,
 } from "@/mocks/recruitment/store";
+import { registerMockFile } from "@/mocks/files";
 import type {
   Source,
   Candidate,
@@ -290,6 +292,27 @@ export function markOfferOpened(token: string): Promise<void> {
     const c = byOffer(token);
     if (c?.offer && c.offer.status === "sent" && !c.offer.openedAt) c.offer.openedAt = nowIso();
   });
+}
+
+/**
+ * The candidate signed the printed letter and uploads a scan or photo of it.
+ * That accepts the offer: they move to Onboarding and get the data form.
+ */
+export function uploadSignedOffer(
+  token: string,
+  file: { fileName: string; bytes: number; url: string },
+): Promise<void> {
+  return mockRequest(() => {
+    const c = byOffer(token) ?? expired();
+    const o = c.offer!;
+    if (o.status === "signed") fail("You've already sent your signed offer.");
+    if (o.status !== "sent" || c.excluded) fail("This offer is no longer open.");
+    if (!file.fileName) fail("Upload the signed offer letter.");
+    if (file.bytes > 10 * 1024 * 1024) fail("Files can be up to 10 MB.");
+    const path = `/files/recruitment-offer/${c.id}/${encodeURIComponent(file.fileName)}`;
+    registerMockFile(path, { kind: "custom", build: () => fetch(file.url).then((r) => r.blob()) });
+    receiveSignedOffer(c, { fileName: file.fileName, url: path });
+  }, 700);
 }
 
 // ── Employee data form ────────────────────────────────────────────────────────

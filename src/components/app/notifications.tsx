@@ -1,6 +1,6 @@
 /**
- * The header bell. Opens the Inbox page, which replaced the sidebar entry;
- * the badge counts requests waiting for approval.
+ * The header bell. Opens the Inbox, which replaced the sidebar entry; the
+ * badge counts everything waiting there (requests and hiring decisions).
  */
 import { useMemo } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
@@ -29,7 +29,7 @@ export function NotificationBell() {
       <TooltipTrigger asChild>
         <Link
           to="/inbox"
-          aria-label={count ? `Notifications, ${count} waiting for approval` : "Notifications"}
+          aria-label={count ? `Inbox, ${count} waiting` : "Inbox"}
           aria-current={active ? "page" : undefined}
           className={cn(
             "relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg transition-colors",
@@ -46,7 +46,7 @@ export function NotificationBell() {
           ) : null}
         </Link>
       </TooltipTrigger>
-      <TooltipContent>Notifications</TooltipContent>
+      <TooltipContent>Inbox</TooltipContent>
     </Tooltip>
   );
 }

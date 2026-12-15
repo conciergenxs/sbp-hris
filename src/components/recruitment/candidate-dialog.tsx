@@ -10,6 +10,7 @@ import {
   MapPin,
   RefreshCw,
   RotateCcw,
+  BellRing,
   Upload,
   UserX,
   Video,
@@ -30,10 +31,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { StatusBadge } from "@/components/app/status-badge";
 import { invalidate, useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
-import { fmtDate, fmtDateTime, idr } from "@/lib/format";
+import { fmtDate, fmtDateTime, fmtRelative, idr } from "@/lib/format";
+import { useSession } from "@/lib/session";
+import { PersonAvatar } from "@/components/app/person";
 import {
   ONBOARDING_DOC_LABEL,
-  SHORTLIST_THRESHOLD,
   STAGE_LABEL,
   analyzeCv,
   approveAssessment,
@@ -52,13 +54,15 @@ import {
   sendOfferFeedback,
   suggestedWorkEmail,
   undoReject,
-  uploadSignedOffer,
+  hiringUserOf,
+  lastReminder,
+  remindHiringUser,
   type Candidate,
   type CvMatch,
   type RecruitmentRow,
   type Stage,
 } from "@/lib/api/recruitment";
-import { branchById } from "@/mocks/data/company";
+import { branchById, positionById } from "@/mocks/data/company";
 import {
   AnswerVideo,
   CandidatePhoto,
@@ -246,18 +250,9 @@ function Rows({ items }: { items: { label: string; value: ReactNode }[] }) {
   );
 }
 
-/** The stage's decision: buttons sharing the width, an optional note above. */
-function ActionBar({ prompt, children }: { prompt?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="space-y-2.5">
-      {prompt ? (
-        <span className="inline-flex rounded-full border border-primary/25 bg-magenta-soft px-2.5 py-0.5 text-xs font-medium text-primary">
-          {prompt}
-        </span>
-      ) : null}
-      <div className="flex gap-2 [&>*]:flex-1">{children}</div>
-    </div>
-  );
+/** The stage's decision: buttons sharing the width. */
+function ActionBar({ children }: { children: ReactNode }) {
+  return <div className="flex gap-2 [&>*]:flex-1">{children}</div>;
 }
 
 interface RejectProps {
@@ -385,18 +380,6 @@ function PersonalTab({
           />
         ) : (
           <>
-            <Block>
-              <p className="text-sm text-muted-foreground">
-                {c.cvMatch
-                  ? `AI auto-shortlists anyone scoring ${SHORTLIST_THRESHOLD} or above. This one scored ${c.cvMatch.score}, so it's waiting on a manual look.`
-                  : c.cv
-                    ? "A CV is on file. Review it and decide."
-                    : "No CV on file yet. Review the profile and decide."}{" "}
-                {c.source === "database"
-                  ? "Approve moves them to Shortlisted and emails them an invitation to apply, with their own application link."
-                  : "Approve moves them to Shortlisted and sends the intake form."}
-              </p>
-            </Block>
             <ActionBar>
               <RejectButton onClick={() => setRejectOpen(true)} />
               <Button
@@ -811,31 +794,33 @@ function AssessmentTab({ c, rejectOpen, setRejectOpen }: { c: Candidate } & Reje
       {a.scores ? <ScoreCard c={c} /> : null}
 
       {c.stage === "assessment-review" && !c.excluded ? (
-        rejectOpen ? (
-          <RejectConfirm
-            c={c}
-            onCancel={() => setRejectOpen(false)}
-            onDone={() => setRejectOpen(false)}
-          />
-        ) : (
-          <ActionBar prompt="Pending HR review, AI can't approve this step itself">
-            <RejectButton onClick={() => setRejectOpen(true)} />
-            <Button
-              disabled={act.pending}
-              onClick={() =>
-                act.run(
-                  () => approveAssessment(c.id),
-                  (u) =>
-                    toast.success(`${u.name} approved for interview`, {
-                      description: "Send the interview invite from the Interview tab.",
-                    }),
-                )
-              }
-            >
-              <Check /> Approve
-            </Button>
-          </ActionBar>
-        )
+        <UserDecision c={c} task="review the assessment">
+          {rejectOpen ? (
+            <RejectConfirm
+              c={c}
+              onCancel={() => setRejectOpen(false)}
+              onDone={() => setRejectOpen(false)}
+            />
+          ) : (
+            <ActionBar>
+              <RejectButton onClick={() => setRejectOpen(true)} />
+              <Button
+                disabled={act.pending}
+                onClick={() =>
+                  act.run(
+                    () => approveAssessment(c.id),
+                    (u) =>
+                      toast.success(`${u.name} approved for interview`, {
+                        description: "Send the interview invite from the Interview tab.",
+                      }),
+                  )
+                }
+              >
+                <Check /> Approve
+              </Button>
+            </ActionBar>
+          )}
+        </UserDecision>
       ) : null}
       {(c.stage === "assessment-review" || c.stage === "assessment") && c.excluded ? (
         <RejectedPanel c={c} />
@@ -1017,24 +1002,26 @@ function InterviewTab({
       {c.stage === "interviewed" && !c.excluded ? (
         <>
           <InterviewReviewCard c={c} showWaiting />
-          {offerOpen ? (
-            <OfferSalaryConfirm
-              c={c}
-              onCancel={() => setOfferOpen(false)}
-              onDone={() => setOfferOpen(false)}
-            />
-          ) : rejectOpen ? (
-            <RejectConfirm
-              c={c}
-              onCancel={() => setRejectOpen(false)}
-              onDone={() => setRejectOpen(false)}
-            />
-          ) : (
-            <ActionBar>
-              <RejectButton onClick={() => setRejectOpen(true)} label="Reject candidate" />
-              <Button onClick={() => setOfferOpen(true)}>Move to offer</Button>
-            </ActionBar>
-          )}
+          <UserDecision c={c} task="decide after the interview">
+            {offerOpen ? (
+              <OfferSalaryConfirm
+                c={c}
+                onCancel={() => setOfferOpen(false)}
+                onDone={() => setOfferOpen(false)}
+              />
+            ) : rejectOpen ? (
+              <RejectConfirm
+                c={c}
+                onCancel={() => setRejectOpen(false)}
+                onDone={() => setRejectOpen(false)}
+              />
+            ) : (
+              <ActionBar>
+                <RejectButton onClick={() => setRejectOpen(true)} label="Reject candidate" />
+                <Button onClick={() => setOfferOpen(true)}>Move to offer</Button>
+              </ActionBar>
+            )}
+          </UserDecision>
         </>
       ) : null}
 
@@ -1187,7 +1174,6 @@ function OfferSalaryConfirm({
       <div className="text-sm font-medium">Offer salary for {c.name}</div>
       <Rows
         items={[
-          { label: "Approved by AI review", value: approved != null ? idr(approved) : "Not set" },
           { label: "Expected salary", value: c.expectedSalary ? idr(c.expectedSalary) : "-" },
         ]}
       />
@@ -1232,6 +1218,82 @@ function OfferSalaryConfirm({
           Generate offer letter
         </Button>
       </div>
+    </div>
+  );
+}
+
+// ── Hiring user ────────────────────────────────────────────────────────────
+/**
+ * A decision that belongs to the hiring user (the manager the role is hired
+ * for): the assessment review, the call after the interview and the offer.
+ * The user and a Super Admin can decide; HR Admin can only remind the user.
+ */
+function UserDecision({
+  c,
+  task,
+  children,
+}: {
+  c: Candidate;
+  /** What the user does here, after "to": "review the assessment". */
+  task: string;
+  children: ReactNode;
+}) {
+  const session = useSession();
+  const user = hiringUserOf(c.recruitmentId);
+  const [, setTick] = useState(0);
+  const act = useAct();
+  if (!user || user.id === session.employee.id) return <>{children}</>;
+  const who = `${user.fullName}, ${positionById(user.positionId)?.name ?? "hiring manager"}`;
+  if (session.role.key === "super-admin")
+    return (
+      <div className="space-y-2.5">
+        <p className="text-xs text-muted-foreground">
+          {who} is the one to {task}. As Super Admin you can decide now.
+        </p>
+        {children}
+      </div>
+    );
+  const sent = lastReminder(c.id);
+  const first = user.fullName.split(" ")[0];
+  return (
+    <div className="space-y-3 rounded-xl border bg-card p-3">
+      <div className="flex items-center gap-3">
+        <PersonAvatar id={user.id} name={user.fullName} hue={user.avatarHue} size={36} />
+        <div className="min-w-0 flex-1 text-sm">
+          <p className="font-medium">
+            Waiting for {first} to {task}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {who}. Only they or a Super Admin can decide.
+          </p>
+        </div>
+      </div>
+      <div className="flex items-center gap-3">
+        <Button
+          variant="outline"
+          className="flex-1"
+          disabled={act.pending}
+          onClick={() =>
+            act.run(
+              () => remindHiringUser(c.id),
+              (r) => {
+                setTick((n) => n + 1);
+                toast.success(`Reminder sent to ${r.name}`, {
+                  description: "As an app notification and an email.",
+                });
+              },
+            )
+          }
+        >
+          {act.pending ? <Loader2 className="animate-spin" /> : <BellRing />} Remind {first}
+        </Button>
+      </div>
+      {sent ? (
+        <p className="text-xs text-muted-foreground">
+          Reminded {fmtRelative(sent.at)}
+          {sent.count > 1 ? `, ${sent.count} times so far` : ""}.
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -1295,62 +1357,68 @@ function OfferingTab({ c }: { c: Candidate }) {
       o.status === "awaiting-hr" &&
       o.revision >= minRevision &&
       !c.excluded ? (
-        feedbackOpen ? (
-          <div className="space-y-2">
-            <Textarea
-              id="offer-feedback"
-              aria-label="What should AI change in the letter?"
-              autoFocus
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="What needs to change about this offer letter?"
-              className="min-h-[90px] text-sm"
-            />
-            <div className="flex gap-2 [&>*]:flex-1">
-              <Button variant="ghost" onClick={() => setFeedbackOpen(false)}>
-                Cancel
+        <UserDecision c={c} task="approve the offer letter">
+          {feedbackOpen ? (
+            <div className="space-y-2">
+              <Textarea
+                id="offer-feedback"
+                aria-label="What should AI change in the letter?"
+                autoFocus
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="What needs to change about this offer letter?"
+                className="min-h-[90px] text-sm"
+              />
+              <div className="flex gap-2 [&>*]:flex-1">
+                <Button variant="ghost" onClick={() => setFeedbackOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  disabled={!text.trim() || act.pending}
+                  onClick={() =>
+                    act.run(
+                      () => sendOfferFeedback(c.id, text),
+                      (u) => {
+                        setMinRevision(u.offer?.revision ?? 0);
+                        toast("Feedback sent to AI", {
+                          description: "The offer letter is being redrafted.",
+                        });
+                        setFeedbackOpen(false);
+                        setText("");
+                      },
+                    )
+                  }
+                >
+                  Send feedback
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <ActionBar>
+              <Button
+                variant="outline"
+                disabled={act.pending}
+                onClick={() => setFeedbackOpen(true)}
+              >
+                <RotateCcw /> Need AI feedback
               </Button>
               <Button
-                disabled={!text.trim() || act.pending}
+                disabled={act.pending}
                 onClick={() =>
                   act.run(
-                    () => sendOfferFeedback(c.id, text),
-                    (u) => {
-                      setMinRevision(u.offer?.revision ?? 0);
-                      toast("Feedback sent to AI", {
-                        description: "The offer letter is being redrafted.",
-                      });
-                      setFeedbackOpen(false);
-                      setText("");
-                    },
+                    () => approveOffer(c.id),
+                    (u) =>
+                      toast.success("Offer sent", {
+                        description: `Emailed to ${u.email ?? u.name}. Upload the signed copy once it's back.`,
+                      }),
                   )
                 }
               >
-                Send feedback
+                <Check /> Approve and send
               </Button>
-            </div>
-          </div>
-        ) : (
-          <ActionBar>
-            <Button variant="outline" disabled={act.pending} onClick={() => setFeedbackOpen(true)}>
-              <RotateCcw /> Need AI feedback
-            </Button>
-            <Button
-              disabled={act.pending}
-              onClick={() =>
-                act.run(
-                  () => approveOffer(c.id),
-                  (u) =>
-                    toast.success("Offer sent", {
-                      description: `Emailed to ${u.email ?? u.name}. Upload the signed copy once it's back.`,
-                    }),
-                )
-              }
-            >
-              <Check /> Approve and send
-            </Button>
-          </ActionBar>
-        )
+            </ActionBar>
+          )}
+        </UserDecision>
       ) : null}
 
       {c.stage === "offer" && o.status === "sent" && !c.excluded ? (
@@ -1358,12 +1426,11 @@ function OfferingTab({ c }: { c: Candidate }) {
           <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-soft px-3 py-2.5 text-sm text-warning">
             <Mail className="mt-0.5 h-4 w-4 shrink-0" />
             <span className="min-w-0 flex-1">
-              Sent to {c.email ?? "the candidate's email"} {fmtDateTime(o.sentAt)}.{" "}
-              {c.name.split(" ")[0]} signs it outside the system and sends the signed copy back.
+              Sent to {c.email ?? "the candidate's email"} {fmtDateTime(o.sentAt)}. Waiting for{" "}
+              {c.name.split(" ")[0]} to sign it and upload the signed copy on the offer page.
             </span>
             <OpenAsCandidate to="offer" token={o.token} />
           </div>
-          <SignedOfferUpload c={c} />
         </>
       ) : null}
 
@@ -1371,75 +1438,13 @@ function OfferingTab({ c }: { c: Candidate }) {
         <Block title="Signed offer letter">
           <FileLink href={o.signedFile?.url ?? letter} className="text-sm">
             <FileText className="h-4 w-4 shrink-0" /> {o.signedFile?.fileName ?? "Offer letter"},
-            uploaded {fmtDate(o.signedAt)}
+            uploaded by {c.name.split(" ")[0]} {fmtDate(o.signedAt)}
           </FileLink>
         </Block>
       ) : null}
 
       {c.stage === "offer" && c.excluded ? <RejectedPanel c={c} /> : null}
     </>
-  );
-}
-
-/** HR uploads the letter the candidate signed and returned; that moves them to Onboarding. */
-function SignedOfferUpload({ c }: { c: Candidate }) {
-  const [file, setFile] = useState<File | null>(null);
-  const act = useAct();
-  return (
-    <div className="space-y-2.5 rounded-xl border bg-card p-3">
-      <div className="text-sm font-medium">Signed offer letter</div>
-      {file ? (
-        <div className="flex items-center gap-2.5 rounded-lg bg-muted/50 px-3 py-2 text-sm">
-          <FileText className="h-4 w-4 shrink-0 text-primary" />
-          <span className="min-w-0 flex-1 truncate">{file.name}</span>
-          <span className="shrink-0 text-xs text-muted-foreground tabular">
-            {Math.max(1, Math.round(file.size / 1024))} KB
-          </span>
-          <button
-            type="button"
-            className="shrink-0 cursor-pointer text-xs font-medium text-primary hover:underline"
-            onClick={() => setFile(null)}
-            disabled={act.pending}
-          >
-            Remove
-          </button>
-        </div>
-      ) : (
-        <label className="flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed px-3 py-4 text-center text-sm hover:border-primary/40 hover:bg-muted/30">
-          <Upload className="h-4 w-4 text-muted-foreground" />
-          <span className="font-medium">Choose the signed letter</span>
-          <span className="text-xs text-muted-foreground">PDF or photo, up to 10 MB</span>
-          <input
-            type="file"
-            accept=".pdf,.jpg,.jpeg,.png"
-            className="sr-only"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          />
-        </label>
-      )}
-      <Button
-        className="w-full"
-        disabled={!file || act.pending}
-        onClick={() =>
-          file &&
-          act.run(
-            () =>
-              uploadSignedOffer(c.id, {
-                fileName: file.name,
-                bytes: file.size,
-                url: URL.createObjectURL(file),
-              }),
-            (u) =>
-              toast.success("Signed offer uploaded", {
-                description: `${u.name} moved to Onboarding. AI is sending the employee data form.`,
-              }),
-          )
-        }
-      >
-        {act.pending ? <Loader2 className="animate-spin" /> : <Upload />} Upload and move to
-        onboarding
-      </Button>
-    </div>
   );
 }
 
@@ -1574,8 +1579,8 @@ function OnboardingTab({ c }: { c: Candidate }) {
               className="text-sm"
             />
             <p className="text-xs text-muted-foreground">
-              Creates the employee and their onboarding plan, and sends the ESS invitation to this
-              address.
+              Their ESS username. Creates the employee and their onboarding plan, and sends the ESS
+              invitation to {c.email ?? "this address"}.
             </p>
             <div className="flex gap-2 [&>*]:flex-1">
               <Button variant="ghost" size="sm" onClick={() => setEmailOpen(false)}>

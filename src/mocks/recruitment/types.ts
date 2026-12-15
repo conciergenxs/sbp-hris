@@ -360,9 +360,9 @@ export interface Offer {
   draftedAt: string | null;
   sentAt: string | null;
   openedAt: string | null;
-  /** When HR uploaded the signed copy. The candidate signs outside the system. */
+  /** When the candidate uploaded the signed copy. They sign it outside the system. */
   signedAt: string | null;
-  /** The signed offer letter HR uploaded. */
+  /** The signed offer letter the candidate uploaded on the offer page. */
   signedFile: { fileName: string; url: string } | null;
 }
 
@@ -376,11 +376,12 @@ export const ASSET_GROUP_LABEL: Record<AssetGroup, string> = {
 };
 export type AssetList = Record<AssetGroup, string[]>;
 
-export type OnboardingDocKey = "ktp" | "npwp" | "kk";
+export type OnboardingDocKey = "ktp" | "npwp" | "kk" | "diploma";
 export const ONBOARDING_DOC_LABEL: Record<OnboardingDocKey, string> = {
   ktp: "KTP",
   npwp: "NPWP card",
   kk: "Kartu Keluarga (KK)",
+  diploma: "Latest diploma (ijazah)",
 };
 
 export interface Onboarding {

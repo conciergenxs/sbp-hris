@@ -27,7 +27,10 @@ export interface Employee {
   lastName: string;
   fullName: string;
   gender: Gender;
+  /** Work email: the ESS username. */
   email: string;
+  /** Where the ESS invitation went before their work mailbox existed. */
+  personalEmail?: string;
   phone: string;
   birthPlace: string;
   birthDate: string;

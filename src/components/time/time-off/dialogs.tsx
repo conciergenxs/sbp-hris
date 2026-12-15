@@ -28,6 +28,7 @@ import { num } from "@/lib/format";
 import { useMutation } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
 import { adjustBalance, createLeaveRequest, previewLeave } from "@/lib/api/time";
+import { delegateCandidates, holdsApprovals, needsAttachment } from "@/lib/api/app-requests";
 import { leavePolicies } from "@/mocks/time/leave";
 import { employeeById, employees } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
@@ -49,7 +50,6 @@ export function RequestTimeOffDialog({
   const [policyId, setPolicyId] = useState("lp-annual");
   const [start, setStart] = useState(day(1));
   const [end, setEnd] = useState(day(1));
-  const [half, setHalf] = useState<"full" | "morning" | "afternoon">("full");
   const [reason, setReason] = useState("");
   const [delegate, setDelegate] = useState("none");
   const [attachment, setAttachment] = useState<string | null>(null);
@@ -61,7 +61,6 @@ export function RequestTimeOffDialog({
       setPolicyId("lp-annual");
       setStart(defaultDate ?? day(1));
       setEnd(defaultDate ?? day(1));
-      setHalf("full");
       setReason("");
       setDelegate("none");
       setAttachment(null);
@@ -71,34 +70,25 @@ export function RequestTimeOffDialog({
   const e = employeeById(employeeId);
   const policies = leavePolicies.filter((p) => !e || !p.gender || p.gender === e.gender);
   const policy = leavePolicies.find((p) => p.id === policyId)!;
-  const single = start === end;
+  // Same rules as the employee app: whole days only, sick leave can be
+  // backdated 30 days, anything else starts today at the earliest.
+  const minDate = policyId === "lp-sick" ? day(-30) : day(0);
   const preview = employeeId
-    ? previewLeave(
-        employeeId,
-        policyId,
-        start,
-        end < start ? start : end,
-        single && half !== "full",
-      )
+    ? previewLeave(employeeId, policyId, start, end < start ? start : end, false)
     : null;
-  const delegates = useMemo(
-    () =>
-      e
-        ? employees
-            .filter(
-              (x) =>
-                x.active &&
-                x.id !== e.id &&
-                x.departmentId === e.departmentId &&
-                x.branchId === e.branchId,
-            )
-            .slice(0, 30)
-        : [],
-    [e],
-  );
+  const attachNeeded = needsAttachment(policy, preview?.days ?? 0);
+  const delegates = useMemo(() => delegateCandidates(employeeId), [employeeId]);
+  const canDelegate = holdsApprovals(employeeId) && delegates.length > 0;
 
   // Talenta: a request HR files for someone still goes through their approval line.
-  const submit = async (another = false) => {
+  const submit = async () => {
+    if (!reason.trim()) return setError("Write a reason.");
+    if (attachNeeded && !attachment)
+      return setError(
+        policy.attachment === "over-1-day"
+          ? "A doctor's note is required for more than 1 day."
+          : `${policy.name} needs a supporting document.`,
+      );
     try {
       await m.run(
         {
@@ -106,7 +96,7 @@ export function RequestTimeOffDialog({
           policyId,
           startDate: start,
           endDate: end < start ? start : end,
-          halfDay: single && half !== "full" ? half : null,
+          halfDay: null,
           reason,
           delegateId: delegate === "none" ? null : delegate,
           attachmentName: attachment,
@@ -115,11 +105,7 @@ export function RequestTimeOffDialog({
         session.employee.id,
       );
       toast.success("Time off requested. It's waiting for approval.");
-      if (another) {
-        setReason("");
-        setAttachment(null);
-        setError(null);
-      } else onOpenChange(false);
+      onOpenChange(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     }
@@ -142,7 +128,17 @@ export function RequestTimeOffDialog({
           </div>
           <div className="space-y-1.5">
             <Label>Policy</Label>
-            <Select value={policyId} onValueChange={setPolicyId}>
+            <Select
+              value={policyId}
+              onValueChange={(v) => {
+                setPolicyId(v);
+                const min = v === "lp-sick" ? day(-30) : day(0);
+                if (start < min) {
+                  setStart(min);
+                  if (end < min) setEnd(min);
+                }
+              }}
+            >
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
@@ -167,33 +163,15 @@ export function RequestTimeOffDialog({
                   setStart(d);
                   if (end < d) setEnd(d);
                 }}
-                min={day(-30)}
+                min={minDate}
+                max={day(365)}
               />
             </div>
             <div className="space-y-1.5">
               <Label>Until</Label>
-              <DateField value={end} onChange={setEnd} min={start} />
+              <DateField value={end} onChange={setEnd} min={start} max={day(365)} />
             </div>
           </div>
-          {policy.halfDay && single ? (
-            <RadioGroup
-              value={half}
-              onValueChange={(v) => setHalf(v as typeof half)}
-              className="flex flex-wrap gap-4"
-            >
-              {(
-                [
-                  ["full", "Full day"],
-                  ["morning", "Half day, morning"],
-                  ["afternoon", "Half day, afternoon"],
-                ] as const
-              ).map(([v, l]) => (
-                <label key={v} className="flex cursor-pointer items-center gap-2 text-sm">
-                  <RadioGroupItem value={v} /> {l}
-                </label>
-              ))}
-            </RadioGroup>
-          ) : null}
           {preview ? (
             <div
               className={cn(
@@ -246,18 +224,60 @@ export function RequestTimeOffDialog({
             </div>
           ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="to-reason">Reason</Label>
+            <Label htmlFor="to-reason">
+              Reason <span className="text-danger">*</span>
+            </Label>
             <Textarea
               id="to-reason"
               rows={2}
               value={reason}
+              placeholder="For example: family event back home"
               onChange={(ev) => setReason(ev.target.value)}
             />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label>
+              Attachment{" "}
+              {attachNeeded ? (
+                <span className="text-danger">*</span>
+              ) : (
+                <span className="font-normal text-muted-foreground">(optional)</span>
+              )}
+            </Label>
+            <input
+              ref={fileRef}
+              type="file"
+              className="hidden"
+              accept=".pdf,.jpg,.jpeg,.png"
+              onChange={(ev) => setAttachment(ev.target.files?.[0]?.name ?? null)}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full justify-start font-normal"
+              onClick={() => fileRef.current?.click()}
+            >
+              <Paperclip className="text-muted-foreground" />
+              <span className="truncate">{attachment ?? "Upload document"}</span>
+            </Button>
+            {policy.attachment === "over-1-day" ? (
+              <p className="text-xs text-muted-foreground">
+                A doctor's note is required for more than 1 day.
+              </p>
+            ) : policy.attachment === "required" ? (
+              <p className="text-xs text-muted-foreground">
+                {policy.name} needs a supporting document.
+              </p>
+            ) : null}
+          </div>
+          {/* Only for people who approve others, like the app. */}
+          {canDelegate ? (
             <div className="space-y-1.5">
-              <Label>Delegate (optional)</Label>
-              <Select value={delegate} onValueChange={setDelegate} disabled={!delegates.length}>
+              <Label>
+                Delegate my approvals to{" "}
+                <span className="font-normal text-muted-foreground">(optional)</span>
+              </Label>
+              <Select value={delegate} onValueChange={setDelegate}>
                 <SelectTrigger>
                   <SelectValue placeholder="No delegate" />
                 </SelectTrigger>
@@ -270,44 +290,18 @@ export function RequestTimeOffDialog({
                   ))}
                 </SelectContent>
               </Select>
+              <p className="text-xs text-muted-foreground">
+                Your team's requests go to this person while you're away.
+              </p>
             </div>
-            <div className="space-y-1.5">
-              <Label>
-                Attachment{" "}
-                {policy.attachment === "required" ? (
-                  <span className="text-danger">*</span>
-                ) : (
-                  <span className="font-normal text-muted-foreground">(optional)</span>
-                )}
-              </Label>
-              <input
-                ref={fileRef}
-                type="file"
-                className="hidden"
-                accept=".pdf,.jpg,.jpeg,.png"
-                onChange={(ev) => setAttachment(ev.target.files?.[0]?.name ?? null)}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full justify-start font-normal"
-                onClick={() => fileRef.current?.click()}
-              >
-                <Paperclip className="text-muted-foreground" />
-                <span className="truncate">{attachment ?? "Upload document"}</span>
-              </Button>
-            </div>
-          </div>
+          ) : null}
           {error ? <p className="text-sm text-danger">{error}</p> : null}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button variant="outline" onClick={() => submit(true)} disabled={m.pending}>
-            Save and create another
-          </Button>
-          <Button onClick={() => submit(false)} disabled={m.pending}>
+          <Button onClick={() => submit()} disabled={m.pending}>
             {m.pending ? <Loader2 className="animate-spin" /> : null}
             Submit request
           </Button>

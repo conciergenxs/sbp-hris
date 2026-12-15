@@ -40,14 +40,17 @@ import { departmentById, positionById } from "@/mocks/data/company";
 import { runs } from "@/mocks/payroll/store";
 import { announcements } from "@/mocks/app/announcements";
 import { appNow } from "@/lib/app/clock";
+import { synced } from "@/lib/sync";
 
 seedAppState();
 
 // ── Shared helpers ───────────────────────────────────────────────────────
 
 function allItems(): InboxItem[] {
+  // Hiring decisions are made in the dashboard's Recruitment, not in the app.
   return inboxSources()
     .flatMap((s) => s.list())
+    .filter((i) => !i.decideIn)
     .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
 }
 
@@ -571,7 +574,7 @@ function resultOf(itemId: string): DecisionResult {
   };
 }
 
-export async function approveRequest(
+async function approveRequestAction(
   me: string,
   itemId: string,
   note?: string,
@@ -581,7 +584,7 @@ export async function approveRequest(
   return mockRequest(() => resultOf(itemId));
 }
 
-export async function rejectRequest(
+async function rejectRequestAction(
   me: string,
   itemId: string,
   note: string,
@@ -594,7 +597,7 @@ export async function rejectRequest(
   return mockRequest(() => resultOf(itemId));
 }
 
-export async function approveMany(me: string, itemIds: string[]): Promise<number> {
+async function approveManyAction(me: string, itemIds: string[]): Promise<number> {
   await mockRequest(() => itemIds.forEach((id) => assertMine(me, id)));
   return bulkApprove(itemIds, me);
 }
@@ -893,3 +896,8 @@ export function markAllRead(me: string) {
     saveRead();
   });
 }
+
+// Shared with the other open tabs (see src/lib/sync.ts).
+export const approveRequest = synced("approveRequest", approveRequestAction);
+export const rejectRequest = synced("rejectRequest", rejectRequestAction);
+export const approveMany = synced("approveMany", approveManyAction);

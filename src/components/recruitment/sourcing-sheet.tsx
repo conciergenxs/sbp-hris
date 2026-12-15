@@ -6,7 +6,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Check, ExternalLink, Loader2, Pencil, RotateCcw } from "lucide-react";
+import { ExternalLink, Loader2, Pencil } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   Sheet,
@@ -15,6 +15,14 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Segmented } from "@/components/app/page";
@@ -37,8 +45,8 @@ import { CHART, axisProps } from "@/lib/chart-colors";
 import {
   AD_TYPES,
   approvePost,
+  editPost,
   postAd,
-  sendPostFeedback,
   type JobStreetAd,
   type LinkedInEngagement,
   type SocialPost,
@@ -311,14 +319,12 @@ function postBanner(post: SocialPost): { tone: BannerTone; text: string } {
     case "generating":
       return {
         tone: "wait",
-        text: post.lastFeedback
-          ? "AI is redrafting the post with your feedback."
-          : "AI is drafting the post.",
+        text: "AI is drafting the post.",
       };
     case "awaiting-approval":
       return {
         tone: "action",
-        text: `Approve the post to publish it on ${where}, or tell AI what to change.`,
+        text: `AI drafted this post. Edit anything you want, then post it on ${where}.`,
       };
     case "live":
       return {
@@ -537,11 +543,6 @@ function PostPanel({
           <PostPreview post={post} />
         </Section>
       )}
-      {post.lastFeedback ? (
-        <div className="border-l-2 border-amber py-0.5 pl-3 text-sm text-muted-foreground">
-          Your last feedback: "{post.lastFeedback}"
-        </div>
-      ) : null}
       <Facts
         items={[
           {
@@ -594,11 +595,9 @@ export function SourcingSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, platform]);
   const [editing, setEditing] = useState(false);
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [feedback, setFeedback] = useState("");
+  const [editingPost, setEditingPost] = useState(false);
   const post = useMutation(postAd);
   const approve = useMutation(approvePost);
-  const revise = useMutation(sendPostFeedback);
 
   const run = async (p: Promise<unknown>, ok: string, description?: string) => {
     try {
@@ -612,7 +611,6 @@ export function SourcingSheet({
   };
 
   let footer: ReactNode = null;
-  let note: ReactNode = null;
   if (tab === "jobstreet") {
     if (rec.ad.status === "draft")
       footer = (
@@ -646,63 +644,18 @@ export function SourcingSheet({
   } else if (rec[tab]) {
     const social = tab;
     const li = rec[social]!;
-    if (li.status === "awaiting-approval" && feedbackOpen) {
-      note = (
-        <div className="space-y-1.5">
-          <label htmlFor="li-feedback" className="text-sm font-medium">
-            What should AI change?
-          </label>
-          <Textarea
-            id="li-feedback"
-            autoFocus
-            value={feedback}
-            onChange={(e) => setFeedback(e.target.value)}
-            placeholder="For example mention the shuttle from Kosambi"
-            className="min-h-[72px] text-sm"
-          />
-        </div>
-      );
+    if (li.status === "awaiting-approval")
       footer = (
         <>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setFeedbackOpen(false);
-              setFeedback("");
-            }}
-          >
-            Cancel
-          </Button>
-          <Button
-            disabled={!feedback.trim() || revise.pending}
-            onClick={async () => {
-              if (
-                await run(
-                  revise.run(rec.id, social, feedback),
-                  "Feedback sent",
-                  "AI is redrafting the post.",
-                )
-              ) {
-                setFeedback("");
-                setFeedbackOpen(false);
-              }
-            }}
-          >
-            {revise.pending ? <Loader2 className="animate-spin" /> : null} Send feedback
-          </Button>
-        </>
-      );
-    } else if (li.status === "awaiting-approval")
-      footer = (
-        <>
-          <Button variant="outline" onClick={() => setFeedbackOpen(true)}>
-            <RotateCcw /> Feedback
+          <Button variant="outline" onClick={() => setEditingPost(true)}>
+            <Pencil /> Edit
           </Button>
           <Button
             disabled={approve.pending}
             onClick={() => run(approve.run(rec.id, social), `${NAME[social]} post published`)}
           >
-            {approve.pending ? <Loader2 className="animate-spin" /> : <Check />} Approve and post
+            {approve.pending ? <Loader2 className="animate-spin" /> : <LinkedInMark />} Post to
+            LinkedIn
           </Button>
         </>
       );
@@ -736,7 +689,6 @@ export function SourcingSheet({
                 value={tab}
                 onChange={(v) => {
                   setTab(v);
-                  setFeedbackOpen(false);
                 }}
                 options={tabs.map((p) => ({
                   value: p,
@@ -765,9 +717,78 @@ export function SourcingSheet({
             <PostPanel rec={rec} platform={tab} applied={applied[tab] ?? 0} />
           ) : null}
         </div>
-        {footer ? <SheetActions note={note}>{footer}</SheetActions> : null}
+        {footer ? <SheetActions>{footer}</SheetActions> : null}
       </SheetContent>
       <EditAdDialog rec={rec} open={editing} onOpenChange={setEditing} />
+      {tab === "linkedin" && rec.linkedin ? (
+        <EditPostDialog
+          rec={rec}
+          content={rec.linkedin.content}
+          open={editingPost}
+          onOpenChange={setEditingPost}
+        />
+      ) : null}
     </Sheet>
+  );
+}
+
+/** Edits the AI draft before posting, the same way the JobStreet post is edited. */
+function EditPostDialog({
+  rec,
+  content,
+  open,
+  onOpenChange,
+}: {
+  rec: RecruitmentRow;
+  content: string;
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+}) {
+  const [text, setText] = useState(content);
+  const save = useMutation(editPost);
+  useEffect(() => {
+    if (open) setText(content);
+  }, [open, content]);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Edit LinkedIn post</DialogTitle>
+          <DialogDescription>
+            Drafted by AI for {rec.role}. Change anything before you post it.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-1.5">
+          <Textarea
+            aria-label="Post text"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            className="min-h-[320px] text-sm leading-relaxed"
+          />
+          <p className="text-right text-xs text-muted-foreground tabular">
+            {num(text.length)} / 3,000
+          </p>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            disabled={!text.trim() || save.pending}
+            onClick={async () => {
+              try {
+                await save.run(rec.id, "linkedin", text);
+                toast.success("LinkedIn post saved");
+                onOpenChange(false);
+              } catch (e) {
+                toast.error((e as Error).message);
+              }
+            }}
+          >
+            {save.pending ? <Loader2 className="animate-spin" /> : null} Save changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

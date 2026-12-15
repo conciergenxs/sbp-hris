@@ -1,7 +1,16 @@
 import { SelfRequester } from "@/components/app/self-requester";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  benefitBalances,
+  claimableFamily,
+  requestError,
+  submitReimbursement,
+} from "@/lib/api/app-requests";
+import { translate } from "@/lib/app/i18n";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { BookOpen, Check, FileText, Plus, X } from "lucide-react";
+import { BookOpen, Check, FileText, Paperclip, Plus, X } from "lucide-react";
 import { PageHeader, Panel, Metric, LoadingBlock, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
@@ -636,52 +645,96 @@ function Policies() {
   );
 }
 
+interface ClaimItem {
+  key: number;
+  label: string;
+  /** "me" or a family member id. */
+  forWhom: string;
+  amount: number | "";
+}
+
+/**
+ * A reimbursement claim for the person signed in, with the app's fields: the
+ * benefit (and what's left of it), the receipt date, the receipts, then one or
+ * more items (what it was, who it was for, amount) adding up to the total.
+ * There's no separate description: the items say what was paid for.
+ */
 function NewRequestDialog({
   open,
-  forSelf,
   onOpenChange,
 }: {
   open: boolean;
-  /** Opened from the Home shortcut: the claim is the signed-in person's own. */
+  /** Opened from the Home shortcut. Every dashboard claim is the signed-in person's own. */
   forSelf: boolean;
   onOpenChange: (v: boolean) => void;
 }) {
   const s = useSession();
-  // Dashboard requests are always for the person signed in.
   const employeeId = s.employee.id;
-  const [policyId, setPolicyId] = useState("rp-optical");
-  const [expenseDate, setExpenseDate] = useState(day(-2));
-  const [amount, setAmount] = useState<number | "">("");
-  const [merchant, setMerchant] = useState("");
-  const [description, setDescription] = useState("");
-  const [files, setFiles] = useState<string[]>([]);
+  const balances = useApi(() => benefitBalances(employeeId), [employeeId]);
+  const family = useApi(() => claimableFamily(employeeId), [employeeId]);
+  const [policyId, setPolicyId] = useState<string>("");
+  const [expenseDate, setExpenseDate] = useState(day(0));
+  const [receipts, setReceipts] = useState<{ name: string; type: string; url: string }[]>([]);
+  const [items, setItems] = useState<ClaimItem[]>([]);
   const [tried, setTried] = useState(false);
-  const create = useMutation(createReimbursement);
-  const balances = useApi(
-    () => (employeeId ? getBalances(employeeId) : Promise.resolve([])),
-    [employeeId],
-  );
+  const [error, setError] = useState<string | null>(null);
+  const send = useMutation(submitReimbursement);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const nextKey = useRef(1);
+  const blankItem = (): ClaimItem => ({
+    key: nextKey.current++,
+    label: "",
+    forWhom: "me",
+    amount: "",
+  });
 
   useEffect(() => {
     if (open) {
-      setPolicyId("rp-optical");
-      setExpenseDate(day(-2));
-      setAmount("");
-      setMerchant("");
-      setDescription("");
-      setFiles([]);
+      setPolicyId("");
+      setExpenseDate(day(0));
+      setReceipts([]);
+      setItems([blankItem()]);
       setTried(false);
+      setError(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const policy = reimbursementPolicies.find((p) => p.id === policyId)!;
-  const bal = balances.data?.find((b) => b.policyId === policyId);
-  const over =
-    bal && bal.remaining !== null && typeof amount === "number" && amount > bal.remaining;
+  const bal = balances.data?.find((b) => b.policyId === policyId) ?? null;
+  const familyOk = !!bal?.family && (family.data?.length ?? 0) > 0;
+  const total = items.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+  const after = bal?.remaining != null ? bal.remaining - total : null;
+  const policyName = (id: string) => reimbursementPolicies.find((p) => p.id === id)?.name ?? id;
+  const setItem = (key: number, patch: Partial<ClaimItem>) =>
+    setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)));
+
+  const submit = async () => {
+    setTried(true);
+    setError(null);
+    if (!policyId || !receipts.length || !items.length) return;
+    if (items.some((i) => !i.label.trim() || !(Number(i.amount) > 0))) return;
+    try {
+      const r = await send.run({
+        employeeId,
+        policyId,
+        expenseDate,
+        items: items.map((i) => ({
+          label: i.label,
+          beneficiaryId: i.forWhom === "me" ? null : i.forWhom,
+          amount: Number(i.amount),
+        })),
+        photos: receipts,
+      });
+      toast.success(`${r.code} submitted for approval`);
+      onOpenChange(false);
+    } catch (err) {
+      setError(requestError(err, (k, v) => translate("en", k, v), "en"));
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>New reimbursement request</DialogTitle>
           <DialogDescription>
@@ -693,130 +746,177 @@ function NewRequestDialog({
           <Field label="Employee">
             <SelfRequester />
           </Field>
-          <Field label="Benefit">
+          <Field label="Benefit" error={tried && !policyId ? "Pick a benefit." : null}>
             <Select value={policyId} onValueChange={setPolicyId}>
-              <SelectTrigger>
-                <SelectValue />
+              <SelectTrigger aria-invalid={(tried && !policyId) || undefined}>
+                <SelectValue placeholder="Pick a benefit" />
               </SelectTrigger>
               <SelectContent>
-                {reimbursementPolicies.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.name}
+                {(balances.data ?? []).map((b) => (
+                  <SelectItem key={b.policyId} value={b.policyId}>
+                    {policyName(b.policyId)}
+                    <span className="ml-2 text-muted-foreground">
+                      {b.remaining === null
+                        ? b.maxPerRequest
+                          ? `max ${idr(b.maxPerRequest)} per claim`
+                          : "no yearly limit"
+                        : `${idr(b.remaining)} left`}
+                    </span>
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </Field>
-          {employeeId ? (
-            balances.loading && !balances.data ? (
-              <LoadingBlock className="py-4" />
-            ) : bal ? (
-              <div className="rounded-lg border bg-muted/30 px-4 py-3 text-sm">
-                {bal.limit === null && !policy.unlimited ? (
-                  <p className="text-danger">
-                    This employee's job level isn't eligible for {policy.name.toLowerCase()}.
-                  </p>
-                ) : policy.unlimited ? (
-                  <p className="text-muted-foreground">
-                    No yearly limit. {idr(bal.used)} claimed this year.
-                  </p>
-                ) : (
-                  <p className="text-muted-foreground">
-                    Remaining{" "}
-                    <span className="font-semibold text-foreground">{idr(bal.remaining ?? 0)}</span>{" "}
-                    of {idr(bal.limit ?? 0)} this year
-                    {bal.pending ? `, ${idr(bal.pending)} waiting approval` : ""}.
-                  </p>
-                )}
-              </div>
-            ) : null
-          ) : null}
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="Expense date" htmlFor="exp-date">
-              <DateField id="exp-date" value={expenseDate} max={day(0)} onChange={setExpenseDate} />
-            </Field>
-            <Field
-              label="Amount"
-              htmlFor="amt"
-              error={
-                tried && !amount
-                  ? "Enter the amount."
-                  : over
-                    ? "More than the remaining balance."
-                    : null
-              }
-            >
-              <MoneyInput
-                id="amt"
-                value={amount}
-                onChange={setAmount}
-                invalid={(tried && !amount) || !!over}
-              />
-            </Field>
-          </div>
-          <Field
-            label="Merchant"
-            htmlFor="merchant"
-            error={tried && !merchant.trim() ? "Enter the merchant." : null}
-          >
-            <Input
-              id="merchant"
-              value={merchant}
-              onChange={(e) => setMerchant(e.target.value)}
-              placeholder={`For example: ${policy.merchants[0]}`}
-            />
-          </Field>
-          <Field
-            label="Description"
-            htmlFor="desc"
-            error={tried && !description.trim() ? "Describe the expense." : null}
-          >
-            <Textarea
-              id="desc"
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
+          <Field label="Receipt date" htmlFor="exp-date">
+            <DateField
+              id="exp-date"
+              value={expenseDate}
+              min={day(-90)}
+              max={day(0)}
+              onChange={setExpenseDate}
             />
           </Field>
           <Field
             label="Receipts"
-            error={tried && !files.length ? "Attach at least one receipt." : null}
+            error={tried && !receipts.length ? "Attach at least one receipt." : null}
           >
-            <ReceiptPicker files={files} onChange={setFiles} invalid={tried && !files.length} />
+            <input
+              ref={fileRef}
+              type="file"
+              multiple
+              accept="image/*,application/pdf"
+              className="hidden"
+              onChange={(e) => {
+                const add = Array.from(e.target.files ?? []).map((f) => ({
+                  name: f.name,
+                  type: f.type,
+                  url: URL.createObjectURL(f),
+                }));
+                setReceipts((xs) => [
+                  ...xs,
+                  ...add.filter((a) => !xs.some((x) => x.name === a.name)),
+                ]);
+                e.target.value = "";
+              }}
+            />
+            {receipts.length ? (
+              <ul className="mb-2 space-y-1.5">
+                {receipts.map((f) => (
+                  <li
+                    key={f.name}
+                    className="flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-1.5 text-sm"
+                  >
+                    <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${f.name}`}
+                      className="text-muted-foreground hover:text-foreground"
+                      onClick={() => setReceipts((xs) => xs.filter((x) => x.name !== f.name))}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className={tried && !receipts.length ? "border-danger" : undefined}
+              onClick={() => fileRef.current?.click()}
+            >
+              <Paperclip /> {receipts.length ? "Add more receipts" : "Attach receipts"}
+            </Button>
           </Field>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Items</p>
+            <div className="divide-y rounded-lg border">
+              {items.map((i) => {
+                const bad = tried && (!i.label.trim() || !(Number(i.amount) > 0));
+                return (
+                  <div key={i.key} className="grid gap-2 p-3 sm:grid-cols-[1fr_9rem_9rem_auto]">
+                    <Input
+                      aria-label="Item"
+                      value={i.label}
+                      onChange={(e) => setItem(i.key, { label: e.target.value })}
+                      placeholder="For example: fuel, parking, eyeglass lenses"
+                      aria-invalid={(bad && !i.label.trim()) || undefined}
+                    />
+                    <Select
+                      value={familyOk ? i.forWhom : "me"}
+                      onValueChange={(v) => setItem(i.key, { forWhom: v })}
+                      disabled={!familyOk}
+                    >
+                      <SelectTrigger aria-label="For">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="me">Me</SelectItem>
+                        {(family.data ?? []).map((m) => (
+                          <SelectItem key={m.id} value={m.id}>
+                            {m.name.split(" ")[0]} ({m.relation.toLowerCase()})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <MoneyInput
+                      value={i.amount}
+                      onChange={(v) => setItem(i.key, { amount: v })}
+                      invalid={bad && !(Number(i.amount) > 0)}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Remove item"
+                      disabled={items.length === 1}
+                      onClick={() => setItems((xs) => xs.filter((x) => x.key !== i.key))}
+                    >
+                      <X />
+                    </Button>
+                  </div>
+                );
+              })}
+              <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="-ml-2 text-primary hover:text-primary"
+                  onClick={() => setItems((xs) => [...xs, blankItem()])}
+                >
+                  <Plus /> Add item
+                </Button>
+                <div className="text-right">
+                  <p className="text-sm">
+                    Total <span className="font-semibold tabular">{idr(total)}</span>
+                  </p>
+                  {after !== null ? (
+                    <p
+                      className={cn("text-xs", after < 0 ? "text-danger" : "text-muted-foreground")}
+                    >
+                      {after < 0
+                        ? `More than the ${idr(bal?.remaining ?? 0)} left`
+                        : `${idr(after)} left after this claim`}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+            {tried && items.some((i) => !i.label.trim() || !(Number(i.amount) > 0)) ? (
+              <p className="text-xs text-danger">Give every item a name and an amount.</p>
+            ) : null}
+          </div>
+          {error ? <p className="text-sm text-danger">{error}</p> : null}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button
-            disabled={create.pending}
-            onClick={async () => {
-              setTried(true);
-              if (
-                !employeeId ||
-                !amount ||
-                !merchant.trim() ||
-                !description.trim() ||
-                !files.length
-              )
-                return;
-              const r = await withToast(
-                create.run({
-                  employeeId,
-                  policyId,
-                  expenseDate,
-                  amount: Number(amount),
-                  description,
-                  merchant,
-                  receiptCount: files.length,
-                }),
-                (x) => `${x.code} submitted for approval`,
-              );
-              if (r.ok) onOpenChange(false);
-            }}
-          >
-            {create.pending ? "Submitting" : "Submit request"}
+          <Button disabled={send.pending} onClick={submit}>
+            {send.pending ? "Submitting" : "Submit request"}
           </Button>
         </DialogFooter>
       </DialogContent>

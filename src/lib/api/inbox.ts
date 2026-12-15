@@ -1,6 +1,7 @@
 import { mockRequest, must } from "@/mocks/runtime";
 import "@/mocks/inbox-sources";
 import { inboxSources, visibleInboxSources, type InboxItem } from "@/mocks/inbox";
+import { synced } from "@/lib/sync";
 
 export type { InboxItem, InboxStatus, InboxCategory, InboxStep } from "@/mocks/inbox";
 
@@ -21,21 +22,21 @@ function sourceOf(itemId: string) {
   );
 }
 
-export function approveInboxItem(itemId: string, approverId: string, note?: string): Promise<void> {
+function approveInboxItemAction(itemId: string, approverId: string, note?: string): Promise<void> {
   return mockRequest(() => {
     const src = sourceOf(itemId);
     src.approve(itemId.slice(src.key.length + 1), approverId, note);
   });
 }
 
-export function rejectInboxItem(itemId: string, approverId: string, note: string): Promise<void> {
+function rejectInboxItemAction(itemId: string, approverId: string, note: string): Promise<void> {
   return mockRequest(() => {
     const src = sourceOf(itemId);
     src.reject(itemId.slice(src.key.length + 1), approverId, note);
   });
 }
 
-export function bulkApprove(itemIds: string[], approverId: string): Promise<number> {
+function bulkApproveAction(itemIds: string[], approverId: string): Promise<number> {
   return mockRequest(() => {
     for (const id of itemIds) {
       const src = sourceOf(id);
@@ -44,3 +45,8 @@ export function bulkApprove(itemIds: string[], approverId: string): Promise<numb
     return itemIds.length;
   }, 300);
 }
+
+// Shared with the other open tabs (see src/lib/sync.ts).
+export const approveInboxItem = synced("approveInboxItem", approveInboxItemAction);
+export const rejectInboxItem = synced("rejectInboxItem", rejectInboxItemAction);
+export const bulkApprove = synced("bulkApprove", bulkApproveAction);

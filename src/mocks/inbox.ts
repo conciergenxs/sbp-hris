@@ -49,6 +49,15 @@ export interface InboxItem {
   /** Optional in-app route with more detail. */
   href?: string;
   attachmentPath?: string;
+  /** Who the request is about when it isn't an employee: a candidate. */
+  subject?: { name: string; hue: number };
+  /**
+   * Decided in its own module, where the full review is (Recruitment), not
+   * with Approve and Reject here. The Inbox links there instead.
+   */
+  decideIn?: { label: string; href: string };
+  /** The last reminder sent to the approver whose turn it is. */
+  reminder?: { at: string; count: number };
 }
 
 export interface InboxSource {

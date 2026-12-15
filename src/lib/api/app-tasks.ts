@@ -14,6 +14,7 @@ import {
   type Task,
   type TaskStatus,
 } from "@/mocks/app/tasks";
+import { synced } from "@/lib/sync";
 
 export type { Task, TaskStatus, TaskEvent } from "@/mocks/app/tasks";
 
@@ -79,7 +80,7 @@ export function taskProjects(employeeId: string): string[] {
   return e ? projectsFor(e) : [];
 }
 
-export function createTask(input: {
+function createTaskAction(input: {
   creatorId: string;
   assigneeId: string;
   title: string;
@@ -153,3 +154,6 @@ export function moveTask(
     return { ...t };
   }, 250);
 }
+
+// Shared with the other open tabs (see src/lib/sync.ts).
+export const createTask = synced("createTask", createTaskAction);

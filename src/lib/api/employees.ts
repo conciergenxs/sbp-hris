@@ -8,6 +8,7 @@
  * `entityIds` so callers can pass `useScope().entityIds`.
  */
 import { blankExtras, onboardingExtras } from "@/mocks/employees/onboarding-extra";
+import { ESS_INVITE_TASK, hireTasks } from "@/mocks/employees/hire-tasks";
 import { fail, mockRequest, must, newId, sizeLabel } from "@/mocks/runtime";
 import { recordSalary } from "@/mocks/payroll/salary";
 import { addDays, at, day, parseYmd, today, ymd } from "@/mocks/dates";
@@ -325,7 +326,10 @@ export function updatePayroll(id: string, patch: PayrollPatch): Promise<Employee
 export interface NewEmployeeInput {
   firstName: string;
   lastName: string;
+  /** Work email: becomes their ESS username. */
   email: string;
+  /** Personal email: the ESS invitation is sent here. */
+  personalEmail?: string;
   phone: string;
   birthPlace: string;
   birthDate: string;
@@ -364,6 +368,14 @@ export interface NewEmployeeInput {
    * ask for them again, and announcing the new joiner becomes a task.
    */
   fromRecruitment?: boolean;
+  /** Files HR uploaded on Add employee: the signed agreement, KTP, KK, NPWP, diploma. */
+  documents?: {
+    name: string;
+    fileName: string;
+    url: string;
+    bytes: number;
+    category: EmployeeDocument["category"];
+  }[];
 }
 
 export function previewEmployeeId(branchId: string): string {
@@ -374,7 +386,9 @@ export function previewEmployeeId(branchId: string): string {
 export function createEmployee(input: NewEmployeeInput): Promise<Employee> {
   return mockRequest(() => {
     if (!input.firstName.trim()) fail("First name is required.");
-    if (!validEmail(input.email)) fail("Enter a valid email address.");
+    if (!validEmail(input.email)) fail("Enter a valid work email.");
+    if (input.personalEmail && !validEmail(input.personalEmail))
+      fail("Enter a valid personal email.");
     if (employees.some((x) => x.email.toLowerCase() === input.email.toLowerCase()))
       fail("Another employee already uses this email.");
     if (input.nik && employees.some((x) => x.nik === input.nik))
@@ -398,6 +412,7 @@ export function createEmployee(input: NewEmployeeInput): Promise<Employee> {
       fullName,
       gender: input.gender,
       email: input.email.trim().toLowerCase(),
+      personalEmail: input.personalEmail?.trim().toLowerCase() || undefined,
       phone: input.phone,
       birthPlace: input.birthPlace,
       birthDate: input.birthDate,
@@ -450,28 +465,30 @@ export function createEmployee(input: NewEmployeeInput): Promise<Employee> {
     essStatus.set(e.id, input.inviteEss ? "Invited" : "Not invited");
     if (input.setOnboarding) {
       const now = new Date().toISOString();
-      let tasks = onboardingTasks(e);
-      if (input.fromRecruitment) {
-        const hrId = tasks.find((t) => t.category === "BPJS")?.assigneeId ?? e.id;
-        tasks = tasks.map((t) =>
-          t.title === "Collect KTP, KK, NPWP and diploma copies"
-            ? { ...t, title: "Collect diploma copy" }
-            : // The signed offer letter uploaded in Recruitment is the agreement.
-              t.title.startsWith("Sign employment agreement") ||
-                t.title === "Create ESS account and send invitation"
-              ? { ...t, status: "Done" as const, doneAt: now }
-              : t,
-        );
-        tasks.push({
-          id: newId("tsk"),
-          title: "Announce the new joiner to all staff",
-          category: "Orientation",
-          assigneeId: hrId,
-          dueDate: e.joinDate,
-          status: "To do",
-          doneAt: null,
-        });
-      }
+      const template = onboardingTasks(e);
+      const hrId = template.find((t) => t.category === "BPJS")?.assigneeId ?? e.id;
+      template.push({
+        id: newId("tsk"),
+        title: "Announce the new joiner to all staff",
+        category: "Orientation",
+        assigneeId: hrId,
+        dueDate: e.joinDate,
+        status: "To do",
+        doneAt: null,
+      });
+      const docs = input.documents ?? [];
+      // A Recruitment hire's list is matched to their data form in linkRecruitmentHire.
+      const tasks = input.fromRecruitment
+        ? template
+        : hireTasks(e, template, {
+            source: "manual",
+            documents: docs.map((d) => ({ name: d.name, at: now })),
+            invitedAt: input.inviteEss ? now : null,
+            married: e.maritalStatus === "Married",
+            children: e.children,
+            bpjsKetenagakerjaan: e.bpjsKetenagakerjaan,
+            bpjsKesehatan: e.bpjsKesehatan,
+          });
       onboardings.push({
         id: `onb-${e.id}`,
         employeeId: e.id,
@@ -481,13 +498,40 @@ export function createEmployee(input: NewEmployeeInput): Promise<Employee> {
         completedAt: null,
         tasks,
       });
-      if (input.fromRecruitment) {
-        const extras = blankExtras({ employeeId: e.id });
-        onboardingExtras.set(`onb-${e.id}`, {
-          ...extras,
-          forms: extras.forms.filter((f) => f.formId !== "frm-onb-data"),
+      const extras = blankExtras({ employeeId: e.id });
+      onboardingExtras.set(
+        `onb-${e.id}`,
+        input.fromRecruitment
+          ? { ...extras, forms: extras.forms.filter((f) => f.formId !== "frm-onb-data") }
+          : {
+              ...extras,
+              // HR typed the data in, so no data form; the agreement is signed
+              // on paper and uploaded, not sent for e-signing.
+              addedBy: { byId: sessionUserId(), at: now },
+              forms: [],
+              documents: docs.map((d, i) => ({
+                templateId: `hire-${i}`,
+                name: d.name,
+                status: "Uploaded" as const,
+                at: now,
+                path: d.url,
+              })),
+            },
+      );
+      docs.forEach((d, i) => {
+        uploadedDocuments.push({
+          id: newId("doc"),
+          employeeId: e.id,
+          category: d.category,
+          name: d.name,
+          fileName: d.fileName,
+          uploadedAt: now,
+          uploadedById: sessionUserId(),
+          size: sizeLabel(d.bytes || (180 + ((i * 53) % 170)) * 1024),
+          path: d.url,
+          generated: false,
         });
-      }
+      });
     }
     return e;
   }, 350);
@@ -511,6 +555,12 @@ export function sendEssInvitations(ids: string[]): Promise<number> {
       if (e && e.active && essOf(e) !== "Active") {
         essStatus.set(id, "Invited");
         n += 1;
+        // Tick the onboarding task to send it, if there is one.
+        const now = new Date().toISOString();
+        for (const t of onboardings.find((o) => o.employeeId === id)?.tasks ?? []) {
+          if (t.title.startsWith(ESS_INVITE_TASK) && t.status !== "Done")
+            Object.assign(t, { status: "Done", doneAt: now });
+        }
       }
     }
     return n;
@@ -1368,7 +1418,7 @@ export interface OnboardingRow extends Onboarding {
   overdue: number;
 }
 
-export function listOnboarding(): Promise<{ plans: OnboardingRow[]; notSetUp: Employee[] }> {
+export function listOnboarding(): Promise<{ plans: OnboardingRow[] }> {
   return mockRequest(() => {
     const plans = onboardings.map((o) => {
       const done = o.tasks.filter((t) => t.status === "Done").length;
@@ -1381,32 +1431,7 @@ export function listOnboarding(): Promise<{ plans: OnboardingRow[]; notSetUp: Em
             : o.tasks.filter((t) => t.status !== "Done" && t.dueDate < day(0)).length,
       };
     });
-    const notSetUp = employees.filter(
-      (e) =>
-        e.active && daysSince(e.joinDate) <= 60 && !onboardings.some((o) => o.employeeId === e.id),
-    );
-    return { plans, notSetUp };
-  });
-}
-
-export function setUpOnboarding(employeeIds: string[]): Promise<number> {
-  return mockRequest(() => {
-    let n = 0;
-    for (const id of employeeIds) {
-      const e = employeeById(id);
-      if (!e || onboardings.some((o) => o.employeeId === id)) continue;
-      onboardings.push({
-        id: `onb-${id}`,
-        employeeId: id,
-        status: "Not started",
-        createdAt: new Date().toISOString(),
-        startedAt: null,
-        completedAt: null,
-        tasks: onboardingTasks(e),
-      });
-      n += 1;
-    }
-    return n;
+    return { plans };
   });
 }
 

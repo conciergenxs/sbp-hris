@@ -14,6 +14,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/session";
 import { seedAppState } from "@/mocks/app/seed";
+import "@/lib/sync-boot";
 
 // The employee app's opening records (pending requests, the manager queue,
 // loans and cash advances) go into the shared stores before any screen,

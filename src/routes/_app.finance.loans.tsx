@@ -1,5 +1,8 @@
 import { SelfRequester } from "@/components/app/self-requester";
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { loanTypes, requestError, submitLoan } from "@/lib/api/app-requests";
+import { translate } from "@/lib/app/i18n";
 import { createFileRoute } from "@tanstack/react-router";
 import { Check, FileText, Plus, X } from "lucide-react";
 import { PageHeader, Metric, LoadingBlock, Segmented } from "@/components/app/page";
@@ -655,6 +658,13 @@ function LoanSheet({
   );
 }
 
+/** A sensible first tenor per loan type, like the app. */
+const DEFAULT_TENOR: Record<string, number> = {
+  "lp-employee": 12,
+  "lp-emergency": 3,
+  "lp-vehicle": 24,
+};
+
 function NewLoanDialog({
   open,
   onOpenChange,
@@ -664,21 +674,26 @@ function NewLoanDialog({
 }) {
   // Dashboard requests are always for the person signed in.
   const employeeId = useSession().employee.id;
-  const [policyId, setPolicyId] = useState("lp-employee");
+  // The same types as the app, with service length deciding which can be picked.
+  const types = useMemo(() => loanTypes(employeeId), [employeeId]);
+  const firstType = types.find((x) => x.eligible)?.id ?? "lp-employee";
+  const [policyId, setPolicyId] = useState(firstType);
   const [principal, setPrincipal] = useState<number | "">("");
   const [tenor, setTenor] = useState("12");
   const [purpose, setPurpose] = useState("");
   const [tried, setTried] = useState(false);
-  const create = useMutation(createLoan);
+  const create = useMutation(submitLoan);
+  const [error, setError] = useState<string | null>(null);
   const loans = useApi(() => listLoans(), []);
 
   useEffect(() => {
     if (open) {
-      setPolicyId("lp-employee");
+      setPolicyId(firstType);
       setPrincipal("");
-      setTenor("12");
+      setTenor(String(DEFAULT_TENOR[firstType] ?? 12));
       setPurpose("");
       setTried(false);
+      setError(null);
     }
   }, [open]);
 
@@ -714,16 +729,28 @@ function NewLoanDialog({
             <SelfRequester />
           </Field>
           <Field label="Loan type" hint={policy.description}>
-            <Select value={policyId} onValueChange={setPolicyId}>
+            <Select
+              value={policyId}
+              onValueChange={(v) => {
+                setPolicyId(v);
+                setTenor(String(DEFAULT_TENOR[v] ?? 12));
+              }}
+            >
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {loanPolicies.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.name}, up to {idrShort(p.maxAmount)}
-                  </SelectItem>
-                ))}
+                {loanPolicies.map((p) => {
+                  const t = types.find((x) => x.id === p.id);
+                  return (
+                    <SelectItem key={p.id} value={p.id} disabled={!t?.eligible}>
+                      {p.name}, up to {idrShort(p.maxAmount)}
+                      {!t?.eligible
+                        ? `, after ${plural(p.minTenureMonths, "month")} of service`
+                        : ""}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </Field>
@@ -821,8 +848,10 @@ function NewLoanDialog({
               rows={2}
               value={purpose}
               onChange={(x) => setPurpose(x.target.value)}
+              placeholder="For example: school enrolment fees"
             />
           </Field>
+          {error ? <p className="text-sm text-danger">{error}</p> : null}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -832,18 +861,21 @@ function NewLoanDialog({
             disabled={create.pending}
             onClick={async () => {
               setTried(true);
+              setError(null);
               if (!employeeId || !principal || !purpose.trim()) return;
-              const r = await withToast(
-                create.run({
+              try {
+                const r = await create.run({
                   employeeId,
                   policyId,
                   principal: Number(principal),
                   tenor: Number(tenor),
                   purpose,
-                }),
-                (x) => `${x.code} submitted for approval`,
-              );
-              if (r.ok) onOpenChange(false);
+                });
+                toast.success(`${r.code} submitted for approval`);
+                onOpenChange(false);
+              } catch (err) {
+                setError(requestError(err, (k, v) => translate("en", k, v), "en"));
+              }
             }}
           >
             {create.pending ? "Submitting" : "Submit loan"}

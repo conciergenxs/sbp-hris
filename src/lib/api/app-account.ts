@@ -55,6 +55,7 @@ import {
   type OnboardingForm,
 } from "@/mocks/app/account";
 import { approvalChain, listEmployeeDocuments } from "@/lib/api/employees";
+import { synced } from "@/lib/sync";
 
 export type { CompanyFile, ExtraContact, JoinerTask, JoinerTaskKind, OnboardingForm };
 export type { DataChangeRequest, EmployeeDocument, A1, CalendarEvent };
@@ -347,7 +348,7 @@ export function myDataChanges(employeeId: string): Promise<DataChangeRequest[]> 
   );
 }
 
-export function submitDataChange(input: {
+function submitDataChangeAction(input: {
   employeeId: string;
   kind: ChangeKind;
   changes: DataChange[];
@@ -386,7 +387,7 @@ export function submitDataChange(input: {
 }
 
 /** A new profile photo, for HR to approve. The clock-in face photo is separate. */
-export function submitPhotoChange(input: {
+function submitPhotoChangeAction(input: {
   employeeId: string;
   photo: UploadedFile;
   note: string;
@@ -440,7 +441,7 @@ export function myEmergencyContacts(employeeId: string): Promise<EmergencyContac
   return mockRequest(() => contactsOf(me(employeeId)));
 }
 
-export function saveEmergencyContact(
+function saveEmergencyContactAction(
   employeeId: string,
   c: { id?: string; name: string; relation: string; phone: string },
 ): Promise<EmergencyContact[]> {
@@ -464,7 +465,7 @@ export function saveEmergencyContact(
   }, 300);
 }
 
-export function removeEmergencyContact(employeeId: string, id: string): Promise<void> {
+function removeEmergencyContactAction(employeeId: string, id: string): Promise<void> {
   return mockRequest(() => {
     if (id === "primary") fail("The main contact can be changed, not removed.");
     const list = extraContactsOf(me(employeeId));
@@ -503,7 +504,7 @@ export function myDocuments(employeeId: string): Promise<MyDocuments> {
   );
 }
 
-export function uploadMyDocument(
+function uploadMyDocumentAction(
   employeeId: string,
   input: { name: string; category: EmployeeDocument["category"]; file: UploadedFile },
 ): Promise<EmployeeDocument> {
@@ -586,7 +587,7 @@ export function getMyReprimand(employeeId: string, id: string): Promise<MyReprim
   });
 }
 
-export function acknowledgeReprimand(employeeId: string, id: string): Promise<void> {
+function acknowledgeReprimandAction(employeeId: string, id: string): Promise<void> {
   return mockRequest(() => {
     must(
       reprimands.find((x) => x.id === id && x.employeeId === employeeId),
@@ -839,7 +840,7 @@ const DOC_FOR: Partial<
  * Completes one of my onboarding tasks. Document tasks file the upload to
  * my documents, so HR sees it on the employee profile.
  */
-export function completeJoinerTask(
+function completeJoinerTaskAction(
   employeeId: string,
   kind: JoinerTaskKind,
   files: UploadedFile[] = [],
@@ -886,7 +887,7 @@ export function reopenJoinerTask(employeeId: string, kind: JoinerTaskKind): Prom
   });
 }
 
-export function submitOnboardingForm(
+function submitOnboardingFormAction(
   employeeId: string,
   input: Omit<OnboardingForm, "submittedAt"> & {
     emergency: { name: string; relation: string; phone: string };
@@ -929,3 +930,16 @@ export function changePassword(current: string, next: string): Promise<void> {
     if (next === current) fail("same");
   }, 500);
 }
+
+// Shared with the other open tabs (see src/lib/sync.ts).
+export const submitDataChange = synced("submitDataChange", submitDataChangeAction);
+export const submitPhotoChange = synced("submitPhotoChange", submitPhotoChangeAction);
+export const saveEmergencyContact = synced("saveEmergencyContact", saveEmergencyContactAction);
+export const removeEmergencyContact = synced(
+  "removeEmergencyContact",
+  removeEmergencyContactAction,
+);
+export const uploadMyDocument = synced("uploadMyDocument", uploadMyDocumentAction);
+export const acknowledgeReprimand = synced("acknowledgeReprimand", acknowledgeReprimandAction);
+export const completeJoinerTask = synced("completeJoinerTask", completeJoinerTaskAction);
+export const submitOnboardingForm = synced("submitOnboardingForm", submitOnboardingFormAction);

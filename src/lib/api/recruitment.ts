@@ -32,7 +32,7 @@ import {
   type Source,
   type Stage,
 } from "@/mocks/recruitment/types";
-import { needsHr } from "@/lib/api/recruitment-status";
+import { hiringUserOf, needsAction } from "@/lib/api/recruitment-status";
 import { fmtDate } from "@/lib/format";
 import {
   cvMatchFor,
@@ -53,6 +53,7 @@ import {
   deletePosts,
   firstName,
   generatePost,
+  hiringReminders,
   isClosed,
   log,
   nowIso,
@@ -61,7 +62,7 @@ import {
   pullApplicants,
   pullFromDatabase,
   pullLinkedInApplicants,
-  receiveSignedOffer,
+  awaitSignedOffer,
   recruitmentOf,
   runInterviewReview,
   sendAssessmentInvite,
@@ -115,7 +116,7 @@ export interface RecruitmentRow extends Recruitment {
   groups: { group: StageGroup; count: number }[];
   rejected: number;
   hired: number;
-  /** Candidates waiting on an HR decision or task. */
+  /** Candidates waiting on HR or the hiring user. */
   todo: number;
   /** Number of the linked headcount request, for example "MPP-2026-014". */
   mppNumber: string | null;
@@ -149,7 +150,7 @@ function row(r: Recruitment): RecruitmentRow {
       .filter((g) => g.count > 0),
     rejected,
     hired: cs.filter((c) => c.stage === "onboarding" && !c.excluded).length,
-    todo: cs.filter(needsHr).length,
+    todo: cs.filter(needsAction).length,
     mppNumber: mppLinkOf(r.mppRequestId)?.number ?? null,
   };
 }
@@ -369,22 +370,22 @@ export function approvePost(id: string, platform: PostPlatform): Promise<Recruit
   }, 600);
 }
 
-export function sendPostFeedback(
+/** AI drafts the post; HR edits the text before posting, like the JobStreet post. */
+export function editPost(
   id: string,
   platform: PostPlatform,
-  text: string,
+  content: string,
 ): Promise<RecruitmentRow> {
   return mockRequest(() => {
     const r = must(recruitmentOf(id), "Recruitment");
-    if (!text.trim()) fail("Write what AI should change.");
     const post = r[platform];
-    if (post?.status !== "awaiting-approval") fail("This post isn't waiting for approval.");
-    post.lastFeedback = text.trim();
-    post.revision += 1;
-    generatePost(r, platform, TIMING.postRevise);
-    log(`Sent feedback on the ${POST_NAME[platform]} post`, r.role, r.id, null);
+    if (post?.status !== "awaiting-approval") fail("This post is already live.");
+    if (!content.trim()) fail("The post can't be empty.");
+    if (content.length > 3000) fail("LinkedIn posts can be up to 3,000 characters.");
+    post.content = content.trim();
+    log(`Edited the ${POST_NAME[platform]} post`, r.role, r.id, null);
     return row(r);
-  });
+  }, 300);
 }
 
 export function closeRecruitment(id: string): Promise<RecruitmentRow> {
@@ -645,35 +646,9 @@ export const approveOffer = (id: string) =>
     if (o.status !== "awaiting-hr") fail("This offer isn't waiting for your review.");
     o.status = "sent";
     o.sentAt = nowIso();
+    awaitSignedOffer(c);
     log("Offer letter sent", `${c.name}, ${c.appliedFor}`, c.recruitmentId, c.id);
   });
-
-/**
- * The candidate signs the letter outside the system (on paper or their own
- * way) and returns it; HR uploads the signed copy, which moves them to
- * Onboarding. There's no e-signature.
- */
-export const uploadSignedOffer = (
-  id: string,
-  file: { fileName: string; bytes: number; url: string },
-) =>
-  update(
-    id,
-    (c) => {
-      const o = must(c.offer, "Offer");
-      if (o.status !== "sent") fail("Send the offer letter first.");
-      if (c.excluded) fail("This candidate was rejected.");
-      if (!file.fileName) fail("Choose the signed offer letter to upload.");
-      if (file.bytes > 10 * 1024 * 1024) fail("Files can be up to 10 MB.");
-      const path = `/files/recruitment-offer/${c.id}/${encodeURIComponent(file.fileName)}`;
-      registerMockFile(path, {
-        kind: "custom",
-        build: () => fetch(file.url).then((r) => r.blob()),
-      });
-      receiveSignedOffer(c, { fileName: file.fileName, url: path });
-    },
-    400,
-  );
 
 // ── Onboarding ─────────────────────────────────────────────────────────────
 function pickManager(rec: Recruitment): string | null {
@@ -718,6 +693,8 @@ export async function createEmployeeProfile(id: string, workEmail: string): Prom
     firstName: first!,
     lastName: rest.join(" "),
     email,
+    // The invitation goes to the email they applied with; the work email is their username.
+    personalEmail: c0.email ?? undefined,
     phone: c0.phone ?? "",
     birthPlace: ans.birthPlace ?? "",
     birthDate: ans.birthDate || c0.birthDate || "",
@@ -765,6 +742,7 @@ export async function createEmployeeProfile(id: string, workEmail: string): Prom
     ktp: "KTP",
     kk: "Kartu Keluarga (KK)",
     npwp: "NPWP card",
+    diploma: "Latest diploma (ijazah)",
   };
   linkRecruitmentHire(employee.id, {
     candidateId: c0.id,
@@ -784,7 +762,12 @@ export async function createEmployeeProfile(id: string, workEmail: string): Prom
         fileName: d.fileName,
         url: d.url,
         at: ob0?.formSubmittedAt ?? nowIso(),
-        category: d.key === "npwp" ? ("Tax" as const) : ("Identity" as const),
+        category:
+          d.key === "npwp"
+            ? ("Tax" as const)
+            : d.key === "diploma"
+              ? ("Education" as const)
+              : ("Identity" as const),
       })),
     ],
   });
@@ -798,7 +781,7 @@ export async function createEmployeeProfile(id: string, workEmail: string): Prom
     ob.completedAt = new Date().toISOString();
     log(
       "Employee profile created",
-      `${c.name}, ${employee.employeeId}, ESS invite sent to ${email}. Onboarding continues in Employee 360`,
+      `${c.name}, ${employee.employeeId}, ESS invite sent to ${c.email ?? email}. Onboarding continues in Employee 360`,
       c.recruitmentId,
       c.id,
     );
@@ -818,6 +801,30 @@ export function onboardingOf(employeeId: string | null) {
     };
   });
 }
+
+// ── Hiring user ────────────────────────────────────────────────────────────
+
+/** The last reminder HR sent the hiring user about this candidate, if any. */
+export function lastReminder(candidateId: string) {
+  return hiringReminders.get(candidateId) ?? null;
+}
+
+/**
+ * HR can't decide in the hiring user's place: it sends them a reminder (an app
+ * notification and an email) about the candidate waiting on them.
+ */
+export function remindHiringUser(candidateId: string) {
+  return mockRequest(() => {
+    const c = must(candidateOf(candidateId), "Candidate");
+    const user = must(hiringUserOf(c.recruitmentId), "Hiring user");
+    const prev = hiringReminders.get(c.id);
+    hiringReminders.set(c.id, { at: nowIso(), count: (prev?.count ?? 0) + 1 });
+    log(`Reminded ${user.fullName}`, `${c.name}, ${c.appliedFor}`, c.recruitmentId, c.id);
+    return { name: user.fullName };
+  }, 400);
+}
+
+export { hiringUserOf };
 
 export function suggestedWorkEmail(c: Pick<Candidate, "name">): string {
   return workEmailFor(c.name);

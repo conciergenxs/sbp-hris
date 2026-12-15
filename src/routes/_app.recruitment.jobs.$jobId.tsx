@@ -115,7 +115,12 @@ function Page() {
   };
 
   const setCandidate = (id: string | undefined) =>
-    navigate({ search: (prev) => ({ ...prev, candidate: id }), replace: true });
+    navigate({
+      search: (prev) => ({ ...prev, candidate: id }),
+      replace: true,
+      // Opening or closing a candidate keeps the board where it was.
+      resetScroll: false,
+    });
 
   const runSyncDb = async () => {
     try {

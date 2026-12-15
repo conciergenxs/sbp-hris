@@ -79,13 +79,28 @@ export function PersonalTab({ profile, canEdit }: ProfileTabContext) {
             items={[
               { label: "NIK (KTP)", value: <span className="tabular">{e.nik}</span> },
               {
-                label: "Email",
+                label: "Work email",
                 value: (
                   <a href={`mailto:${e.email}`} className="text-primary hover:underline">
                     {e.email}
                   </a>
                 ),
               },
+              ...(e.personalEmail
+                ? [
+                    {
+                      label: "Personal email",
+                      value: (
+                        <a
+                          href={`mailto:${e.personalEmail}`}
+                          className="text-primary hover:underline"
+                        >
+                          {e.personalEmail}
+                        </a>
+                      ),
+                    },
+                  ]
+                : []),
               {
                 label: "Mobile phone",
                 value: (
@@ -321,7 +336,7 @@ function IdentitySheet({
             onChange={(ev) => setF({ ...f, nik: ev.target.value.replace(/\D/g, "").slice(0, 16) })}
           />
         </Field>
-        <Field label="Email" required error={errors.email} hint="Used to sign in to ESS.">
+        <Field label="Work email" required error={errors.email} hint="Used to sign in to ESS.">
           <Input
             type="email"
             value={f.email}

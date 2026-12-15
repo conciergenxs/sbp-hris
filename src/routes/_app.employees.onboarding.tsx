@@ -1,11 +1,12 @@
 /**
- * Onboarding (Talenta: Employees › Onboarding). New joiners arrive "Not set
- * up"; HR sets them up with a task template, PICs, forms and documents, starts
+ * Onboarding (Talenta: Employees › Onboarding). Hires from Recruitment wait
+ * here until HR creates their profile; creating it (here or in Recruitment)
+ * also creates the onboarding plan from the default template. HR then starts
  * onboarding (forms and letters go out), follows the to-do list with
- * reminders, and completes it once every task is done.
+ * reminders, and completes it once every task is done. People added by hand in
+ * Add employee get their plan straight away.
  */
 import { SheetActions } from "@/components/app/sheet-actions";
-import { EmploymentStatus } from "@/components/employees/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
@@ -30,10 +31,9 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { PageHeader, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
-import { EmployeeCell } from "@/components/app/person";
+import { EmployeeCell, PersonAvatar } from "@/components/app/person";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import {
   Dialog,
@@ -59,7 +59,7 @@ import {
 } from "@/components/ui/sheet";
 import { Checklist } from "@/components/employees/checklist";
 import { InlineProgress, RowActions } from "@/components/employees/ui";
-import { EmployeePicker, errorMessage, Field } from "@/components/employees/fields";
+import { errorMessage, Field } from "@/components/employees/fields";
 import {
   addOnboardingTask,
   completeOnboarding,
@@ -71,7 +71,6 @@ import {
 import {
   addOnboardingItem,
   uploadOnboardingDocument,
-  defaultPics,
   getOnboardingDetail,
   getOnboardingFormAnswers,
   markOnboardingDocumentSigned,
@@ -80,16 +79,11 @@ import {
   onboardingCatalog,
   removeOnboardingItem,
   sendOnboardingReminder,
-  setUpOnboardingWith,
   startOnboardingAndSend,
-  templateTasks,
-  type OnboardingPics,
-  type OnboardingTemplateKey,
 } from "@/lib/api/employees-onboarding";
-import { ONB_DOC_IDS, ONB_FORM_IDS, defaultTemplate } from "@/mocks/employees/onboarding-extra";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
-import { employeeById, type Employee } from "@/mocks/data/employees";
+import { employeeById } from "@/mocks/data/employees";
 import { positionName } from "@/mocks/employees/labels";
 import { companyColumn, companyName } from "@/components/app/company";
 import { fmtDate, fmtRelative } from "@/lib/format";
@@ -97,8 +91,10 @@ import { today } from "@/mocks/dates";
 import { cn } from "@/lib/utils";
 import { titleNode } from "@/lib/title-case";
 
-type View = "Not set up" | "Not started" | "In progress" | "Completed";
-const VIEWS: View[] = ["Not set up", "Not started", "In progress", "Completed"];
+// Only people with a profile: Recruitment hires arrive once HR creates theirs
+// there, and Add employee lands here directly.
+type View = "Not started" | "In progress" | "Completed";
+const VIEWS: View[] = ["Not started", "In progress", "Completed"];
 const CATEGORIES = ["Documents", "BPJS", "Accounts", "Assets", "Orientation", "Other"];
 
 export const Route = createFileRoute("/_app/employees/onboarding")({
@@ -145,27 +141,14 @@ function Page() {
   const session = useSession();
   const canEdit = session.role.key === "super-admin" || session.role.key === "hr-admin";
   const { data, loading } = useApi(listOnboarding, []);
-  const [settingUp, setSettingUp] = useState<{ ids: string[]; clear?: () => void } | null>(null);
   const [reminding, setReminding] = useState<OnboardingRow | null>(null);
   const [starting, setStarting] = useState<OnboardingRow | null>(null);
   const [completing, setCompleting] = useState<OnboardingRow | null>(null);
 
   const plans = useMemo(() => (data ? scope.byEmployee(data.plans) : undefined), [data, scope]);
-  const notSetUp = useMemo(
-    () =>
-      data
-        ? data.notSetUp
-            .filter((e) => scope.visibleEmployee(e))
-            .sort((a, b) => a.joinDate.localeCompare(b.joinDate))
-        : undefined,
-    [data, scope],
-  );
   const selected = plans?.find((p) => p.id === search.open);
-  const count = (s: View) =>
-    s === "Not set up"
-      ? (notSetUp?.length ?? 0)
-      : (plans?.filter((p) => p.status === s).length ?? 0);
-  const view: View = search.view ?? (count("Not set up") ? "Not set up" : "In progress");
+  const count = (s: View) => plans?.filter((p) => p.status === s).length ?? 0;
+  const view: View = search.view ?? (count("Not started") ? "Not started" : "In progress");
   const go = (patch: { open?: string; view?: View }) =>
     navigate({
       to: "/employees/onboarding",
@@ -262,49 +245,6 @@ function Page() {
     },
   ];
 
-  const nsCols: Column<Employee>[] = [
-    {
-      key: "employee",
-      header: "New joiner",
-      cell: (e) => <EmployeeCell employee={e} />,
-      sort: (e) => e.fullName,
-      csv: (e) => e.fullName,
-    },
-    companyColumn((e) => e.entityId),
-    {
-      key: "position",
-      header: "Position",
-      cell: (e) => (
-        <span className="block max-w-[150px] truncate">{positionName(e.positionId)}</span>
-      ),
-      sort: (e) => positionName(e.positionId),
-      csv: (e) => positionName(e.positionId),
-    },
-    {
-      key: "join",
-      header: "Join date",
-      cell: (e) => <JoinCell date={e.joinDate} />,
-      sort: (e) => e.joinDate,
-      csv: (e) => e.joinDate,
-    },
-    {
-      key: "status",
-      header: "Employment status",
-      cell: (e) => (
-        <span className="inline-flex items-center gap-2 whitespace-nowrap">
-          <EmploymentStatus status={e.status} />
-          {e.contractEnd || e.probationEnd ? (
-            <span className="text-[13px] text-muted-foreground">
-              until {fmtDate(e.contractEnd ?? e.probationEnd)}
-            </span>
-          ) : null}
-        </span>
-      ),
-      sort: (e) => e.status,
-      hideOnMobile: true,
-    },
-  ];
-
   const shown = plans?.filter((p) => p.status === view);
 
   // The view tabs sit in the table toolbar, with search and Filter on the right.
@@ -331,55 +271,28 @@ function Page() {
         }
       />
       <div>
-        {view === "Not set up" ? (
-          <DataTable
-            key="ns"
-            layout="detached"
-            toolbarStart={tabs}
-            rows={notSetUp}
-            loading={loading}
-            columns={nsCols}
-            rowKey={(e) => e.id}
-            searchText={(e) => `${e.fullName} ${e.employeeId} ${positionName(e.positionId)}`}
-            searchPlaceholder="Search new joiners"
-            selectable={canEdit}
-            bulkActions={(sel, clear) => (
-              <Button size="sm" onClick={() => setSettingUp({ ids: sel.map((e) => e.id), clear })}>
-                <ClipboardList /> Set up onboarding
-                {sel.length > 1 ? ` for ${sel.length}` : ""}
-              </Button>
-            )}
-            onRowClick={(e) =>
-              navigate({ to: "/employees/$employeeId", params: { employeeId: e.id } })
-            }
-            initialSort={{ key: "join", dir: "asc" }}
-            emptyTitle="Every new joiner has an onboarding plan"
-            emptyDescription="People added in Employee directory or hired in Recruitment show up here."
-          />
-        ) : (
-          <DataTable
-            key={view}
-            layout="detached"
-            toolbarStart={tabs}
-            rows={shown}
-            loading={loading}
-            columns={planCols}
-            rowKey={(p) => p.id}
-            searchText={(p) =>
-              `${joiner(p.employeeId)?.fullName} ${joiner(p.employeeId)?.employeeId} ${positionName(joiner(p.employeeId)?.positionId)}`
-            }
-            searchPlaceholder="Search new joiners"
-            onRowClick={(p) => open(p.id)}
-            initialSort={{ key: "join", dir: view === "Completed" ? "desc" : "asc" }}
-            emptyTitle={
-              view === "Completed"
-                ? "No completed onboarding yet"
-                : view === "Not started"
-                  ? "Nothing waiting to start"
-                  : "No onboarding in progress"
-            }
-          />
-        )}
+        <DataTable
+          key={view}
+          layout="detached"
+          toolbarStart={tabs}
+          rows={shown}
+          loading={loading}
+          columns={planCols}
+          rowKey={(p) => p.id}
+          searchText={(p) =>
+            `${joiner(p.employeeId)?.fullName} ${joiner(p.employeeId)?.employeeId} ${positionName(joiner(p.employeeId)?.positionId)}`
+          }
+          searchPlaceholder="Search new joiners"
+          onRowClick={(p) => open(p.id)}
+          initialSort={{ key: "join", dir: view === "Completed" ? "desc" : "asc" }}
+          emptyTitle={
+            view === "Completed"
+              ? "No completed onboarding yet"
+              : view === "Not started"
+                ? "Nothing waiting to start"
+                : "No onboarding in progress"
+          }
+        />
       </div>
 
       <OnboardingSheet
@@ -390,233 +303,10 @@ function Page() {
         onRemind={setReminding}
         onComplete={setCompleting}
       />
-      <SetUpDialog
-        ids={settingUp?.ids ?? []}
-        open={!!settingUp}
-        onOpenChange={(v) => !v && setSettingUp(null)}
-        onDone={(n) => {
-          settingUp?.clear?.();
-          setSettingUp(null);
-          toast.success(`Onboarding set up for ${n} ${n === 1 ? "new joiner" : "new joiners"}`);
-          go({ view: "Not started" });
-        }}
-      />
       <ConfirmStart plan={starting} onClose={() => setStarting(null)} />
       <ConfirmReminder plan={reminding} onClose={() => setReminding(null)} />
       <ConfirmComplete plan={completing} onClose={() => setCompleting(null)} />
     </div>
-  );
-}
-
-// ── Set up ────────────────────────────────────────────────────────────────
-
-function SetUpDialog({
-  ids,
-  open,
-  onOpenChange,
-  onDone,
-}: {
-  ids: string[];
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  onDone: (n: number) => void;
-}) {
-  const setUp = useMutation(setUpOnboardingWith);
-  const single = ids.length === 1 ? employeeById(ids[0]) : undefined;
-  const catalog = useMemo(() => {
-    const c = onboardingCatalog();
-    const first = (ids: string[]) => (a: { id: string }, b: { id: string }) =>
-      Number(ids.includes(b.id)) - Number(ids.includes(a.id));
-    return {
-      forms: [...c.forms].sort(first(ONB_FORM_IDS)),
-      documents: [...c.documents].sort(first(ONB_DOC_IDS)),
-    };
-  }, []);
-  const [template, setTemplate] = useState<OnboardingTemplateKey | "auto">("auto");
-  const [pics, setPics] = useState<OnboardingPics | null>(null);
-  const [formIds, setFormIds] = useState<string[]>(ONB_FORM_IDS);
-  const [docIds, setDocIds] = useState<string[]>(ONB_DOC_IDS);
-
-  useEffect(() => {
-    if (!open) return;
-    setTemplate(single ? defaultTemplate(single.id) : "auto");
-    setPics(single ? defaultPics(single.id) : null);
-    setFormIds(ONB_FORM_IDS);
-    setDocIds(ONB_DOC_IDS);
-  }, [open, single]);
-
-  const tasks =
-    single && template !== "auto" ? templateTasks(single, template, pics ?? undefined) : [];
-  const toggle = (list: string[], id: string, on: boolean) =>
-    on ? [...list, id] : list.filter((x) => x !== id);
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>
-            {single
-              ? `Set up onboarding for ${single.fullName}`
-              : `Set up onboarding for ${ids.length} new joiners`}
-          </DialogTitle>
-          <DialogDescription>
-            Nothing is sent yet. Review it in the details, then start onboarding to send the forms
-            and documents.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="grid gap-6">
-          <section>
-            <p className="mb-2 text-sm font-semibold">Task Template</p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {!single ? (
-                <TemplateCard
-                  on={template === "auto"}
-                  onClick={() => setTemplate("auto")}
-                  name="Match each role"
-                  description="Office staff get the office list, factory and warehouse staff the floor list."
-                />
-              ) : null}
-              {ONBOARDING_TEMPLATES.map((t) => (
-                <TemplateCard
-                  key={t.key}
-                  on={template === t.key}
-                  onClick={() => setTemplate(t.key)}
-                  name={t.name}
-                  description={t.description}
-                />
-              ))}
-            </div>
-          </section>
-
-          {single && pics ? (
-            <section>
-              <p className="mb-1 text-sm font-semibold">PICs</p>
-              <p className="mb-3 text-[13px] text-muted-foreground">
-                Who picks up the tasks that aren't the new joiner's own.
-              </p>
-              <div className="grid gap-3 [&>div]:grid-cols-[9rem_minmax(0,1fr)] [&>div]:items-center [&>div]:gap-3">
-                <Field label="HR">
-                  <EmployeePicker
-                    value={pics.hrId}
-                    onChange={(v) => v && setPics({ ...pics, hrId: v })}
-                  />
-                </Field>
-                <Field label="GA (assets)">
-                  <EmployeePicker
-                    value={pics.gaId}
-                    onChange={(v) => v && setPics({ ...pics, gaId: v })}
-                  />
-                </Field>
-                <Field label="Buddy or manager">
-                  <EmployeePicker
-                    value={pics.buddyId}
-                    onChange={(v) => v && setPics({ ...pics, buddyId: v })}
-                  />
-                </Field>
-              </div>
-              {tasks.length ? (
-                <p className="mt-3 text-[13px] text-muted-foreground">
-                  {tasks.length} tasks: {tasks.filter((t) => t.assigneeId === single.id).length} for{" "}
-                  {single.firstName}, the rest for the PICs.
-                </p>
-              ) : null}
-            </section>
-          ) : (
-            <p className="rounded-lg bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-              Each new joiner gets their own site HR, site GA and manager as PICs. Change them per
-              person in the details.
-            </p>
-          )}
-
-          <section className="grid gap-5 sm:grid-cols-2">
-            <div>
-              <p className="mb-2 text-sm font-semibold">Forms</p>
-              <div className="space-y-2">
-                {catalog.forms.map((f) => (
-                  <label key={f.id} className="flex items-start gap-2.5 text-sm">
-                    <Checkbox
-                      className="mt-0.5"
-                      checked={formIds.includes(f.id)}
-                      onCheckedChange={(v) => setFormIds((l) => toggle(l, f.id, !!v))}
-                    />
-                    <span>{f.name}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="mb-2 text-sm font-semibold">Documents</p>
-              <div className="space-y-2">
-                {catalog.documents.map((d) => (
-                  <label key={d.id} className="flex items-start gap-2.5 text-sm">
-                    <Checkbox
-                      className="mt-0.5"
-                      checked={docIds.includes(d.id)}
-                      onCheckedChange={(v) => setDocIds((l) => toggle(l, d.id, !!v))}
-                    />
-                    <span>{d.name}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-          </section>
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button
-            disabled={setUp.pending}
-            onClick={async () => {
-              try {
-                const n = await setUp.run({
-                  employeeIds: ids,
-                  templateKey: template === "auto" ? undefined : template,
-                  pics: pics ?? undefined,
-                  formIds,
-                  documentIds: docIds,
-                });
-                onDone(n);
-              } catch (e) {
-                toast.error(errorMessage(e));
-              }
-            }}
-          >
-            {setUp.pending ? <Loader2 className="animate-spin" /> : <ClipboardList />} Set up
-            onboarding
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function TemplateCard({
-  on,
-  onClick,
-  name,
-  description,
-}: {
-  on: boolean;
-  onClick: () => void;
-  name: string;
-  description: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={on}
-      className={cn(
-        "rounded-lg border px-4 py-3 text-left transition-colors",
-        on ? "border-primary bg-magenta-soft/50" : "hover:border-primary/40 hover:bg-muted/40",
-      )}
-    >
-      <span className="block text-sm font-medium">{name}</span>
-      <span className="mt-0.5 block text-[13px] text-muted-foreground">{description}</span>
-    </button>
   );
 }
 
@@ -682,13 +372,13 @@ function ConfirmStart({ plan: p, onClose }: { plan: OnboardingRow | null; onClos
       open={!!p}
       onClose={onClose}
       title={`Start onboarding for ${e?.fullName ?? ""}?`}
-      description="The forms go to the new joiner and the documents are generated and sent for signing. After this, tasks, forms and documents can no longer be removed."
+      description="Any forms and documents still to send go out to the new joiner. After this, tasks, forms and documents can no longer be removed."
       confirm="Start onboarding"
       busy={start.pending}
       onConfirm={async () => {
         if (!p) return;
         await start.run(p.id, session.employee.id);
-        toast.success(`Onboarding started for ${e?.fullName}. Forms and documents sent.`);
+        toast.success(`Onboarding started for ${e?.fullName}`);
       }}
     />
   );
@@ -878,8 +568,10 @@ function OnboardingSheet({
               ) : p.status === "Not started" ? (
                 <div className="mb-5 rounded-lg bg-muted/60 px-3.5 py-3 text-sm text-muted-foreground">
                   {x?.fromRecruitment
-                    ? `Picks up from Recruitment: the employee data form, signed offer letter, KTP and KK are already in. Starting onboarding sends what's left.`
-                    : "Review the list below. Starting onboarding sends the forms and documents; after that nothing can be removed."}
+                    ? "Picks up from Recruitment. What they did while being hired is ticked off, and their signed offer letter, documents and form answers are already here."
+                    : x?.addedBy
+                      ? `Picks up from Add employee. Their data is in the profile, so there is no form to fill in. The ESS account is made, files uploaded there are here and ticked off, and what's still missing is a task.`
+                      : "Review the list below. Starting onboarding sends the forms and documents; after that nothing can be removed."}
                 </div>
               ) : null}
 
@@ -922,9 +614,14 @@ function OnboardingSheet({
 
               {section === "forms" && x ? (
                 <ItemList
-                  empty="No forms. Add the new joiner data form so HR gets bank and BPJS details before day one."
+                  empty={
+                    x.addedBy
+                      ? "No forms. HR filled in their data on Add employee, so there's nothing to ask."
+                      : "No forms. Add the new joiner data form so HR gets bank and BPJS details before day one."
+                  }
                   items={x.forms.map((f) => ({
                     id: f.formId,
+                    locked: f.formId === RECRUITMENT_FORM_ID,
                     icon: <ClipboardList className="h-4 w-4" />,
                     name: formName(f.formId),
                     status: f.status,
@@ -967,9 +664,14 @@ function OnboardingSheet({
 
               {section === "documents" && x ? (
                 <ItemList
-                  empty="No documents. Add the employment agreement so it goes out for signing."
+                  empty={
+                    x.addedBy
+                      ? "No documents yet. Upload the signed employment agreement and ID copies."
+                      : "No documents. Add the employment agreement so it goes out for signing."
+                  }
                   items={x.documents.map((d) => ({
                     id: d.templateId,
+                    locked: d.templateId.startsWith("recruit-"),
                     icon: <FileSignature className="h-4 w-4" />,
                     name: docName(d.templateId),
                     status: d.status,
@@ -981,9 +683,11 @@ function OnboardingSheet({
                           : "neutral",
                     meta: d.templateId.startsWith("recruit-")
                       ? `From Recruitment, uploaded ${ago(d.at!)}`
-                      : d.status === "Not sent"
-                        ? "Generated and sent when onboarding starts"
-                        : `${d.status === "Signed" ? "Signed" : d.status === "Uploaded" ? "Uploaded" : "Sent"} ${ago(d.at!)}`,
+                      : d.templateId.startsWith("hire-")
+                        ? `Uploaded on Add employee ${ago(d.at!)}`
+                        : d.status === "Not sent"
+                          ? "Generated and sent when onboarding starts"
+                          : `${d.status === "Signed" ? "Signed" : d.status === "Uploaded" ? "Uploaded" : "Sent"} ${ago(d.at!)}`,
                     action: (
                       <span className="flex items-center gap-3">
                         {d.path ? (
@@ -1184,6 +888,8 @@ function ItemList({
 }: {
   items: {
     id: string;
+    /** Came from Recruitment: kept, it can't be removed here. */
+    locked?: boolean;
     icon: ReactNode;
     name: string;
     status: string;
@@ -1211,7 +917,7 @@ function ItemList({
                 <div className="mt-1.5">{it.action}</div>
               </div>
               <StatusBadge tone={it.tone}>{it.status}</StatusBadge>
-              {onRemove ? (
+              {onRemove && !it.locked ? (
                 <button
                   type="button"
                   aria-label={`Remove ${it.name}`}

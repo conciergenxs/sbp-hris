@@ -1,7 +1,8 @@
 import { SHOW_SALARY_BAND, SHOW_UMK } from "@/lib/features";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Loader2, Mail } from "lucide-react";
+import { UploadBox, type Uploaded } from "@/components/careers/upload";
 import { toast } from "sonner";
 import { DetailList, PageHeader, Panel } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,35 @@ export const Route = createFileRoute("/_app/employees/new")({
 });
 
 const STEPS = ["Personal data", "Employment", "Payroll", "Review and invite"] as const;
+
+type DocKey = "agreement" | "ktp" | "kk" | "npwp" | "diploma";
+
+/** What HR can upload on Add employee, named so onboarding can tick them off. */
+function hireDocs(status: EmploymentStatus): {
+  key: DocKey;
+  label: string;
+  name: string;
+  category: NonNullable<NewEmployeeInput["documents"]>[number]["category"];
+}[] {
+  const contract = status === "Permanent" || status === "Probation" ? "PKWTT" : "PKWT";
+  return [
+    {
+      key: "agreement",
+      label: `Signed employment agreement (${contract})`,
+      name: `Employment agreement (${contract}), signed`,
+      category: "Contract",
+    },
+    { key: "ktp", label: "KTP", name: "KTP", category: "Identity" },
+    { key: "kk", label: "Family card (KK)", name: "KK", category: "Identity" },
+    { key: "npwp", label: "NPWP (if any)", name: "NPWP", category: "Tax" },
+    {
+      key: "diploma",
+      label: "Latest diploma (ijazah)",
+      name: "Latest diploma (ijazah)",
+      category: "Education",
+    },
+  ];
+}
 const RELIGIONS = ["Islam", "Christian", "Catholic", "Hindu", "Buddhist", "Konghucu"];
 const BANKS = ["BCA", "Mandiri", "BRI", "BNI", "CIMB Niaga", "Permata", "BTN"];
 const PTKP = ["TK/0", "TK/1", "TK/2", "TK/3", "K/0", "K/1", "K/2", "K/3"];
@@ -72,6 +102,7 @@ function blank(branchId: string): Form {
     firstName: "",
     lastName: "",
     email: "",
+    personalEmail: "",
     phone: "",
     birthPlace: "",
     birthDate: "",
@@ -135,10 +166,14 @@ function demoFill(f: Form): Form {
   const slug = (x: string) => x.toLowerCase().replace(/[^a-z]/g, "");
   const emailTaken = (x: string) =>
     employees.some((e) => e.email.toLowerCase() === x.trim().toLowerCase());
-  const email =
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email) && !emailTaken(f.email)
-      ? f.email
-      : `${[slug(firstName), slug(lastName)].filter(Boolean).join(".")}.${tag}@sbpgroup.id`;
+  const valid = (x: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.trim());
+  const handle = [slug(firstName), slug(lastName)].filter(Boolean).join(".");
+  // The work email is firstname.lastname@sbpgroup.id, numbered when it's taken.
+  let email = valid(f.email) && !emailTaken(f.email) ? f.email : `${handle}@sbpgroup.id`;
+  for (let n = 2; emailTaken(email); n++) email = `${handle}${n}@sbpgroup.id`;
+  const personalEmail = valid(f.personalEmail ?? "")
+    ? f.personalEmail!
+    : `${slug(firstName)}${tag.slice(-3)}@gmail.com`;
   const nik =
     /^\d{16}$/.test(f.nik) && !employees.some((e) => e.nik === f.nik)
       ? f.nik
@@ -158,6 +193,7 @@ function demoFill(f: Form): Form {
     firstName,
     lastName,
     email,
+    personalEmail,
     phone: /^(\+62|0)8\d{7,12}$/.test(f.phone.replace(/[\s-]/g, "")) ? f.phone : "081234567890",
     birthDate: f.birthDate || "1998-05-12",
     nik,
@@ -188,6 +224,7 @@ function Page() {
   const [step, setStep] = useState(0);
   const [f, setF] = useState<Form>(() => blank(allowedBranches[0]?.id ?? ""));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [docs, setDocs] = useState<Partial<Record<DocKey, Uploaded | null>>>({});
   const { run, pending } = useMutation(createEmployee);
   const set = (patch: Partial<Form>) => {
     setF((x) => ({ ...x, ...patch }));
@@ -253,12 +290,26 @@ function Page() {
         basicSalary: g.basicSalary as number,
         children: Number(g.children) || 0,
         endDate: g.status === "Permanent" ? null : g.endDate,
+        documents: hireDocs(g.status).flatMap((d) => {
+          const u = docs[d.key];
+          return u
+            ? [{ name: d.name, fileName: u.name, url: u.url, bytes: u.size, category: d.category }]
+            : [];
+        }),
       });
-      toast.success(`${e.fullName} added as ${e.employeeId}`);
+      toast.success(`${e.fullName} added as ${e.employeeId}`, {
+        description: `ESS invitation sent to ${e.personalEmail ?? e.email}. The onboarding plan is ready to start.`,
+      });
       if (another) {
         setF(blank(f.branchId));
+        setDocs({});
         setStep(0);
-      } else navigate({ to: "/employees/$employeeId", params: { employeeId: e.id } });
+      } else
+        // Straight on to their onboarding plan, under Not started.
+        navigate({
+          to: "/employees/onboarding",
+          search: { view: "Not started", open: `onb-${e.id}` },
+        });
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -377,11 +428,16 @@ function Page() {
           </Panel>
           <Panel title="Identity and contact">
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Email" required error={errors.email}>
+              <Field
+                label="Personal email"
+                required
+                error={errors.personalEmail}
+                hint="The ESS invitation is sent here."
+              >
                 <Input
                   type="email"
-                  value={f.email}
-                  onChange={(e) => set({ email: e.target.value })}
+                  value={f.personalEmail}
+                  onChange={(e) => set({ personalEmail: e.target.value })}
                 />
               </Field>
               <Field label="Mobile phone" required error={errors.phone}>
@@ -762,7 +818,7 @@ function Page() {
                 },
                 { label: "Blood type", value: f.bloodType },
                 { label: "NIK (KTP)", value: f.nik },
-                { label: "Email", value: f.email },
+                { label: "Personal email", value: f.personalEmail },
                 { label: "Mobile phone", value: fmtPhone(f.phone) },
                 { label: "Residential address", value: f.address },
                 { label: "City", value: f.city },
@@ -828,35 +884,50 @@ function Page() {
               ]}
             />
           </ReviewCard>
-          <Panel title="Invite and onboard">
-            <div className="grid gap-3">
-              <div className="flex items-start gap-2.5">
-                <Checkbox
-                  id="inv"
-                  checked={f.inviteEss}
-                  onCheckedChange={(v) => set({ inviteEss: !!v })}
-                  className="mt-0.5"
+          <Panel
+            title="Documents"
+            description="Optional. Files are kept in their profile and ticked off in the onboarding plan. Anything missing becomes a task for HR."
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              {hireDocs(f.status).map((d) => (
+                <div key={d.key} className="grid content-start gap-1.5">
+                  <Label htmlFor={`doc-${d.key}`}>{d.label}</Label>
+                  <UploadBox
+                    id={`doc-${d.key}`}
+                    value={docs[d.key] ?? null}
+                    onChange={(v) => setDocs((x) => ({ ...x, [d.key]: v }))}
+                    accept="application/pdf,image/*"
+                    hint="PDF or photo, up to 10 MB"
+                  />
+                </div>
+              ))}
+            </div>
+          </Panel>
+          <Panel
+            title="ESS account"
+            description="Made with the profile. They sign in with their work email once they set a password."
+          >
+            <div className="grid gap-4">
+              <Field
+                label="Work email"
+                required
+                error={errors.email}
+                hint="Their ESS username, saved in the profile."
+              >
+                <Input
+                  type="email"
+                  value={f.email}
+                  onChange={(e) => set({ email: e.target.value })}
+                  placeholder="firstname.lastname@sbpgroup.id"
                 />
-                <Label htmlFor="inv" className="grid gap-0.5 font-normal">
-                  <span className="text-sm font-medium">Send ESS invitation</span>
-                  <span className="text-xs text-muted-foreground">
-                    Activation email to {f.email || "the employee"}.
-                  </span>
-                </Label>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <Checkbox
-                  id="onb"
-                  checked={f.setOnboarding}
-                  onCheckedChange={(v) => set({ setOnboarding: !!v })}
-                  className="mt-0.5"
-                />
-                <Label htmlFor="onb" className="grid gap-0.5 font-normal">
-                  <span className="text-sm font-medium">Set up onboarding</span>
-                  <span className="text-xs text-muted-foreground">
-                    Documents, BPJS, ESS account, assets and orientation.
-                  </span>
-                </Label>
+              </Field>
+              <div className="flex items-center gap-3 rounded-lg bg-muted/60 px-3.5 py-3">
+                <Mail className="h-4 w-4 shrink-0 text-plum" />
+                <p className="min-w-0 text-sm">
+                  The invitation to set a password goes to{" "}
+                  <span className="font-medium">{f.personalEmail}</span>, their personal email,
+                  because the work mailbox may not be ready before day one.
+                </p>
               </div>
             </div>
           </Panel>

@@ -48,13 +48,15 @@ import { fmtDate, fmtDateDay, fmtDuration, fmtRelative, idr, num } from "@/lib/f
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
 import { decideOvertime, getOvertime, listOvertime, type OvertimeRow } from "@/lib/api/time";
+import { overtimeLeaveDays } from "@/lib/api/time-overtime";
+import { OT_LIMITS, fromMin, previewOvertime, shiftOn, toMin } from "@/lib/api/time";
 import {
-  overtimeLeaveDays,
-  previewForm,
-  requestOvertimeAsAdmin,
-  type Compensation,
-  type OvertimeForm,
-} from "@/lib/api/time-overtime";
+  OVERTIME_AHEAD_DAYS,
+  canRequestOvertime,
+  requestError,
+  submitOvertime,
+} from "@/lib/api/app-requests";
+import { translate } from "@/lib/app/i18n";
 import { employeeById } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
 
@@ -490,88 +492,96 @@ function OvertimeSheet({
   );
 }
 
-const DURATIONS = [0, 30, 60, 90, 120, 150, 180, 210, 240];
-const BREAKS = [0, 15, 30, 45, 60];
+const BREAKS = [0, 15, 30, 45, 60, 75, 90, 105, 120];
 
-function MinuteSelect({
-  value,
-  onChange,
-  options,
-  id,
-}: {
-  value: number;
-  onChange: (n: number) => void;
-  options: number[];
-  id?: string;
-}) {
-  return (
-    <Select value={String(value)} onValueChange={(v) => onChange(Number(v))}>
-      <SelectTrigger id={id} className="h-9">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((m) => (
-          <SelectItem key={m} value={String(m)}>
-            {m ? fmtDuration(m) : "None"}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-const blankForm = (employeeId = ""): OvertimeForm => ({
-  employeeId,
-  date: day(0),
-  compensation: "Paid overtime",
-  reason: "",
-  before: 0,
-  breakBefore: 0,
-  after: 120,
-  breakAfter: 0,
-  scheduleIn: "08:00",
-  scheduleOut: "14:00",
-  breakMinutes: 60,
-  attachmentName: null,
-});
+/** Errors from the app's request API come as keys; the dashboard shows them in English. */
+const errorText = (err: unknown) => requestError(err, (k, v) => translate("en", k, v), "en");
 
 /**
  * "Request overtime" in the dashboard: for the person signed in only (others
- * request in their employee app). The shift is read from the schedule; on a
- * workday overtime is booked before and/or after it, on a day off as a
- * schedule. It goes to their approver like any request.
+ * request in their employee app). The same fields and rules as the app: the
+ * day, before or after the shift, start and end, break, reason, attachment.
  */
 export function RequestOvertimeDialog({
   open,
   onOpenChange,
-  defaultEmployeeId,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   defaultEmployeeId?: string;
 }) {
   const session = useSession();
-  const [f, setF] = useState<OvertimeForm>(blankForm(session.employee.id));
+  const me = session.employee;
+  const [date, setDate] = useState(day(0));
+  const [when, setWhen] = useState<"after" | "before">("after");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [brk, setBrk] = useState(0);
+  const [reason, setReason] = useState("");
+  const [attachment, setAttachment] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const m = useMutation(requestOvertimeAsAdmin);
+  const m = useMutation(submitOvertime);
   useEffect(() => {
     if (open) {
-      setF(blankForm(session.employee.id));
+      setDate(day(0));
+      setWhen("after");
+      setBrk(0);
+      setReason("");
+      setAttachment(null);
       setError(null);
     }
-  }, [open, session.employee.id]);
-  const set = (patch: Partial<OvertimeForm>) => setF((x) => ({ ...x, ...patch }));
-  const preview = f.employeeId ? previewForm(f) : null;
-  const workday = preview?.dayType === "Workday" && preview.shift.kind === "work";
+  }, [open]);
+
+  const shift = useMemo(() => (date ? shiftOn(me, date) : null), [me, date]);
+  const workday = shift?.kind === "work";
+
+  // Default times follow the shift, like the app: after the shift starts at its
+  // end, before it ends at its start; two hours, or what's left of the day's limit.
+  useEffect(() => {
+    if (!open || !shift) return;
+    if (shift.kind !== "work") {
+      setStart("08:00");
+      setEnd("12:00");
+      return;
+    }
+    const probe = previewOvertime(me.id, date, "00:00", "00:30", 0);
+    const already = probe?.limits.applies ? probe.limits.dayTotal - probe.minutes : 0;
+    const room = OT_LIMITS.dailyMinutes - already;
+    const dur = room >= 30 ? Math.min(120, room) : 120;
+    if (when === "after") {
+      setStart(shift.end);
+      setEnd(fromMin((toMin(shift.end) + dur) % 1440));
+    } else {
+      setStart(fromMin((toMin(shift.start) - dur + 1440) % 1440));
+      setEnd(shift.start);
+    }
+  }, [open, shift, when, me.id, date]);
+
+  const p = start && end ? previewOvertime(me.id, date, start, end, brk) : null;
+  const limitProblem =
+    p && p.limits.applies && !p.limits.dailyOk
+      ? `Over the daily limit: ${fmtDuration(p.limits.dayTotal)} of ${fmtDuration(OT_LIMITS.dailyMinutes)}.`
+      : p && p.limits.applies && !p.limits.weeklyOk
+        ? `Over the weekly limit: ${fmtDuration(p.limits.weekTotal)} of ${fmtDuration(OT_LIMITS.weeklyMinutes)}.`
+        : null;
+  const eligible = canRequestOvertime(me.id);
 
   const submit = async () => {
-    if (!f.reason.trim()) return setError("Add the reason for the overtime.");
+    setError(null);
     try {
-      await m.run(f, session.employee.id);
+      await m.run({
+        employeeId: me.id,
+        date,
+        startTime: start,
+        endTime: end,
+        breakMinutes: brk,
+        reason,
+        attachmentName: attachment,
+      });
       toast.success("Overtime requested. It's waiting for approval.");
       onOpenChange(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(errorText(err));
     }
   };
 
@@ -585,217 +595,154 @@ export function RequestOvertimeDialog({
             employee app.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label>Employee</Label>
-              <SelfRequester />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+        {!eligible ? (
+          <p className="rounded-lg bg-muted/60 px-4 py-3 text-sm text-muted-foreground">
+            Your role isn't eligible for paid overtime, so there's nothing to request.
+          </p>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
+            <div className="space-y-4">
               <div className="space-y-1.5">
-                <Label>Overtime date</Label>
+                <Label>Employee</Label>
+                <SelfRequester />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Date</Label>
                 <DateField
-                  value={f.date}
-                  onChange={(v) => set({ date: v })}
+                  value={date}
+                  onChange={setDate}
                   min={day(-30)}
-                  max={day(30)}
+                  max={day(OVERTIME_AHEAD_DAYS)}
                 />
+                {shift ? (
+                  <p className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted-foreground">
+                    {workday ? (
+                      <>
+                        Your shift: <ShiftChip code={shift.code} small /> {shift.start}–{shift.end}
+                      </>
+                    ) : shift.kind === "holiday" ? (
+                      "Public holiday, overtime is paid at the holiday rate"
+                    ) : (
+                      "Day off, overtime is paid at the rest day rate"
+                    )}
+                    {date > day(0) ? `. Up to ${OVERTIME_AHEAD_DAYS} days ahead.` : ""}
+                  </p>
+                ) : null}
               </div>
-              <div className="space-y-1.5">
-                <Label>Compensation</Label>
-                <Select
-                  value={f.compensation}
-                  onValueChange={(v) => set({ compensation: v as Compensation })}
-                >
-                  <SelectTrigger className="h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Paid overtime">Paid overtime</SelectItem>
-                    <SelectItem value="Overtime leave">Overtime leave</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            {preview ? (
-              <p className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted-foreground">
-                Shift that day: <ShiftChip code={preview.shift.code} small /> {preview.dayType}
-              </p>
-            ) : null}
-
-            {preview ? (
-              workday ? (
-                <div className="space-y-3 rounded-lg border p-4">
-                  <div>
-                    <p className="text-sm font-medium">Before the shift starts</p>
-                    <div className="mt-2 grid grid-cols-2 gap-3">
-                      <div className="space-y-1">
-                        <Label htmlFor="ot-before" className="text-xs text-muted-foreground">
-                          Overtime
-                        </Label>
-                        <MinuteSelect
-                          id="ot-before"
-                          value={f.before}
-                          onChange={(v) => set({ before: v })}
-                          options={DURATIONS}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="ot-bb" className="text-xs text-muted-foreground">
-                          Break during it
-                        </Label>
-                        <MinuteSelect
-                          id="ot-bb"
-                          value={f.breakBefore}
-                          onChange={(v) => set({ breakBefore: v })}
-                          options={BREAKS}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium">After the shift ends</p>
-                    <div className="mt-2 grid grid-cols-2 gap-3">
-                      <div className="space-y-1">
-                        <Label htmlFor="ot-after" className="text-xs text-muted-foreground">
-                          Overtime
-                        </Label>
-                        <MinuteSelect
-                          id="ot-after"
-                          value={f.after}
-                          onChange={(v) => set({ after: v })}
-                          options={DURATIONS}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="ot-ba" className="text-xs text-muted-foreground">
-                          Break during it
-                        </Label>
-                        <MinuteSelect
-                          id="ot-ba"
-                          value={f.breakAfter}
-                          onChange={(v) => set({ breakAfter: v })}
-                          options={BREAKS}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="grid grid-cols-3 gap-3 rounded-lg border p-4">
+              <div className="space-y-2">
+                <Label>Hours</Label>
+                {workday ? (
+                  <Segmented
+                    value={when}
+                    onChange={setWhen}
+                    options={[
+                      { value: "after", label: "After the shift" },
+                      { value: "before", label: "Before the shift" },
+                    ]}
+                  />
+                ) : null}
+                <div className="grid grid-cols-3 gap-3">
                   <div className="space-y-1">
-                    <Label htmlFor="ot-in" className="text-xs text-muted-foreground">
-                      Schedule in
+                    <Label htmlFor="ot-start" className="text-xs text-muted-foreground">
+                      Start
                     </Label>
                     <Input
-                      id="ot-in"
+                      id="ot-start"
                       type="time"
-                      value={f.scheduleIn}
-                      onChange={(ev) => set({ scheduleIn: ev.target.value })}
+                      value={start}
+                      onChange={(ev) => setStart(ev.target.value)}
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="ot-out" className="text-xs text-muted-foreground">
-                      Schedule out
+                    <Label htmlFor="ot-end" className="text-xs text-muted-foreground">
+                      End
                     </Label>
                     <Input
-                      id="ot-out"
+                      id="ot-end"
                       type="time"
-                      value={f.scheduleOut}
-                      onChange={(ev) => set({ scheduleOut: ev.target.value })}
+                      value={end}
+                      onChange={(ev) => setEnd(ev.target.value)}
                     />
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="ot-brk" className="text-xs text-muted-foreground">
-                      Break
+                      Break (optional)
                     </Label>
-                    <MinuteSelect
-                      id="ot-brk"
-                      value={f.breakMinutes}
-                      onChange={(v) => set({ breakMinutes: v })}
-                      options={BREAKS}
-                    />
+                    <Select value={String(brk)} onValueChange={(v) => setBrk(Number(v))}>
+                      <SelectTrigger id="ot-brk" className="h-9">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {BREAKS.map((b) => (
+                          <SelectItem key={b} value={String(b)}>
+                            {b ? `${b} minutes` : "None"}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
-              )
-            ) : null}
-
-            <div className="space-y-1.5">
-              <Label htmlFor="ot-reason">Reason</Label>
-              <Textarea
-                id="ot-reason"
-                rows={2}
-                value={f.reason}
-                onChange={(ev) => set({ reason: ev.target.value })}
-                placeholder="For example: export order closes on Friday"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="ot-file">Attachment (optional)</Label>
-              <Input
-                id="ot-file"
-                type="file"
-                accept=".jpg,.jpeg,.png,.pdf,.csv,.xlsx"
-                onChange={(ev) => set({ attachmentName: ev.target.files?.[0]?.name ?? null })}
-                className="h-9 cursor-pointer"
-              />
-              <p className="text-[12px] text-muted-foreground">
-                The signed overtime order (SPL). JPG, PNG, PDF, CSV or XLSX up to 10 MB.
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            {preview && preview.minutes > 0 && preview.calc ? (
-              <>
-                <div className="flex items-baseline justify-between rounded-lg bg-muted/50 px-4 py-3">
-                  <span className="text-sm text-muted-foreground">Overtime</span>
-                  <span className="font-semibold">
-                    {fmtDuration(preview.minutes)}
-                    <span className="ml-1.5 text-[13px] font-normal text-muted-foreground tabular">
-                      {preview.startTime}–{preview.endTime}
-                    </span>
-                  </span>
-                </div>
-                {f.compensation === "Overtime leave" ? (
-                  <div className="rounded-lg border px-4 py-3 text-sm">
-                    <p className="font-semibold">
-                      {preview.leaveDays
-                        ? `${days(preview.leaveDays).replace(/^h/, "H")} of leave`
-                        : "Not enough for leave yet"}
-                    </p>
-                    <p className="mt-1 text-muted-foreground">
-                      Every 4 hours of overtime becomes half a day, added to the annual leave
-                      balance. Not paid in payroll.
-                    </p>
-                  </div>
-                ) : (
-                  <CalcBreakdown calc={preview.calc} />
-                )}
-                {preview.minutes >= 240 ? (
-                  <p className="text-xs text-muted-foreground">
-                    4 hours or more: the company must provide a meal of at least 1,400 kcal.
-                  </p>
-                ) : null}
-              </>
-            ) : (
-              <div className="flex h-full min-h-40 items-center justify-center rounded-lg bg-muted/50 p-6 text-center text-sm text-muted-foreground">
-                {f.employeeId
-                  ? "Set the overtime before or after the shift to see the pay."
-                  : "Pick an employee to read their shift and see the pay."}
+                {limitProblem ? <p className="text-xs text-danger">{limitProblem}</p> : null}
               </div>
-            )}
+              <div className="space-y-1.5">
+                <Label htmlFor="ot-reason">
+                  Reason <span className="text-danger">*</span>
+                </Label>
+                <Textarea
+                  id="ot-reason"
+                  rows={2}
+                  value={reason}
+                  onChange={(ev) => setReason(ev.target.value)}
+                  placeholder="For example: export order closes on Friday"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ot-file">
+                  Attachment <span className="font-normal text-muted-foreground">(optional)</span>
+                </Label>
+                <Input
+                  id="ot-file"
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.pdf"
+                  onChange={(ev) => setAttachment(ev.target.files?.[0]?.name ?? null)}
+                  className="h-9 cursor-pointer"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {p && p.minutes > 0 ? (
+                <>
+                  <div className="flex items-baseline justify-between rounded-lg bg-muted/50 px-4 py-3">
+                    <span className="text-sm text-muted-foreground">Overtime</span>
+                    <span className="font-semibold">
+                      {fmtDuration(p.minutes)}
+                      <span className="ml-1.5 text-[13px] font-normal text-muted-foreground tabular">
+                        {start}–{end}
+                      </span>
+                    </span>
+                  </div>
+                  <CalcBreakdown calc={p.calc} />
+                </>
+              ) : (
+                <div className="flex h-full min-h-40 items-center justify-center rounded-lg bg-muted/50 p-6 text-center text-sm text-muted-foreground">
+                  Set the start and end to see the pay.
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        )}
         {error ? <p className="text-sm text-danger">{error}</p> : null}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={submit} disabled={m.pending}>
-            {m.pending ? <Loader2 className="animate-spin" /> : <Check />}
-            Save overtime
-          </Button>
+          {eligible ? (
+            <Button onClick={submit} disabled={m.pending}>
+              {m.pending ? <Loader2 className="animate-spin" /> : <Check />}
+              Submit request
+            </Button>
+          ) : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>

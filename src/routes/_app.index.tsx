@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -11,12 +11,6 @@ import {
   YAxis,
 } from "recharts";
 import { CardLink, HomeCard } from "@/components/home/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { RequestTimeOffDialog } from "@/components/time/time-off/dialogs";
 import { RequestOvertimeDialog } from "@/components/time/overtime/requests";
 import { ActionPanel } from "@/components/home/action-panel";
@@ -256,20 +250,13 @@ function Shortcuts({
       <button type="button" className={SHORTCUT} onClick={onOvertime}>
         Request Overtime
       </button>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button type="button" className={SHORTCUT}>
-            More Requests <ChevronDown className="h-4 w-4 opacity-70" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52">
-          <DropdownMenuItem
-            onClick={() => navigate({ to: "/finance/reimbursement", search: { new: true } })}
-          >
-            Reimbursement
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <button
+        type="button"
+        className={SHORTCUT}
+        onClick={() => navigate({ to: "/finance/reimbursement", search: { new: true } })}
+      >
+        Request Reimbursement
+      </button>
     </div>
   );
 }

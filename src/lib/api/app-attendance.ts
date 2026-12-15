@@ -32,6 +32,7 @@ import {
   type CorrectionRequest,
   type ShiftChangeRequest,
 } from "@/lib/api/time";
+import { synced } from "@/lib/sync";
 
 // ── Clock-in: pre-checks ───────────────────────────────────────────────────
 
@@ -240,7 +241,7 @@ let punchSeq = 0;
  * site's radius goes to review (as Talenta); the employee must say why in the
  * note. The selfie is optional unless Mobile set up requires it.
  */
-export async function submitPunch(input: PunchInput): Promise<PunchResult> {
+async function submitPunchAction(input: PunchInput): Promise<PunchResult> {
   const result = await recordPunch(input);
   if (!input.overtime) return result;
   const out = new Date(result.at);
@@ -434,7 +435,7 @@ export function getCorrection(id: string) {
   );
 }
 
-export async function submitCorrection(
+async function submitCorrectionAction(
   input: {
     employeeId: string;
     date: string;
@@ -455,7 +456,7 @@ export async function submitCorrection(
   return req;
 }
 
-export function cancelCorrection(id: string, employeeId: string) {
+function cancelCorrectionAction(id: string, employeeId: string) {
   return mockRequest(() => {
     const r = must(
       correctionRequests.find((c) => c.id === id && c.employeeId === employeeId),
@@ -564,7 +565,7 @@ export function getShiftChange(id: string) {
   );
 }
 
-export function submitShiftChange(
+function submitShiftChangeAction(
   input: {
     employeeId: string;
     date: string;
@@ -578,7 +579,7 @@ export function submitShiftChange(
   return createShiftChange(input, by);
 }
 
-export function cancelShiftChange(id: string, employeeId: string) {
+function cancelShiftChangeAction(id: string, employeeId: string) {
   return mockRequest(() => {
     const r = must(
       shiftChangeRequests.find((x) => x.id === id && x.employeeId === employeeId),
@@ -589,3 +590,10 @@ export function cancelShiftChange(id: string, employeeId: string) {
     bumpVersion();
   });
 }
+
+// Shared with the other open tabs (see src/lib/sync.ts).
+export const submitPunch = synced("submitPunch", submitPunchAction);
+export const submitCorrection = synced("submitCorrection", submitCorrectionAction);
+export const cancelCorrection = synced("cancelCorrection", cancelCorrectionAction);
+export const submitShiftChange = synced("submitShiftChange", submitShiftChangeAction);
+export const cancelShiftChange = synced("cancelShiftChange", cancelShiftChangeAction);

@@ -19,13 +19,10 @@ import {
   ShieldPlus,
   Tags,
   Trash2,
-  Upload,
-  ArrowDownUp,
-  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Metric, PageHeader, Segmented } from "@/components/app/page";
-import { DataTable, type Column, downloadTableCsv } from "@/components/app/data-table";
+import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell, PersonAvatar } from "@/components/app/person";
 import { companyColumn } from "@/components/app/company";
 import { StatusBadge, type Tone } from "@/components/app/status-badge";
@@ -49,23 +46,18 @@ import { RowActions } from "@/components/employees/ui";
 import { ReprimandDialog, ReprimandTypeDialog } from "@/components/employees/reprimand-dialog";
 import { DecisionDialog } from "@/components/employees/decision-dialog";
 import { errorMessage } from "@/components/employees/fields";
-import { ImportFlow } from "@/components/employees/import-flow";
 import { cancelReprimand, listReprimands, type ReprimandRow } from "@/lib/api/employees";
 import {
-  addMonths,
   deleteReprimandType,
-  importReprimands,
   listReprimandTypes,
-  MAX_REPRIMAND_MONTHS,
   reprimandExtrasOf,
   setReprimandFeedback,
   setReprimandTypeActive,
-  type ReprimandInput,
   type ReprimandTypeRow,
 } from "@/lib/api/employees-reprimand";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
-import { employeeById, employees } from "@/mocks/data/employees";
+import { employeeById } from "@/mocks/data/employees";
 import { reprimandTypeByName } from "@/mocks/employees/reprimand-types";
 import { personName, positionName } from "@/mocks/employees/labels";
 import { entityById } from "@/mocks/data/company";
@@ -117,7 +109,6 @@ function Page() {
   const [editing, setEditing] = useState<ReprimandRow | null>(null);
   const [cancelling, setCancelling] = useState<ReprimandRow | null>(null);
   const [typeDialog, setTypeDialog] = useState<{ type?: ReprimandTypeRow } | null>(null);
-  const [importing, setImporting] = useState(false);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const cancel = useMutation(cancelReprimand);
 
@@ -240,26 +231,6 @@ function Page() {
         title="Reprimand"
         actions={
           <>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline">
-                  <ArrowDownUp /> Import / export <ChevronDown className="-mr-1 opacity-60" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                {canEdit ? (
-                  <DropdownMenuItem onClick={() => setImporting(true)}>
-                    <Upload /> Import reprimands
-                  </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuItem
-                  disabled={!all?.length}
-                  onClick={() => downloadTableCsv(columns, all ?? [], "reprimands")}
-                >
-                  <Download /> Export to CSV
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
             {canEdit ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -433,7 +404,6 @@ function Page() {
           }
         }}
       />
-      <ImportSheet open={importing} onOpenChange={setImporting} />
     </div>
   );
 }
@@ -988,152 +958,6 @@ function ReprimandDetail({
             ) : null}
           </>
         ) : null}
-      </SheetContent>
-    </Sheet>
-  );
-}
-
-// ── Import ────────────────────────────────────────────────────────────────
-
-const COLUMNS = [
-  { key: "employeeId", label: "Employee ID", required: true },
-  { key: "type", label: "Reprimand type", required: true, hint: "a type name from Type settings" },
-  { key: "effective", label: "Effective date", required: true, hint: "YYYY-MM-DD" },
-  { key: "end", label: "End date", hint: "empty uses the type's default duration" },
-  { key: "reason", label: "Violation", required: true },
-  { key: "notes", label: "Notes" },
-];
-
-function ImportSheet({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-}) {
-  const session = useSession();
-  const scope = useScope();
-  const sample = useMemo(() => {
-    const pick = employees.filter(
-      (e) => e.active && !e.resignDate && scope.visibleEmployee(e) && e.branchId === "br-cikupa",
-    );
-    const [a, b, c] = pick.slice(30);
-    const d = day(-2);
-    return [
-      [
-        a?.employeeId ?? "",
-        "Verbal warning",
-        d,
-        "",
-        "Late arrival 5 times in November",
-        "Coached by the line leader",
-      ],
-      [
-        b?.employeeId ?? "",
-        "Safety warning (K3)",
-        d,
-        "",
-        "No ear protection in the stamping area",
-        "",
-      ],
-      [
-        c?.employeeId ?? "",
-        "SP1",
-        d,
-        "",
-        "Left the line without permission during the shift",
-        "Meeting held with HR",
-      ],
-      ["BHJ-0999", "SP1", d, "", "Absent without notice for 2 days", ""],
-      [a?.employeeId ?? "", "Final warning", d, "", "Repeated lateness", ""],
-    ];
-  }, [scope]);
-
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full overflow-y-auto p-0 sm:max-w-3xl">
-        <SheetHeader className="border-b px-6 py-5">
-          <SheetTitle>Import reprimands</SheetTitle>
-          <SheetDescription>
-            Create many letters at once from a spreadsheet. Each row becomes an active reprimand.
-          </SheetDescription>
-        </SheetHeader>
-        <div className="p-6">
-          <ImportFlow<ReprimandInput>
-            templateName="Template_Reprimand"
-            columns={COLUMNS}
-            sampleRows={sample}
-            check={(v, all) => {
-              const errors: string[] = [];
-              const e = employees.find(
-                (x) => x.employeeId.toLowerCase() === v.employeeId.toLowerCase(),
-              );
-              if (!e) errors.push(`Employee ID ${v.employeeId || "(empty)"} doesn't exist.`);
-              else if (!e.active) errors.push(`${e.fullName} is no longer active.`);
-              const t = reprimandTypeByName(v.type);
-              if (!t) errors.push(`Type "${v.type}" isn't in Type settings.`);
-              else if (!t.active) errors.push(`${t.name} is deactivated.`);
-              const ymdOk = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
-              if (!ymdOk(v.effective)) errors.push("Effective date must be YYYY-MM-DD.");
-              const end =
-                v.end || (t && ymdOk(v.effective) ? addMonths(v.effective, t.months) : "");
-              if (v.end && !ymdOk(v.end)) errors.push("End date must be YYYY-MM-DD.");
-              else if (end && ymdOk(v.effective)) {
-                if (end <= v.effective) errors.push("End date must be after the effective date.");
-                else if (end > addMonths(v.effective, MAX_REPRIMAND_MONTHS))
-                  errors.push(`At most ${MAX_REPRIMAND_MONTHS} months (PP 35/2021).`);
-              }
-              if (!v.reason) errors.push("Write the violation.");
-              const dup = all.filter(
-                (x) => x.employeeId === v.employeeId && x.type === v.type,
-              ).length;
-              if (dup > 1) errors.push("The same employee and type appear twice in the file.");
-              return {
-                errors,
-                parsed:
-                  e && t
-                    ? {
-                        employeeId: e.id,
-                        type: t.name,
-                        effectiveDate: v.effective,
-                        endDate: end,
-                        reason: v.reason,
-                        notes: v.notes,
-                        notifyManager: true,
-                        notifyApprovers: false,
-                        byId: session.employee.id,
-                      }
-                    : undefined,
-              };
-            }}
-            previewColumns={[
-              { key: "employeeId", label: "Employee ID" },
-              { key: "type", label: "Type" },
-              { key: "effective", label: "Effective" },
-              { key: "reason", label: "Violation" },
-            ]}
-            noun={["reprimand", "reprimands"]}
-            submitLabel={(n) => `Create ${num(n)} ${n === 1 ? "reprimand" : "reprimands"}`}
-            successMessage={(n) => `${num(n)} ${n === 1 ? "reprimand" : "reprimands"} created`}
-            onSubmit={importReprimands}
-            renderDone={(n, reset) => (
-              <div className="rounded-xl border bg-card p-6 text-center">
-                <p className="text-lg font-semibold">
-                  {num(n)} {n === 1 ? "reprimand" : "reprimands"} created
-                </p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Each employee's manager was emailed and the letters are in their app.
-                </p>
-                <div className="mt-4 flex justify-center gap-2">
-                  <Button variant="outline" onClick={reset}>
-                    Import another file
-                  </Button>
-                  <Button onClick={() => onOpenChange(false)}>Back to the list</Button>
-                </div>
-              </div>
-            )}
-          />
-        </div>
       </SheetContent>
     </Sheet>
   );

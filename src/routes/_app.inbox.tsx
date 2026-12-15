@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { SheetActions } from "@/components/app/sheet-actions";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronUp, Loader2, Paperclip, X } from "lucide-react";
+import { BellRing, Check, ChevronDown, ChevronUp, Loader2, Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
 import { DetailList, PageHeader, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
@@ -33,6 +33,7 @@ import {
   rejectInboxItem,
   type InboxItem,
 } from "@/lib/api/inbox";
+import { remindHiringUser } from "@/lib/api/recruitment";
 import { useScope, useSession } from "@/lib/session";
 import { fmtDateTime, fmtRelative, idr, num } from "@/lib/format";
 import { employeeById } from "@/mocks/data/employees";
@@ -149,6 +150,8 @@ function InboxPage() {
   const isSuper = session.role.key === "super-admin";
   const canDecide = (it: InboxItem) =>
     it.status === "pending" &&
+    // Hiring decisions are made in Recruitment, where the full review is.
+    !it.decideIn &&
     (isSuper ||
       it.steps.find((x) => x.status === "waiting" || x.status === "pending")?.approverId ===
         session.employee.id);
@@ -236,8 +239,16 @@ function InboxPage() {
     {
       key: "employee",
       header: "Employee name",
-      cell: (r) => <EmployeeCell employeeId={r.employeeId} link={false} />,
-      sort: (r) => employeeById(r.employeeId)?.fullName,
+      cell: (r) =>
+        r.subject ? (
+          <span className="flex min-w-0 items-center gap-2.5">
+            <PersonAvatar name={r.subject.name} hue={r.subject.hue} size={28} />
+            <span className="truncate font-medium">{r.subject.name}</span>
+          </span>
+        ) : (
+          <EmployeeCell employeeId={r.employeeId} link={false} />
+        ),
+      sort: (r) => r.subject?.name ?? employeeById(r.employeeId)?.fullName,
       className: "max-w-[220px]",
     },
     {
@@ -340,7 +351,7 @@ function InboxPage() {
             onRowClick={(r) => setOpenId(r.id)}
             searchText={(r) => {
               const e = employeeById(r.employeeId);
-              return `${e?.fullName} ${e?.employeeId} ${r.category} ${r.title} ${r.summary}`;
+              return `${r.subject?.name ?? ""} ${e?.fullName} ${e?.employeeId} ${r.category} ${r.title} ${r.summary}`;
             }}
             searchPlaceholder="Search requests"
             selectable={view === "pending"}
@@ -349,7 +360,9 @@ function InboxPage() {
               if (!decidable.length)
                 return (
                   <span className="px-1 text-sm text-muted-foreground">
-                    Waiting for Super Admin or the approver
+                    {sel.every((i) => i.decideIn)
+                      ? "Decided in Recruitment"
+                      : "Waiting for Super Admin or the approver"}
                   </span>
                 );
               return (
@@ -529,7 +542,15 @@ function RequestDetail({
       </SheetHeader>
 
       <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
-        {e ? (
+        {item.subject ? (
+          <div className="flex items-center gap-3">
+            <PersonAvatar name={item.subject.name} hue={item.subject.hue} size={36} />
+            <div className="min-w-0 flex-1 leading-tight">
+              <div className="truncate text-sm font-medium">{item.subject.name}</div>
+              <div className="truncate text-xs text-muted-foreground">Candidate</div>
+            </div>
+          </div>
+        ) : e ? (
           <div className="flex items-center gap-3">
             <PersonAvatar id={e.id} name={e.fullName} hue={e.avatarHue} size={36} />
             <div className="min-w-0 flex-1 leading-tight">
@@ -628,7 +649,7 @@ function RequestDetail({
           </ol>
         </section>
 
-        {item.href ? (
+        {item.href && !item.decideIn ? (
           <Link
             to={item.href}
             className="inline-block text-sm font-medium text-primary hover:underline"
@@ -638,7 +659,9 @@ function RequestDetail({
         ) : null}
       </div>
 
-      {item.status === "pending" && !canDecide ? (
+      {item.status === "pending" && item.decideIn ? (
+        <DecideInModule item={item} canRemind={item.steps[current]?.approverId !== me} />
+      ) : item.status === "pending" && !canDecide ? (
         <div className="border-t px-6 py-4 text-sm text-muted-foreground">
           Waiting for{" "}
           <span className="font-medium text-foreground">
@@ -663,6 +686,58 @@ function RequestDetail({
         </SheetActions>
       ) : null}
     </>
+  );
+}
+
+/** "Yesterday" → "yesterday"; dates ("12 Oct 2026") stay as they are. */
+const lowerFirst = (t: string) =>
+  /^[A-Z][a-z]+( |$)/.test(t) && !/^[A-Z][a-z]{2} \d/.test(t)
+    ? t[0]!.toLowerCase() + t.slice(1)
+    : t;
+
+/**
+ * Footer for a request decided in its own module (a hiring decision): the
+ * reminder HR can send the hiring user, and the way to Recruitment, where the
+ * user (or a Super Admin) decides with the full review in front of them.
+ */
+function DecideInModule({ item, canRemind }: { item: InboxItem; canRemind: boolean }) {
+  const remind = useMutation(remindHiringUser);
+  const navigate = useNavigate();
+  const user = employeeById(item.steps.find((s) => s.status === "waiting")?.approverId);
+  const first = user?.fullName.split(" ")[0] ?? "the hiring user";
+  const sent = item.reminder;
+  return (
+    <SheetActions
+      note={
+        <p className="text-xs text-muted-foreground">
+          {sent
+            ? `Reminded ${lowerFirst(fmtRelative(sent.at))}${sent.count > 1 ? `, ${sent.count} times` : ""}`
+            : `Waiting for ${first}`}
+        </p>
+      }
+    >
+      {canRemind ? (
+        <Button
+          variant="outline"
+          disabled={remind.pending}
+          onClick={async () => {
+            try {
+              const r = await remind.run(item.recordId);
+              toast.success(`Reminder sent to ${r.name}`, {
+                description: "As an app notification and an email.",
+              });
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : "Couldn't send the reminder.");
+            }
+          }}
+        >
+          {remind.pending ? <Loader2 className="animate-spin" /> : <BellRing />} Remind {first}
+        </Button>
+      ) : null}
+      <Button onClick={() => navigate({ href: item.decideIn!.href })}>
+        {item.decideIn!.label}
+      </Button>
+    </SheetActions>
   );
 }
 

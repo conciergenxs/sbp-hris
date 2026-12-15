@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Download, FileText, Loader2, Mail, PartyPopper } from "lucide-react";
+import { ArrowRight, Download, FileText, Loader2, PartyPopper, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useApi } from "@/lib/use-api";
+import { useApi, useMutation } from "@/lib/use-api";
 import { fmtDate, idr } from "@/lib/format";
 import { resolveMockFileUrl } from "@/mocks/files";
-import { getOffer, markOfferOpened, type OfferView } from "@/lib/api/recruitment-careers";
+import {
+  getOffer,
+  markOfferOpened,
+  uploadSignedOffer,
+  type OfferView,
+} from "@/lib/api/recruitment-careers";
+import { UploadBox, type Uploaded } from "@/components/careers/upload";
 import {
   CareersCard,
   CareersError,
@@ -44,7 +51,7 @@ function Page() {
           {d.status === "signed" ? (
             <Done icon={<PartyPopper />} title={`Welcome to SBP Group, ${d.firstName}`}>
               <p>
-                HR received your signed offer on {fmtDate(d.offer.signedAt)}. Your first day is{" "}
+                You sent your signed offer on {fmtDate(d.offer.signedAt)}. Your first day is{" "}
                 {fmtDate(d.offer.startDate)} at {d.site}.
               </p>
               <p>
@@ -67,7 +74,7 @@ function Page() {
           ) : d.status === "closed" ? (
             <CareersError message="This offer is no longer open. Contact SBP Group HR if you have questions." />
           ) : (
-            <OfferBody d={d} />
+            <OfferBody d={d} token={token} />
           )}
         </>
       )}
@@ -101,9 +108,23 @@ function LetterLink({ path, label }: { path: string; label: string }) {
   );
 }
 
-function OfferBody({ d }: { d: OfferView }) {
+function OfferBody({ d, token }: { d: OfferView; token: string }) {
   const o = d.offer;
   const url = useLetterUrl(d.letterPath);
+  const [file, setFile] = useState<Uploaded | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const send = useMutation(uploadSignedOffer);
+  const submit = async () => {
+    setError(null);
+    if (!file) return setError("Upload a scan or photo of the signed letter.");
+    try {
+      await send.run(token, { fileName: file.name, bytes: file.size, url: file.url });
+      toast.success("Signed offer sent");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
 
   const terms: [string, string][] = [
     ["Basic salary", `${idr(o.salary)} a month`],
@@ -119,7 +140,7 @@ function OfferBody({ d }: { d: OfferView }) {
     <div className="space-y-4">
       <p className="text-sm text-foreground/85">
         Congratulations, {d.firstName}. We're happy to offer you the {d.role} role. Read the letter,
-        sign it and send it back to HR to accept.
+        sign it, then upload the signed copy below to accept.
       </p>
       <CareersCard title="Main terms">
         <dl className="divide-y text-sm">
@@ -161,12 +182,15 @@ function OfferBody({ d }: { d: OfferView }) {
         </a>
         <LetterLink path={d.letterPath} label="Download the offer letter" />
       </CareersCard>
-      <CareersCard title="How to accept">
-        <ol className="space-y-3 text-sm">
+      <CareersCard
+        title="Sign and send it back"
+        description="Sign the letter on paper, then upload a scan or a clear photo of it."
+      >
+        <ol className="mb-4 space-y-2.5 text-sm">
           {[
             "Download and print the offer letter.",
-            "Sign it, then scan it or take a clear photo of every page.",
-            "Reply to the offer email with the signed copy, or hand it to HR at the site.",
+            "Sign it on the last page.",
+            "Upload a scan or a clear photo of every page here.",
           ].map((step, i) => (
             <li key={step} className="flex gap-3">
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-magenta-soft text-xs font-semibold text-primary">
@@ -176,10 +200,33 @@ function OfferBody({ d }: { d: OfferView }) {
             </li>
           ))}
         </ol>
-        <p className="mt-4 flex items-start gap-2 rounded-xl bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
-          <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          Please return it within 7 days. Once HR has your signed letter, we'll email you the
-          employee data form.
+        <UploadBox
+          id="signed-offer"
+          value={file}
+          onChange={setFile}
+          accept="image/*,.pdf"
+          image
+          hint="PDF or photo, up to 10 MB"
+        />
+        {error ? (
+          <p
+            role="alert"
+            className="mt-3 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger"
+          >
+            {error}
+          </p>
+        ) : null}
+        <Button
+          size="lg"
+          className="mt-4 h-12 w-full text-base"
+          disabled={send.pending}
+          onClick={submit}
+        >
+          {send.pending ? <Loader2 className="animate-spin" /> : <Send />} Accept and send signed
+          offer
+        </Button>
+        <p className="mt-3 text-center text-xs text-muted-foreground">
+          Please send it within 7 days. Next, you'll fill in the employee data form.
         </p>
       </CareersCard>
     </div>

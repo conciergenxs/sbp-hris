@@ -48,6 +48,9 @@ import {
 
 export const db = { recruitments, candidates, activity };
 
+/** The last reminder HR sent a hiring user about a candidate waiting on them. */
+export const hiringReminders = new Map<string, { at: string; count: number }>();
+
 /** How long each automated step takes, in milliseconds. */
 export const TIMING = {
   postDraft: 5000,
@@ -64,6 +67,7 @@ export const TIMING = {
   assessmentAutoFinish: 20000,
   booking: 8000,
   aiReview: 6000,
+  offerAutoSign: 60000,
   offerDraft: 5000,
   offerRevise: 4000,
   onboardingForm: 3000,
@@ -609,9 +613,23 @@ export function draftOffer(c: Candidate, ms: number) {
   });
 }
 
+/** In the demo, a candidate who doesn't open the offer sends the signed copy after a while. */
+export function awaitSignedOffer(c: Candidate) {
+  const token = c.offer!.token;
+  later(TIMING.offerAutoSign, () => {
+    const o = c.offer;
+    if (!o || o.token !== token || o.status !== "sent" || o.openedAt || c.excluded) return;
+    receiveSignedOffer(c, {
+      fileName: `Offer_letter_signed_${firstName(c)}.pdf`,
+      url: `/docs/offer-letter/${c.id}/r${o.revision}-signed`,
+    });
+  });
+}
+
 /**
- * HR uploaded the offer letter the candidate signed outside the system: the
- * candidate moves to Onboarding and gets the employee data form.
+ * The candidate uploaded the offer letter they signed (on paper, outside the
+ * system) on the offer page: they move to Onboarding and get the employee
+ * data form.
  */
 export function receiveSignedOffer(c: Candidate, file: { fileName: string; url: string }) {
   const o = c.offer!;
@@ -639,7 +657,7 @@ export function receiveSignedOffer(c: Candidate, file: { fileName: string; url: 
   };
   log("Signed offer letter uploaded", label(c), c.recruitmentId, c.id);
   emit({
-    title: `${c.name}'s signed offer is in`,
+    title: `${c.name} sent the signed offer`,
     description: "Moved to Onboarding. AI is sending the employee data form.",
     candidateId: c.id,
     recruitmentId: c.recruitmentId,
@@ -743,10 +761,12 @@ addMockFileDescriber((path) => {
     const q = c ? assessmentQuestions(c.positionId)[Number(m[2])] : null;
     return { kind: "video", caption: `${c?.name ?? "Candidate"}: ${q ?? "Recorded answer"}` };
   }
-  m = path.match(/^\/docs\/recruitment-doc\/(.+)-(ktp|npwp|kk)$/);
+  m = path.match(/^\/docs\/recruitment-doc\/(.+)-(ktp|npwp|kk|diploma)$/);
   if (m) {
     const c = candidateOf(m[1]!);
-    const kind = { ktp: "KTP", npwp: "NPWP", kk: "Kartu Keluarga" }[m[2] as "ktp"];
+    const kind = { ktp: "KTP", npwp: "NPWP", kk: "Kartu Keluarga", diploma: "Diploma (ijazah)" }[
+      m[2] as "ktp"
+    ];
     const ans = c?.onboarding?.formAnswers ?? {};
     return {
       kind: "pdf",

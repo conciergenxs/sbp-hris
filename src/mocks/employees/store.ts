@@ -288,12 +288,6 @@ export function onboardingTasks(e: Employee): ChecklistTask[] {
       dueDate: d(1),
     },
     {
-      title: "Enroll face and fingerprint for attendance",
-      category: "Accounts",
-      assigneeId: hr.id,
-      dueDate: d(1),
-    },
-    {
       title: office
         ? "Hand over laptop, ID card and access card"
         : "Hand over uniform, ID card and PPE",
@@ -1411,15 +1405,15 @@ function seedReprimands() {
 }
 
 function seedOnboarding() {
-  // Every stage has people in it: two January starters already set up (not
-  // started), two still to set up, joiners of the last two months in progress
-  // and the earlier ones completed.
+  // Every stage has people in it: January starters not started yet, joiners of
+  // the last two months in progress and the earlier ones completed. Every
+  // profile has a plan; hires still without a profile wait in Recruitment.
   const preJoiners = preJoinerIds.map((id) => employeeById(id)).filter((e): e is Employee => !!e);
   preJoiners.forEach((e, i) => essStatus.set(e.id, i < 2 ? "Invited" : "Not invited"));
   const recent = employees
     .filter((e) => e.active && daysSinceJoin(e) >= 0 && daysSinceJoin(e) <= 90)
     .sort((a, b) => b.joinDate.localeCompare(a.joinDate));
-  [...preJoiners.slice(0, 2), ...recent].forEach((e) => {
+  [...preJoiners, ...recent].forEach((e) => {
     const r = rngFor(e.id, 21);
     const tasks = onboardingTasks(e);
     const age = daysSinceJoin(e);

@@ -227,8 +227,10 @@ export function getTodayCard(employeeId: string): Promise<TodayCard> {
 // ── Requests ─────────────────────────────────────────────────────────────
 
 function allItems(): InboxItem[] {
+  // Hiring decisions are made in the dashboard's Recruitment, not in the app.
   return inboxSources()
     .flatMap((s) => s.list())
+    .filter((i) => !i.decideIn)
     .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
 }
 

@@ -250,13 +250,13 @@ export function AdStatusBadge({ ad }: { ad: Pick<JobStreetAd, "status"> }) {
 
 const POST_STATE: Record<SocialPost["status"], string> = {
   generating: "generating",
-  "awaiting-approval": "awaiting approval",
+  "awaiting-approval": "draft",
   live: "live",
   deleted: "deleted",
 };
 const POST_TONE: Record<SocialPost["status"], Tone> = {
   generating: "neutral",
-  "awaiting-approval": "warning",
+  "awaiting-approval": "neutral",
   live: "success",
   deleted: "danger",
 };

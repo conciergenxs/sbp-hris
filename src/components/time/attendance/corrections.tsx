@@ -41,12 +41,14 @@ import { fmtDate, fmtDateDay, fmtRelative } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
 import {
-  createCorrection,
   decideCorrection,
+  getAttendance,
   listCorrections,
   shiftOn,
   type CorrectionRequest,
 } from "@/lib/api/time";
+import { submitCorrection, type CorrectionCategory } from "@/lib/api/app-attendance";
+import { guessCorrection } from "@/components/mobile/attendance/status";
 import { employeeById } from "@/mocks/data/employees";
 import { day } from "@/mocks/dates";
 import { titleNode } from "@/lib/title-case";
@@ -335,14 +337,12 @@ function RequestDetail({
   );
 }
 
-const CATEGORIES: CorrectionRequest["category"][] = [
-  "Forgot to clock out",
-  "Forgot to clock in",
-  "Attendance rejected",
-  "Machine offline",
-  "Wrong time recorded",
-];
-
+/**
+ * The dashboard's attendance request, for the person signed in. Same fields as
+ * the app's correction: the day (this month, working days), its shift, the
+ * correct clock in and out (prefilled from what was recorded), a reason and
+ * optional attachments. What went wrong is worked out from the record.
+ */
 function NewCorrectionDialog({
   open,
   onOpenChange,
@@ -351,38 +351,67 @@ function NewCorrectionDialog({
   onOpenChange: (o: boolean) => void;
 }) {
   const session = useSession();
-  // Dashboard requests are always for the person signed in.
-  const employeeId = session.employee.id;
-  const [date, setDate] = useState(day(-1));
+  const me = session.employee;
+  const firstOfMonth = `${day(0).slice(0, 7)}-01`;
+  const isWorkday = (d: string) => shiftOn(me, d).kind === "work";
+  const lastWorkday = () => {
+    for (let i = 0; i < 31; i++) {
+      const d = day(-i);
+      if (d < firstOfMonth) break;
+      if (isWorkday(d)) return d;
+    }
+    return day(0);
+  };
+  const [date, setDate] = useState(lastWorkday);
   const [clockIn, setClockIn] = useState("");
   const [clockOut, setClockOut] = useState("");
-  const [category, setCategory] = useState<CorrectionRequest["category"]>("Forgot to clock out");
   const [reason, setReason] = useState("");
+  const [files, setFiles] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const m = useMutation(createCorrection);
+  const m = useMutation(submitCorrection);
+  const rec = useApi(
+    () => (open ? getAttendance(me.id, date) : Promise.resolve(null)),
+    [open, me.id, date],
+  );
+  const record = rec.data && rec.data.date === date ? rec.data : null;
+  const workday = isWorkday(date);
   useEffect(() => {
     if (open) {
-      setDate(day(-1));
-      setClockIn("");
-      setClockOut("");
+      setDate(lastWorkday());
       setReason("");
+      setFiles([]);
       setError(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-  const e = employeeById(employeeId);
-  const shift = e ? shiftOn(e, date) : null;
+  // Prefill the times from what was recorded that day, like the app.
+  useEffect(() => {
+    if (!record) return;
+    const g = guessCorrection(record);
+    setClockIn(g.clockIn);
+    setClockOut(g.clockOut);
+  }, [record]);
+
   const submit = async () => {
+    setError(null);
+    if (!workday || (record && !record.scheduleIn))
+      return setError("There's no shift on this day to correct.");
+    if (!clockIn && !clockOut) return setError("Fill in the clock in, the clock out or both.");
+    if (!reason.trim()) return setError("Write what happened.");
+    const category: CorrectionCategory =
+      (record ? guessCorrection(record).category : null) ?? "Wrong time recorded";
     try {
       await m.run(
         {
-          employeeId,
+          employeeId: me.id,
           date,
           clockIn: clockIn || null,
           clockOut: clockOut || null,
           reason,
           category,
+          attachments: files,
         },
-        session.employee.id,
+        me.id,
       );
       toast.success("Attendance request sent", {
         description: "It goes to your approver like any other request.",
@@ -406,40 +435,22 @@ function NewCorrectionDialog({
             <Label>Employee</Label>
             <SelfRequester />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label>Attendance date</Label>
-              <DateField value={date} onChange={setDate} min={day(-30)} max={day(0)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>What happened</Label>
-              <Select
-                value={category}
-                onValueChange={(v) => setCategory(v as CorrectionRequest["category"])}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {CATEGORIES.map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {c}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          {shift ? (
+          <div className="space-y-1.5">
+            <Label>Date</Label>
+            <DateField value={date} onChange={setDate} min={firstOfMonth} max={day(0)} />
             <p className="text-xs text-muted-foreground">
-              {shift.kind === "work"
-                ? `Scheduled: ${shift.name}, ${shift.start} to ${shift.end}`
-                : `${shift.name} on this date`}
+              {!workday
+                ? "Day off. Pick a working day this month."
+                : !record
+                  ? "Reading the shift…"
+                  : record.scheduleIn
+                    ? `Shift: ${record.shiftName ?? "Shift"}, ${record.scheduleIn}–${record.scheduleOut}`
+                    : "There's no shift on this day."}
             </p>
-          ) : null}
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="cor-in">Correct clock in</Label>
+              <Label htmlFor="cor-in">Clock in</Label>
               <Input
                 id="cor-in"
                 type="time"
@@ -448,7 +459,7 @@ function NewCorrectionDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="cor-out">Correct clock out</Label>
+              <Label htmlFor="cor-out">Clock out</Label>
               <Input
                 id="cor-out"
                 type="time"
@@ -458,14 +469,40 @@ function NewCorrectionDialog({
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="cor-reason">Details</Label>
+            <Label htmlFor="cor-reason">
+              Reason <span className="text-danger">*</span>
+            </Label>
             <Textarea
               id="cor-reason"
               rows={3}
+              maxLength={200}
               value={reason}
               onChange={(ev) => setReason(ev.target.value)}
-              placeholder="For example: phone battery died before clocking out"
+              placeholder="Briefly say what happened"
             />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="cor-files">
+              Attachment <span className="font-normal text-muted-foreground">(optional)</span>
+            </Label>
+            <Input
+              id="cor-files"
+              type="file"
+              multiple
+              accept=".jpg,.jpeg,.png,.pdf"
+              className="h-9 cursor-pointer"
+              onChange={(ev) =>
+                setFiles(
+                  Array.from(ev.target.files ?? [])
+                    .filter((f) => f.size <= 5 * 1024 * 1024)
+                    .slice(0, 5)
+                    .map((f) => f.name),
+                )
+              }
+            />
+            <p className="text-xs text-muted-foreground">
+              A note from your manager or a supporting photo. Up to 5 files, 5 MB each.
+            </p>
           </div>
           {error ? <p className="text-sm text-danger">{error}</p> : null}
         </div>
@@ -475,7 +512,7 @@ function NewCorrectionDialog({
           </Button>
           <Button onClick={submit} disabled={m.pending}>
             {m.pending ? <Loader2 className="animate-spin" /> : null}
-            Save attendance
+            Submit request
           </Button>
         </DialogFooter>
       </DialogContent>

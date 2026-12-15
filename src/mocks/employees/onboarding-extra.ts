@@ -36,6 +36,8 @@ export interface OnbExtras {
   reminders: number;
   /** Set for someone hired through Recruitment: where the hire came from. */
   fromRecruitment?: { candidateId: string; recruitmentId: string; hiredAt: string };
+  /** Set for someone added by hand on Add employee: who added them, and when. */
+  addedBy?: { byId: string; at: string };
 }
 
 export type OnboardingTemplateKey = "factory" | "office";
@@ -48,7 +50,7 @@ export const ONBOARDING_TEMPLATES: {
   {
     key: "factory",
     name: "Factory and warehouse staff",
-    description: "Uniform and PPE, K3 safety induction, face enrolment, BPJS",
+    description: "Uniform and PPE, K3 safety induction, ESS, BPJS",
   },
   {
     key: "office",
@@ -57,7 +59,7 @@ export const ONBOARDING_TEMPLATES: {
   },
 ];
 
-export const ONB_FORM_IDS = ["frm-onb-data", "frm-onb-feedback"];
+export const ONB_FORM_IDS = ["frm-onb-data"];
 /** The employee data form a new hire fills in during Recruitment, before the profile exists. */
 export const RECRUITMENT_FORM_ID = "frm-recruit-data";
 export const ONB_DOC_IDS = ["dt-pkwt", "dt-pp"];
@@ -73,63 +75,32 @@ const hc = people.hcManager();
 const isoDaysAgo = (n: number, h = 10) =>
   new Date(parseYmd(day(-n)).getTime() + h * 3_600_000).toISOString();
 
-forms.push(
-  {
-    id: "frm-onb-data",
-    name: "New joiner data form",
-    description: "Personal details, bank account, BPJS and uniform sizes, filled before day one.",
-    status: "Open",
-    branchIds: [],
-    employeeIds: [],
-    audienceLabel: "New joiners",
-    needsApproval: true,
-    deadline: null,
-    createdById: hc.id,
-    createdAt: isoDaysAgo(210),
-    questions: [
-      { id: "q1", text: "Bank account number for salary", type: "text", required: true },
-      { id: "q2", text: "BPJS Kesehatan number, if you have one", type: "text", required: false },
-      {
-        id: "q3",
-        text: "Shirt size",
-        type: "option",
-        options: ["S", "M", "L", "XL", "XXL"],
-        required: true,
-      },
-      { id: "q4", text: "Shoe size", type: "number", required: true },
-      { id: "q5", text: "Emergency contact name and phone", type: "text", required: true },
-    ],
-  },
-  {
-    id: "frm-onb-feedback",
-    name: "First-month feedback",
-    description: "New joiners rate their first weeks so HR can fix what slowed them down.",
-    status: "Open",
-    branchIds: [],
-    employeeIds: [],
-    audienceLabel: "New joiners",
-    needsApproval: false,
-    deadline: null,
-    createdById: hc.id,
-    createdAt: isoDaysAgo(180),
-    questions: [
-      { id: "q1", text: "Was your first day well organised?", type: "scale", required: true },
-      {
-        id: "q2",
-        text: "Did you get your uniform, ID card and tools on time?",
-        type: "option",
-        options: ["Yes", "Partly", "No"],
-        required: true,
-      },
-      {
-        id: "q3",
-        text: "What would have helped you settle in?",
-        type: "long",
-        required: false,
-      },
-    ],
-  },
-);
+forms.push({
+  id: "frm-onb-data",
+  name: "New joiner data form",
+  description: "Personal details, bank account, BPJS and uniform sizes, filled before day one.",
+  status: "Open",
+  branchIds: [],
+  employeeIds: [],
+  audienceLabel: "New joiners",
+  needsApproval: true,
+  deadline: null,
+  createdById: hc.id,
+  createdAt: isoDaysAgo(210),
+  questions: [
+    { id: "q1", text: "Bank account number for salary", type: "text", required: true },
+    { id: "q2", text: "BPJS Kesehatan number, if you have one", type: "text", required: false },
+    {
+      id: "q3",
+      text: "Shirt size",
+      type: "option",
+      options: ["S", "M", "L", "XL", "XXL"],
+      required: true,
+    },
+    { id: "q4", text: "Shoe size", type: "number", required: true },
+    { id: "q5", text: "Emergency contact name and phone", type: "text", required: true },
+  ],
+});
 
 // The same questions as the form on the careers site, so Employee 360 can show the answers.
 forms.push({
@@ -243,11 +214,6 @@ function seed() {
       status: done || age > 3 ? "Submitted" : "Sent",
       at: started,
     };
-    x.forms[1] = {
-      formId: "frm-onb-feedback",
-      status: done ? "Submitted" : age > 26 ? "Sent" : "Not sent",
-      at: done || age > 26 ? started : null,
-    };
     x.documents = x.documents.map((d, i) => ({
       ...d,
       // The agreement is signed on day one; the regulations a few days later.
@@ -266,26 +232,14 @@ function seed() {
         formId: f.formId,
         employeeId: e.id,
         submittedAt: new Date(new Date(started).getTime() + r.int(4, 40) * 3_600_000).toISOString(),
-        status: f.formId === "frm-onb-data" ? "Approved" : "Submitted",
-        answers:
-          f.formId === "frm-onb-data"
-            ? {
-                q1: e.bank.accountNumber,
-                q2: e.bpjsKesehatan || "",
-                q3: r.pick(["S", "M", "L", "XL"]),
-                q4: r.int(37, 44),
-                q5: `${e.emergencyContact.name}, ${e.emergencyContact.phone}`,
-              }
-            : {
-                q1: r.pick([4, 5, 5, 4, 3]),
-                q2: r.pick(["Yes", "Yes", "Partly"]),
-                q3: r.pick([
-                  "A map of the factory and where to collect PPE on day one.",
-                  "Meeting my line leader before the first shift.",
-                  "Getting the ESS app set up on the first day, not the second.",
-                  "",
-                ]),
-              },
+        status: "Approved",
+        answers: {
+          q1: e.bank.accountNumber,
+          q2: e.bpjsKesehatan || "",
+          q3: r.pick(["S", "M", "L", "XL"]),
+          q4: r.int(37, 44),
+          q5: `${e.emergencyContact.name}, ${e.emergencyContact.phone}`,
+        },
       });
     }
   }

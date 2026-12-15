@@ -74,6 +74,7 @@ const DOCS: { key: OnboardingDocKey; required: boolean; hint: string }[] = [
   { key: "ktp", required: true, hint: "Photo or scan of your KTP" },
   { key: "npwp", required: false, hint: "If you have one" },
   { key: "kk", required: true, hint: "Photo or scan of your family card" },
+  { key: "diploma", required: false, hint: "Your highest diploma, if you have it at hand" },
 ];
 
 function FormBody({ d, token }: { d: OnboardingFormView; token: string }) {

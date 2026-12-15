@@ -42,6 +42,7 @@ const isNew = (c: Candidate) => !c.firstOpenedAt;
 
 function CandidateCard({ c, onOpen }: { c: Candidate; onOpen: () => void }) {
   const status = cardStatus(c);
+  const act = !!(status?.hr || status?.user);
   const fresh = isNew(c);
   return (
     <button
@@ -103,20 +104,20 @@ function CandidateCard({ c, onOpen }: { c: Candidate; onOpen: () => void }) {
       <div
         className={cn(
           "mt-auto flex min-h-10 items-center gap-2 rounded-b-xl border-t px-4 py-2.5 text-xs",
-          status?.hr && !c.excluded && "bg-magenta-soft/50",
+          act && !c.excluded && "bg-magenta-soft/50",
         )}
       >
         {c.excluded ? (
           <StatusBadge tone="danger">Rejected</StatusBadge>
         ) : status ? (
           <>
-            {status.hr ? null : status.spinning ? (
+            {act ? null : status.spinning ? (
               <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />
             ) : null}
             <span
               className={cn(
                 "leading-snug",
-                status.hr ? "font-semibold text-primary" : "text-muted-foreground",
+                act ? "font-semibold text-primary" : "text-muted-foreground",
               )}
             >
               {status.text}

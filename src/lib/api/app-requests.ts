@@ -91,6 +91,7 @@ import {
 } from "@/mocks/employees/store";
 import { cancelResignation } from "@/lib/api/employees";
 import { seedAppState } from "@/mocks/app/seed";
+import { synced } from "@/lib/sync";
 
 seedAppState();
 
@@ -310,7 +311,7 @@ export interface LeaveSubmit {
   block: boolean;
 }
 
-export async function submitLeave(input: LeaveSubmit): Promise<LeaveRequest> {
+async function submitLeaveAction(input: LeaveSubmit): Promise<LeaveRequest> {
   await mockRequest(() => {
     const e = must(employeeById(input.employeeId), "Employee");
     const p = policyById(input.policyId);
@@ -361,7 +362,7 @@ export function getLeave(id: string) {
   });
 }
 
-export function cancelLeave(id: string) {
+function cancelLeaveAction(id: string) {
   return timeCancelLeave(id);
 }
 
@@ -489,7 +490,7 @@ function checkOvertime(input: OvertimeSubmit, excludeDate = false) {
   return { e, p };
 }
 
-export async function submitOvertime(input: OvertimeSubmit) {
+async function submitOvertimeAction(input: OvertimeSubmit) {
   await mockRequest(() => checkOvertime(input), 0);
   const r = await createOvertime({ ...input, approveNow: false }, input.employeeId);
   if (input.attachmentName) {
@@ -499,7 +500,7 @@ export async function submitOvertime(input: OvertimeSubmit) {
   return r;
 }
 
-export function cancelOvertime(id: string) {
+function cancelOvertimeAction(id: string) {
   return timeCancelOvertime(id);
 }
 
@@ -579,7 +580,7 @@ export function claimOfPlan(planId: string, employeeId: string) {
 }
 
 /** Claim an assigned overtime after working it [N4]: creates the linked request. */
-export function claimPlanOvertime(input: {
+function claimPlanOvertimeAction(input: {
   planId: string;
   employeeId: string;
   minutes: number;
@@ -635,7 +636,7 @@ export function claimPlanOvertime(input: {
 }
 
 /** Decline an assigned overtime before claiming it [N4]. */
-export function declinePlanOvertime(planId: string, employeeId: string, reason: string) {
+function declinePlanOvertimeAction(planId: string, employeeId: string, reason: string) {
   return mockRequest(() => {
     const p = must(
       overtimePlans.find((x) => x.id === planId),
@@ -728,7 +729,7 @@ export interface ReimburseSubmit {
   photos: ReceiptPhoto[];
 }
 
-export async function submitReimbursement(input: ReimburseSubmit) {
+async function submitReimbursementAction(input: ReimburseSubmit) {
   const amount = input.items.reduce((s, i) => s + i.amount, 0);
   await mockRequest(() => {
     const e = must(employeeById(input.employeeId), "Employee");
@@ -794,7 +795,7 @@ export async function getReimbursement(id: string) {
   };
 }
 
-export function cancelReimbursement(id: string) {
+function cancelReimbursementAction(id: string) {
   return finCancelReimbursement(id);
 }
 
@@ -843,7 +844,7 @@ export interface CashAdvanceSubmit {
   lines: ExpenseLine[];
 }
 
-export async function submitCashAdvance(input: CashAdvanceSubmit) {
+async function submitCashAdvanceAction(input: CashAdvanceSubmit) {
   await mockRequest(() => {
     if (hasOverdueAdvance(input.employeeId)) bad("req.err.ca.overdue");
     if (!input.purpose.trim()) bad("req.err.ca.purpose");
@@ -865,11 +866,11 @@ export function payrollMonthFor(employeeId: string): string {
   return e ? openPayrollMonth(e.entityId) : monthKey(0);
 }
 
-export function cancelCashAdvance(id: string) {
+function cancelCashAdvanceAction(id: string) {
   return finCancelCashAdvance(id);
 }
 
-export async function settleCashAdvance(
+async function settleCashAdvanceAction(
   id: string,
   lines: (ExpenseLine & { photos: ReceiptPhoto[] })[],
   returned: boolean,
@@ -978,7 +979,7 @@ export function loanApprovers(employeeId: string): Employee[] {
     .filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i);
 }
 
-export async function submitLoan(input: {
+async function submitLoanAction(input: {
   employeeId: string;
   policyId: string;
   principal: number;
@@ -1112,7 +1113,7 @@ export interface ResignSubmit {
 }
 
 /** Resignation request from the app [N6]: pending, manager then site HR. */
-export function submitResignationRequest(input: ResignSubmit) {
+function submitResignationRequestAction(input: ResignSubmit) {
   return mockRequest(() => {
     const e = must(employeeById(input.employeeId), "Employee");
     if (!e.active) bad("req.err.rs.inactive");
@@ -1158,7 +1159,7 @@ export function resignationLastDay(id: string): string | null {
   return resignations.find((r) => r.id === id)?.lastDay ?? null;
 }
 
-export function withdrawResignation(id: string, reason: string) {
+function withdrawResignationAction(id: string, reason: string) {
   return cancelResignation(id, reason);
 }
 
@@ -1176,3 +1177,22 @@ export function addDaysYmd(date: string, n: number): string {
 export function todayYmd(): string {
   return ymd(today());
 }
+
+// Shared with the other open tabs (see src/lib/sync.ts).
+export const submitLeave = synced("submitLeave", submitLeaveAction);
+export const cancelLeave = synced("cancelLeave", cancelLeaveAction);
+export const submitOvertime = synced("submitOvertime", submitOvertimeAction);
+export const cancelOvertime = synced("cancelOvertime", cancelOvertimeAction);
+export const claimPlanOvertime = synced("claimPlanOvertime", claimPlanOvertimeAction);
+export const declinePlanOvertime = synced("declinePlanOvertime", declinePlanOvertimeAction);
+export const submitReimbursement = synced("submitReimbursement", submitReimbursementAction);
+export const cancelReimbursement = synced("cancelReimbursement", cancelReimbursementAction);
+export const submitCashAdvance = synced("submitCashAdvance", submitCashAdvanceAction);
+export const cancelCashAdvance = synced("cancelCashAdvance", cancelCashAdvanceAction);
+export const settleCashAdvance = synced("settleCashAdvance", settleCashAdvanceAction);
+export const submitLoan = synced("submitLoan", submitLoanAction);
+export const submitResignationRequest = synced(
+  "submitResignationRequest",
+  submitResignationRequestAction,
+);
+export const withdrawResignation = synced("withdrawResignation", withdrawResignationAction);

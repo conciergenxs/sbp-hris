@@ -23,7 +23,6 @@ const PENDING_CAP: Partial<Record<InboxCategory, number>> = {
   "Change shift": 1,
   Attendance: 1,
   Payroll: 1,
-  Recruitment: 2,
 };
 
 (function trimOpeningQueue() {

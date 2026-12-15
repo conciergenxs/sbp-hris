@@ -38,6 +38,7 @@ import {
   shortcodeValues,
 } from "@/lib/api/productivity";
 import { startOnboarding } from "@/lib/api/employees";
+import { hireTasks } from "@/mocks/employees/hire-tasks";
 
 export { ONBOARDING_TEMPLATES, RECRUITMENT_FORM_ID, type OnboardingTemplateKey, type OnbExtras };
 
@@ -379,6 +380,19 @@ export function linkRecruitmentHire(
 ) {
   const o = onboardings.find((x) => x.employeeId === employeeId);
   if (!o) return;
+  const e = must(employeeById(employeeId), "Employee");
+  const ans = input.answers;
+  o.tasks = hireTasks(e, o.tasks, {
+    source: "recruitment",
+    documents: input.documents,
+    formSubmittedAt: input.formSubmittedAt,
+    // The account and its invitation go out with the profile.
+    invitedAt: new Date().toISOString(),
+    married: ans.maritalStatus === "Married",
+    children: Number(ans.children || 0),
+    bpjsKetenagakerjaan: ans.bpjsKetenagakerjaan ?? "",
+    bpjsKesehatan: ans.bpjsKesehatan ?? "",
+  });
   const base = onboardingExtras.get(o.id) ?? blankExtras(o);
   const now = new Date().toISOString();
   if (input.formSubmittedAt) {
@@ -398,13 +412,10 @@ export function linkRecruitmentHire(
       recruitmentId: input.recruitmentId,
       hiredAt: now,
     },
-    forms: [
-      ...(input.formSubmittedAt
-        ? [{ formId: RECRUITMENT_FORM_ID, status: "Submitted" as const, at: input.formSubmittedAt }]
-        : []),
-      // Their bank, BPJS and personal details are already in; only the feedback form is left.
-      ...base.forms.filter((f) => f.formId !== "frm-onb-data"),
-    ],
+    // Only the form they filled in during Recruitment: nothing else is asked of them.
+    forms: input.formSubmittedAt
+      ? [{ formId: RECRUITMENT_FORM_ID, status: "Submitted" as const, at: input.formSubmittedAt }]
+      : [],
     documents: input.documents.map((d, i) => ({
       templateId: `recruit-${i}`,
       name: d.name,
