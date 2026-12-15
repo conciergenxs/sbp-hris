@@ -586,7 +586,7 @@ export function runInterviewReview(c: Candidate) {
       title: `AI reviewed ${c.name}'s interview`,
       description:
         x.review.verdict === "pass"
-          ? `Pass, approved salary ${idr(x.review.approvedSalary)}. Your decision next.`
+          ? "Pass recommended. Your decision next."
           : "Reject recommended. Your decision next.",
       candidateId: c.id,
       recruitmentId: c.recruitmentId,

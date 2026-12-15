@@ -331,7 +331,6 @@ export interface Assessment {
 export interface InterviewReview {
   verdict: "pass" | "reject";
   summary: string;
-  approvedSalary: number | null;
   reviewedAt: string;
 }
 

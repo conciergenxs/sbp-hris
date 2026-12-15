@@ -837,20 +837,13 @@ export function interviewReviewFor(c: Candidate, branchId: string, at: string): 
   const h = hash(`${c.id}-iv`);
   const pass = composite + ((h % 11) - 4) >= 62;
   const first = c.name.split(" ")[0];
-  const band = salaryBand(c.positionId, branchId);
-  const ask = c.expectedSalary ?? band.min;
-  const approved = round50k(Math.min(Math.max(ask, band.min), band.max));
+  // The interview decides fit only; the salary is set later, on the offer.
   const summary = pass
-    ? `${first} answered the role questions with concrete examples and fits how the team works. ${
-        ask > band.max
-          ? `The ask of ${idr(ask)} is above the band, so the approved salary is capped at ${idr(approved)}.`
-          : `The ask of ${idr(ask)} sits within the band, approved at ${idr(approved)}.`
-      }`
+    ? `${first} answered the role questions with concrete examples and fits how the team works. Recommended to move on to the offer.`
     : `${first} struggled with the practical questions and couldn't give examples for the core duties of the ${c.appliedFor} role. Not a fit for this opening.`;
   return {
     verdict: pass ? "pass" : "reject",
     summary,
-    approvedSalary: pass ? approved : null,
     reviewedAt: at,
   };
 }

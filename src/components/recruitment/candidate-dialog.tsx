@@ -1145,12 +1145,9 @@ function InterviewReviewCard({ c, showWaiting }: { c: Candidate; showWaiting?: b
         </StatusBadge>
       </div>
       <p className="text-sm leading-relaxed">{review.summary}</p>
-      {review.approvedSalary != null ? (
-        <div className="space-y-1.5 border-t pt-2">
-          <InfoRow label="Expected salary" value={c.expectedSalary ? idr(c.expectedSalary) : "-"} />
-          <InfoRow label="Approved salary" value={idr(review.approvedSalary)} />
-        </div>
-      ) : null}
+      <div className="border-t pt-2">
+        <InfoRow label="Expected salary" value={c.expectedSalary ? idr(c.expectedSalary) : "-"} />
+      </div>
     </Block>
   );
 }
@@ -1164,8 +1161,8 @@ function OfferSalaryConfirm({
   onCancel: () => void;
   onDone: () => void;
 }) {
-  const approved = c.interview?.review?.approvedSalary ?? null;
-  const [value, setValue] = useState(approved != null ? String(approved) : "");
+  // The salary is first set here, starting from what the candidate asked for.
+  const [value, setValue] = useState(c.expectedSalary ? String(c.expectedSalary) : "");
   const amount = Number(value);
   const valid = Number.isInteger(amount) && amount > 0;
   const act = useAct();

@@ -915,15 +915,10 @@ function buildCandidate(
         const review = interviewReviewFor(c, rec.branchId, t(0.8));
         if (variant === "decide-reject" || (variant === "rejected" && rng.chance(0.6))) {
           review.verdict = "reject";
-          review.approvedSalary = null;
           review.summary = `${c.name.split(" ")[0]} couldn't give concrete examples for the core duties and was unsure about the shift pattern. Not a fit for this opening.`;
         } else if (review.verdict === "reject") {
-          const band = salaryBand(c.positionId, rec.branchId);
           review.verdict = "pass";
-          review.approvedSalary = round50k(
-            Math.min(Math.max(c.expectedSalary ?? band.min, band.min), band.max),
-          );
-          review.summary = `${c.name.split(" ")[0]} gave practical, specific answers and fits the team's way of working. Approved at ${review.approvedSalary.toLocaleString("id-ID")} rupiah a month.`;
+          review.summary = `${c.name.split(" ")[0]} gave practical, specific answers and fits the team's way of working. Recommended to move on to the offer.`;
         }
         c.interview.review = review;
       }
@@ -931,8 +926,9 @@ function buildCandidate(
   }
   if (idxStage >= 6) {
     const terms = employmentTerms(c.positionId);
-    const salary =
-      c.interview?.review?.approvedSalary ?? salaryBand(c.positionId, rec.branchId).min;
+    // Set at the offer stage: their ask, kept within the role's pay range.
+    const band = salaryBand(c.positionId, rec.branchId);
+    const salary = round50k(Math.min(Math.max(c.expectedSalary ?? band.min, band.min), band.max));
     const sent = variant !== "hr";
     const signed = idxStage >= 7;
     c.offer = {
