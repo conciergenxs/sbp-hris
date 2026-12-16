@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
-import { Loader2, MapPin } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Panel, LoadingBlock } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
-import { StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,10 +18,8 @@ import {
 import { ShiftChip } from "@/components/time/shared";
 import { fmtDuration, num } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/use-api";
-import { createShift, listPatterns, listShifts, setShiftActive, type Shift } from "@/lib/api/time";
-import { branchById } from "@/mocks/data/company";
+import { createShift, listShifts, setShiftActive, type Shift } from "@/lib/api/time";
 import { shiftWorkMinutes } from "@/mocks/time/shifts";
-import { titleNode } from "@/lib/title-case";
 
 type ShiftRow = Shift & { employeesToday: number };
 
@@ -337,74 +333,5 @@ function NewShiftDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-export function PatternsView() {
-  const { data, loading } = useApi(listPatterns, []);
-  if (loading && !data) return <LoadingBlock />;
-  return (
-    <div className="grid grid-cols-1 gap-5">
-      {(data ?? []).map((p) => (
-        <Panel
-          key={p.id}
-          className="min-w-0"
-          title={
-            <span className="inline-flex items-center gap-2">
-              {p.name}
-              {p.isDefault ? <StatusBadge tone="neutral">Default</StatusBadge> : null}
-            </span>
-          }
-          actions={
-            <span className="whitespace-nowrap text-sm text-muted-foreground tabular">
-              {num(p.employees)} employees
-            </span>
-          }
-        >
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] table-fixed text-xs">
-              <thead>
-                <tr className="text-muted-foreground">
-                  {p.preview.length > 1 ? <th className="w-16 pb-2 text-left font-medium" /> : null}
-                  {DOW.map((d) => (
-                    <th key={d} className="pb-2 text-left font-medium">
-                      {d}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {p.preview.map((w) => (
-                  <tr key={w.label}>
-                    {p.preview.length > 1 ? (
-                      <td className="py-1 pr-2 text-muted-foreground">{titleNode(w.label)}</td>
-                    ) : null}
-                    {w.days.map((c, i) => (
-                      <td key={i} className="py-1 pr-1">
-                        <ShiftChip code={c} small showTime={false} />
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p
-            className="mt-4 flex items-center gap-1.5 truncate text-sm text-muted-foreground"
-            title={p.description}
-          >
-            <MapPin className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">
-              {p.sites
-                .map((s) => branchById(s)?.name)
-                .filter(Boolean)
-                .join(", ") || "No site yet"}
-            </span>
-          </p>
-        </Panel>
-      ))}
-    </div>
   );
 }

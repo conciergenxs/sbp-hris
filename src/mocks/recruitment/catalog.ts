@@ -981,7 +981,8 @@ export const ONBOARDING_QUESTIONS: OnboardingQuestion[] = [
     section: "Bank and tax",
     label: "Bank for your salary",
     type: "select",
-    options: ["BCA", "Mandiri", "BRI", "BNI", "CIMB Niaga"],
+    // Salaries are paid by BCA transfer only.
+    options: ["BCA"],
     required: true,
   },
   {

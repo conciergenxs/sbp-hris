@@ -124,15 +124,14 @@ function bankChange(employeeId: string, managerId: string) {
     employeeId: e.id,
     kind: "Bank account",
     changes: [
-      { field: "bank.name", label: "Bank", from: e.bank.name, to: "Bank Mandiri" },
       {
         field: "bank.accountNumber",
         label: "Account number",
         from: e.bank.accountNumber,
-        to: "1270011834567",
+        to: "2731834567",
       },
     ],
-    note: "Rekening lama ditutup. Mohon gaji Desember ditransfer ke rekening Mandiri.",
+    note: "Rekening BCA lama ditutup. Mohon gaji Desember ditransfer ke rekening BCA yang baru.",
     submittedAt: at(0, 8, 6),
     status: "pending",
     steps: waiting([managerId, hr]),

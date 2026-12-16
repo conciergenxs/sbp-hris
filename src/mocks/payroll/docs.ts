@@ -1,9 +1,8 @@
 /**
  * Generated payroll documents: payslips, THR slips, 1721-A1 and the
- * transfer rows for the Xendit disbursement batch.
+ * transfer rows for the KlikBCA Bisnis Multi Payroll file.
  */
 import { addMockFileDescriber, docPath, type MockFile } from "@/mocks/files";
-import type { Sheet } from "@/lib/xlsx";
 import { monthLabel } from "@/mocks/dates";
 import {
   branchById,
@@ -14,7 +13,9 @@ import {
   type Entity,
 } from "@/mocks/data/company";
 import { employeeById } from "@/mocks/data/employees";
+import { COMPANY_BANK } from "@/mocks/payroll/config";
 import type { PdfSection } from "@/mocks/pdf";
+import type { Sheet } from "@/lib/xlsx";
 import { ensureSnapshot, runById, type PayrollRun } from "@/mocks/payroll/store";
 import { thrRunById, type ThrRun } from "@/mocks/payroll/thr";
 import { computeA1 } from "@/mocks/payroll/compliance";
@@ -210,7 +211,7 @@ addMockFileDescriber((path) => {
   return a1Doc(Number(parts[0]), parts[1]!, parts[2]!);
 });
 
-// ── Transfers for the Xendit disbursement batch ─────────────────────────
+// ── Transfers for KlikBCA Bisnis Multi Payroll ──────────────────────────
 
 export interface TransferRow {
   employeeId: string;
@@ -220,59 +221,81 @@ export interface TransferRow {
   amount: number;
 }
 
-/** Xendit's bank codes for the banks employees use. */
-const XENDIT_BANK: Record<string, string> = {
-  BCA: "BCA",
-  Mandiri: "MANDIRI",
-  "Bank Mandiri": "MANDIRI",
-  BRI: "BRI",
-  BNI: "BNI",
-  CIMB: "CIMB",
-  "CIMB Niaga": "CIMB",
-  BSI: "BSI",
-  Permata: "PERMATA",
-  Danamon: "DANAMON",
-};
+export interface BcaPayrollFile {
+  filename: string;
+  /** The transfer list, one row per employee, for BCA's converter. */
+  sheet: Sheet;
+  /** What HR types into the converter's Transfer Info: they aren't in the sheet. */
+  from: { account: string; corporateId: string; companyCode: string };
+  effectiveDate: string;
+  remarks: string;
+  total: number;
+  count: number;
+}
+
+/** The sheet's columns, in the order BCA's converter maps them. */
+export const BCA_COLUMNS = [
+  "Transaction ID",
+  "Transfer Type",
+  "Credited Account",
+  "Receiver Name",
+  "Amount",
+  "Employee ID",
+  "Remark",
+] as const;
+
+/** Names as BCA prints them on the employee's statement: upper case, plain letters. */
+const plain = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[^\x20-\x7E]/g, "")
+    .toUpperCase();
 
 /**
- * The batch file Xendit's dashboard takes for a batch disbursement: one row
- * per transfer. HR uploads it in Xendit, approves the batch there, and Xendit
- * sends the money from the company's Xendit balance.
+ * The transfer list for KlikBCA Bisnis Multi Payroll, BCA to BCA: every
+ * employee is paid into a BCA account from the company's own current account,
+ * so nothing sits with a payment provider.
+ *
+ * It's the Excel file HR otherwise types by hand: one row per employee. HR
+ * opens it in BCA's converter (Multi Auto Transaksi, from KlikBCA Bisnis ›
+ * Other Menu › Download), enters the debited account, effective date,
+ * Corporate ID and Company Code there, and exports the .txt; BCA's checksum
+ * application signs it; both are uploaded in Multi Transaction › File Upload ›
+ * Multi Payroll and authorised with KeyBCA.
  */
-export function xenditBatchFile(
+export function bcaPayrollFile(
   entityId: string,
   label: string,
   rows: TransferRow[],
   kind: "PAYROLL" | "THR",
-): { filename: string; sheet: Sheet; total: number; count: number } {
+  effectiveDate: string,
+): BcaPayrollFile {
   const ent = entityById(entityId)!;
+  const acct = COMPANY_BANK[entityId]!;
   const valid = rows.filter((r) => r.amount > 0);
-  const total = valid.reduce((s, r) => s + r.amount, 0);
-  const desc = `${kind === "THR" ? "THR" : "Gaji"} ${label}`;
-  const id = label.replace(/\s+/g, "");
+  const total = valid.reduce((s, r) => s + Math.round(r.amount), 0);
+  // BCA keeps 18 characters of the remark on the employee's statement.
+  const remarks = `${kind === "THR" ? "THR" : "GAJI"} ${label}`.toUpperCase().slice(0, 18);
   return {
-    filename: `Xendit-${kind === "THR" ? "THR" : "Payroll"}-${ent.code}-${label.replace(/\s+/g, "-")}.xlsx`,
+    filename: `BCA-MultiPayroll-${kind === "THR" ? "THR" : "Gaji"}-${ent.code}-${label.replace(/\s+/g, "-")}.xlsx`,
     sheet: {
-      name: "Disbursement",
+      name: "Multi Payroll",
       rows: [
-        [
-          "External ID",
-          "Amount",
-          "Bank Code",
-          "Bank Account Name",
-          "Bank Account Number",
-          "Description",
-        ],
-        ...valid.map((r) => [
-          `${kind}-${ent.code}-${id}-${r.employeeId}`,
-          Math.round(r.amount),
-          XENDIT_BANK[r.bank] ?? r.bank.toUpperCase().replace(/\s+/g, "_"),
-          r.name,
+        [...BCA_COLUMNS],
+        ...valid.map((r, i) => [
+          i + 1,
+          "BCA",
           r.account,
-          desc,
+          plain(r.name).slice(0, 30),
+          Math.round(r.amount),
+          r.employeeId,
+          remarks,
         ]),
       ],
     },
+    from: { account: acct.account, corporateId: acct.corporateId, companyCode: acct.companyCode },
+    effectiveDate,
+    remarks,
     total,
     count: valid.length,
   };

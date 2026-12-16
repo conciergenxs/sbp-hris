@@ -9,6 +9,7 @@ import { entities, entityById } from "@/mocks/data/company";
 import { employeeById, employees, people } from "@/mocks/data/employees";
 import { fail, must } from "@/mocks/runtime";
 import { canDecideStep } from "@/mocks/payroll/approval";
+import { accounts } from "@/mocks/data/users";
 import type { InboxStep } from "@/mocks/inbox";
 import { computePayslip, type Adjustment, type Payslip } from "@/mocks/payroll/engine";
 import { employmentWindow } from "@/mocks/payroll/inputs";
@@ -65,11 +66,11 @@ export interface PayrollRun {
   calcVersion: number;
   inputsVersion: number;
   adjustments: Adjustment[];
-  approval: { submittedAt: string; submittedBy: string; steps: InboxStep[] } | null;
+  approval: RunApproval | null;
   lockedAt: string | null;
   publishedAt: string | null;
-  /** When the transfer file for Xendit's batch disbursement was last downloaded. */
-  xenditFileAt: string | null;
+  /** When the BCA transfer list (Excel, for Multi Payroll) was last downloaded. */
+  bankFileAt: string | null;
   paidAt: string | null;
   history: RunEvent[];
   payslips: Payslip[] | null;
@@ -79,9 +80,20 @@ export interface PayrollRun {
 /**
  * Who signs off a payroll run, in order: the active "Payroll" rule in
  * Settings › Approval rules (for this company, or all companies), so editing
- * that rule changes the next run submitted. Falls back to payroll
- * supervisor, HC manager and finance manager.
+ * that rule changes the next run submitted. Falls back to the finance manager.
  */
+/**
+ * How a run got its sign-off. Normally the approval chain in Settings ›
+ * Approval Rules; a Super Admin can instead approve it directly, which leaves
+ * one step in their name and `skipped` set.
+ */
+export interface RunApproval {
+  submittedAt: string;
+  submittedBy: string;
+  steps: InboxStep[];
+  skipped?: boolean;
+}
+
 export const APPROVERS = (entityId?: string): string[] => {
   const rule = approvalRules.find(
     (r) =>
@@ -100,14 +112,11 @@ export const APPROVERS = (entityId?: string): string[] => {
             : null,
     )
     .filter((x): x is string => !!x);
-  return ids.length
-    ? ids
-    : [people.payroll().id, people.hcManager().id, people.financeManager().id];
+  return ids.length ? ids : [people.financeManager().id];
 };
 
-/** HR Generalist at head office who prepares payroll. */
-export const preparer = () =>
-  employees.find((e) => e.positionId === "pos-hr-staff" && e.branchId === "br-asemka")!;
+/** The payroll supervisor prepares each run and submits it for approval. */
+export const preparer = () => people.payroll();
 
 function addMonths(key: string, n: number): string {
   const [y, m] = key.split("-").map(Number);
@@ -166,7 +175,7 @@ function newRun(entityId: string, month: string, status: RunStatus): PayrollRun 
     approval: null,
     lockedAt: null,
     publishedAt: null,
-    xenditFileAt: null,
+    bankFileAt: null,
     paidAt: null,
     history: [],
     payslips: null,
@@ -183,7 +192,7 @@ const BONUS_NOTES = [
 
 function seed() {
   const prep = preparer().id;
-  const [a1, a2, a3] = APPROVERS();
+  const [approver] = APPROVERS();
   for (let off = -1; ; off--) {
     const month = monthKey(off);
     if (month < FIRST_MONTH) break;
@@ -197,10 +206,8 @@ function seed() {
         submittedAt: d(-6, 14),
         submittedBy: prep,
         steps: [
-          { approverId: a1!, status: "approved", actedAt: d(-5, 9, 40) },
-          { approverId: a2!, status: "approved", actedAt: d(-4, 11, 5) },
           {
-            approverId: a3!,
+            approverId: approver!,
             status: "approved",
             actedAt: d(-3, 16, 30),
             note: "Funds reserved in the payroll account.",
@@ -208,23 +215,21 @@ function seed() {
         ],
       };
       run.lockedAt = d(-3, 16, 30);
-      run.xenditFileAt = d(-1, 10);
+      run.bankFileAt = d(-1, 10);
       run.paidAt = d(0, 8);
       run.publishedAt = run.paidAt;
       run.history = [
         { at: run.createdAt, by: prep, action: "Run created" },
         { at: run.calculatedAt, by: prep, action: "Calculated" },
         { at: run.approval.submittedAt, by: prep, action: "Submitted for approval" },
-        { at: d(-5, 9, 40), by: a1!, action: "Approved" },
-        { at: d(-4, 11, 5), by: a2!, action: "Approved" },
         {
           at: d(-3, 16, 30),
-          by: a3!,
+          by: approver!,
           action: "Approved",
           note: "Funds reserved in the payroll account.",
         },
-        { at: run.xenditFileAt, by: prep, action: "Xendit transfer file downloaded" },
-        { at: run.paidAt, by: a3!, action: "Marked as paid, payslips published" },
+        { at: run.bankFileAt, by: prep, action: "BCA payroll file downloaded" },
+        { at: run.paidAt, by: prep, action: "Marked as paid, payslips published" },
       ];
       // A few one-off bonuses in past runs.
       const pool = employees.filter((e) => e.entityId === ent.id && employmentWindow(e, month));
@@ -485,17 +490,32 @@ export function removeAdjustment(run: PayrollRun, adjustmentId: string, by: stri
 }
 
 /**
- * The approval steps a submission starts with: the submitter's own step is
- * approved by submitting, and (to keep the demo short) one more approver
- * signs off after them.
+ * The approval steps a submission starts with: every approver in the chain,
+ * in order, each waiting for the one before. The submitter isn't asked to
+ * approve their own run.
  */
 export function submittedSteps(chain: string[], by: string): InboxStep[] {
+  return chain
+    .filter((a) => a !== by)
+    .map((approverId) => ({ approverId, status: "waiting" as const }));
+}
+
+const isSuperAdmin = (id: string) =>
+  accounts.some((a) => a.employeeId === id && a.role === "super-admin");
+
+/**
+ * A Super Admin's direct approval: one approved step in their name, no chain.
+ * Also used on a run already waiting for approval; it keeps who submitted it.
+ */
+export function skippedApproval(by: string, prior?: RunApproval | null): RunApproval {
+  if (!isSuperAdmin(by)) fail("Only a Super Admin can skip the approval chain.");
   const now = new Date().toISOString();
-  const own = chain.includes(by)
-    ? [{ approverId: by, status: "approved" as const, actedAt: now, note: "Approved on submit" }]
-    : [];
-  const next = chain.filter((a) => a !== by).slice(0, 1);
-  return [...own, ...next.map((approverId) => ({ approverId, status: "waiting" as const }))];
+  return {
+    submittedAt: prior?.submittedAt ?? now,
+    submittedBy: prior?.submittedBy ?? by,
+    skipped: true,
+    steps: [{ approverId: by, status: "approved", actedAt: now, note: "Approval chain skipped" }],
+  };
 }
 
 export function submitRun(run: PayrollRun, by: string, note?: string) {
@@ -509,7 +529,6 @@ export function submitRun(run: PayrollRun, by: string, note?: string) {
     steps: submittedSteps(APPROVERS(run.entityId), by),
   };
   log(run, by, "Submitted for approval", note);
-  if (run.approval.steps[0]?.approverId === by) log(run, by, "Approved");
   if (run.approval.steps.every((s) => s.status === "approved")) {
     run.status = "Approved";
     run.lockedAt = new Date().toISOString();
@@ -517,15 +536,32 @@ export function submitRun(run: PayrollRun, by: string, note?: string) {
 }
 
 /**
- * Paying goes through Xendit's batch disbursement by file: download the
- * transfer file here, upload and approve it in the Xendit dashboard, then mark
- * the run paid once Xendit shows every transfer completed.
+ * Super Admin approves the run directly: instead of submitting it, or while
+ * it waits for the approver.
  */
-export function markXenditFile(run: PayrollRun, by: string) {
+export function skipRunApproval(run: PayrollRun, by: string, note?: string) {
+  if (run.status !== "Calculated" && run.status !== "Waiting approval")
+    fail("Only a calculated run can be approved.");
+  if (run.status === "Calculated" && isStale(run))
+    fail("Inputs changed since the last calculation. Recalculate before approving.");
+  run.approval = skippedApproval(by, run.status === "Waiting approval" ? run.approval : null);
+  run.status = "Approved";
+  run.lockedAt = new Date().toISOString();
+  log(run, by, "Approved without the approval chain", note);
+}
+
+/**
+ * Paying goes through KlikBCA Bisnis Multi Payroll from the company's own BCA
+ * account: download the transfer list here (Excel), convert it with BCA's
+ * converter and checksum apps, upload both in KlikBCA Bisnis, the approver
+ * authorises it with KeyBCA, then mark the run paid once
+ * BCA shows every transfer succeeded.
+ */
+export function markBankFile(run: PayrollRun, by: string) {
   if (run.status !== "Approved" && run.status !== "Paid")
     fail("The run must be fully approved before downloading the transfer file.");
-  run.xenditFileAt = new Date().toISOString();
-  log(run, by, "Xendit transfer file downloaded");
+  run.bankFileAt = new Date().toISOString();
+  log(run, by, "BCA payroll file downloaded");
 }
 
 /** Paying the run publishes every payslip to the employee app. */
@@ -549,7 +585,7 @@ export function decideRun(
   const idx = steps.findIndex((s) => s.status === "waiting");
   if (idx === -1) fail("This run isn't waiting for approval.");
   if (!canDecideStep(steps, approverId))
-    fail("Only Super Admin or the approver whose turn it is can decide this run.");
+    fail("Only the approver whose turn it is can decide this run.");
   steps[idx] = { ...steps[idx]!, status: decision, actedAt: new Date().toISOString(), note };
   log(run, approverId, decision === "approved" ? "Approved" : "Rejected", note);
   if (decision === "rejected") {

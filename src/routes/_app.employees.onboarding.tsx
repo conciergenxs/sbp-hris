@@ -90,6 +90,7 @@ import { fmtDate, fmtRelative } from "@/lib/format";
 import { today } from "@/mocks/dates";
 import { cn } from "@/lib/utils";
 import { titleNode } from "@/lib/title-case";
+import { SHOW_SETTINGS } from "@/lib/features";
 
 // Only people with a profile: Recruitment hires arrive once HR creates theirs
 // there, and Add employee lands here directly.
@@ -760,9 +761,11 @@ function OnboardingSheet({
                       >
                         Open in Google Maps
                       </a>
-                      <Link to="/settings/locations" className="text-primary hover:underline">
-                        View location settings
-                      </Link>
+                      {SHOW_SETTINGS ? (
+                        <Link to="/settings/locations" className="text-primary hover:underline">
+                          View location settings
+                        </Link>
+                      ) : null}
                     </div>
                   </div>
                 ) : (
@@ -772,12 +775,14 @@ function OnboardingSheet({
                       Set the site pin and radius so {e.firstName} can clock in from the mobile app
                       on day one.
                     </p>
-                    <Link
-                      to="/settings/locations"
-                      className="mt-3 inline-block text-[13px] font-medium text-primary hover:underline"
-                    >
-                      View location settings
-                    </Link>
+                    {SHOW_SETTINGS ? (
+                      <Link
+                        to="/settings/locations"
+                        className="mt-3 inline-block text-[13px] font-medium text-primary hover:underline"
+                      >
+                        View location settings
+                      </Link>
+                    ) : null}
                   </div>
                 )
               ) : null}

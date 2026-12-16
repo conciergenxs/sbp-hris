@@ -13,7 +13,12 @@ import {
 } from "@/lib/api/app-account";
 import { day } from "@/mocks/dates";
 import type { DataChange } from "@/mocks/employees/store";
-import type { Employee, MaritalStatus } from "@/mocks/data/employees";
+import {
+  isBcaAccount,
+  SALARY_BANK,
+  type Employee,
+  type MaritalStatus,
+} from "@/mocks/data/employees";
 import {
   AttachField,
   DateField,
@@ -65,7 +70,6 @@ interface Item {
   group?: string;
 }
 
-const BANKS = ["BCA", "Mandiri", "BRI", "BNI", "BSI", "CIMB Niaga", "Permata", "Danamon"];
 const MARITAL: MaritalStatus[] = ["Single", "Married", "Divorced", "Widowed"];
 
 /** In the order Talenta lists them. */
@@ -200,10 +204,10 @@ function ChangeData() {
     const v = value.trim();
     if (item.input === "bank") {
       const acct = v.replace(/\D/g, "");
-      if (!bank || acct.length < 8) return t("change.accountInvalid");
+      if (!isBcaAccount(acct)) return t("change.accountInvalid");
       const out: DataChange[] = [];
-      if (bank !== me.bank.name)
-        out.push({ field: "bank.name", label: "Bank", from: me.bank.name, to: bank });
+      if (me.bank.name !== SALARY_BANK)
+        out.push({ field: "bank.name", label: "Bank", from: me.bank.name, to: SALARY_BANK });
       if (acct !== me.bank.accountNumber)
         out.push({
           field: "bank.accountNumber",
@@ -362,12 +366,7 @@ function NewValue({
     case "bank":
       return (
         <div className="flex flex-col gap-3">
-          <SelectField
-            label={label}
-            value={bank}
-            onChange={onBank}
-            options={BANKS.map((b) => ({ value: b, label: b }))}
-          />
+          <p className="text-app-footnote text-app-ink-2">{t("change.bcaOnly")}</p>
           <TextField
             aria-label={t("change.newAccount")}
             inputMode="numeric"

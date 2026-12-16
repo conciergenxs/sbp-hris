@@ -577,20 +577,6 @@ export function setShiftActive(code: string, active: boolean) {
   });
 }
 
-export function listPatterns() {
-  return mockRequest(() =>
-    patterns.map((p) => ({
-      ...p,
-      employees: employees.filter((e) => e.active && e.scheduleId === p.id).length,
-      sites: [
-        ...new Set(
-          employees.filter((e) => e.active && e.scheduleId === p.id).map((e) => e.branchId),
-        ),
-      ],
-    })),
-  );
-}
-
 export interface RosterRow {
   employeeId: string;
   departmentId: string;

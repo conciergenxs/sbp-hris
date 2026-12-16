@@ -28,7 +28,9 @@ import {
   deletedEmployeeIds,
   employeeById,
   employees,
+  isBcaAccount,
   people,
+  SALARY_BANK,
   SCHEDULES,
   type Employee,
   type ScheduleId,
@@ -314,8 +316,10 @@ export function updateEmployment(id: string, patch: EmploymentPatch): Promise<Em
 export function updatePayroll(id: string, patch: PayrollPatch): Promise<Employee> {
   return mockRequest(() => {
     const e = must(employeeById(id), "Employee");
-    if (patch.bank?.accountNumber !== undefined && !/^\d{8,16}$/.test(patch.bank.accountNumber))
-      fail("Account number must be 8 to 16 digits.");
+    if (patch.bank?.name !== undefined && patch.bank.name !== SALARY_BANK)
+      fail("Salaries are paid to BCA accounts only.");
+    if (patch.bank?.accountNumber !== undefined && !isBcaAccount(patch.bank.accountNumber))
+      fail("A BCA account number has 10 digits.");
     Object.assign(e, patch);
     return e;
   });

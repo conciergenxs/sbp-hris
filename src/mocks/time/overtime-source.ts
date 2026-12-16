@@ -25,7 +25,14 @@ import { POSITION_ALLOWANCE, componentActive, rankOf } from "@/mocks/payroll/con
 import { salaryAt } from "@/mocks/payroll/salary";
 import { holidayOn } from "@/mocks/time/holidays";
 import { leaveOn } from "@/mocks/time/leave";
-import { patternById, patternShift, shiftByCode, shiftSpan } from "@/mocks/time/shifts";
+import {
+  patternOn,
+  patternShift,
+  shiftByCode,
+  shiftSpan,
+  shortestDayOf,
+  workWeekOf,
+} from "@/mocks/time/shifts";
 import { dateRange, dow, employedOn, fromMin, hash } from "@/mocks/time/util";
 
 export type DayType = "Workday" | "Rest day" | "Public holiday";
@@ -74,7 +81,8 @@ function isHoliday(date: string, branchId: string): boolean {
 /** Shift code from the pattern and the holiday calendar (no roster overrides). */
 export function plannedShiftCode(e: Employee, date: string): string {
   const base = patternShift(e, date);
-  if (base !== "OFF" && isHoliday(date, e.branchId)) return "HOL";
+  if (base !== "OFF" && patternOn(e, date).version.observesHolidays && isHoliday(date, e.branchId))
+    return "HOL";
   return base;
 }
 
@@ -128,13 +136,13 @@ export function calcOvertime(
 ): OvertimeCalc {
   const { wageBase, wageNote } = overtimeWage(e, date);
   const hourlyRate = Math.round(wageBase / 173);
-  const pattern = patternById(e.scheduleId);
-  const workWeek = pattern?.workWeek ?? 5;
+  const { version } = patternOn(e, date);
+  const workWeek = workWeekOf(version);
   const hours = minutes / 60;
   const shortestDay =
     dayType === "Public holiday" &&
     workWeek === 6 &&
-    pattern?.shortestDay === "Saturday" &&
+    shortestDayOf(version) === "Saturday" &&
     dow(date) === 6;
 
   let bands: [number, number, string][];

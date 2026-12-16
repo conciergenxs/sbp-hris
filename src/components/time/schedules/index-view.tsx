@@ -46,7 +46,7 @@ import {
   type ScheduleIndexRow,
 } from "@/lib/api/time-scheduler";
 import { departments } from "@/mocks/data/company";
-import { employeeById, SCHEDULES, type ScheduleId } from "@/mocks/data/employees";
+import { employeeById, activeSchedules, SCHEDULES, type ScheduleId } from "@/mocks/data/employees";
 import { positionName } from "@/mocks/employees/labels";
 import { scheduleName } from "@/mocks/time/schedule-history";
 import { shifts } from "@/mocks/time/shifts";
@@ -623,7 +623,7 @@ function AssignScheduleDialog({
   useEffect(() => {
     if (!target) return;
     const one = target.ids.length === 1 ? employeeById(target.ids[0]) : undefined;
-    setScheduleId(one ? (SCHEDULES.find((s) => s.id !== one.scheduleId)?.id ?? "") : "");
+    setScheduleId(one ? (activeSchedules().find((s) => s.id !== one.scheduleId)?.id ?? "") : "");
     setDate(day(0));
     setNote("");
     setError(null);
@@ -667,7 +667,7 @@ function AssignScheduleDialog({
                 <SelectValue placeholder="Select schedule" />
               </SelectTrigger>
               <SelectContent>
-                {SCHEDULES.map((s) => (
+                {activeSchedules().map((s) => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.name}
                   </SelectItem>

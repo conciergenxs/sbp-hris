@@ -1,13 +1,11 @@
 /** Who may decide the current step of a payroll or THR approval chain. */
-import { accounts } from "@/mocks/data/users";
 import type { InboxStep } from "@/mocks/inbox";
 
-/** Super Admin gives the final word; anyone else only acts on their own turn. */
+/**
+ * Only the approver whose turn it is. Unlike other requests, a Super Admin
+ * doesn't approve a run for someone else: they skip the chain instead.
+ */
 export function canDecideStep(steps: InboxStep[], actorId: string): boolean {
   const turn = steps.find((s) => s.status === "waiting" || s.status === "pending");
-  if (!turn) return false;
-  return (
-    turn.approverId === actorId ||
-    accounts.some((a) => a.employeeId === actorId && a.role === "super-admin")
-  );
+  return !!turn && turn.approverId === actorId;
 }

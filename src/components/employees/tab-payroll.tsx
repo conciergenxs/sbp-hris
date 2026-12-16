@@ -16,14 +16,12 @@ import { familyOf } from "@/mocks/employees/store";
 import { updatePayroll } from "@/lib/api/employees";
 import { useMutation } from "@/lib/use-api";
 import { branchById, departmentById, entityById, levelById } from "@/mocks/data/company";
-import type { Employee } from "@/mocks/data/employees";
+import { isBcaAccount, SALARY_BANK, type Employee } from "@/mocks/data/employees";
 import { fmtDate, idr } from "@/lib/format";
 import { currentSalary } from "@/mocks/payroll/salary";
 import { SalaryHistoryList, UpdateSalaryDialog } from "@/components/payroll/component-dialogs";
 import { PAYROLL_SETTINGS } from "@/mocks/payroll/config";
 import { overtimeEligible } from "@/mocks/time/overtime-source";
-
-const BANKS = ["BCA", "Mandiri", "BRI", "BNI", "CIMB Niaga", "Permata", "BTN"];
 
 export function PayrollTab({ profile, canSeePayroll, canEditPayroll }: ProfileTabContext) {
   const e = profile.employee;
@@ -250,8 +248,7 @@ function PayrollSheet({
   const submit = async () => {
     const errs: Record<string, string> = {};
     if (kind === "bank") {
-      if (!/^\d{8,16}$/.test(f.accountNumber))
-        errs.account = "Account number must be 8 to 16 digits.";
+      if (!isBcaAccount(f.accountNumber)) errs.account = "A BCA account number has 10 digits.";
       if (!f.accountHolder.trim()) errs.holder = "Account holder is required.";
     }
     if (
@@ -274,7 +271,7 @@ function PayrollSheet({
         kind === "bank"
           ? {
               bank: {
-                name: f.bankName,
+                name: SALARY_BANK,
                 accountNumber: f.accountNumber,
                 accountHolder: f.accountHolder.toUpperCase(),
               },
@@ -302,12 +299,11 @@ function PayrollSheet({
     >
       {kind === "bank" ? (
         <div className="grid gap-5">
-          <Field label="Bank" required>
-            <SelectField
-              value={f.bankName}
-              onChange={(v) => setF({ ...f, bankName: v })}
-              options={BANKS.map((x) => ({ value: x, label: x }))}
-            />
+          <Field
+            label="Bank"
+            hint="Salaries are paid by BCA transfer, so the account must be at BCA."
+          >
+            <Input value={SALARY_BANK} disabled />
           </Field>
           <Field label="Account number" required error={errors.account}>
             <Input

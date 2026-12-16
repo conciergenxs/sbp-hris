@@ -144,6 +144,21 @@ export const roles: AccessRole[] = [
     unmasked: ["salary", "nik", "bank", "npwp"],
     dataScope: "Assigned companies",
   },
+  {
+    key: "finance",
+    name: "Finance",
+    description: sys("finance").description,
+    system: true,
+    locked: false,
+    base: "finance",
+    // Same pages as HR; on payroll it only signs off, it doesn't prepare runs.
+    permissions: fromModules(sys("finance").modules, (m) => ({
+      edit: m.key !== "payroll",
+      approve: m.key === "payroll" || m.key === "finance",
+    })),
+    unmasked: ["salary", "bank"],
+    dataScope: "All companies",
+  },
 ];
 
 export type UserStatus = "Active" | "Invited" | "Deactivated";

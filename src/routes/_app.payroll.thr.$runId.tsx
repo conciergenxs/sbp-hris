@@ -2,7 +2,15 @@ import { thrHoliday } from "@/mocks/payroll/statutory";
 import { RunCards } from "@/components/payroll/run-figures";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AlertTriangle, Calculator, Check, CheckCircle2, Download, Send } from "lucide-react";
+import {
+  AlertTriangle,
+  Calculator,
+  Check,
+  CheckCircle2,
+  Download,
+  FastForward,
+  Send,
+} from "lucide-react";
 import { EmptyState, LoadingBlock, PageHeader, Panel, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmployeeCell } from "@/components/app/person";
@@ -18,16 +26,20 @@ import {
 } from "@/components/ui/dialog";
 import { invalidate, useApi, useMutation } from "@/lib/use-api";
 import { downloadXlsx } from "@/lib/xlsx";
+import { BcaTransferTab } from "@/components/payroll/bca-transfer";
+import { SHOW_BANK_TRANSFER_TAB } from "@/lib/features";
 import { useScope, useSession } from "@/lib/session";
 import { fmtDate, fmtDateDay, fmtDateTime, idr, num } from "@/lib/format";
 import {
   calculateThrRun,
   decideThrRun,
-  generateThrXenditFile,
+  generateThrBankFile,
+  previewThrBankFile,
   getThrRun,
   markThrRunPaid,
   setThrLineAmount,
   submitThrRun,
+  skipThrRunApproval,
   type ThrDetail,
   type ThrLine,
 } from "@/lib/api/payroll";
@@ -37,6 +49,7 @@ import {
   MoneyInput,
   RUN_STEPS,
   Stepper,
+  WaitingBadge,
   runProgress,
   withToast,
 } from "@/components/payroll/common";
@@ -59,8 +72,12 @@ function Page() {
   const d = useApi(() => getThrRun(runId), [runId]);
   const calc = useMutation(calculateThrRun);
   const [decision, setDecision] = useState<"approved" | "rejected" | null>(null);
-  const [confirm, setConfirm] = useState<null | "submit" | "paid">(null);
-  const xfile = useMutation(generateThrXenditFile);
+  const [confirm, setConfirm] = useState<null | "submit" | "skip" | "paid">(null);
+  const xfile = useMutation(generateThrBankFile);
+  const { data: bankFile } = useApi(
+    () => (SHOW_BANK_TRANSFER_TAB ? previewThrBankFile(runId) : Promise.resolve(null)),
+    [runId],
+  );
   const [editing, setEditing] = useState<ThrLine | null>(null);
   const [tab, setTab] = useState<"employees" | "bank" | "activity">("employees");
   const [filters, setFilters] = useState<Record<string, string>>({});
@@ -70,18 +87,6 @@ function Page() {
     () => r?.lines.filter((l) => scope.visibleEmployee({ id: l.employeeId, entityId: r.entityId })),
     [r, scope],
   );
-  const bankRecap = useMemo(() => {
-    const map = new Map<string, { bank: string; count: number; amount: number }>();
-    for (const l of lines ?? []) {
-      if (l.net <= 0) continue;
-      const name = employeeById(l.employeeId)?.bank.name ?? "-";
-      const x = map.get(name) ?? { bank: name, count: 0, amount: 0 };
-      x.count++;
-      x.amount += l.net;
-      map.set(name, x);
-    }
-    return [...map.values()].sort((a, b) => b.amount - a.amount);
-  }, [lines]);
 
   if (d.error && !r) {
     return (
@@ -101,18 +106,21 @@ function Page() {
 
   const ent = entityById(r.entityId)!;
   const isSuper = s.role.key === "super-admin";
+  // HR prepares and submits runs; Finance only signs them off. Once approved,
+  // either can download the file and mark the run paid.
+  const prepares = s.role.key !== "finance";
   const waitingIdx = r.steps.findIndex((x) => x.status === "waiting");
   const waitingOn = waitingIdx >= 0 ? employeeById(r.steps[waitingIdx]!.approverId) : null;
-  const canDecide =
-    r.status === "Waiting approval" && (isSuper || r.steps[waitingIdx]?.approverId === actor);
+  // Only the approver whose turn it is decides; a Super Admin skips instead.
+  const canDecide = r.status === "Waiting approval" && r.steps[waitingIdx]?.approverId === actor;
   const prog = runProgress(r);
   const lastApproval = [...r.steps].reverse().find((x) => x.status === "approved")?.actedAt;
   const rejected = r.steps.find((x) => x.status === "rejected");
 
-  const downloadXendit = async () => {
+  const downloadBankFile = async () => {
     const res = await withToast(
       xfile.run(r.id, actor),
-      (f) => `Xendit file ready: ${num(f.count)} transfers, ${idr(f.total)}`,
+      (f) => `BCA payroll file ready: ${num(f.count)} transfers, ${idr(f.total)}`,
     );
     if (res.ok && res.value) downloadXlsx(res.value.filename, res.value.sheet);
   };
@@ -127,60 +135,85 @@ function Page() {
         : r.calculatedAt
           ? fmtDate(r.calculatedAt)
           : null,
-    r.status === "Waiting approval" && waitingOn
-      ? `Waiting for ${waitingOn.fullName}, ${waitingIdx + 1} of ${r.steps.length}`
-      : r.status === "Rejected"
-        ? "Rejected"
-        : prog.current > 1 && lastApproval
-          ? fmtDate(lastApproval)
-          : "After you submit",
+    r.skipped && lastApproval
+      ? `Approval skipped, ${fmtDate(lastApproval)}`
+      : r.status === "Waiting approval" && waitingOn
+        ? `Waiting for ${waitingOn.fullName}${r.steps.length > 1 ? `, ${waitingIdx + 1} of ${r.steps.length}` : ""}`
+        : r.status === "Rejected"
+          ? "Rejected"
+          : prog.current > 1 && lastApproval
+            ? fmtDate(lastApproval)
+            : "After you submit",
     r.paidAt
       ? `${fmtDate(r.paidAt)}, slips published`
       : r.status === "Approved"
-        ? "Pay through Xendit, then mark as paid"
+        ? "Pay through KlikBCA Bisnis, then mark as paid"
         : `Pay by ${fmtDate(r.paymentDate)}`,
   ];
 
-  const primary =
-    r.status === "Draft" || r.status === "Rejected" ? (
-      <Button disabled={calc.pending} onClick={doCalc}>
-        <Calculator />{" "}
-        {calc.pending ? "Calculating" : r.status === "Draft" ? "Run THR" : "Recalculate"}
-      </Button>
-    ) : r.status === "Calculated" ? (
-      <Button onClick={() => setConfirm("submit")}>
-        <Send /> Submit for Approval
-      </Button>
-    ) : r.status === "Waiting approval" ? (
-      canDecide ? (
-        <>
-          <Button variant="outline" onClick={() => setDecision("rejected")}>
-            Reject
+  // What the run is waiting for while it's with someone else.
+  const waitingFor = (label: string) => <WaitingBadge label={label} large />;
+  const downloadButton = (
+    <Button variant="outline" onClick={downloadBankFile} disabled={xfile.pending}>
+      <Download /> {xfile.pending ? "Preparing" : "Download BCA File"}
+    </Button>
+  );
+  const primary = (() => {
+    switch (r.status) {
+      case "Draft":
+      case "Rejected":
+        // Finance sees where HR is until the run reaches them.
+        if (!prepares) return waitingFor("Waiting for Calculation");
+        return (
+          <Button disabled={calc.pending} onClick={doCalc}>
+            <Calculator />{" "}
+            {calc.pending ? "Calculating" : r.status === "Draft" ? "Run THR" : "Recalculate"}
           </Button>
-          <Button onClick={() => setDecision("approved")}>
-            <Check /> Approve
+        );
+      case "Calculated":
+        if (!prepares) return waitingFor("Waiting for Submission");
+        // Everyone submits, Super Admin included; they can skip once it's waiting.
+        return (
+          <Button onClick={() => setConfirm("submit")}>
+            <Send /> Submit for Approval
           </Button>
-        </>
-      ) : (
-        <span className="text-sm text-muted-foreground">
-          Waiting for {waitingOn?.fullName ?? "the approver"}
-        </span>
-      )
-    ) : r.status === "Approved" ? (
-      <>
-        <Button variant="outline" onClick={downloadXendit} disabled={xfile.pending}>
-          <Download /> {xfile.pending ? "Preparing" : "Download Xendit File"}
-        </Button>
-        <Button onClick={() => setConfirm("paid")}>
-          <CheckCircle2 /> Mark as Paid
-        </Button>
-      </>
-    ) : r.status === "Paid" ? (
-      // Still there after paying, e.g. to check against Xendit's report.
-      <Button variant="outline" onClick={downloadXendit} disabled={xfile.pending}>
-        <Download /> Download Xendit File
-      </Button>
-    ) : null;
+        );
+      case "Waiting approval":
+        if (canDecide)
+          return (
+            <>
+              <Button variant="outline" onClick={() => setDecision("rejected")}>
+                Reject
+              </Button>
+              <Button onClick={() => setDecision("approved")}>
+                <Check /> Approve
+              </Button>
+            </>
+          );
+        // A Super Admin isn't in the chain: they can approve it straight away.
+        return isSuper ? (
+          <Button onClick={() => setConfirm("skip")}>
+            <FastForward /> Skip Approval
+          </Button>
+        ) : (
+          waitingFor("Waiting for Approval")
+        );
+      case "Approved":
+        return (
+          <>
+            {downloadButton}
+            <Button onClick={() => setConfirm("paid")}>
+              <CheckCircle2 /> Mark as Paid
+            </Button>
+          </>
+        );
+      case "Paid":
+        // Still there after paying, e.g. to check against BCA's transaction report.
+        return downloadButton;
+      default:
+        return null;
+    }
+  })();
 
   const columns: Column<Line>[] = [
     {
@@ -261,7 +294,11 @@ function Page() {
       cell: (l) => (
         <ActionMenu
           items={[
-            r.status === "Calculated" && { label: "Adjust amount", onSelect: () => setEditing(l) },
+            prepares &&
+              r.status === "Calculated" && {
+                label: "Adjust amount",
+                onSelect: () => setEditing(l),
+              },
             r.status !== "Draft" && l.amount > 0 && { label: "THR slip (PDF)", href: l.slipPath },
           ]}
         />
@@ -321,7 +358,7 @@ function Page() {
                   value: idr(r.totals.net),
                   foot:
                     r.status === "Paid" ? "Transferred to employees" : "To transfer to employees",
-                  info: "What employees receive: THR minus PPh 21. This is what goes in the Xendit file.",
+                  info: "What employees receive: THR minus PPh 21. This is what goes in the BCA payroll file.",
                 },
               ]}
             />
@@ -356,7 +393,9 @@ function Page() {
             className="mb-4"
             options={[
               { value: "employees", label: "Employees", count: lines?.length },
-              { value: "bank", label: "Bank Transfer" },
+              ...(SHOW_BANK_TRANSFER_TAB
+                ? [{ value: "bank" as const, label: "Bank Transfer" }]
+                : []),
               { value: "activity", label: "Approval and Activity" },
             ]}
           />
@@ -393,80 +432,29 @@ function Page() {
             />
           ) : null}
 
-          {tab === "bank" ? (
-            <div className="grid gap-6 lg:grid-cols-3">
-              <Panel title="Transfers by bank" className="lg:col-span-2" flush>
-                <DataTable
-                  rows={bankRecap}
-                  columns={[
-                    {
-                      key: "b",
-                      header: "Bank",
-                      cell: (b) => <span className="font-medium text-foreground">{b.bank}</span>,
-                      sort: (b) => b.bank,
-                    },
-                    {
-                      key: "c",
-                      header: "Transfers",
-                      align: "right",
-                      cell: (b) => num(b.count),
-                      sort: (b) => b.count,
-                    },
-                    {
-                      key: "a",
-                      header: "Amount",
-                      align: "right",
-                      cell: (b) => idr(b.amount),
-                      sort: (b) => b.amount,
-                    },
-                  ]}
-                  rowKey={(b) => b.bank}
-                />
-              </Panel>
-              <Panel title="Xendit batch file">
-                <dl className="space-y-2 text-sm">
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">Paid From</dt>
-                    <dd className="text-foreground">Xendit balance, {ent.code}</dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">Transfers</dt>
-                    <dd className="text-foreground tabular">{num(r.totals.headcount)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">Total</dt>
-                    <dd className="font-medium text-foreground tabular">{idr(r.totals.net)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">Last Downloaded</dt>
-                    <dd className="text-foreground">
-                      {r.xenditFileAt ? fmtDateTime(r.xenditFileAt) : "-"}
-                    </dd>
-                  </div>
-                </dl>
-                <div className="mt-4">
-                  {r.status === "Approved" || r.status === "Paid" ? (
-                    <Button
-                      variant="outline"
-                      onClick={downloadXendit}
-                      disabled={xfile.pending}
-                      className="w-full"
-                    >
-                      <Download /> Download Xendit File
-                    </Button>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      Available once every approver has approved.
-                    </p>
-                  )}
-                </div>
-              </Panel>
-            </div>
+          {SHOW_BANK_TRANSFER_TAB && tab === "bank" ? (
+            <BcaTransferTab
+              file={bankFile ?? undefined}
+              approved={r.status === "Approved"}
+              paid={r.status === "Paid"}
+              paidAt={r.paidAt}
+              downloadedAt={r.bankFileAt}
+              downloading={xfile.pending}
+              onDownload={downloadBankFile}
+              onMarkPaid={() => setConfirm("paid")}
+            />
           ) : null}
 
           {tab === "activity" ? (
             <div className="grid gap-6 lg:grid-cols-2">
-              <Panel title="Approval chain">
+              <Panel
+                title="Approval chain"
+                description={
+                  r.skipped
+                    ? `Approved directly by ${employeeById(r.steps[0]?.approverId ?? "")?.fullName} (Super Admin), without the approval chain`
+                    : undefined
+                }
+              >
                 <ApprovalChain steps={r.steps} />
               </Panel>
               <Panel title="Activity">
@@ -515,7 +503,7 @@ function Page() {
         open={confirm === "submit"}
         onOpenChange={(v) => !v && setConfirm(null)}
         title={`Submit ${r.name} for Approval?`}
-        description={`${num(r.totals.headcount)} employees, THR ${idr(r.totals.total)} before tax, ${idr(r.totals.net)} to transfer. The approvers set in Settings › Approval Rules approve in turn.`}
+        description={`${num(r.totals.headcount)} employees, THR ${idr(r.totals.total)} before tax, ${idr(r.totals.net)} to transfer. It goes to the approver set in Settings › Approval Rules.`}
         confirmLabel="Submit for Approval"
         onConfirm={async () =>
           (
@@ -527,10 +515,25 @@ function Page() {
         }
       />
       <ConfirmDialog
+        open={confirm === "skip"}
+        onOpenChange={(v) => !v && setConfirm(null)}
+        title="Skip Approval?"
+        description={`${num(r.totals.headcount)} employees, ${idr(r.totals.net)} to transfer. The run is approved now, without ${waitingOn ? `waiting for ${waitingOn.fullName}` : "going to the approver in Settings › Approval Rules"}. It's recorded in the activity under your name.`}
+        confirmLabel="Approve Now"
+        onConfirm={async () =>
+          (
+            await withToast(
+              skipThrRunApproval(r.id, actor).then(() => invalidate()),
+              "THR approved",
+            )
+          ).ok
+        }
+      />
+      <ConfirmDialog
         open={confirm === "paid"}
         onOpenChange={(v) => !v && setConfirm(null)}
         title="Mark THR as paid?"
-        description={`Confirm the Xendit dashboard shows all ${num(r.totals.headcount)} transfers, ${idr(r.totals.net)} in total, as completed. Every employee then gets their THR slip in the app.`}
+        description={`Confirm KlikBCA Bisnis shows all ${num(r.totals.headcount)} transfers, ${idr(r.totals.net)} in total, as succeeded. Every employee then gets their THR slip in the app.`}
         confirmLabel="Mark as Paid"
         onConfirm={async () =>
           (

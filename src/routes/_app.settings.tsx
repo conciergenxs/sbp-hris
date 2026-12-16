@@ -1,7 +1,12 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { SettingsNav } from "@/components/settings/nav";
+import { SHOW_SETTINGS } from "@/lib/features";
 
 export const Route = createFileRoute("/_app/settings")({
+  // Hidden for now (see features.ts): a settings link lands on Home.
+  beforeLoad: () => {
+    if (!SHOW_SETTINGS) throw redirect({ to: "/", replace: true });
+  },
   component: SettingsLayout,
 });
 

@@ -53,7 +53,7 @@ const ICONS: Record<string, LucideIcon> = {
   "int-jobstreet": BriefcaseBusiness,
   "int-linkedin": Share2,
   "int-devices": ScanFace,
-  "int-xendit": Banknote,
+  "int-bca": Banknote,
   "int-erp": Calculator,
   "int-ebupot": Landmark,
   "int-google": KeyRound,

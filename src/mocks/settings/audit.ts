@@ -212,7 +212,6 @@ const TEMPLATES: [Template, number][] = [
         target: `${e.fullName} (${e.employeeId})`,
         summary: "Payroll bank account updated, verified against the account holder name",
         changes: [
-          { field: "Bank", before: rng.pick(["BCA", "Mandiri", "BRI"]), after: e.bank.name },
           {
             field: "Account number",
             before: `•••• ${rng.digits(4)}`,
@@ -466,9 +465,9 @@ function seed(): AuditEntry[] {
       {
         actorId: dewi.id,
         module: "Payroll",
-        action: "Paid via Xendit",
-        target: `Xendit disbursements, ${lastMonth}`,
-        summary: "Payroll for 4 companies paid through Xendit",
+        action: "Marked as paid",
+        target: `Payroll, ${lastMonth}`,
+        summary: "Payroll for 4 companies paid through KlikBCA Bisnis Multi Payroll",
         changes: [],
         severity: "Critical",
         result: "Success",

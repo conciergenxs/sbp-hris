@@ -22,7 +22,7 @@ import {
   levelById,
   type EmploymentStatus,
 } from "@/mocks/data/company";
-import { employees, type Employee } from "@/mocks/data/employees";
+import { employees, isBcaAccount, SALARY_BANK, type Employee } from "@/mocks/data/employees";
 import { branchName, positionName } from "@/mocks/employees/labels";
 import { idr, num } from "@/lib/format";
 import { day, parseYmd, ymd } from "@/mocks/dates";
@@ -32,7 +32,6 @@ export const Route = createFileRoute("/_app/employees/import")({
 });
 
 const RELIGIONS = ["Islam", "Christian", "Catholic", "Hindu", "Buddhist", "Konghucu"];
-const BANKS = ["BCA", "Mandiri", "BRI", "BNI", "CIMB Niaga", "Permata", "BTN"];
 const PTKP = ["TK/0", "TK/1", "TK/2", "TK/3", "K/0", "K/1", "K/2", "K/3"];
 const GENDERS = ["Male", "Female"];
 const MARITAL = ["Single", "Married", "Divorced", "Widowed"];
@@ -71,8 +70,8 @@ const COLUMNS: ImportColumn[] = [
   { key: "basicSalary", label: "Basic salary", required: true, hint: "at least the site UMK" },
   { key: "ptkp", label: "PTKP status", required: true, hint: "TK/0 to K/3" },
   { key: "npwp", label: "NPWP" },
-  { key: "bank", label: "Bank", hint: BANKS.join(", ") },
-  { key: "accountNumber", label: "Account number", hint: "8 to 16 digits" },
+  { key: "bank", label: "Bank", hint: "BCA only: salaries are paid by BCA transfer" },
+  { key: "accountNumber", label: "Account number", hint: "BCA, 10 digits" },
 ];
 
 const PREVIEW = [
@@ -135,8 +134,8 @@ const SAMPLE: Record<string, string>[] = [
     basicSalary: "5950000",
     ptkp: "K/1",
     npwp: "",
-    bank: "BRI",
-    accountNumber: "021301004417508",
+    bank: "BCA",
+    accountNumber: "1004417508",
   },
   {
     firstName: "Dimas",
@@ -162,8 +161,8 @@ const SAMPLE: Record<string, string>[] = [
     basicSalary: "5750000",
     ptkp: "TK/0",
     npwp: "",
-    bank: "Mandiri",
-    accountNumber: "1270011983412",
+    bank: "BCA",
+    accountNumber: "0011983412",
   },
   {
     firstName: "Anisa",
@@ -216,7 +215,7 @@ const SAMPLE: Record<string, string>[] = [
     basicSalary: "6000000",
     ptkp: "K/0",
     npwp: "",
-    bank: "BNI",
+    bank: "BCA",
     accountNumber: "0912447365",
   },
   {
@@ -270,8 +269,8 @@ const SAMPLE: Record<string, string>[] = [
     basicSalary: "6100000",
     ptkp: "TK/0",
     npwp: "",
-    bank: "BRI",
-    accountNumber: "034501008812509",
+    bank: "BCA",
+    accountNumber: "1008812509",
   },
   {
     firstName: "Wulan",
@@ -417,10 +416,10 @@ function check(
   }
   const ptkp = need("ptkp", "PTKP status") ? oneOf(PTKP, v.ptkp) : undefined;
   if (v.ptkp && !ptkp) errors.push("PTKP status must be TK/0 to TK/3 or K/0 to K/3.");
-  const bank = v.bank ? oneOf(BANKS, v.bank) : undefined;
-  if (v.bank && !bank) errors.push(`Bank must be one of ${BANKS.join(", ")}.`);
-  if (v.accountNumber && !/^\d{8,16}$/.test(v.accountNumber))
-    errors.push("Account number must be 8 to 16 digits.");
+  const bank = v.bank ? oneOf([SALARY_BANK], v.bank) : undefined;
+  if (v.bank && !bank) errors.push("Bank must be BCA: salaries are paid by BCA transfer.");
+  if (v.accountNumber && !isBcaAccount(v.accountNumber))
+    errors.push("A BCA account number has 10 digits.");
 
   if (errors.length || !branch || !dept || !position || !level || !status) return { errors };
 

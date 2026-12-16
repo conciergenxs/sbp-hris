@@ -1907,16 +1907,11 @@ function seedDataChanges() {
       "Bank account",
       [
         {
-          field: "bank.name",
-          label: "Bank",
-          from: a.bank.name,
-          to: a.bank.name === "BCA" ? "Mandiri" : "BCA",
-        },
-        {
           field: "bank.accountNumber",
           label: "Account number",
           from: a.bank.accountNumber,
-          to: rng.digits(a.bank.name === "BCA" ? 13 : 10),
+          // Same draw as before so the rest of the seed stays put; still a BCA account.
+          to: rng.digits(a.bank.name === "BCA" ? 13 : 10).slice(0, 10),
         },
       ],
       "Moved my salary account; payroll account at the new bank.",

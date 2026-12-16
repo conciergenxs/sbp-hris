@@ -11,7 +11,7 @@ export type ModuleKey =
   | "reports"
   | "settings";
 
-export type RoleKey = "super-admin" | "hr-admin";
+export type RoleKey = "super-admin" | "hr-admin" | "finance";
 
 export interface Role {
   key: RoleKey;
@@ -21,8 +21,9 @@ export interface Role {
 }
 
 /**
- * Two roles on the admin web, on purpose. HR Admin runs the day-to-day work;
- * Super Admin sees everything, owns settings and gives the final approval.
+ * Few roles on the admin web, on purpose. HR Admin runs the day-to-day work;
+ * Super Admin sees everything, owns settings and gives the final approval;
+ * Finance signs off payroll before the money leaves the company account.
  * Line managers approve their team's requests from the mobile app through
  * the approval line, so they don't need an admin role.
  */
@@ -49,6 +50,13 @@ export const ROLES: Role[] = [
     name: "HR Admin",
     description:
       "Runs daily HR: employees, attendance, payroll, finance, hiring and reports for assigned companies.",
+    modules: ["home", "inbox", "employees", "time", "payroll", "finance", "recruitment", "reports"],
+  },
+  {
+    key: "finance",
+    name: "Finance",
+    description:
+      "Sees every page HR does. Approves payroll and THR runs, then downloads the BCA file and marks them paid.",
     modules: ["home", "inbox", "employees", "time", "payroll", "finance", "recruitment", "reports"],
   },
 ];
@@ -82,6 +90,7 @@ export const accounts: UserAccount[] = [
   account(people.hcManager(), "super-admin", "all", 1),
   account(people.payroll(), "hr-admin", "all", 5),
   account(people.hrDadap(), "hr-admin", ["ent-bka"], 20),
+  account(people.financeManager(), "finance", "all", 8),
 ];
 
 export const roleByKey = (k: RoleKey) => ROLES.find((r) => r.key === k)!;

@@ -33,6 +33,7 @@ import { accounts, roleByKey } from "@/mocks/data/users";
 import { employeeById } from "@/mocks/data/employees";
 import { positionById } from "@/mocks/data/company";
 import { titleNode } from "@/lib/title-case";
+import { SHOW_SETTINGS } from "@/lib/features";
 
 const SIDEBAR_KEY = "sbp.sidebar.collapsed";
 const W_OPEN = 248;
@@ -339,7 +340,18 @@ function Sidebar({
         {pinned.length ? (
           <div className="shrink-0 space-y-1.5 border-t border-sidebar-border px-3 py-3">
             {pinned.map((g) => (
-              <div key={g.key}>
+              <div
+                key={g.key}
+                // Settings is hidden for now (features.ts): the item stays, a click goes nowhere.
+                onClickCapture={
+                  SHOW_SETTINGS
+                    ? undefined
+                    : (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }
+                }
+              >
                 <div className={cn(slim && "lg:hidden")}>
                   <SidebarGroup
                     group={g}
@@ -494,7 +506,7 @@ function ProfileMenu() {
             })}
           </DropdownMenuSubContent>
         </DropdownMenuSub>
-        {s.can("settings") ? (
+        {SHOW_SETTINGS && s.can("settings") ? (
           <DropdownMenuItem onClick={() => navigate({ to: "/settings" })}>
             <Building2 /> Company settings
           </DropdownMenuItem>

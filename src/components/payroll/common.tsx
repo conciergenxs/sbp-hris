@@ -157,10 +157,57 @@ export const RUN_ACTION_LABEL: Record<Exclude<RunAction, null>, string> = {
   paid: "Mark as Paid",
 };
 
+/**
+ * What a run is waiting for while it's with someone else. It's a status
+ * badge, not a button: there's nothing to click.
+ */
+export function WaitingBadge({ label, large = false }: { label: string; large?: boolean }) {
+  return (
+    <StatusBadge
+      tone={label === "Waiting for Approval" ? "warning" : "neutral"}
+      dot
+      className={large ? "px-3 py-1.5 text-sm" : undefined}
+    >
+      {label}
+    </StatusBadge>
+  );
+}
+
+/** What someone does on a run: HR prepares it, Finance approves it, a Super Admin may skip approval. */
+export type RunActor = "prepares" | "approves" | "super";
+
+export const runActorOf = (roleKey: string): RunActor =>
+  roleKey === "super-admin" ? "super" : roleKey === "finance" ? "approves" : "prepares";
+
+/**
+ * The next step on a run as this person sees it: a button label, or what
+ * they're waiting for while the run is with someone else.
+ */
+export function runNextStep(
+  action: RunAction,
+  actor: RunActor,
+  labels: Partial<Record<Exclude<RunAction, null>, string>> = {},
+): { label: string; waiting: boolean } {
+  if (!action) return { label: "Details", waiting: false };
+  const own = { label: labels[action] ?? RUN_ACTION_LABEL[action], waiting: false };
+  const wait = (label: string) => ({ label, waiting: true });
+  if (actor === "approves") {
+    if (action === "run") return wait("Waiting for Payroll Run");
+    if (action === "calculate") return wait("Waiting for Calculation");
+    if (action === "submit") return wait("Waiting for Submission");
+    return own;
+  }
+  if (action === "approve")
+    return actor === "super"
+      ? { label: "Skip Approval", waiting: false }
+      : wait("Waiting for Approval");
+  return own;
+}
+
 type RunLike = {
   status: string;
   stale?: boolean;
-  xenditFileAt?: string | null;
+  bankFileAt?: string | null;
 };
 
 /**

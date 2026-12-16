@@ -38,7 +38,7 @@ import { useApi, useMutation } from "@/lib/use-api";
 import { useScope, useSession } from "@/lib/session";
 import { assignShift, getRoster, listShifts, type RosterRow, type Shift } from "@/lib/api/time";
 import { branches, departments } from "@/mocks/data/company";
-import { SCHEDULES, employeeById } from "@/mocks/data/employees";
+import { activeSchedules, SCHEDULES, employeeById } from "@/mocks/data/employees";
 import { addDays, day, parseYmd, weekStart, ymd } from "@/mocks/dates";
 import { calendarEvents } from "@/mocks/time/holidays";
 import { titleNode } from "@/lib/title-case";
@@ -181,7 +181,7 @@ export function RosterView({
           value={pattern}
           onChange={setPattern}
           allLabel="All schedules"
-          options={SCHEDULES.map((s) => ({ value: s.id, label: s.name }))}
+          options={activeSchedules().map((s) => ({ value: s.id, label: s.name }))}
         />
         <div className="relative w-full sm:ml-auto sm:w-56">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

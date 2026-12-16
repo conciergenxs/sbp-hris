@@ -4,7 +4,8 @@
  * the company masters, then sent for approval like a transfer made by hand.
  */
 import { useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { SHOW_TRANSFER_IMPORT } from "@/lib/features";
 import { CircleCheck } from "lucide-react";
 import { PageHeader, Panel } from "@/components/app/page";
 import { EmployeeCell } from "@/components/app/person";
@@ -36,6 +37,9 @@ import { fmtDate, idr, num } from "@/lib/format";
 import { parseYmd, today, ymd } from "@/mocks/dates";
 
 export const Route = createFileRoute("/_app/employees/transfers/import")({
+  beforeLoad: () => {
+    if (!SHOW_TRANSFER_IMPORT) throw redirect({ to: "/employees/transfers" });
+  },
   component: Page,
 });
 

@@ -26,7 +26,7 @@ import {
   ensureSnapshot,
   isStale,
   markPaid,
-  markXenditFile,
+  markBankFile,
   paydayFor,
   cutoffFor,
   recalculate,
@@ -36,6 +36,7 @@ import {
   runFor,
   runs,
   submitRun,
+  skipRunApproval,
   totalsOf,
   FIRST_MONTH,
   type PayrollRun,
@@ -66,9 +67,10 @@ import {
   calculateThr,
   decideThr,
   markThrPaid,
-  markThrXenditFile,
+  markThrBankFile,
   setThrAmount,
   submitThr,
+  skipThrApproval,
   computeThrLines,
   thrRunById,
   thrRuns,
@@ -99,7 +101,8 @@ import {
   runTransferRows,
   thrSlipPath,
   thrTransferRows,
-  xenditBatchFile,
+  bcaPayrollFile,
+  type BcaPayrollFile,
 } from "@/mocks/payroll/docs";
 
 export type {
@@ -132,11 +135,13 @@ export interface RunSummary {
   totals: RunTotals | null;
   stale: boolean;
   steps: InboxStep[];
+  /** Approved directly by a Super Admin, without the chain. */
+  skipped: boolean;
   submittedAt: string | null;
   calculatedAt: string | null;
   lockedAt: string | null;
   publishedAt: string | null;
-  xenditFileAt: string | null;
+  bankFileAt: string | null;
   paidAt: string | null;
   adjustments: number;
 }
@@ -151,11 +156,12 @@ function summary(r: PayrollRun): RunSummary {
     totals: totalsOf(r),
     stale: isStale(r),
     steps: r.approval?.steps ?? [],
+    skipped: !!r.approval?.skipped,
     submittedAt: r.approval?.submittedAt ?? null,
     calculatedAt: r.calculatedAt,
     lockedAt: r.lockedAt,
     publishedAt: r.publishedAt,
-    xenditFileAt: r.xenditFileAt,
+    bankFileAt: r.bankFileAt,
     paidAt: r.paidAt,
     adjustments: r.adjustments.length,
   };
@@ -380,6 +386,11 @@ export function submitRunForApproval(id: string, by: string, note?: string): Pro
   return mockRequest(() => submitRun(must(runById(id), "Payroll run"), by, note));
 }
 
+/** Super Admin only: approve the run directly instead of submitting it. */
+export function skipPayrollApproval(id: string, by: string): Promise<void> {
+  return mockRequest(() => skipRunApproval(must(runById(id), "Payroll run"), by));
+}
+
 export function decidePayrollRun(
   id: string,
   by: string,
@@ -392,23 +403,38 @@ export function decidePayrollRun(
   });
 }
 
-export interface TransferFile {
-  filename: string;
-  sheet: Sheet;
-  total: number;
-  count: number;
-}
+export type TransferFile = BcaPayrollFile;
 
-/** The run's transfer file for Xendit's batch disbursement (upload it in the Xendit dashboard). */
-export function generateXenditFile(id: string, by: string): Promise<TransferFile> {
+/** The run's KlikBCA Bisnis Multi Payroll file (upload it in KlikBCA Bisnis with its checksum). */
+export function generateBankFile(id: string, by: string): Promise<TransferFile> {
   return mockRequest(() => {
     const r = must(runById(id), "Payroll run");
-    markXenditFile(r, by);
-    return xenditBatchFile(r.entityId, monthLabel(r.month), runTransferRows(r), "PAYROLL");
+    markBankFile(r, by);
+    return bcaPayrollFile(
+      r.entityId,
+      monthLabel(r.month),
+      runTransferRows(r),
+      "PAYROLL",
+      r.paymentDate,
+    );
   }, 600);
 }
 
-/** After Xendit shows every transfer completed: the run is paid and payslips are published. */
+/** The same file without logging a download, for the Bank Transfer tab's preview. */
+export function previewBankFile(id: string): Promise<TransferFile> {
+  return mockRequest(() => {
+    const r = must(runById(id), "Payroll run");
+    return bcaPayrollFile(
+      r.entityId,
+      monthLabel(r.month),
+      runTransferRows(r),
+      "PAYROLL",
+      r.paymentDate,
+    );
+  });
+}
+
+/** After KlikBCA Bisnis shows every transfer succeeded: the run is paid and payslips are published. */
 export function markRunPaid(id: string, by: string): Promise<void> {
   return mockRequest(() => {
     const run = must(runById(id), "Payroll run");
@@ -918,9 +944,11 @@ export interface ThrRunSummary {
   status: RunStatus;
   totals: ReturnType<typeof thrTotals>;
   steps: InboxStep[];
+  /** Approved directly by a Super Admin, without the chain. */
+  skipped: boolean;
   calculatedAt: string | null;
   paidAt: string | null;
-  xenditFileAt: string | null;
+  bankFileAt: string | null;
 }
 
 function thrSummary(r: ThrRun): ThrRunSummary {
@@ -935,9 +963,10 @@ function thrSummary(r: ThrRun): ThrRunSummary {
     status: r.status,
     totals: thrTotals(r),
     steps: r.approval?.steps ?? [],
+    skipped: !!r.approval?.skipped,
     calculatedAt: r.calculatedAt,
     paidAt: r.paidAt,
-    xenditFileAt: r.xenditFileAt,
+    bankFileAt: r.bankFileAt,
   };
 }
 
@@ -975,6 +1004,8 @@ export const setThrLineAmount = thrOp((r, employeeId: string, amount: number, by
   setThrAmount(r, employeeId, amount, by),
 );
 export const submitThrRun = thrOp((r, by: string) => submitThr(r, by));
+/** Super Admin only: approve the THR run directly instead of submitting it. */
+export const skipThrRunApproval = thrOp((r, by: string) => skipThrApproval(r, by));
 export const decideThrRun = thrOp(
   (r, by: string, decision: "approved" | "rejected", note?: string) => {
     if (decision === "rejected" && !note?.trim()) fail("Add a reason for rejecting.");
@@ -1031,15 +1062,35 @@ export function thrOptions(entityId: string): Promise<ThrOption[]> {
   });
 }
 
-/** Run THR: set the payday, then calculate. THR is due 7 days before the holiday. */
-export function generateThrXenditFile(id: string, by: string): Promise<TransferFile> {
+/** The THR run's KlikBCA Bisnis Multi Payroll file. */
+export function generateThrBankFile(id: string, by: string): Promise<TransferFile> {
   return mockRequest(() => {
     const r = must(thrRunById(id), "THR run");
-    markThrXenditFile(r, by);
-    return xenditBatchFile(r.entityId, r.name.replace(/^THR /, ""), thrTransferRows(r), "THR");
+    markThrBankFile(r, by);
+    return bcaPayrollFile(
+      r.entityId,
+      r.name.replace(/^THR /, ""),
+      thrTransferRows(r),
+      "THR",
+      r.paymentDate,
+    );
   }, 600);
 }
 
+export function previewThrBankFile(id: string): Promise<TransferFile> {
+  return mockRequest(() => {
+    const r = must(thrRunById(id), "THR run");
+    return bcaPayrollFile(
+      r.entityId,
+      r.name.replace(/^THR /, ""),
+      thrTransferRows(r),
+      "THR",
+      r.paymentDate,
+    );
+  });
+}
+
+/** Run THR: set the payday, then calculate. THR is due 7 days before the holiday. */
 export const runThr = thrOp((r, paymentDate: string, by: string) => {
   const payBy = ymd(addDays(parseYmd(r.holiday), -THR.payDaysBefore));
   if (!paymentDate) fail("Choose a payday.");

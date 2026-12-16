@@ -26,7 +26,13 @@ import {
   jobPositions,
   type EmploymentStatus,
 } from "@/mocks/data/company";
-import { SCHEDULES, employeeById, type Employee, type ScheduleId } from "@/mocks/data/employees";
+import {
+  activeSchedules,
+  SCHEDULES,
+  employeeById,
+  type Employee,
+  type ScheduleId,
+} from "@/mocks/data/employees";
 import {
   branchName,
   departmentName,
@@ -289,7 +295,7 @@ function EmploymentSheet({
           <SelectField
             value={f.scheduleId}
             onChange={(v) => setF({ ...f, scheduleId: v as ScheduleId })}
-            options={SCHEDULES.map((s) => ({ value: s.id, label: s.name }))}
+            options={activeSchedules().map((s) => ({ value: s.id, label: s.name }))}
           />
         </Field>
         <Field label="Manager" className="sm:col-span-2">

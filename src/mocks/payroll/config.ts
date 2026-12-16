@@ -447,12 +447,9 @@ export const COMPANY_BANK: Record<
   },
 };
 
-/** Bank codes for interbank transfer lines in the bulk file. */
+/** Salaries go BCA to BCA (KlikBCA Bisnis Multi Payroll, Same Bank). */
 export const BANK_CODES: Record<string, string> = {
   BCA: "014",
-  Mandiri: "008",
-  BRI: "002",
-  BNI: "009",
 };
 
 /**

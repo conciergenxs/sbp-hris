@@ -67,6 +67,7 @@ import {
   previewNewEmployeeId,
 } from "@/lib/api/employees-company-transfer";
 import { day, today } from "@/mocks/dates";
+import { SHOW_TRANSFER_IMPORT } from "@/lib/features";
 
 export const Route = createFileRoute("/_app/employees/transfers/")({
   validateSearch: (s: Record<string, unknown>): { open?: string } => ({
@@ -390,26 +391,38 @@ function Page() {
             </DropdownMenu>
           }
           toolbarEnd={
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-9 gap-1.5">
-                  <ArrowDownUp /> Import / export
-                  <ChevronDown className="-mr-0.5 opacity-60" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                {canEdit ? (
-                  <DropdownMenuItem asChild>
-                    <Link to="/employees/transfers/import">
-                      <Upload /> Import transfers
-                    </Link>
+            SHOW_TRANSFER_IMPORT ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="h-9 gap-1.5">
+                    <ArrowDownUp /> Import / export
+                    <ChevronDown className="-mr-0.5 opacity-60" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  {canEdit ? (
+                    <DropdownMenuItem asChild>
+                      <Link to="/employees/transfers/import">
+                        <Upload /> Import transfers
+                      </Link>
+                    </DropdownMenuItem>
+                  ) : null}
+                  <DropdownMenuItem onClick={exportRows} disabled={!rows}>
+                    <Download /> Export to CSV
                   </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuItem onClick={exportRows} disabled={!rows}>
-                  <Download /> Export to CSV
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 gap-1.5"
+                onClick={exportRows}
+                disabled={!rows}
+              >
+                <Download /> Export to CSV
+              </Button>
+            )
           }
           rows={rows}
           loading={loading}

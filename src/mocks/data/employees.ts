@@ -67,15 +67,29 @@ export interface Employee {
   avatarHue: number;
 }
 
-/** Work schedule patterns; the Time module defines their shifts. */
-export type ScheduleId = "sch-office" | "sch-morning" | "sch-afternoon" | "sch-night";
+/**
+ * Work schedule patterns, by id and name. HR can add patterns and rename
+ * them (Time › Schedules › Settings); the Time module holds their cycles.
+ */
+export type ScheduleId = string;
 
-export const SCHEDULES: { id: ScheduleId; name: string }[] = [
-  { id: "sch-office", name: "Normal shift (Mon–Fri)" },
-  { id: "sch-morning", name: "Morning shift (Mon–Fri)" },
-  { id: "sch-afternoon", name: "Afternoon shift (Mon–Fri)" },
-  { id: "sch-night", name: "Night shift (Mon–Fri)" },
+export const SCHEDULES: { id: ScheduleId; name: string; active: boolean }[] = [
+  { id: "sch-office", name: "Normal shift (Mon–Fri)", active: true },
+  { id: "sch-morning", name: "Morning shift (Mon–Fri)", active: true },
+  { id: "sch-afternoon", name: "Afternoon shift (Mon–Fri)", active: true },
+  { id: "sch-night", name: "Night shift (Mon–Fri)", active: true },
+  { id: "sch-rotate", name: "3-shift rotation (weekly)", active: true },
 ];
+
+/**
+ * Salaries are paid by KlikBCA Bisnis Multi Payroll, BCA to BCA, so every
+ * employee's salary account is at BCA (10-digit account number).
+ */
+export const SALARY_BANK = "BCA";
+export const isBcaAccount = (n: string) => /^\d{10}$/.test(n);
+
+/** Patterns that can be picked for an employee. */
+export const activeSchedules = () => SCHEDULES.filter((s) => s.active);
 
 const rng = createRng(20261206);
 
@@ -705,9 +719,11 @@ function build(): Employee[] {
           managerId: null,
           scheduleId: "sch-office",
           basicSalary: salary,
+          // The draws stay as they were so the rest of the generated data
+          // doesn't shift; everyone is paid into a BCA account.
           bank: {
-            name: bankName,
-            accountNumber: bankName === "BCA" ? rng.digits(10) : rng.digits(13),
+            name: SALARY_BANK,
+            accountNumber: (bankName === "BCA" ? rng.digits(10) : rng.digits(13)).slice(0, 10),
             accountHolder: fullName.toUpperCase(),
           },
           bpjsKesehatan: `000${rng.digits(10)}`,
@@ -774,8 +790,9 @@ const DEMO_ACCOUNTS = new Set(["emp-161", "emp-076", "emp-007"]);
 
 // Most people work the normal shift. On factory and warehouse floors, part of
 // the staff runs the three shifts, split by employee number: about a sixth
-// each on morning and afternoon and a twelfth on night. The app's floor demo
-// accounts are on the morning shift.
+// each on morning and afternoon and a twelfth on night. In the factories
+// another twelfth rotates through all three, a week each. The app's floor
+// demo accounts are on the morning shift.
 (function splitFloorShifts() {
   const floor = new Set(["lv-7", "lv-8", "lv-9"]);
   for (const e of employees) {
@@ -789,6 +806,8 @@ const DEMO_ACCOUNTS = new Set(["emp-161", "emp-076", "emp-007"]);
     if (k < 2) e.scheduleId = "sch-morning";
     else if (k < 4) e.scheduleId = "sch-afternoon";
     else if (k < 5) e.scheduleId = "sch-night";
+    else if (k < 6 && branches.find((b) => b.id === e.branchId)?.kind === "factory")
+      e.scheduleId = "sch-rotate";
   }
 })();
 

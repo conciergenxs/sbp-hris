@@ -32,7 +32,14 @@ import {
   positionById,
   type EmploymentStatus,
 } from "@/mocks/data/company";
-import { employees, SCHEDULES, type Employee, type ScheduleId } from "@/mocks/data/employees";
+import {
+  employees,
+  activeSchedules,
+  isBcaAccount,
+  SALARY_BANK,
+  type Employee,
+  type ScheduleId,
+} from "@/mocks/data/employees";
 import {
   branchName,
   departmentName,
@@ -82,7 +89,6 @@ function hireDocs(status: EmploymentStatus): {
   ];
 }
 const RELIGIONS = ["Islam", "Christian", "Catholic", "Hindu", "Buddhist", "Konghucu"];
-const BANKS = ["BCA", "Mandiri", "BRI", "BNI", "CIMB Niaga", "Permata", "BTN"];
 const PTKP = ["TK/0", "TK/1", "TK/2", "TK/3", "K/0", "K/1", "K/2", "K/3"];
 const EDU = ["SD", "SMP", "SMA", "SMK", "D3", "D4", "S1", "S2", "S3"];
 
@@ -207,7 +213,7 @@ function demoFill(f: Form): Form {
     basicSalary,
     bank: {
       ...f.bank,
-      accountNumber: /^\d{8,16}$/.test(f.bank.accountNumber) ? f.bank.accountNumber : "1234567890",
+      accountNumber: isBcaAccount(f.bank.accountNumber) ? f.bank.accountNumber : "1234567890",
       accountHolder: f.bank.accountHolder.trim() || `${firstName} ${lastName}`.trim().toUpperCase(),
     },
     bpjsKetenagakerjaan: /^\d{11}$/.test(f.bpjsKetenagakerjaan) ? f.bpjsKetenagakerjaan : "",
@@ -679,7 +685,7 @@ function Page() {
               <SelectField
                 value={f.scheduleId}
                 onChange={(v) => set({ scheduleId: v as ScheduleId })}
-                options={SCHEDULES.map((s) => ({ value: s.id, label: s.name }))}
+                options={activeSchedules().map((s) => ({ value: s.id, label: s.name }))}
               />
             </Field>
             <Field
@@ -746,14 +752,13 @@ function Page() {
           </Panel>
           <Panel title="Bank account">
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Bank" required>
-                <SelectField
-                  value={f.bank.name}
-                  onChange={(v) => set({ bank: { ...f.bank, name: v } })}
-                  options={BANKS.map((x) => ({ value: x, label: x }))}
-                />
+              <Field
+                label="Bank"
+                hint="Salaries are paid by BCA transfer, so the account must be at BCA."
+              >
+                <Input value={SALARY_BANK} disabled />
               </Field>
-              <Field label="Account number" required error={errors.account}>
+              <Field label="Account number" required error={errors.account} hint="10 digits">
                 <Input
                   inputMode="numeric"
                   value={f.bank.accountNumber}

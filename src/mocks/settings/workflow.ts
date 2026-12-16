@@ -180,9 +180,10 @@ export const approvalRules: ApprovalRule[] = [
     "apr-payroll",
     "Payroll",
     "Payroll run sign-off",
-    // Payroll supervisor checks, HC manager signs off, Finance releases the money.
-    // Payroll runs read this chain when they're submitted for approval.
-    [step("specific", dewi.id), step("specific", rina.id), step("specific", finMgr.id)],
+    // The payroll supervisor prepares and submits; Finance approves paying it
+    // out. Payroll and THR runs read this chain when they're submitted. A
+    // Super Admin isn't in it: they skip it instead.
+    [step("specific", finMgr.id)],
     {
       allowDelegation: false,
       escalateAfterDays: 1,
@@ -286,22 +287,22 @@ export const integrations: Integration[] = [
     scopes: ["Read attendance logs", "Push enrolled employees"],
   },
   {
-    id: "int-xendit",
-    name: "Xendit disbursements",
-    vendor: "Xendit",
+    id: "int-bca",
+    name: "BCA payroll (KlikBCA Bisnis)",
+    vendor: "BCA",
     category: "Payroll and banking",
     description:
-      "Pays approved payroll and THR runs straight to employees' bank accounts, and reports back when every transfer lands.",
+      "Makes the transfer list (Excel) for BCA's Multi Payroll converter for every approved payroll and THR run. Salaries go from each company's own BCA account to employees' BCA accounts, authorised in KlikBCA Bisnis.",
     status: "Connected",
     connectedAt: at(-500, 10),
     connectedById: dewi.id,
     lastSyncAt: at(-9, 10, 12),
-    account: "SBP Group, 4 company balances",
+    account: "Corporate ID SBPGROUP01, 4 company accounts",
     details: [
       { label: "Last batch", value: "Payroll previous month, 4 companies" },
-      { label: "Method", value: "Batch disbursement API, instant (BI-FAST)" },
+      { label: "Method", value: "Excel for BCA's converter, BCA to BCA" },
     ],
-    scopes: ["Create disbursement batches", "Read transfer status"],
+    scopes: ["Make BCA transfer lists", "Record when a run is paid"],
   },
   {
     id: "int-erp",
@@ -620,7 +621,7 @@ export const notificationRules: NotificationRule[] = [
     "ntf-payroll-locked",
     "Payroll",
     "Payroll locked",
-    "Includes the Xendit payment and journal export status",
+    "Includes the BCA payment and journal export status",
     ["Payroll", "Super Admin"],
     true,
     true,

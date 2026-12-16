@@ -18,7 +18,7 @@ import {
   MoneyInput,
   errorMessage,
 } from "@/components/employees/fields";
-import { employeeById, SCHEDULES, type ScheduleId } from "@/mocks/data/employees";
+import { employeeById, activeSchedules, type ScheduleId } from "@/mocks/data/employees";
 import {
   branches,
   entityById,
@@ -403,7 +403,7 @@ export function AssignScheduleDialog({
           <SelectField
             value={scheduleId}
             onChange={setScheduleId}
-            options={SCHEDULES.map((s) => ({ value: s.id, label: s.name }))}
+            options={activeSchedules().map((s) => ({ value: s.id, label: s.name }))}
             placeholder="Select schedule"
           />
         </Field>

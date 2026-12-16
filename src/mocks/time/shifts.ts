@@ -8,7 +8,7 @@ import { SCHEDULES, type Employee, type ScheduleId } from "@/mocks/data/employee
 import { holidayOn } from "@/mocks/time/holidays";
 import { scheduleOn } from "@/mocks/time/schedule-history";
 import { bumpVersion, dow, toMin } from "@/mocks/time/util";
-import { day } from "@/mocks/dates";
+import { addDays, day, daysBetween, parseYmd, ymd } from "@/mocks/dates";
 
 export type ShiftKind = "work" | "off" | "holiday";
 
@@ -183,91 +183,140 @@ export function shiftTimeLabel(s: Shift): string {
   return `${s.start}–${s.end}`;
 }
 
+/**
+ * One version of a pattern's cycle. Editing a pattern adds a version from an
+ * effective date; days before it keep the cycle they were worked on, so
+ * attendance, overtime and payroll already done don't change.
+ */
+export interface PatternVersion {
+  /** First day this cycle applies. */
+  from: string;
+  /** A Monday that is week 1 of the cycle. An edit that keeps the cycle's length keeps it, so a rotation carries on where it was. */
+  anchor: string;
+  /** One row of 7 shift codes (Mon–Sun) per week; rotates week by week. */
+  weeks: string[][];
+  observesHolidays: boolean;
+  byId: string | null;
+  at: string | null;
+  note?: string;
+}
+
 export interface SchedulePattern {
   id: ScheduleId;
   name: string;
   description: string;
-  workWeek: 5 | 6;
-  /** Shortest working day (for PP 35/2021 rest-day overtime tiers). */
-  shortestDay: string | null;
-  rotation: string;
-  /** Example cycle rendered in the UI: rows of 7 shift codes (Mon–Sun). */
-  preview: { label: string; days: string[] }[];
-  observesHolidays: boolean;
-  effectiveFrom: string;
   isDefault?: boolean;
+  active: boolean;
+  /** Oldest first. */
+  versions: PatternVersion[];
 }
 
 const weekly = (code: string) => [code, code, code, code, code, "OFF", "OFF"];
 const nameOf = (id: ScheduleId) => SCHEDULES.find((s) => s.id === id)!.name;
+const seed = (
+  id: ScheduleId,
+  description: string,
+  weeks: string[][],
+  isDefault?: boolean,
+): SchedulePattern => ({
+  id,
+  name: nameOf(id),
+  description,
+  isDefault,
+  active: true,
+  versions: [
+    {
+      from: "2024-01-01",
+      anchor: "2024-01-01",
+      weeks,
+      observesHolidays: true,
+      byId: null,
+      at: null,
+    },
+  ],
+});
 
 export const patterns: SchedulePattern[] = [
-  {
-    id: "sch-office",
-    name: nameOf("sch-office"),
-    description: "Offices, and most factory and warehouse staff. 8 hours a day, 40 hours a week.",
-    workWeek: 5,
-    shortestDay: null,
-    rotation: "Fixed weekly",
-    preview: [{ label: "Every week", days: weekly("OFC") }],
-    observesHolidays: true,
-    effectiveFrom: "2024-01-01",
-    isDefault: true,
-  },
-  {
-    id: "sch-morning",
-    name: nameOf("sch-morning"),
-    description: "Factory and warehouse, 07:00–15:00. 7 hours a day, 35 hours a week.",
-    workWeek: 5,
-    shortestDay: null,
-    rotation: "Fixed weekly",
-    preview: [{ label: "Every week", days: weekly("PG") }],
-    observesHolidays: true,
-    effectiveFrom: "2024-01-01",
-  },
-  {
-    id: "sch-afternoon",
-    name: nameOf("sch-afternoon"),
-    description: "Factory and warehouse, 15:00–23:00. 7 hours a day, 35 hours a week.",
-    workWeek: 5,
-    shortestDay: null,
-    rotation: "Fixed weekly",
-    preview: [{ label: "Every week", days: weekly("SG") }],
-    observesHolidays: true,
-    effectiveFrom: "2024-01-01",
-  },
-  {
-    id: "sch-night",
-    name: nameOf("sch-night"),
-    description: "Factory and warehouse, 23:00–07:00. 7 hours a day, 35 hours a week.",
-    workWeek: 5,
-    shortestDay: null,
-    rotation: "Fixed weekly",
-    preview: [{ label: "Every week", days: weekly("ML") }],
-    observesHolidays: true,
-    effectiveFrom: "2024-01-01",
-  },
+  seed(
+    "sch-office",
+    "Offices, and most factory and warehouse staff. 8 hours a day, 40 hours a week.",
+    [weekly("OFC")],
+    true,
+  ),
+  seed("sch-morning", "Factory and warehouse, 07:00–15:00. 7 hours a day, 35 hours a week.", [
+    weekly("PG"),
+  ]),
+  seed("sch-afternoon", "Factory and warehouse, 15:00–23:00. 7 hours a day, 35 hours a week.", [
+    weekly("SG"),
+  ]),
+  seed("sch-night", "Factory and warehouse, 23:00–07:00. 7 hours a day, 35 hours a week.", [
+    weekly("ML"),
+  ]),
+  seed(
+    "sch-rotate",
+    "Factory lines that run around the clock: a week each on morning, afternoon and night.",
+    [weekly("PG"), weekly("SG"), weekly("ML")],
+  ),
 ];
 
 export function patternById(id: string): SchedulePattern | undefined {
   return patterns.find((p) => p.id === id);
 }
 
+/** The version in force on a date (the first one for dates before it). */
+export function versionOn(p: SchedulePattern, date: string): PatternVersion {
+  let v = p.versions[0]!;
+  for (const x of p.versions) if (x.from <= date) v = x;
+  return v;
+}
+
+/** The Monday of the week a date falls in. */
+export function mondayOf(date: string): string {
+  return ymd(addDays(parseYmd(date), -((dow(date) + 6) % 7)));
+}
+
+/** Which week of the cycle a date falls in, from 0. */
+export function cycleWeek(v: Pick<PatternVersion, "weeks" | "anchor">, date: string): number {
+  const n = v.weeks.length;
+  const k = Math.floor(daysBetween(v.anchor, date) / 7);
+  return ((k % n) + n) % n;
+}
+
+/** Working days a week (the most in any week of the cycle), for overtime rules. */
+export function workWeekOf(v: PatternVersion): 5 | 6 {
+  const most = Math.max(...v.weeks.map((w) => w.filter((c) => c !== "OFF").length));
+  return most >= 6 ? 6 : 5;
+}
+
+/** A 6-day week's shortest day (PP 35/2021 rest-day tiers), if Saturday is shorter. */
+export function shortestDayOf(v: PatternVersion): string | null {
+  if (workWeekOf(v) !== 6) return null;
+  const mins = (c: string) => {
+    const s = shiftByCode(c);
+    return s?.kind === "work" ? shiftWorkMinutes(s) : 0;
+  };
+  const week = v.weeks.find((w) => w.filter((c) => c !== "OFF").length >= 6)!;
+  const sat = mins(week[5]!);
+  return sat > 0 && week.slice(0, 5).some((c) => mins(c) > sat) ? "Saturday" : null;
+}
+
+/** Week 1 for a new cycle from `from`: the old anchor if the length is the same. */
+export function anchorFor(p: SchedulePattern | undefined, from: string, weeks: number): string {
+  const prev = p ? versionOn(p, from) : undefined;
+  return prev && prev.weeks.length === weeks ? prev.anchor : mondayOf(from);
+}
+
+/** The pattern an employee follows on a date, with the version in force. */
+export function patternOn(e: Employee, date: string) {
+  const p = patternById(scheduleOn(e.id, e.scheduleId, date)) ?? patterns[0]!;
+  return { pattern: p, version: versionOn(p, date) };
+}
+
 /** Shift code from the employee's pattern, before roster overrides and holidays. */
 export function patternShift(e: Employee, date: string): string {
-  const wd = dow(date); // 0 = Sunday
   // A future schedule (Scheduler › Index) takes over from its effective date.
-  if (wd === 0 || wd === 6) return "OFF";
-  switch (scheduleOn(e.id, e.scheduleId, date)) {
-    case "sch-morning":
-      return "PG";
-    case "sch-afternoon":
-      return "SG";
-    case "sch-night":
-      return "ML";
-    default:
-      return "OFC";
-  }
+  const { version } = patternOn(e, date);
+  return version.weeks[cycleWeek(version, date)]![(dow(date) + 6) % 7] ?? "OFF";
 }
 
 /** Roster overrides: `${employeeId}|${date}` → shift code. */
@@ -307,7 +356,8 @@ export function shiftCodeFor(e: Employee, date: string): string {
   if (o) return o.code;
   if (date === day(0)) return demoTodayShift(e);
   const base = patternShift(e, date);
-  if (base !== "OFF" && holidayOn(date, e.branchId)) return "HOL";
+  if (base !== "OFF" && patternOn(e, date).version.observesHolidays && holidayOn(date, e.branchId))
+    return "HOL";
   return base;
 }
 

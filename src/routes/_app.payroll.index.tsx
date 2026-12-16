@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSession } from "@/lib/session";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { Play } from "lucide-react";
 import { PageHeader, Panel, LoadingBlock } from "@/components/app/page";
@@ -17,7 +18,7 @@ import { useApi } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
 import { fmtDate, fmtDateDay, fmtMonth, idr, num, plural } from "@/lib/format";
 import { currentPayrollStatus, listRuns, runYears, type RunSummary } from "@/lib/api/payroll";
-import { RUN_ACTION_LABEL, RunStatusText, runProgress } from "@/components/payroll/common";
+import { RunStatusText, runActorOf, runNextStep, runProgress } from "@/components/payroll/common";
 import { RunPayrollDialog } from "@/components/payroll/run-payroll-dialog";
 import { entities } from "@/mocks/data/company";
 
@@ -32,6 +33,8 @@ export const Route = createFileRoute("/_app/payroll/")({
 
 function MonthlyView() {
   const scope = useScope();
+  // Finance only signs off runs; HR starts them.
+  const prepares = useSession().role.key !== "finance";
   const navigate = useNavigate();
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [runFor, setRunFor] = useState<{ open: boolean; entityId?: string }>({ open: false });
@@ -103,9 +106,11 @@ function MonthlyView() {
         title="Payroll Runs"
         className="mb-4"
         actions={
-          <Button onClick={() => setRunFor({ open: true })}>
-            <Play /> Run Payroll
-          </Button>
+          prepares ? (
+            <Button onClick={() => setRunFor({ open: true })}>
+              <Play /> Run Payroll
+            </Button>
+          ) : null
         }
       />
 
@@ -229,16 +234,21 @@ function CurrentRuns({
   onRun: (entityId: string) => void;
 }) {
   const navigate = useNavigate();
+  const actor = runActorOf(useSession().role.key);
   return (
     <StageTable
       amountLabel="Net Pay"
       rows={companies.map((c) => {
         const run = runs?.find((r) => r.id === c.runId) ?? null;
         const p = runProgress(run ?? (c.runId ? { status: c.status } : null));
-        const open = () =>
-          c.runId
-            ? navigate({ to: "/payroll/run/$runId", params: { runId: c.runId } })
-            : onRun(c.entityId);
+        const runId = c.runId;
+        const next = runNextStep(p.action, actor);
+        // Not started: HR opens Run Payroll for it; Finance has nothing to open yet.
+        const open = runId
+          ? () => navigate({ to: "/payroll/run/$runId", params: { runId } })
+          : actor === "approves"
+            ? undefined
+            : () => onRun(c.entityId);
         return {
           key: c.entityId,
           entityId: c.entityId,
@@ -246,7 +256,8 @@ function CurrentRuns({
           states: p.states,
           headcount: c.headcount,
           amount: c.net,
-          action: p.action ? RUN_ACTION_LABEL[p.action] : "Details",
+          action: next.label,
+          waiting: next.waiting,
           onOpen: open,
         };
       })}

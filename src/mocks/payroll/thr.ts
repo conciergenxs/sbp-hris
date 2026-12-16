@@ -26,7 +26,12 @@ import { salaryAt } from "@/mocks/payroll/salary";
 import type { RunStatus } from "@/mocks/payroll/period";
 import { canDecideStep } from "@/mocks/payroll/approval";
 // Runtime-only use (submitThr), so the store ↔ thr import cycle is safe.
-import { APPROVERS, submittedSteps } from "@/mocks/payroll/store";
+import {
+  APPROVERS,
+  skippedApproval,
+  submittedSteps,
+  type RunApproval,
+} from "@/mocks/payroll/store";
 
 export interface ThrLine {
   employeeId: string;
@@ -70,9 +75,9 @@ export interface ThrRun {
   status: RunStatus;
   lines: ThrLine[] | null;
   calculatedAt: string | null;
-  approval: { submittedAt: string; submittedBy: string; steps: InboxStep[] } | null;
+  approval: RunApproval | null;
   paidAt: string | null;
-  xenditFileAt: string | null;
+  bankFileAt: string | null;
   history: { at: string; by: string; action: string; note?: string }[];
 }
 
@@ -149,8 +154,10 @@ function advance(run: ThrRun, status: RunStatus, end: Date) {
   run.calculatedAt = at(240);
   run.history = [{ at: run.calculatedAt, by: payroll, action: "Calculated" }];
   if (status === "Calculated") return;
-  const approvers = [people.payroll().id, people.hcManager().id, people.financeManager().id];
-  const decided = status === "Waiting approval" ? 1 : approvers.length;
+  // The Payroll approval rule's chain (APPROVERS in the payroll store, which
+  // isn't loaded yet while THR seeds): Finance.
+  const approvers = [people.financeManager().id];
+  const decided = status === "Waiting approval" ? 0 : approvers.length;
   run.approval = {
     submittedAt: at(200),
     submittedBy: payroll,
@@ -164,10 +171,10 @@ function advance(run: ThrRun, status: RunStatus, end: Date) {
   for (const st of run.approval.steps)
     if (st.actedAt) run.history.push({ at: st.actedAt, by: st.approverId, action: "Approved" });
   if (status !== "Paid") return;
-  run.xenditFileAt = at(20);
+  run.bankFileAt = at(20);
   run.paidAt = at(2);
   run.history.push(
-    { at: run.xenditFileAt, by: payroll, action: "Xendit transfer file downloaded" },
+    { at: run.bankFileAt, by: payroll, action: "BCA payroll file downloaded" },
     { at: run.paidAt, by: payroll, action: "Marked as paid, slips published" },
   );
 }
@@ -198,7 +205,7 @@ function seed(): ThrRun[] {
           calculatedAt: null,
           approval: null,
           paidAt: null,
-          xenditFileAt: null,
+          bankFileAt: null,
           history: [],
         };
         // A company with no one of this religion has no THR run for it.
@@ -298,12 +305,23 @@ export function submitThr(run: ThrRun, by: string) {
   run.approval = {
     submittedAt: new Date().toISOString(),
     submittedBy: by,
-    // Same as salary runs: the submitter's step is approved by submitting, one approver follows.
+    // Same chain as salary runs (Settings › Approval Rules › Payroll).
     steps: submittedSteps(APPROVERS(run.entityId), by),
   };
   log(run, by, "Submitted for approval");
-  if (run.approval.steps[0]?.approverId === by) log(run, by, "Approved");
   if (run.approval.steps.every((s) => s.status === "approved")) run.status = "Approved";
+}
+
+/**
+ * Super Admin approves the THR run directly: instead of submitting it, or
+ * while it waits for the approver.
+ */
+export function skipThrApproval(run: ThrRun, by: string) {
+  if (run.status !== "Calculated" && run.status !== "Waiting approval")
+    fail("Calculate the THR run before approving it.");
+  run.approval = skippedApproval(by, run.status === "Waiting approval" ? run.approval : null);
+  run.status = "Approved";
+  log(run, by, "Approved without the approval chain");
 }
 
 export function decideThr(
@@ -318,19 +336,19 @@ export function decideThr(
   const idx = steps.findIndex((s) => s.status === "waiting");
   if (idx === -1) fail("This THR run isn't waiting for approval.");
   if (!canDecideStep(steps, approverId))
-    fail("Only Super Admin or the approver whose turn it is can decide this run.");
+    fail("Only the approver whose turn it is can decide this run.");
   steps[idx] = { ...steps[idx]!, status: decision, actedAt: new Date().toISOString(), note };
   log(run, approverId, decision === "approved" ? "Approved" : "Rejected", note);
   if (decision === "rejected") run.status = "Rejected";
   else if (steps.every((s) => s.status === "approved")) run.status = "Approved";
 }
 
-/** Same as payroll: the Xendit transfer file, then mark paid once Xendit has completed it. */
-export function markThrXenditFile(run: ThrRun, by: string) {
+/** Same as payroll: the BCA Multi Payroll file, then mark paid once BCA has completed it. */
+export function markThrBankFile(run: ThrRun, by: string) {
   if (run.status !== "Approved" && run.status !== "Paid")
     fail("The THR run must be approved before downloading the transfer file.");
-  run.xenditFileAt = new Date().toISOString();
-  log(run, by, "Xendit transfer file downloaded");
+  run.bankFileAt = new Date().toISOString();
+  log(run, by, "BCA payroll file downloaded");
 }
 
 export function markThrPaid(run: ThrRun, by: string) {

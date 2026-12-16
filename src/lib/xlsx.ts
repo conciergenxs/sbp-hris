@@ -1,6 +1,6 @@
 /**
  * A small .xlsx writer for exports people open in Excel or upload to another
- * system (Xendit batch disbursement, Coretax e-Bupot). One sheet, a bold
+ * system (Coretax e-Bupot). One sheet, a bold
  * header row, text kept as text (so account numbers and NIKs keep their
  * leading zeros) and numbers as numbers. No dependency: the workbook's XML
  * parts are packed into an uncompressed ZIP.

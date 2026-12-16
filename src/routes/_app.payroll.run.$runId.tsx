@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -9,6 +9,7 @@ import {
   FileSpreadsheet,
   RefreshCw,
   Send,
+  FastForward,
 } from "lucide-react";
 import { PageHeader, Panel, LoadingBlock, EmptyState, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
@@ -23,6 +24,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { invalidate, useApi, useMutation } from "@/lib/use-api";
 import { downloadXlsx } from "@/lib/xlsx";
+import { BcaTransferTab } from "@/components/payroll/bca-transfer";
+import { SHOW_BANK_TRANSFER_TAB } from "@/lib/features";
 import { useSession } from "@/lib/session";
 import {
   fmtDateDay,
@@ -39,17 +42,20 @@ import {
   decidePayrollRun,
   getRun,
   exportEBupot,
-  generateXenditFile,
+  generateBankFile,
+  previewBankFile,
   markRunPaid,
   recalculateRun,
   removeRunAdjustment,
   submitRunForApproval,
+  skipPayrollApproval,
   type PayslipRow,
 } from "@/lib/api/payroll";
 import {
   ApprovalChain,
   RUN_STEPS,
   Stepper,
+  WaitingBadge,
   runProgress,
   withToast,
 } from "@/components/payroll/common";
@@ -70,33 +76,29 @@ function Page() {
   const actor = s.employee.id;
   const run = useApi(() => getRun(runId), [runId]);
   const isSuper = s.role.key === "super-admin";
+  // HR prepares and submits runs; Finance only signs them off. Once approved,
+  // either can download the files and mark the run paid.
+  const prepares = s.role.key !== "finance";
   const [sheetId, setSheet] = useState<string | null>(null);
   const [adjOpen, setAdjOpen] = useState<{ open: boolean; employeeId?: string }>({ open: false });
   const [decision, setDecision] = useState<"approved" | "rejected" | null>(null);
-  const [confirm, setConfirm] = useState<null | "submit" | "paid">(null);
+  const [confirm, setConfirm] = useState<null | "submit" | "skip" | "paid">(null);
   const [tab, setTab] = useState<"employees" | "bank" | "activity">("employees");
   const [flag, setFlag] = useState<Record<string, string>>({});
 
   const recalc = useMutation(recalculateRun);
   const removeAdj = useMutation(removeRunAdjustment);
-  const xfile = useMutation(generateXenditFile);
+  const xfile = useMutation(generateBankFile);
+  const { data: bankFile } = useApi(
+    () => (SHOW_BANK_TRANSFER_TAB ? previewBankFile(runId) : Promise.resolve(null)),
+    [runId],
+  );
   const bupotFile = useMutation(exportEBupot);
 
   const r = run.data;
   const rows = r?.payslips;
   // Looked up on each render so the sheet follows recalculation (e.g. a removed adjustment).
   const sheet = rows?.find((p) => p.employeeId === sheetId) ?? null;
-
-  const bankRecap = useMemo(() => {
-    const map = new Map<string, { bank: string; count: number; amount: number }>();
-    for (const p of rows ?? []) {
-      const x = map.get(p.bank.name) ?? { bank: p.bank.name, count: 0, amount: 0 };
-      x.count++;
-      x.amount += p.totals.net;
-      map.set(p.bank.name, x);
-    }
-    return [...map.values()].sort((a, b) => b.amount - a.amount);
-  }, [rows]);
 
   if (run.error && !r) {
     return (
@@ -118,9 +120,8 @@ function Page() {
   const t = r.totals;
   const waitingIdx = r.steps.findIndex((x) => x.status === "waiting");
   const waitingOn = waitingIdx >= 0 ? employeeById(r.steps[waitingIdx]!.approverId) : null;
-  // Super Admin gives the final word; anyone else only acts on their own turn.
-  const canDecide =
-    r.status === "Waiting approval" && (isSuper || r.steps[waitingIdx]?.approverId === actor);
+  // Only the approver whose turn it is decides; a Super Admin skips instead.
+  const canDecide = r.status === "Waiting approval" && r.steps[waitingIdx]?.approverId === actor;
 
   const doRecalc = () => withToast(recalc.run(r.id, actor), "Payroll recalculated");
   const downloadBupot = async () => {
@@ -130,14 +131,15 @@ function Page() {
     );
     if (res.ok && res.value) downloadXlsx(res.value.filename, res.value.sheet);
   };
-  const downloadXendit = async () => {
+  const downloadBankFile = async () => {
     const res = await withToast(
       xfile.run(r.id, actor),
-      (f) => `Xendit file ready: ${num(f.count)} transfers, ${idr(f.total)}`,
+      (f) => `BCA payroll file ready: ${num(f.count)} transfers, ${idr(f.total)}`,
     );
     if (res.ok && res.value) downloadXlsx(res.value.filename, res.value.sheet);
   };
 
+  const editable = r.editable && prepares;
   const prog = runProgress(r);
   const lastApproval = [...r.steps].reverse().find((x) => x.status === "approved")?.actedAt;
   // One short line under each step: when it happened, or what it waits on.
@@ -151,22 +153,31 @@ function Page() {
       : r.calculatedAt
         ? fmtDateTimeShort(r.calculatedAt)
         : null,
-    r.status === "Waiting approval" && waitingOn
-      ? `Waiting for ${waitingOn.fullName}, ${waitingIdx + 1} of ${r.steps.length}`
-      : r.status === "Rejected"
-        ? "Rejected"
-        : prog.current > 1 && lastApproval
-          ? fmtDateTimeShort(lastApproval)
-          : "After you submit",
+    r.skipped && lastApproval
+      ? `Approval skipped, ${fmtDateTimeShort(lastApproval)}`
+      : r.status === "Waiting approval" && waitingOn
+        ? `Waiting for ${waitingOn.fullName}${r.steps.length > 1 ? `, ${waitingIdx + 1} of ${r.steps.length}` : ""}`
+        : r.status === "Rejected"
+          ? "Rejected"
+          : prog.current > 1 && lastApproval
+            ? fmtDateTimeShort(lastApproval)
+            : "After you submit",
     r.paidAt
       ? `Paid ${fmtDateTimeShort(r.paidAt)}, payslips published`
       : r.status === "Approved"
-        ? "Pay through Xendit, then mark as paid"
+        ? "Pay through KlikBCA Bisnis, then mark as paid"
         : `Payday ${fmtDateDay(r.paymentDate)}`,
   ];
   const withOvertime = (rows ?? []).filter((p) => p.totals.overtime > 0).length;
 
+  // What the run is waiting for while it's with someone else.
+  const waitingFor = (label: string) => <WaitingBadge label={label} large />;
   const primary = (() => {
+    // Finance sees where HR is until the run reaches them.
+    if (!prepares && (prog.action === "calculate" || prog.action === "submit"))
+      return waitingFor(
+        prog.action === "submit" ? "Waiting for Submission" : "Waiting for Calculation",
+      );
     switch (prog.action) {
       case "calculate":
         return (
@@ -176,25 +187,31 @@ function Page() {
           </Button>
         );
       case "submit":
+        // Everyone submits, Super Admin included; they can skip once it's waiting.
         return (
           <Button onClick={() => setConfirm("submit")}>
             <Send /> Submit for Approval
           </Button>
         );
       case "approve":
-        return canDecide ? (
-          <>
-            <Button variant="outline" onClick={() => setDecision("rejected")}>
-              Reject
-            </Button>
-            <Button onClick={() => setDecision("approved")}>
-              <Check /> Approve
-            </Button>
-          </>
+        if (canDecide)
+          return (
+            <>
+              <Button variant="outline" onClick={() => setDecision("rejected")}>
+                Reject
+              </Button>
+              <Button onClick={() => setDecision("approved")}>
+                <Check /> Approve
+              </Button>
+            </>
+          );
+        // A Super Admin isn't in the chain: they can approve it straight away.
+        return isSuper ? (
+          <Button onClick={() => setConfirm("skip")}>
+            <FastForward /> Skip Approval
+          </Button>
         ) : (
-          <span className="text-sm text-muted-foreground">
-            Waiting for {waitingOn?.fullName ?? "the approver"}
-          </span>
+          waitingFor("Waiting for Approval")
         );
       case "paid":
         return (
@@ -206,37 +223,27 @@ function Page() {
         return null;
     }
   })();
-  // The run's files in one menu, ready once the figures are final and still
-  // there after paying: the Xendit transfer file and the tax team's e-Bupot 21.
+  // The run's files in one menu, shown once the figures are final and still
+  // there after paying: the BCA payroll file and the tax team's e-Bupot 21.
   const filesReady = r.status === "Approved" || r.status === "Paid";
-  const downloads = (
+  const downloads = filesReady ? (
     <DropdownMenu>
-      <span title={filesReady ? undefined : "Available once the run is approved"}>
-        <DropdownMenuTrigger asChild disabled={!filesReady}>
-          <Button variant="outline" disabled={!filesReady || xfile.pending || bupotFile.pending}>
-            <Download /> {xfile.pending || bupotFile.pending ? "Preparing" : "Download"}
-            <ChevronDown className="opacity-60" />
-          </Button>
-        </DropdownMenuTrigger>
-      </span>
-      <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuItem onSelect={downloadXendit} className="items-start gap-2.5 py-2">
-          <FileSpreadsheet className="mt-0.5" />
-          <div>
-            <p>Xendit transfer file</p>
-            <MenuHint>Excel, to upload in Xendit</MenuHint>
-          </div>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" disabled={xfile.pending || bupotFile.pending}>
+          <Download /> {xfile.pending || bupotFile.pending ? "Preparing" : "Download"}
+          <ChevronDown className="opacity-60" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={downloadBankFile}>
+          <FileSpreadsheet /> BCA payroll file
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={downloadBupot} className="items-start gap-2.5 py-2">
-          <FileSpreadsheet className="mt-0.5" />
-          <div>
-            <p>e-Bupot 21</p>
-            <MenuHint>Excel, to import in Coretax</MenuHint>
-          </div>
+        <DropdownMenuItem onSelect={downloadBupot}>
+          <FileSpreadsheet /> e-Bupot 21
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-  );
+  ) : null;
 
   const columns: Column<PayslipRow>[] = [
     {
@@ -300,7 +307,7 @@ function Page() {
       sort: (p) => p.totals.deductions,
       hideOnMobile: true,
     },
-    ...(r.editable || r.adjustmentList.length
+    ...(editable || r.adjustmentList.length
       ? [
           {
             key: "adj",
@@ -308,7 +315,7 @@ function Page() {
             cell: (p: PayslipRow) => (
               <AdjustmentCell
                 row={p}
-                editable={r.editable}
+                editable={editable}
                 onAdd={() => setAdjOpen({ open: true, employeeId: p.employeeId })}
               />
             ),
@@ -409,7 +416,7 @@ function Page() {
         ) : null}
       </Panel>
 
-      {r.stale && r.editable ? (
+      {r.stale && editable ? (
         <Alert tone="warning">
           Salaries, loans or reimbursements changed after the last calculation. Recalculate before
           submitting.
@@ -426,7 +433,7 @@ function Page() {
         className="mb-4"
         options={[
           { value: "employees", label: "Employees", count: rows?.length },
-          { value: "bank", label: "Bank Transfer" },
+          ...(SHOW_BANK_TRANSFER_TAB ? [{ value: "bank" as const, label: "Bank Transfer" }] : []),
           { value: "activity", label: "Approval and Activity" },
         ]}
       />
@@ -472,81 +479,17 @@ function Page() {
         />
       ) : null}
 
-      {tab === "bank" ? (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Panel title="Transfers by bank" className="lg:col-span-2" flush>
-            <DataTable
-              rows={bankRecap}
-              columns={[
-                {
-                  key: "b",
-                  header: "Bank",
-                  cell: (b) => <span className="font-medium text-foreground">{b.bank}</span>,
-                  sort: (b) => b.bank,
-                },
-                {
-                  key: "m",
-                  header: "Method",
-                  cell: () => <span className="text-muted-foreground">Xendit, instant</span>,
-                  csv: () => "Xendit",
-                },
-                {
-                  key: "c",
-                  header: "Transfers",
-                  align: "right",
-                  cell: (b) => num(b.count),
-                  sort: (b) => b.count,
-                },
-                {
-                  key: "a",
-                  header: "Amount",
-                  align: "right",
-                  cell: (b) => idr(b.amount),
-                  sort: (b) => b.amount,
-                },
-              ]}
-              rowKey={(b) => b.bank}
-            />
-          </Panel>
-          <Panel title="Xendit batch file">
-            <dl className="space-y-2 text-sm">
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Paid From</dt>
-                <dd className="text-foreground">Xendit balance, {ent.code}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Transfers</dt>
-                <dd className="text-foreground tabular">{num(rows?.length ?? 0)}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Total</dt>
-                <dd className="font-medium text-foreground tabular">{idr(t?.net ?? 0)}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Last Downloaded</dt>
-                <dd className="text-foreground">
-                  {r.xenditFileAt ? fmtDateTime(r.xenditFileAt) : "-"}
-                </dd>
-              </div>
-            </dl>
-            <div className="mt-4">
-              {r.status === "Approved" || r.status === "Paid" ? (
-                <Button
-                  variant="outline"
-                  onClick={downloadXendit}
-                  disabled={xfile.pending}
-                  className="w-full"
-                >
-                  <Download /> Download Xendit File
-                </Button>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Available once every approver has approved.
-                </p>
-              )}
-            </div>
-          </Panel>
-        </div>
+      {SHOW_BANK_TRANSFER_TAB && tab === "bank" ? (
+        <BcaTransferTab
+          file={bankFile ?? undefined}
+          approved={r.status === "Approved"}
+          paid={r.status === "Paid"}
+          paidAt={r.paidAt}
+          downloadedAt={r.bankFileAt}
+          downloading={xfile.pending}
+          onDownload={downloadBankFile}
+          onMarkPaid={() => setConfirm("paid")}
+        />
       ) : null}
 
       {tab === "activity" ? (
@@ -555,7 +498,9 @@ function Page() {
             title="Approval chain"
             description={
               r.submittedAt
-                ? `Submitted ${fmtDateTime(r.submittedAt)} by ${employeeById(r.submittedBy)?.fullName}`
+                ? r.skipped
+                  ? `Approved directly by ${employeeById(r.submittedBy)?.fullName} (Super Admin), without the approval chain`
+                  : `Submitted ${fmtDateTime(r.submittedAt)} by ${employeeById(r.submittedBy)?.fullName}`
                 : undefined
             }
           >
@@ -588,13 +533,13 @@ function Page() {
         onOpenChange={(v) => !v && setSheet(null)}
         paymentDate={r.paymentDate}
         onRemoveAdjustment={
-          r.editable
+          editable
             ? (adjId) =>
                 withToast(removeAdj.run(r.id, adjId, actor), "Adjustment removed. Run recalculated")
             : undefined
         }
         onAdjust={
-          r.editable
+          editable
             ? (id) => {
                 setSheet(null);
                 setAdjOpen({ open: true, employeeId: id });
@@ -627,7 +572,7 @@ function Page() {
         open={confirm === "submit"}
         onOpenChange={(v) => !v && setConfirm(null)}
         title="Submit for Approval?"
-        description={`${num(t?.headcount ?? 0)} employees, net pay ${idr(t?.net ?? 0)}. The run can't be changed while it waits for the approvers set in Settings › Approval Rules.`}
+        description={`${num(t?.headcount ?? 0)} employees, net pay ${idr(t?.net ?? 0)}. The run can't be changed while it waits for approval (Settings › Approval Rules).`}
         confirmLabel="Submit for Approval"
         onConfirm={async () =>
           (
@@ -639,10 +584,25 @@ function Page() {
         }
       />
       <ConfirmDialog
+        open={confirm === "skip"}
+        onOpenChange={(v) => !v && setConfirm(null)}
+        title="Skip Approval?"
+        description={`${num(t?.headcount ?? 0)} employees, net pay ${idr(t?.net ?? 0)}. The run is approved now, without ${waitingOn ? `waiting for ${waitingOn.fullName}` : "going to the approver in Settings › Approval Rules"}. It's recorded in the activity under your name.`}
+        confirmLabel="Approve Now"
+        onConfirm={async () =>
+          (
+            await withToast(
+              skipPayrollApproval(r.id, actor).then(() => invalidate()),
+              "Payroll approved",
+            )
+          ).ok
+        }
+      />
+      <ConfirmDialog
         open={confirm === "paid"}
         onOpenChange={(v) => !v && setConfirm(null)}
         title="Mark as paid?"
-        description={`Confirm the Xendit dashboard shows all ${num(t?.headcount ?? 0)} transfers, ${idr(t?.net ?? 0)} in total, as completed. Every employee then gets their ${fmtMonth(r.month)} payslip in the app.`}
+        description={`Confirm KlikBCA Bisnis shows all ${num(t?.headcount ?? 0)} transfers, ${idr(t?.net ?? 0)} in total, as succeeded. Every employee then gets their ${fmtMonth(r.month)} payslip in the app.`}
         confirmLabel="Mark as Paid"
         onConfirm={async () =>
           (
@@ -719,9 +679,6 @@ function changeText(now: number, then: number) {
 }
 
 /** A menu item's second line. A component, so menu labels' Title Case leaves it in sentence case. */
-function MenuHint({ children }: { children: string }) {
-  return <p className="text-xs text-muted-foreground">{children}</p>;
-}
 
 /** "6 Dec, 15:20": compact timestamp for stepper meta. */
 function fmtDateTimeShort(v: string) {

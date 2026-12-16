@@ -2,12 +2,13 @@ import { useMemo, useState } from "react";
 import { Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RunThrDialog } from "@/components/payroll/run-thr-dialog";
+import { useSession } from "@/lib/session";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { PageHeader, Panel, LoadingBlock, Segmented } from "@/components/app/page";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { companyColumn } from "@/components/app/company";
 import { StageTable } from "@/components/payroll/stage-table";
-import { RUN_ACTION_LABEL, RunStatusText, runProgress } from "@/components/payroll/common";
+import { RunStatusText, runActorOf, runNextStep, runProgress } from "@/components/payroll/common";
 import { useApi } from "@/lib/use-api";
 import { useScope } from "@/lib/session";
 import { fmtDate, fmtDateDay, idr, num, plural } from "@/lib/format";
@@ -34,12 +35,8 @@ export const Route = createFileRoute("/_app/payroll/thr/")({
   component: ThrPage,
 });
 
-const THR_ACTION: Record<string, string> = {
-  Draft: "Run THR",
-  Calculated: "Submit for Approval",
-  Rejected: "Recalculate",
-  "Waiting approval": "Approve",
-};
+// A THR run exists from the start (Draft), so its first step reads "Run THR".
+const THR_LABELS = { run: "Run THR" };
 
 const daysTo = (d: string) =>
   Math.round(
@@ -56,6 +53,10 @@ const nextHolidayOf = (runs: ThrRunSummary[]) =>
 
 function ThrPage() {
   const scope = useScope();
+  // Finance only signs off runs; HR starts them.
+  const roleKey = useSession().role.key;
+  const prepares = roleKey !== "finance";
+  const actor = runActorOf(roleKey);
   const navigate = useNavigate();
   const search = Route.useSearch();
   const [runFor, setRunFor] = useState<{ open: boolean; entityId?: string; kind?: ThrKind }>({
@@ -146,18 +147,20 @@ function ThrPage() {
         title="THR"
         className="mb-4"
         actions={
-          <Button
-            onClick={() =>
-              setRunFor({
-                open: true,
-                kind,
-                // Start on a company that still has this holiday to run.
-                entityId: upcoming.find((r) => r.status === "Draft")?.entityId,
-              })
-            }
-          >
-            <Play /> Run THR
-          </Button>
+          prepares ? (
+            <Button
+              onClick={() =>
+                setRunFor({
+                  open: true,
+                  kind,
+                  // Start on a company that still has this holiday to run.
+                  entityId: upcoming.find((r) => r.status === "Draft")?.entityId,
+                })
+              }
+            >
+              <Play /> Run THR
+            </Button>
+          ) : null
         }
       />
       {tabs.length ? (
@@ -188,6 +191,8 @@ function ThrPage() {
             rows={upcoming.map((r) => {
               const p = runProgress(r);
               const draft = r.status === "Draft";
+              // HR's first step on a Draft is Run THR; Finance waits for it to be calculated.
+              const next = runNextStep(draft && prepares ? "run" : p.action, actor, THR_LABELS);
               return {
                 key: r.id,
                 entityId: r.entityId,
@@ -195,10 +200,12 @@ function ThrPage() {
                 states: p.states,
                 headcount: draft ? null : r.totals.headcount,
                 amount: draft ? null : r.totals.total,
-                action: THR_ACTION[r.status] ?? (p.action ? RUN_ACTION_LABEL[p.action] : "Details"),
+                action: next.label,
+                waiting: next.waiting,
                 // Not started: the row opens Run THR for it, like Run Payroll does.
+                // Finance opens the run itself, to see where it stands.
                 onOpen: () =>
-                  r.status === "Draft"
+                  draft && prepares
                     ? setRunFor({ open: true, entityId: r.entityId, kind: r.kind })
                     : open(r),
               };

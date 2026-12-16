@@ -1,6 +1,8 @@
 /**
- * Payroll and THR runs waiting for approval (payroll supervisor → HC
- * manager → finance manager), plus recent decisions for the history tab.
+ * Payroll and THR runs waiting for approval (the finance manager, per
+ * Settings › Approval Rules), plus recent decisions for the history tab.
+ * Runs a Super Admin approved directly never went through the chain, so
+ * they're left out.
  */
 import { registerInboxSource, type InboxItem, type InboxStatus } from "@/mocks/inbox";
 import { entityById } from "@/mocks/data/company";
@@ -19,7 +21,7 @@ function statusOf(steps: { status: string }[]): InboxStatus {
 }
 
 function runItem(run: PayrollRun): InboxItem | null {
-  if (!run.approval) return null;
+  if (!run.approval || run.approval.skipped) return null;
   const ent = entityById(run.entityId)!;
   const t = totalsOf(run)!;
   return {
@@ -51,7 +53,7 @@ function runItem(run: PayrollRun): InboxItem | null {
 }
 
 function thrItem(run: ThrRun): InboxItem | null {
-  if (!run.approval || !run.approval.steps.length) return null;
+  if (!run.approval || run.approval.skipped || !run.approval.steps.length) return null;
   const ent = entityById(run.entityId)!;
   const t = thrTotals(run);
   return {

@@ -1042,7 +1042,8 @@ export function onboardingAnswersFor(c: Candidate): Record<string, string> {
     emergencyName: `${r.pick(F_FIRST)} ${c.name.split(" ").slice(-1)[0]}`,
     emergencyRelation: r.pick(["Parent", "Sibling", "Spouse"]),
     emergencyPhone: phoneNumber(r),
-    bankName: r.pick(["BCA", "Mandiri", "BRI", "BNI"]),
+    // Drawn as before so the rest of the seed stays put; salaries go to BCA only.
+    bankName: r.pick(["BCA", "BCA", "BCA", "BCA"]),
     accountNumber: r.digits(10),
     npwp: r.chance(0.5)
       ? `${r.digits(2)}.${r.digits(3)}.${r.digits(3)}.${r.digits(1)}-${r.digits(3)}.000`

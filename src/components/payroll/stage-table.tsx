@@ -8,7 +8,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { PayrollStatus, RUN_STEPS, type StepState } from "@/components/payroll/common";
+import {
+  PayrollStatus,
+  RUN_STEPS,
+  WaitingBadge,
+  type StepState,
+} from "@/components/payroll/common";
 import { entities } from "@/mocks/data/company";
 import { idr, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -23,7 +28,10 @@ export type StageRow = {
   headcount: number | null;
   amount: number | null;
   action: string;
-  onOpen: () => void;
+  /** The run is with someone else: the action reads as a status, not a button. */
+  waiting?: boolean;
+  /** Absent when there's nothing to open yet (e.g. a run only HR can start). */
+  onOpen?: () => void;
 };
 
 /** Shared by monthly payroll and THR so both read the same way. */
@@ -48,7 +56,11 @@ export function StageTable({ rows, amountLabel }: { rows: StageRow[]; amountLabe
       </TableHeader>
       <TableBody>
         {rows.map((c) => (
-          <TableRow key={c.key} className="cursor-pointer" onClick={c.onOpen}>
+          <TableRow
+            key={c.key}
+            className={c.onOpen ? "cursor-pointer" : undefined}
+            onClick={c.onOpen}
+          >
             <TableCell className="pl-5">
               <span className="font-medium text-foreground">{shortName(c.entityId)}</span>
             </TableCell>
@@ -71,9 +83,13 @@ export function StageTable({ rows, amountLabel }: { rows: StageRow[]; amountLabe
               {c.amount === null ? <span className="text-muted-foreground">-</span> : idr(c.amount)}
             </TableCell>
             <TableCell className="pr-5 text-right" onClick={(e) => e.stopPropagation()}>
-              <Button size="sm" variant="outline" onClick={c.onOpen}>
-                {c.action}
-              </Button>
+              {c.waiting ? (
+                <WaitingBadge label={c.action} />
+              ) : (
+                <Button size="sm" variant="outline" onClick={c.onOpen}>
+                  {c.action}
+                </Button>
+              )}
             </TableCell>
           </TableRow>
         ))}

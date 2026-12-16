@@ -110,6 +110,7 @@ import { fmtDate, fmtDateTime, fmtMonth, idrShort, num } from "@/lib/format";
 import { today } from "@/mocks/dates";
 import { cn } from "@/lib/utils";
 import { titleNode } from "@/lib/title-case";
+import { SHOW_SETTINGS } from "@/lib/features";
 
 type View = "planning" | "requisitions" | "history" | "settings";
 const VIEWS: View[] = ["planning", "requisitions", "history", "settings"];
@@ -1976,9 +1977,11 @@ function SettingsView({ canEdit }: { canEdit: boolean }) {
             </p>
           </li>
         </ul>
-        <Button variant="outline" size="sm" className="mt-5" asChild>
-          <Link to="/settings/users">Manage roles</Link>
-        </Button>
+        {SHOW_SETTINGS ? (
+          <Button variant="outline" size="sm" className="mt-5" asChild>
+            <Link to="/settings/users">Manage roles</Link>
+          </Button>
+        ) : null}
       </Panel>
     </div>
   );

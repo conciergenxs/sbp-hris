@@ -147,12 +147,14 @@ function InboxPage() {
   );
 
   // Super Admin gives the final word; anyone else only acts on their own turn.
+  // Payroll is the exception: there a Super Admin skips the chain on the run
+  // page instead of approving in the approver's place.
   const isSuper = session.role.key === "super-admin";
   const canDecide = (it: InboxItem) =>
     it.status === "pending" &&
     // Hiring decisions are made in Recruitment, where the full review is.
     !it.decideIn &&
-    (isSuper ||
+    ((isSuper && it.category !== "Payroll") ||
       it.steps.find((x) => x.status === "waiting" || x.status === "pending")?.approverId ===
         session.employee.id);
 
