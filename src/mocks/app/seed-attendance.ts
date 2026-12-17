@@ -126,35 +126,34 @@ export function seedAttendanceState() {
   const noIn = workdayBack(5);
   if (noIn !== null) record(day(noIn), null, "17:36");
 
-  // ── Shift changes around the year-end closing.
-  const saturday = nextDay(3, 6, "OFF");
-  shiftChange(saturday, {
-    to: "OFC",
-    reason: "Masuk Sabtu untuk tutup buku akhir tahun bersama tim Finance.",
+  // ── Shift changes around the year-end closing: from her normal office
+  // hours to another working shift, never to or from a day off.
+  const stockTake = nextDay(3, 2, "OFC");
+  shiftChange(stockTake, {
+    to: "PG",
+    reason: "Ikut stock opname akhir tahun di Gudang Asemka, mulai jam 7 pagi.",
     status: "pending",
     sentBefore: 6,
     approvedSteps: 1,
   });
-  if (saturday !== null) {
-    const swapBack = nextDay(saturday + 2, 3, "OFC");
-    shiftChange(swapBack, {
-      to: "OFF",
-      reason: "Ganti hari libur karena masuk Sabtu untuk tutup buku.",
-      status: "pending",
-      sentBefore: 12,
-    });
-  }
+  const closing = nextDay(8, 4, "OFC");
+  shiftChange(closing, {
+    to: "SG",
+    reason: "Tutup buku akhir tahun bersama tim Finance, rekonsiliasi sampai malam.",
+    status: "pending",
+    sentBefore: 12,
+  });
   const pastWeekday = workdayBack(4);
   shiftChange(pastWeekday, {
-    to: "OFF",
-    reason: "Menghadiri wisuda TK anak di pagi hari.",
+    to: "PG",
+    reason: "Masuk lebih pagi supaya bisa menghadiri wisuda TK anak di sore hari.",
     status: "rejected",
     sentBefore: 5,
-    note: "Ada audit internal di hari itu. Silakan ajukan cuti di hari lain.",
+    note: "Ada rapat audit internal sampai sore di hari itu. Silakan ajukan cuti setengah hari.",
   });
-  const pastSaturday = nextDay(-40, 6, "OFF");
-  shiftChange(pastSaturday, {
-    to: "OFC",
+  const pastStockTake = nextDay(-40, 3, "OFC");
+  shiftChange(pastStockTake, {
+    to: "PG",
     reason: "Ikut stock opname akhir bulan di Gudang Asemka.",
     status: "approved",
     sentBefore: 7,
